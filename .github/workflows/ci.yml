@@ -15,7 +15,7 @@ jobs:
     name: Engine + Python game tests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7  # v6.0.3+ can check out SHA-256 repositories
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -31,7 +31,7 @@ jobs:
         os: [windows-latest, macos-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7  # v6.0.3+ can check out SHA-256 repositories
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -66,7 +66,7 @@ jobs:
     name: Godot game tests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7  # v6.0.3+ can check out SHA-256 repositories
       - name: Download Godot 4.8
         run: |
           curl -sSL -o godot.zip https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip
@@ -82,7 +82,7 @@ jobs:
       run:
         working-directory: plugins/android
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7  # v6.0.3+ can check out SHA-256 repositories
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -100,7 +100,7 @@ jobs:
     name: UMP parser (iOS plugin core)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7  # v6.0.3+ can check out SHA-256 repositories
       - run: g++ -std=c++17 -Wall -Wextra -Werror -Iplugins/apple/src plugins/apple/tests/test_ump.cpp -o test_ump
       - run: ./test_ump
 
@@ -108,7 +108,7 @@ jobs:
     name: iOS/macOS MIDI plugin
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7  # v6.0.3+ can check out SHA-256 repositories
       - run: brew install scons
       - run: bash plugins/apple/build.sh
       - uses: actions/upload-artifact@v4
