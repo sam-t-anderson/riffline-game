@@ -87,6 +87,40 @@ class ChordName:
         return {(self.root + i) % 12 for i in self.intervals}
 
 
+# Chord labels in the common "root:quality/bass" notation (mir_eval, lv-chordia, datasets).
+LABEL_QUALITY = {"maj": "", "min": "m", "5": "5", "1": "5", "7": "7", "maj7": "maj7", "min7": "m7",
+                 "sus4": "sus4", "sus2": "sus2", "dim": "dim", "aug": "aug", "maj6": "6", "min6": "m6",
+                 "9": "9", "maj9": "maj7", "min9": "m7", "hdim7": "m7b5", "dim7": "dim7", "minmaj7": "mmaj7",
+                 "sus4(b7)": "7sus4", "7sus4": "7sus4", "maj(9)": "add9", "11": "7", "13": "7", "min11": "m7"}
+DEGREE_SEMITONES = {"1": 0, "b2": 1, "2": 2, "b3": 3, "3": 4, "4": 5, "#4": 6, "b5": 6, "5": 7, "#5": 8,
+                    "b6": 8, "6": 9, "bb7": 9, "b7": 10, "7": 11, "b9": 1, "9": 2}
+
+
+def parse_chord_label(label: str) -> ChordName | None:
+    """"E:maj/3" -> E with G# in the bass; "N" (no chord) and unknown qualities -> None."""
+    label = label.strip()
+    if not label or label in ("N", "X"):
+        return None
+    head, _, bass = label.partition("/")
+    root_name, _, quality = head.partition(":")
+    try:
+        root = name_to_pc(root_name)
+    except (KeyError, ValueError):
+        return None
+    suffix = LABEL_QUALITY.get(quality or "maj")
+    if suffix is None:
+        base = quality.split("(")[0]
+        suffix = LABEL_QUALITY.get(base, "m" if base.startswith("min") else "")
+    bass_pc = None
+    if bass:
+        shift = DEGREE_SEMITONES.get(bass)
+        if bass == "3" and suffix in ("m", "m7", "m6", "dim", "m7b5", "dim7", "mmaj7"):
+            shift = 3  # a minor chord's third
+        if shift is not None and shift != 0:
+            bass_pc = (root + shift) % 12
+    return ChordName(root, suffix, bass_pc)
+
+
 def name_chord(pitches: list[int] | set[int]) -> ChordName | None:
     """Name the chord formed by a set of MIDI pitches, or None if it isn't a chord.
 

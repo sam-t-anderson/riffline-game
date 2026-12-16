@@ -42,7 +42,27 @@ def basic_pitch_available() -> bool:
         root.setLevel(level)
 
 
-def transcribe_basic_pitch(y: np.ndarray, sr: int, midi_range: tuple[int, int]) -> list[Note] | None:
+def drop_octave_ghosts(notes: list[Note], window: float = 0.06, overlap: float = 0.6) -> list[Note]:
+    """Remove notes that are only a louder note's overtone: an octave, octave+fifth or two
+    octaves above it, starting together (within `window`) and mostly inside it, and not louder."""
+    keep = []
+    for n in notes:
+        ghost = False
+        for m in notes:
+            if m is n or n.midi - m.midi not in (12, 19, 24) or abs(m.t - n.t) > window:
+                continue
+            inside = max(0.0, min(n.t + n.d, m.t + m.d) - max(n.t, m.t)) / max(n.d, 1e-6)
+            if inside >= overlap and m.vel >= n.vel * 0.9:
+                ghost = True
+                break
+        if not ghost:
+            keep.append(n)
+    return keep
+
+
+def transcribe_basic_pitch(y: np.ndarray, sr: int, midi_range: tuple[int, int],
+                           onset_threshold: float = 0.5, frame_threshold: float = 0.3,
+                           min_note_ms: float = 60, ghosts: bool = False) -> list[Note] | None:
     """Polyphonic transcription with basic-pitch; None if it isn't installed."""
     if not basic_pitch_available():
         return None
@@ -58,9 +78,9 @@ def transcribe_basic_pitch(y: np.ndarray, sr: int, midi_range: tuple[int, int]) 
         _, _, events = predict(
             str(path),
             ICASSP_2022_MODEL_PATH,
-            onset_threshold=0.5,
-            frame_threshold=0.3,
-            minimum_note_length=60,
+            onset_threshold=onset_threshold,
+            frame_threshold=frame_threshold,
+            minimum_note_length=min_note_ms,
             minimum_frequency=float(librosa.midi_to_hz(midi_range[0])),
             maximum_frequency=float(librosa.midi_to_hz(midi_range[1])),
             melodia_trick=True,
@@ -68,6 +88,8 @@ def transcribe_basic_pitch(y: np.ndarray, sr: int, midi_range: tuple[int, int]) 
     notes = [Note(float(s), float(e - s), int(p), float(min(1.0, a)))
              for s, e, p, a, *_ in events]
     notes.sort(key=lambda n: (n.t, n.midi))
+    if ghosts:
+        notes = drop_octave_ghosts(notes)
     return notes
 
 

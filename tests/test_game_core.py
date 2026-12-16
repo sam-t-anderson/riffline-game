@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from riffline.game.judge import AudioObservation, Judge
-from riffline.game.pitch import chord_presence, chroma, decimate, hz_to_midi, yin
+from riffline.game.pitch import CHORD_FIT, chord_fit, chord_presence, chroma, decimate, hz_to_midi, yin
 from riffline.game.song import builtin_songs
 from riffline.game.targets import Part, Target, build_targets
 
@@ -39,6 +39,31 @@ def test_chroma_sees_a_chord():
     frame = chroma(c_major, sr)
     assert chord_presence(frame, [60, 64, 67]) == 1.0
     assert chord_presence(frame, [61, 66, 70]) == 0.0
+
+
+def test_chord_fit_rejects_a_chord_a_semitone_off():
+    """Overtones of a chord a semitone off land on some of the right notes, so counting which
+    notes are present accepted it; the share of sound on the chord's notes doesn't."""
+    sr = 48000
+    n = int(0.3 * sr)
+    t = np.arange(n) / sr
+
+    def pluck(m, start=0.0, gain=1.0):
+        hz = 440 * 2 ** ((m - 69) / 12)
+        tt = np.clip(t - start, 0, None)
+        return gain * (t >= start) * np.exp(-4 * tt) * sum(np.sin(2 * np.pi * hz * h * tt) / h for h in range(1, 7))
+
+    chords = {"G": [43, 47, 50, 55, 59, 67], "Am": [45, 52, 57, 60, 64], "D": [50, 57, 62, 66],
+              "F": [41, 48, 53, 57, 60, 65], "A7": [45, 52, 55, 61, 64], "E5": [40, 47, 52]}
+    previous = [40, 47, 52, 55, 59, 64]  # an E minor still ringing underneath
+    for name, notes in chords.items():
+        for shift in (0, 1, -1, 2):
+            x = sum(pluck(m + shift, k * 0.012) for k, m in enumerate(notes)) + sum(pluck(m, 0, 0.3) for m in previous)
+            fit = chord_fit(chroma(x[-int(0.128 * sr):], sr), notes)
+            if shift == 0:
+                assert fit >= CHORD_FIT, (name, fit)
+            else:
+                assert fit < CHORD_FIT, (name, shift, fit)
 
 
 @pytest.fixture(scope="module")
@@ -227,3 +252,29 @@ def test_kit_notes_land_on_their_piece_on_time():
     # Even the piece furthest back gets well over a second of warning.
     back = max(d for _, d, _, _ in KIT_MAP.values())
     assert (kv.FAR - back) / kv.speed > 1.5
+
+
+def test_live_input_hears_one_attack_per_ringing_low_note(monkeypatch):
+    """A low string's period is longer than an audio block: the level must not rise and
+    fall with the wave, or a ringing note looks like a stream of new attacks."""
+    import numpy as np
+
+    from riffline.game import audio
+
+    clock = [0.0]
+    monkeypatch.setattr(audio.time, "perf_counter", lambda: clock[0])
+    live = audio.LiveInput()
+    live.profile = "bass"
+    sr = live.sr
+    t = np.arange(int(sr * 1.6)) / sr
+    note = lambda start: np.where(t >= start, np.sin(2 * np.pi * 41.2 * (t - start)) * 0.5
+                                  * np.exp(-4.0 * np.clip(t - start, 0, None)), 0.0)
+    signal = (note(0.1) + note(0.9)).astype(np.float32)  # low E, then the same note again
+    onsets = []
+    for i in range(0, len(signal) - 256, 256):
+        clock[0] = (i + 256) / sr
+        live._callback(signal[i:i + 256, None], 256, None, None)
+        if live.last_onset > float("-inf") and (not onsets or onsets[-1] != live.last_onset):
+            onsets.append(live.last_onset)
+    assert len(onsets) == 2, onsets
+    assert abs(onsets[0] - 0.1) < 0.02 and abs(onsets[1] - 0.9) < 0.02

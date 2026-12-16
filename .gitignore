@@ -26,3 +26,4 @@ plugins/apple/src/*.o
 plugins/apple/.sconsign.dblite
 godot/addons/riffline_midi/android/
 godot/addons/riffline_midi/apple/
+src/riffline/engine/drums.pt.partial

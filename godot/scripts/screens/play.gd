@@ -12,6 +12,13 @@ const Playfield := preload("res://scripts/playfield.gd")
 const KitGeometry := preload("res://scripts/kit_geometry.gd")
 const Lessons := preload("res://scripts/lessons.gd")
 const Tuner := preload("res://scripts/tuner.gd")
+const FanGeometry := preload("res://scripts/fan_geometry.gd")
+const PadLights := preload("res://scripts/pad_lights.gd")
+const PadSampler := preload("res://scripts/pad_sampler.gd")
+const LedOut := preload("res://scripts/led_out.gd")
+const SongMedia := preload("res://scripts/song_media.gd")
+const FailMeter := preload("res://scripts/fail_meter.gd")
+const Calibration := preload("res://scripts/calibration.gd")
 
 const LEAD_IN := 2.0
 const STEM_FOR := {"guitar": "guitar", "bass": "bass", "keys": "keys", "drums": "drums", "pads": "drums"}
@@ -47,9 +54,16 @@ var _overlay: Control
 var _lesson_panel: PanelContainer
 var _lesson_status: Label
 var _flags: Label
+var pad_kit: Dictionary = {}  ## the song's own pad kit (finger drumming), when it has one
+var lights: PadLights
+var sampler: Node
+var led: Node
 var _last_pass := -1.0  ## accuracy of the last step's passing run, or -1
 var _banner := ""
 var _banner_until := 0
+var meter: FailMeter  ## null unless failing songs is on (never in lessons)
+var _onset_usec := -1  ## the latest attack heard (guitar/bass)...
+var _onset_t := NAN  ## ...and its song time, fixed once its pitch is known
 
 
 func _ready() -> void:
@@ -57,6 +71,17 @@ func _ready() -> void:
 	difficulty = s["difficulty"]
 	mode = s["mode"]
 	perspective = s["perspective"]
+	if s["backgrounds"]:
+		var bg := SongMedia.background_node(song)
+		if bg:
+			bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			add_child(bg)
+			var dim := ColorRect.new()
+			dim.color = Color(0.03, 0.04, 0.07, s["background_dim"])
+			dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			add_child(dim)
 	playfield = Playfield.new()
 	playfield.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	playfield.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -73,6 +98,9 @@ func _ready() -> void:
 	add_child(_flags)
 	if not lesson.is_empty() and song["origin"] == "lesson":
 		difficulty = 4  # lessons are written note for note
+	_setup_pads()
+	if s["fail_mode"] != "off" and lesson.is_empty():
+		meter = FailMeter.new(s["fail_mode"])
 	rebuild()
 	var transport: Node = main.transport
 	var files := Songs.audio_files(song)
@@ -98,6 +126,9 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	main.transport.pause()
+	if led:
+		led.stop()
+	main.transport.extra_parts = []
 	if main.transport.ended.is_connected(_on_ended):
 		main.transport.ended.disconnect(_on_ended)
 	if main.input_hub.note.is_connected(_on_note):
@@ -119,14 +150,54 @@ func rebuild() -> void:
 	judge = Judge.new(targets)
 	judge.wait_mode = wait
 	judge.octave_lenient = s["octave_lenient"]
+	judge.miss_delay = 0.25 if play_as in ["guitar", "bass"] else 0.0  # pitch needs audio after the attack
 	judge.reference_cents = song["chart"]["reference"].get("offsetCents", 0.0)
 	judge.judged.connect(_on_judged)
 	_relayout()
 
 
 func _relayout() -> void:
+	if not pad_kit.is_empty():
+		playfield.layout = Playfield.make_pad_layout(pad_kit, mode, flats)
+		# The parts you play are turned down in the backing: drums, then bass (Hard), then harmony (Expert).
+		main.transport.extra_parts = (["bass"] if difficulty >= 3 else []) + \
+			(["guitar", "keys", "other"] if difficulty >= 4 else [])
+		main.transport.apply_volumes()
+		return
 	playfield.layout = Playfield.make_layout(play_as, mode, targets, tuning, main.settings.keyboard(), flats,
 		main.settings.data["drum_style"])
+
+
+func _setup_pads() -> void:
+	## The song's pad kit: its sounds, the light picture, and the Launchpad's LEDs.
+	var s: Dictionary = main.settings.data
+	if play_as != "pads" or not song["chart"].has("pads") or not song.get("folder"):
+		return
+	pad_kit = song["chart"]["pads"]
+	sampler = PadSampler.new()
+	add_child(sampler)
+	sampler.load_kit(song["folder"], pad_kit)
+	lights = PadLights.new()
+	for key in s["pad_colors"]:
+		lights.colors[key] = Color(s["pad_colors"][key])
+	lights.effects_on = s["pad_effects"]
+	lights.effect_set = s["pad_effect_set"]
+	for sound in pad_kit["sounds"]:
+		lights.base[Targets.pad_cell(sound)] = Color(sound["color"])
+	if s["pad_lights"] and main.screenshot_dir.is_empty():
+		led = LedOut.new()
+		add_child(led)
+		led.start(main.importer.engine, main.input_hub.devices())
+
+
+func _press_pad(cell: Vector2i, velocity: float, t: float) -> void:
+	var sound: Dictionary = playfield.layout["by_cell"].get(cell, {})
+	if sound.is_empty():
+		return
+	sampler.play(sound["id"], velocity)
+	pressed_lanes[sound["id"]] = Time.get_ticks_usec()
+	if judge.pad(sound["id"], t).is_empty():
+		_stray(t)
 
 
 func restart_from(t: float) -> void:
@@ -134,6 +205,8 @@ func restart_from(t: float) -> void:
 	judge.reset(t - LEAD_IN)
 	if t <= 0.0:
 		judge.reset_stats()
+		if meter:
+			meter.reset()
 	main.transport.seek(t - LEAD_IN)
 	main.transport.play()
 
@@ -144,6 +217,16 @@ func freeze_at(t: float) -> void:
 	main.transport.seek(t - 0.02)
 	judge.autoplay(t - 0.02)
 	main.transport.seek(t)
+	# Autoplay just judged everything at once: keep the last half-second of hits, at their real ages.
+	var now_usec := Time.get_ticks_usec()
+	bursts = bursts.filter(func(b): return b["t"] > t - 0.45)
+	for b in bursts:
+		b["born"] = now_usec - int((t - b["t"]) * 1e6)
+	if lights:
+		lights.reset()
+		for b in bursts:
+			var cell: Vector2i = playfield.layout["cells"].get(b["key"], Vector2i(-1, -1))
+			lights.hit(cell, now_usec / 1e6 - (t - b["t"]), b["color"])
 
 
 func say(text: String, seconds := 2.5) -> void:
@@ -154,39 +237,97 @@ func say(text: String, seconds := 2.5) -> void:
 # ---- input -------------------------------------------------------------------------------------
 
 func _song_time(t_usec: int) -> float:
+	## The song time of a moment, before the instrument's input delay is taken off.
 	var speed: float = main.transport.speed
-	return main.transport.now() - (Time.get_ticks_usec() - t_usec) / 1e6 * speed \
-		- main.settings.data["latency_ms"] / 1000.0 * speed
+	return main.transport.now() - (Time.get_ticks_usec() - t_usec) / 1e6 * speed
+
+
+func _delay(input_id := "") -> float:
+	## The instrument's input delay (and this key's, drum's or pad's own correction), in song time.
+	return Calibration.delay_seconds(main.settings.data, play_as, input_id) * main.transport.speed
 
 
 func _on_note(midi: int, _velocity: float, on: bool, time_usec: int, _source: String) -> void:
 	if not on or paused:
 		return
 	var t := _song_time(time_usec)
+	if not pad_kit.is_empty():
+		var cell: Vector2i = led.cell_for_note(midi) if led and led.active() else Instruments.launchpad_pad(midi)
+		_press_pad(cell, _velocity, t - _delay("%d,%d" % [cell.x, cell.y]))
+		return
 	if play_as == "drums" or play_as == "pads":
 		var lane := Instruments.lane_for_note(main.settings.data["drum_map"], midi)
+		t -= _delay(Calibration.pad_id(midi) if play_as == "pads" else lane)
 		if lane != "":
 			pressed_lanes[lane] = Time.get_ticks_usec()
-			judge.drum(lane, t)
+			if judge.drum(lane, t).is_empty():
+				_stray(t)
 	else:
+		t -= _delay(str(midi))
 		pressed[midi] = Time.get_ticks_usec()
-		judge.note(midi, t)
+		if judge.note(midi, t).is_empty():
+			_stray(t)
 
 
-func _on_judged(target: Dictionary, judgement: String, _time: float) -> void:
-	var us := []
+func _meter_live() -> bool:
+	## The meter counts only in a normal run: not while looping, waiting or watching.
+	return meter != null and not meter.failed and loop == Vector2.ZERO and not judge.wait_mode and not autoplay
+
+
+func _stray(t: float) -> void:
+	## A note nothing asked for. Only on Hard and Expert, where the chart is (nearly) every note:
+	## easier charts leave notes out, so playing them shouldn't count against you.
+	if _meter_live() and difficulty >= 3 and main.transport.playing and t >= 0.0:
+		meter.stray(t)
+
+
+func _pad_picture(now: float, speed: float) -> Array:
+	if lights == null:
+		return []
+	var upcoming := []
+	for t in targets:
+		if t["state"] != "pending":
+			continue
+		var dt: float = (t["t"] - now) / maxf(speed, 0.1)  # in real seconds: the fade keeps its pace
+		if dt > PadLights.LOOKAHEAD:
+			break
+		for p in t["parts"]:
+			upcoming.append([playfield.layout["cells"].get(p["lane"], Vector2i(-1, -1)), dt])
+	var grid := lights.frame(Time.get_ticks_msec() / 1000.0, upcoming)
+	if led and led.active():
+		led.show(grid)
+	return grid
+
+
+func _on_judged(target: Dictionary, judgement: String, time: float) -> void:
+	if _meter_live():
+		meter.judged(judgement, time)
+	if lights:
+		var real := Time.get_ticks_msec() / 1000.0
+		for p in target["parts"]:
+			var cell: Vector2i = playfield.layout["cells"].get(p["lane"], Vector2i(-1, -1))
+			if judgement == "miss":
+				lights.miss(cell, real)
+			else:
+				lights.hit(cell, real, playfield.color_of(p))
+		if judgement != "miss" and judge.stats["streak"] > 0 and judge.stats["streak"] % 25 == 0:
+			lights.streak(real)
+	var spots := []  # [lane centre, lane width] for every lane this note or chord used
 	for p in target["parts"]:
 		var li: int = playfield.lane_of(p)
 		if li >= 0:
 			var lane: Dictionary = playfield.layout["lanes"][li]
-			us.append(lane["x"] + lane["w"] / 2.0)
+			spots.append([lane["x"] + lane["w"] / 2.0, lane["w"]])
 		elif li == -1:
-			us.append(0.5)
-	if us.is_empty():
+			spots.append([0.5, 0.3])
+	if spots.is_empty():
 		return
 	var part: Dictionary = target["parts"][0]
-	bursts.append({"u": us.reduce(func(a, b): return a + b) / us.size(), "color": playfield.color_of(part),
-		"judgement": judgement, "key": part["lane"], "born": Time.get_ticks_usec()})
+	var u := 0.0
+	for spot in spots:
+		u += spot[0] / spots.size()
+	bursts.append({"u": u, "lanes": spots, "color": playfield.color_of(part), "judgement": judgement,
+		"key": part["lane"], "born": Time.get_ticks_usec(), "t": time})
 	if bursts.size() > 24:
 		bursts.pop_front()
 
@@ -199,8 +340,16 @@ func _gui_input(event: InputEvent) -> void:
 		return
 	var pos: Vector2 = event.position
 	var layout: Dictionary = playfield.layout
+	if layout["kind"] == "padkit":
+		_press_pad(playfield.pad_at(playfield.drum_area(), pos), 1.0, main.transport.now())
+		return
+	if layout["kind"] == "fan":
+		var piece := FanGeometry.new(playfield.drum_area(), 2.4).piece_at(pos)
+		if piece != "":
+			main.input_hub.inject(int(main.settings.data["drum_map"][piece][0]), true, "Touch")
+		return
 	if layout["kind"] == "kit":
-		var kv := KitGeometry.new(Rect2(0, 74, size.x, size.y - 74 - 26), 2.4)
+		var kv := KitGeometry.new(playfield.drum_area(), 2.4)
 		for piece in Instruments.KIT_MAP:
 			var m: Array = Instruments.KIT_MAP[piece]
 			if kv.disc(m[0], m[1], m[2] * 1.1).has_point(pos):
@@ -246,10 +395,22 @@ func _notification(what: int) -> void:
 func _process(_delta: float) -> void:
 	var transport: Node = main.transport
 	var now: float = transport.now()
+	# What the player plays reaches the game this much later: the judge's clock runs that far
+	# behind, so a late-arriving note isn't given up on (or an attack thought stale) too soon.
+	var arriving := now - _delay()
 	if main.live_audio.active and (play_as == "guitar" or play_as == "bass") and not paused:
 		heard = main.live_audio.analyse(440.0)  # the judge applies the recording's reference offset
 		var onset: int = heard["last_onset_usec"]
-		judge.audio(now, _song_time(onset) if onset >= 0 else -INF, heard["midi"], heard["clarity"], heard["chroma"])
+		if onset != _onset_usec:
+			_onset_usec = onset
+			_onset_t = NAN
+		# An attack's time is fixed once, when what was played is known: its delay depends on
+		# its pitch (low notes are recognised later), and the judge counts each attack once.
+		var known: bool = heard["clarity"] >= 0.8 and not is_nan(heard["midi"])
+		if onset >= 0 and is_nan(_onset_t) and (known or heard["chroma"].max() > 0.0):
+			_onset_t = _song_time(onset) - Calibration.audio_delay_seconds(main.settings.data, play_as,
+				heard["midi"] if known else NAN) * transport.speed
+		judge.audio(arriving, _onset_t if not is_nan(_onset_t) else -INF, heard["midi"], heard["clarity"], heard["chroma"])
 	if autoplay and not paused:
 		judge.autoplay(now)
 	if judge.wait_mode and not paused and not step_passed:
@@ -262,7 +423,9 @@ func _process(_delta: float) -> void:
 			waiting = true
 			wait_t = nxt[0]["t"]
 			transport.pause()
-	judge.update(now)
+	judge.update(arriving)
+	if meter and meter.failed and not paused:
+		_show_failed()
 	if loop != Vector2.ZERO and not paused and not waiting and not step_passed and now >= loop.y + 0.25:
 		if lesson.is_empty():
 			_finish_loop()
@@ -282,7 +445,11 @@ func _process(_delta: float) -> void:
 		"play_as": play_as, "mode": mode, "pressed": pressed, "pressed_lanes": pressed_lanes,
 		"drum_map": main.settings.data["drum_map"], "perspective": perspective, "lookahead": 2.4,
 		"stats": judge.stats, "multiplier": judge.multiplier(), "accuracy": judge.accuracy(),
+		"meter": meter.health if meter and (_meter_live() or meter.failed) else -1.0,
 		"duration": Songs.duration(song), "speed": transport.speed,
+		"key_labels": main.settings.data["key_labels"],
+		"pad_grid": _pad_picture(now, transport.speed),
+		"reserve_right": 410.0 if _lesson_panel and play_as in ["drums", "pads"] else 0.0,
 		"title": "%s  ·  %s" % [lesson["title"] if not lesson.is_empty() else Songs.title(song),
 			Instruments.PLAY_AS_LABEL[play_as]],
 	}
@@ -404,6 +571,8 @@ func _pause_menu() -> Control:
 		mode = v
 		_relayout()))
 	left.add_child(UI.toggle("3D highway", perspective, func(v): perspective = v))
+	if play_as == "keys":
+		left.add_child(UI.toggle("Note names on the keys", s["key_labels"], func(v): s["key_labels"] = v))
 	left.add_child(UI.toggle("Wait mode", judge.wait_mode, func(v): judge.wait_mode = v))
 	left.add_child(UI.toggle("Autoplay (watch the chart)", autoplay, func(v): autoplay = v))
 	left.add_child(UI.toggle("Any octave counts", judge.octave_lenient, func(v):
@@ -422,6 +591,8 @@ func _pause_menu() -> Control:
 		diffs.append([i + 1, Instruments.DIFFICULTIES[i], true])
 	if lesson.is_empty() or song["origin"] != "lesson":
 		left.add_child(UI.segmented(diffs, difficulty, _set_difficulty))
+	if song["origin"] == "library" and lesson.is_empty():
+		left.add_child(UI.button("Fix the chart here", func(): main.show_editor(song, play_as, maxf(0.0, main.transport.now()))))
 	left.add_child(UI.button("Quit lesson" if not lesson.is_empty() else "Quit to songs", _quit))
 
 	var right := VBoxContainer.new()
@@ -503,6 +674,10 @@ func _show_results() -> void:
 		var l := UI.label(item[0], item[1], item[2], item[1] > 20)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		box.add_child(l)
+	if meter and not meter.failed:
+		var survived := UI.label("Made it through on %s" % FailMeter.LEVELS[meter.level]["label"], 16, D.GOOD)
+		survived.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		box.add_child(survived)
 	var buttons := HBoxContainer.new()
 	var again := UI.button("Play again", func(): main.show_play(song, play_as), true)
 	again.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -512,6 +687,53 @@ func _show_results() -> void:
 	buttons.add_child(back)
 	box.add_child(buttons)
 	_open_overlay(box)
+
+
+func _show_failed() -> void:
+	paused = true
+	main.transport.pause()
+	var at: float = meter.failed_at
+	var duration := Songs.duration(song)
+	var stats: Dictionary = judge.stats
+	var box := VBoxContainer.new()
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_theme_constant_override("separation", 12)
+	for item in [[Songs.title(song), 24, D.TEXT], ["Song failed", 60, D.JUDGEMENT["miss"][1]],
+			["You made it %s into %s (%d%%)" % [_mmss(at), _mmss(duration), roundi(100.0 * at / maxf(duration, 0.01))], 20, D.TEXT],
+			["Perfect %d   Great %d   Good %d   Missed %d" % [stats["perfect"], stats["great"], stats["good"], stats["miss"]], 18, D.MUTED]]:
+		var l := UI.label(item[0], item[1], item[2], item[1] > 20)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		box.add_child(l)
+	var section := {}
+	for sec in song["chart"]["sections"]:
+		if sec["start"] <= at and at < sec["end"]:
+			section = sec
+	box.add_child(UI.button("Try again", func():
+		paused = false
+		_close_overlay()
+		restart_from(0.0), true, Vector2(0, 56)))
+	if not section.is_empty():
+		box.add_child(UI.button("Practise %s slower" % section["name"], _practise.bind(section), false, Vector2(0, 50)))
+	box.add_child(UI.button("Keep going without failing", func():
+		meter = null
+		paused = false
+		_close_overlay()
+		restart_from(at), false, Vector2(0, 50)))
+	box.add_child(UI.button("Back to songs", _quit, false, Vector2(0, 50)))
+	_open_overlay(box)
+
+
+func _practise(section: Dictionary) -> void:
+	## Loop the section the song failed in, slower, with the speed trainer on.
+	loop = Vector2(section["start"], section["end"])
+	trainer = true
+	main.transport.set_speed(maxf(0.5, main.transport.speed - 0.25))
+	paused = false
+	_close_overlay()
+	meter.reset()
+	restart_from(loop.x)
+	say("Looping %s at %d%%: the speed goes up each time you play it cleanly" % [section["name"],
+		roundi(main.transport.speed * 100.0)], 4.0)
 
 
 func _restart() -> void:
@@ -625,7 +847,7 @@ func _build_lesson_panel() -> void:
 	box.add_child(_step_buttons(step_passed))
 	_lesson_panel.add_child(UI.margin(box, 14))
 	add_child(_lesson_panel)
-	move_child(_lesson_panel, 1)  # above the highway, under the pause button and overlays
+	move_child(_lesson_panel, playfield.get_index() + 1)  # above the highway, under the pause button and overlays
 
 
 func _step_buttons(done: bool) -> HBoxContainer:

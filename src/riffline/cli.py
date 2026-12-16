@@ -4,6 +4,7 @@
     riffline analyze FILE          chart a song from the command line
     riffline formats               list importable audio formats
     riffline info                  show optional backends
+    riffline evaluate DATASET DIR  measure the analyser against annotated recordings
 """
 
 from __future__ import annotations
@@ -63,6 +64,17 @@ def cmd_analyze(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_attach_audio(args: argparse.Namespace) -> int:
+    from .engine.media import attach_audio
+
+    try:
+        attach_audio(args.folder, args.audio, _progress)
+    except RuntimeError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    return 0
+
+
 def cmd_formats(_: argparse.Namespace) -> int:
     from .engine.decode import AUDIO_EXTENSIONS, find_ffmpeg
 
@@ -97,6 +109,16 @@ def main(argv: list[str] | None = None) -> int:
         if stream is not None and hasattr(stream, "reconfigure"):
             stream.reconfigure(errors="replace")
 
+    args_list = sys.argv[1:] if argv is None else argv
+    if args_list[:1] == ["midi-out"]:  # the Godot game's MIDI output bridge (pad lights)
+        from .midi_out import main as midi_out
+
+        return midi_out()
+    if args_list[:1] == ["evaluate"]:  # the measurement tool has its own options
+        from .evaluation.run import main as evaluate
+
+        return evaluate(args_list[1:])
+
     parser = argparse.ArgumentParser(prog="riffline", description="Riffline: a rhythm game for real instruments")
     parser.add_argument("--version", action="version", version=f"riffline {__version__}")
     parser.add_argument("--fullscreen", action="store_true", help="start the game fullscreen")
@@ -118,6 +140,16 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--artist", help="artist (default: from the file's tags)")
     p.add_argument("-q", "--quiet", action="store_true")
     p.set_defaults(func=cmd_analyze)
+
+    p = sub.add_parser("video", help="convert a video to a song background (Ogg Theora)")
+    p.add_argument("source")
+    p.add_argument("out")
+    p.set_defaults(func=lambda a: (__import__("riffline.engine.media", fromlist=["x"]).convert_video(a.source, a.out), 0)[1])
+
+    p = sub.add_parser("attach-audio", help="give a shared song pack your own copy of its audio")
+    p.add_argument("folder")
+    p.add_argument("audio")
+    p.set_defaults(func=cmd_attach_audio)
 
     p = sub.add_parser("formats", help="list importable audio formats")
     p.set_defaults(func=cmd_formats)

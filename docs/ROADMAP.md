@@ -29,11 +29,22 @@
       drag-and-drop import queue with progress, song search, one-time how-to cards
 - [ ] GPU detection; offer the models as an in-game download so the base
       install stays small
-- [ ] Snare vs. open hi-hat on off-beats (dance music), toms and ride
-- [ ] Drum transcription model: toms, ride, and hi-hats under snares are weak
-      with band-splitting; bass-note attacks leak into kick detection without
-      separation
-- [ ] Latency calibration screen (play along to clicks, measure offset)
+- [x] Measurement tool (`riffline evaluate`) over eight openly licensed datasets;
+      results in docs/EVALUATION.md
+- [x] Neural beats (Beat This!), chords (lv-chordia) and piano (Transkun); pyin
+      for bass; our own drum model trained on Groove MIDI + StemGMD (snare +19 to
+      +27 points, toms from 0 to 30-69)
+- [x] Unsure sections marked; chart editor in the Godot client
+- [x] Pad kits cut from the song's stems; Launchpad lights and effects;
+      song backgrounds and shareable song packs
+- [x] Test-play bot: plays every instrument through the real input paths at five
+      skill levels; it found and fixed bass/guitar attack, pitch and chord
+      judging, chord timing, and a screen-change bug that paused the next song
+- [x] Optional fail meter (Forgiving / Normal / Strict)
+- [x] Input delay per instrument, and Tune: play along to a click, every key,
+      string, drum or pad at least five times; per-input corrections
+- [ ] Hi-hats in dense mixes (BabySlakh), cymbals; chords on solo guitar
+- [ ] Bass-note attacks leak into kick detection without separation
 - [ ] Faster speed changes (real-time time-stretch instead of pre-rendering)
 - [ ] Structure detection (intro / verse / chorus) for section names
 - [ ] Time signatures other than 4/4; tempo changes
@@ -65,6 +76,9 @@ and Steam. See MOBILE.md.
 - [x] Song list, settings (keyboard size, drum style, MIDI learn, inputs),
       desktop import through the engine, song folders on phones; touch drums
 - [x] Export presets for Windows, macOS, Linux, Android, iOS
+- [x] Fan drum view (default): one wedge-shaped lane per piece, no lane crosses
+      another piece; smooth hit effects and a single judgement word per hit;
+      optional note names on every key
 - [x] Tutorials and "Learn this song" ported (same lessons as the Python game,
       checked by tests on both sides), with a tuner for tuning steps, progress
       ticks, and "Next lesson" after each one

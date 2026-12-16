@@ -110,9 +110,12 @@ func _reset() -> void:
 	apply_volumes()
 
 
+var extra_parts: Array = []  ## more stems the player performs (pads: bass, harmony), turned down too
+
+
 func apply_volumes() -> void:
 	for name in players:
-		var vol := part_volume if name == part_stem else 1.0
+		var vol := part_volume if name == part_stem or name in extra_parts else 1.0
 		players[name].volume_db = linear_to_db(maxf(vol, 0.0001))
 
 

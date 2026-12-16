@@ -73,6 +73,20 @@ def chroma(x: np.ndarray, sr: float, a4: float = 440.0, min_hz: float = 60, max_
     return (out / peak).tolist() if peak > 0 else out.tolist()
 
 
+CHORD_FIT = 0.45  # share of a strum's sound on the chord's notes that counts as playing it
+
+
+def chord_fit(chroma_frame: list[float], pitches: list[int]) -> float:
+    """Share of the sound on the chord's pitch classes. A strum's overtones are mostly its
+    own chord tones (octaves, fifths, thirds), so the right chord scores ~0.6-0.9 and one a
+    semitone off ~0.3 or less, where counting which notes are present can't tell them apart."""
+    pcs = {p % 12 for p in pitches}
+    total = sum(chroma_frame) if chroma_frame else 0.0
+    if not pcs or total <= 0.0:
+        return 0.0
+    return sum(chroma_frame[pc] for pc in pcs) / total
+
+
 def chord_presence(chroma_frame: list[float], pitches: list[int], level: float = 0.35) -> float:
     """Fraction of the expected pitch classes clearly present."""
     pcs = {p % 12 for p in pitches}

@@ -41,7 +41,8 @@ def check_common(chart, truth):
     for found, expected in zip(chords, truth["chords"]):
         assert abs(found["t"] - expected["t"]) < 0.05
     # Bars start on the first chord, not on beat 3 (kick lands on 1 and 3).
-    assert abs(chart["tempo"]["downbeats"][0] - truth["chords"][0]["t"]) < 0.05
+    # The first chord starts a bar (a tracker may also mark the count-in bar before it).
+    assert min(abs(d - truth["chords"][0]["t"]) for d in chart["tempo"]["downbeats"]) < 0.05
 
 
 def test_with_provided_stems(demo, tmp_path):

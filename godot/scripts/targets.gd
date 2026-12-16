@@ -53,8 +53,10 @@ static func build(song: Dictionary, play_as: String, difficulty: int, keyboard :
 	## Returns {targets: Array, tuning: Dictionary, pitches: Array, flats: bool}.
 	## tuning_id: one of the track's alternative tunings to play in instead of the
 	## recorded one; notes and chord shapes come from the chart's "alt" entries.
-	var track := Songs.track(song, play_as)
 	var flats := Songs.uses_flats(song)
+	if play_as == "pads" and song["chart"].has("pads"):
+		return _pad_targets(song["chart"]["pads"], difficulty, flats)
+	var track := Songs.track(song, play_as)
 	var out := []
 	if track.is_empty():
 		return {"targets": out, "tuning": {}, "pitches": [], "flats": flats}
@@ -184,6 +186,40 @@ static func build(song: Dictionary, play_as: String, difficulty: int, keyboard :
 		for p in t["parts"]:
 			pitches.append(p["midi"])
 	return {"targets": out, "tuning": tuning, "pitches": pitches, "flats": flats}
+
+
+static func pad_cell(sound: Dictionary) -> Vector2i:
+	## A kit sound's pad as (column, row from the bottom).
+	return Vector2i(int(sound["pad"][1]), int(sound["pad"][0]))
+
+
+static func _pad_targets(kit: Dictionary, difficulty: int, flats: bool) -> Dictionary:
+	## The song's own pad kit: presses within GROUP_WINDOW of each other are one combination.
+	var sounds := {}
+	for s in kit.get("sounds", []):
+		sounds[s["id"]] = s
+	var events: Array = kit.get("notes", []).filter(
+		func(e): return int(e.get("diff", 1)) <= difficulty and sounds.has(e["pad"]))
+	events.sort_custom(func(a, b): return a["t"] < b["t"])
+	var out := []
+	var i := 0
+	while i < events.size():
+		var j := i
+		var parts := []
+		var labels := []
+		var seen := {}
+		while j < events.size() and float(events[j]["t"]) - float(events[i]["t"]) <= GROUP_WINDOW:
+			var id: String = events[j]["pad"]
+			if not seen.has(id):
+				seen[id] = true
+				parts.append(_part(Instruments.drum_layout_note(pad_cell(sounds[id])), -1, -1, id))
+				labels.append(sounds[id]["label"])
+			j += 1
+		var label := " + ".join(labels)
+		out.append(_target(float(events[i]["t"]), 0.0, "pad", parts, label, label))
+		i = j
+	_number(out)
+	return {"targets": out, "tuning": {}, "pitches": [], "flats": flats, "pads": kit}
 
 
 static func _number(targets: Array) -> void:

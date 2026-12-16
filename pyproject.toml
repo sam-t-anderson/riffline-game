@@ -30,6 +30,13 @@ transcription = ["basic-pitch>=0.4"]
 # A bundled ffmpeg binary for machines without one on PATH.
 ffmpeg = ["imageio-ffmpeg>=0.5"]
 dev = ["pytest>=8", "pyinstaller>=6"]
+# Pre-trained models (all MIT): Beat This! (beats), lv-chordia (chords), Transkun (piano).
+# They're used when installed; the engine supplies the bits of torchaudio and pydub they
+# import, so those needn't work on newer Pythons.
+models = ["beat-this>=1.1", "lv-chordia>=1.1", "transkun>=2.0", "moduleconf", "einops", "rotary-embedding-torch",
+          "h5py", "joblib", "torch>=2.1"]
+# The measurement tool (riffline evaluate): standard MIR metrics.
+eval = ["mir_eval>=0.7"]
 
 [project.scripts]
 riffline = "riffline.cli:main"
@@ -43,6 +50,7 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 "riffline.game" = ["assets/**/*"]
+"riffline.engine" = ["drums.pt"]  # the drum detector's weights (scripts/train_drums.py)
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

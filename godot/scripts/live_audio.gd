@@ -23,6 +23,12 @@ var _spectrum: AudioEffectSpectrumAnalyzerInstance
 var _ring := PackedFloat32Array()
 var _write := 0
 var _levels: Array = []  ## [time_usec, level]
+var _peaks: Array = []  ## peak |sample| of the newest blocks, spanning one period of the lowest note
+var _written := 0  ## samples captured so far
+var _onset_written := -1  ## _written when the last attack began
+var _chroma := []  ## chord colour of the latest attack, worked out once...
+var _chroma_onset := -2  ## ...for the attack at this _onset_written
+const CHROMA_SECONDS := 0.128  ## enough to tell chords a semitone apart
 
 
 func start(device := "Default") -> void:
@@ -56,6 +62,21 @@ func start(device := "Default") -> void:
 	active = true
 
 
+func start_virtual(buffer_seconds := 0.05) -> AudioStreamGeneratorPlayback:
+	## A sound generator instead of the microphone, on the same bus: the test-play bot
+	## (scripts/playtest.gd) plays synthesized strings into the real listening chain.
+	start("Default")
+	if _player == null:
+		return null
+	var generator := AudioStreamGenerator.new()
+	generator.mix_rate = AudioServer.get_mix_rate()
+	generator.buffer_length = buffer_seconds
+	_player.stop()
+	_player.stream = generator
+	_player.play()
+	return _player.get_stream_playback() as AudioStreamGeneratorPlayback
+
+
 func stop() -> void:
 	if _player:
 		_player.stop()
@@ -76,23 +97,35 @@ func _process(_delta: float) -> void:
 	var block := 256
 	for start in range(0, buf.size(), block):
 		var stop := mini(start + block, buf.size())
-		var sum := 0.0
+		var peak := 0.0
 		for i in range(start, stop):
 			var v: float = buf[i].x if channel == 0 else buf[i].y
 			_ring[_write] = v
 			_write = (_write + 1) % RING
-			sum += v * v
-		level = sqrt(sum / maxi(1, stop - start))
+			peak = maxf(peak, absf(v))
+		_written += stop - start
+		# The level is the waveform's peak over at least one period of the lowest note. A block
+		# alone is shorter than a low string's period, so its level would rise and fall with the
+		# wave and a ringing note would keep looking like new attacks.
+		_peaks.append(peak)
+		var span := int(ceil(mix_rate / float(PROFILES[profile][0]) / block)) + 1
+		while _peaks.size() > span:
+			_peaks.pop_front()
+		level = float(_peaks.max()) * 0.7071  # as RMS, for a sine: the gate keeps its scale
 		var t := now - int((buf.size() - stop) / mix_rate * 1e6) - latency_usec
 		_levels.append([t, level])
 		while not _levels.is_empty() and t - _levels[0][0] > 150000:
 			_levels.pop_front()
+		# The quiet before a new attack: never from before the last attack (that silence would
+		# make the note's own ring look like another attack once the 90 ms re-arm has passed),
+		# nor its own rising edge (the first 30 ms).
 		var floor_level := level
 		for entry in _levels:
-			if t - entry[0] > 25000:
+			if t - entry[0] > 25000 and entry[0] >= last_onset_usec + 30000:
 				floor_level = minf(floor_level, entry[1])
 		if level > gate * 2.0 and level > floor_level * 1.8 and t - last_onset_usec > 90000:
 			last_onset_usec = t
+			_onset_written = _written - (stop - start)
 
 
 func latest(n: int) -> PackedFloat32Array:
@@ -103,28 +136,64 @@ func latest(n: int) -> PackedFloat32Array:
 	return out
 
 
+func _chord_chroma(a4: float) -> Array:
+	## Pitch-class energy of the newest CHROMA_SECONDS: the audio brought down to ~6 kHz, then
+	## each note from E3 up measured on its own (Goertzel). The engine's spectrum analyser has
+	## bins too wide to tell neighbouring low notes apart, so a chord a semitone off looked right.
+	var factor := maxi(1, roundi(mix_rate / 6000.0))
+	var fs := mix_rate / factor
+	var n := int(CHROMA_SECONDS * fs)
+	var raw := latest(n * factor)
+	var y := PackedFloat32Array()
+	y.resize(n)
+	for i in n:
+		var acc := 0.0
+		for k in factor:
+			acc += raw[i * factor + k]
+		y[i] = acc / factor * (0.5 - 0.5 * cos(TAU * i / (n - 1)))
+	var out := []
+	out.resize(12)
+	out.fill(0.0)
+	for m in range(52, 89):
+		var f := a4 * pow(2.0, (m - 69) / 12.0)
+		if f > fs * 0.45:
+			break
+		var c := 2.0 * cos(TAU * f / fs)
+		var s1 := 0.0
+		var s2 := 0.0
+		for v in y:
+			var s0 := v + c * s1 - s2
+			s2 = s1
+			s1 = s0
+		out[m % 12] += sqrt(maxf(s1 * s1 + s2 * s2 - c * s1 * s2, 0.0))
+	var peak: float = out.max()
+	if peak > 0.0:
+		for i in 12:
+			out[i] /= peak
+	return out
+
+
 func analyse(a4 := 440.0) -> Dictionary:
+	## Pitch and chroma only from audio after the latest attack: just after a new note the
+	## window would still hold the previous one ringing, and a wrong note would read as right.
 	var p: Array = PROFILES[profile]
 	var hz := 0.0
 	var clarity := 0.0
-	if active and level > gate:
-		var factor := maxi(1, int(mix_rate / p[2]))
-		var rate := mix_rate / factor
-		var n := mini(RING, int(ceil(rate * 3.0 / p[0])) * factor)
+	var since := _written - _onset_written if _onset_written >= 0 else RING
+	var factor := maxi(1, int(mix_rate / p[2]))
+	var rate := mix_rate / factor
+	var n := mini(RING, int(ceil(rate * 3.0 / p[0])) * factor)
+	if active and level > gate and since >= n:
 		var found := Pitch.yin(Pitch.decimate(latest(n), factor), rate, p[0], p[1])
 		hz = found.x
 		clarity = found.y
 	var chroma := []
 	chroma.resize(12)
 	chroma.fill(0.0)
-	if active and _spectrum and level > gate:
-		for midi in range(36, 97):
-			var lo := a4 * pow(2.0, (midi - 69.5) / 12.0)
-			var hi := a4 * pow(2.0, (midi - 68.5) / 12.0)
-			chroma[posmod(midi, 12)] += _spectrum.get_magnitude_for_frequency_range(lo, hi).length()
-		var peak: float = chroma.max()
-		if peak > 0.0:
-			for i in 12:
-				chroma[i] /= peak
+	if active and level > gate and since >= int(CHROMA_SECONDS * mix_rate):
+		if _chroma_onset != _onset_written:
+			_chroma = _chord_chroma(a4)
+			_chroma_onset = _onset_written
+		chroma = _chroma
 	return {"level": level, "hz": hz, "midi": Pitch.hz_to_midi(hz, a4) if hz > 0.0 else NAN,
 		"clarity": clarity, "chroma": chroma, "last_onset_usec": last_onset_usec}

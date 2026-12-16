@@ -13,6 +13,11 @@ const FakeMidi := preload("res://tests/fake_midi.gd")
 const Importer := preload("res://scripts/importer.gd")
 const Lessons := preload("res://scripts/lessons.gd")
 const Tuner := preload("res://scripts/tuner.gd")
+const FanGeometry := preload("res://scripts/fan_geometry.gd")
+const Editor := preload("res://scripts/screens/editor.gd")
+const PadLights := preload("res://scripts/pad_lights.gd")
+const LedOut := preload("res://scripts/led_out.gd")
+const SongMedia := preload("res://scripts/song_media.gd")
 
 var failures := 0
 var passed := 0
@@ -38,6 +43,17 @@ func _initialize() -> void:
 	test_lessons()
 	test_learn_song()
 	test_step_passing()
+	test_fan()
+	test_editor_shapes()
+	test_pad_mapping()
+	test_pad_lights()
+	test_led_messages()
+	test_pad_combos()
+	test_song_packs()
+	test_chord_timing()
+	test_fail_meter()
+	test_one_attack_one_note()
+	test_calibration()
 	print("%d passed, %d failed" % [passed, failures])
 	quit(1 if failures else 0)
 
@@ -313,3 +329,296 @@ func test_step_passing() -> void:
 	check(Lessons.judge_pass(0.98, 0.95, true, 0.97)["speed"] == 1.0, "speed never goes past 100 %")
 	check(Tuner.nearest_string([40, 45, 50, 55, 59, 64], 44.8) == 45, "tuner picks the nearest string")
 	check(roundi(Tuner.cents_off(44.8, 45)) == -20 and Tuner.cents_off(47.0, 45) == 50.0, "tuner cents, clamped")
+
+
+func test_fan() -> void:
+	## The fan drum view on phone, tablet, laptop and ultrawide screens.
+	var order: Array = Instruments.KIT_MAP.keys()
+	order.sort_custom(func(a, b): return Instruments.KIT_MAP[a][0] < Instruments.KIT_MAP[b][0])
+	for screen in [Vector2(1600, 900), Vector2(1280, 720), Vector2(2400, 1080), Vector2(1024, 768), Vector2(3440, 1440)]:
+		var area := Rect2(0, 74, screen.x, screen.y - 100)
+		var fan := FanGeometry.new(area, 2.4)
+		var tag := "%dx%d" % [screen.x, screen.y]
+		var inside := true
+		var sectors_ok := true
+		var lanes_ok := true
+		var taps_ok := true
+		for i in order.size():
+			var p: String = order[i]
+			if not area.grow(1.0).encloses(fan.disc(p)):
+				inside = false
+			if asin(fan.size[p] / fan.reach[p]) > fan.half_sector[p] + 0.001 or fan.lane_half_angle(p) > fan.half_sector[p] + 0.001:
+				lanes_ok = false
+			if i > 0:
+				var q: String = order[i - 1]
+				if fan.angle[q] + fan.half_sector[q] > fan.angle[p] - fan.half_sector[p] + 0.001:
+					sectors_ok = false
+			if fan.piece_at(fan.centre(p)) != p:
+				taps_ok = false
+		check(inside, "fan %s: every piece is on screen" % tag)
+		check(sectors_ok, "fan %s: pieces keep the kit's left-to-right order, sectors never overlap" % tag)
+		check(lanes_ok, "fan %s: each lane and piece stays inside its own sector" % tag)
+		check(taps_ok, "fan %s: tapping a piece plays that piece" % tag)
+		check(is_zero_approx(fan.angle["kick"]) and fan.centre("kick").y >= fan.centre("snare").y - 1.0,
+			"fan %s: the kick is dead centre at the bottom" % tag)
+		check(fan.reach["crash"] < fan.reach["snare"] and fan.reach["ride"] < fan.reach["tom3"],
+			"fan %s: cymbals sit further back (higher) than drums" % tag)
+		check(fan.size["snare"] > 30.0, "fan %s: pieces are big enough to read (snare %.0f px)" % [tag, fan.size["snare"]])
+	var fan := FanGeometry.new(Rect2(0, 74, 1600, 800), 2.4)
+	check(is_equal_approx(fan.distance_at("snare", 0.0), fan.reach["snare"])
+		and is_equal_approx(fan.distance_at("snare", 2.4), fan.spawn["snare"]), "fan notes travel from the top to the piece")
+
+
+func test_editor_shapes() -> void:
+	## Renaming a guitar chord in the editor gives a real, playable shape in the song's tuning.
+	var standard := [40, 45, 50, 55, 59, 64]
+	check(Editor.guitar_shape(4, [0, 4, 7], standard) == [0, 2, 2, 1, 0, 0], "E major: the open E shape")
+	check(Editor.guitar_shape(9, [0, 3, 7], standard) == [null, 0, 2, 2, 1, 0], "A minor: the open A-minor shape")
+	check(Editor.guitar_shape(7, [0, 4, 7], standard) == [3, 5, 5, 4, 3, 3], "G major: E-shape barre at fret 3")
+	var drop_d := [38, 45, 50, 55, 59, 64]
+	var shape := Editor.guitar_shape(4, [0, 4, 7], drop_d)
+	var pcs := {}
+	for s in 6:
+		if shape[s] != null:
+			pcs[(drop_d[s] + int(shape[s])) % 12] = true
+	check(pcs.keys().all(func(pc): return pc in [4, 8, 11]), "E major in Drop D only uses E, G# and B: %s" % [shape])
+
+
+func test_pad_mapping() -> void:
+	var ok := true
+	for row in 8:
+		for col in 8:
+			var cell := Vector2i(col, row)
+			ok = ok and Instruments.launchpad_pad(Instruments.drum_layout_note(cell)) == cell
+			ok = ok and Instruments.programmer_cell((row + 1) * 10 + col + 1) == cell
+	check(ok, "every pad maps to a note and back, in the Drum and Programmer layouts")
+	check(Instruments.programmer_cell(19) == Vector2i(-1, -1) and Instruments.programmer_cell(91) == Vector2i(-1, -1),
+		"the side and top buttons aren't pads")
+
+
+func _cell(grid: Array, cell: Vector2i) -> Color:
+	return grid[cell.y * 8 + cell.x]
+
+
+func test_pad_lights() -> void:
+	var l := PadLights.new()
+	l.base[Vector2i(0, 0)] = Color(1, 0.5, 0)
+	var g := l.frame(0.0, [])
+	check(_cell(g, Vector2i(0, 0)).r > 0.1 and _cell(g, Vector2i(5, 5)) == Color.BLACK, "pads with a sound glow dimly")
+	var far := l.frame(0.0, [[Vector2i(3, 3), 1.2]])
+	var near := l.frame(0.0, [[Vector2i(3, 3), 0.1]])
+	var to: Color = l.colors["ready_to"]
+	check(_cell(near, Vector2i(3, 3)).g > _cell(far, Vector2i(3, 3)).g and
+		Vector3(_cell(near, Vector2i(3, 3)).r, _cell(near, Vector2i(3, 3)).g, _cell(near, Vector2i(3, 3)).b).distance_to(Vector3(to.r, to.g, to.b)) < 0.25,
+		"an upcoming pad fades towards the 'now' colour as its moment comes")
+	l.miss(Vector2i(2, 2), 10.0)
+	var missed := _cell(l.frame(10.05, []), Vector2i(2, 2))
+	check(missed.r > 0.7 and missed.g < 0.3, "a missed pad shows red")
+	for kind in PadLights.EFFECTS:
+		l.reset()
+		l.effect_set = [kind]
+		l.hit(Vector2i(4, 4), 0.0, Color(0.3, 0.8, 1))
+		var lit_away := false
+		for age in [0.1, 0.25, 0.4, 0.6]:
+			var grid := l.frame(age, [])
+			for i in 64:
+				if Vector2i(i % 8, i / 8).distance_to(Vector2i(4, 4)) >= 1.5 and grid[i].get_luminance() > 0.08:
+					lit_away = true
+		check(lit_away, "the %s effect spreads beyond the pressed pad" % kind)
+	l.reset()
+	l.base = {}  # no glowing pads: only the effect lights anything
+	l.effect_set = ["drip"]
+	l.hit(Vector2i(3, 2), 0.0)
+	var bottom_lit := false
+	for age in [0.3, 0.5, 0.7]:
+		var grid := l.frame(age, [])
+		for x in 8:
+			bottom_lit = bottom_lit or grid[x].get_luminance() > 0.08
+	check(bottom_lit and l.frame(2.0, []).all(func(c): return c.get_luminance() < 0.05), "the drip runs down and off the grid")
+	l.effects_on = false
+	l.hit(Vector2i(4, 4), 0.0)
+	check(l.frame(0.3, []).filter(func(c): return c.get_luminance() > 0.08).size() == 0, "effects can be switched off")
+
+
+func test_led_messages() -> void:
+	check(LedOut.detect(PackedStringArray(["LPMiniMK3 MIDI", "MIDIIN2 (LPMiniMK3 MIDI)"]))["device"] == 0x0D,
+		"Launchpad Mini MK3 found by its port name")
+	check(LedOut.detect(PackedStringArray(["Launchpad Mini"]))["protocol"] == "palette", "older Launchpads use the palette")
+	check(LedOut.detect(PackedStringArray(["Nitro Max"])).is_empty(), "drum kits get no lights")
+	var msg := LedOut.rgb_message(0x0D, [[Vector2i(0, 0), Vector3i(127, 0, 0)], [Vector2i(7, 7), Vector3i(0, 64, 127)]])
+	check(msg == PackedByteArray([0xF0, 0x00, 0x20, 0x29, 0x02, 0x0D, 0x03, 0x03, 11, 127, 0, 0, 0x03, 88, 0, 64, 127, 0xF7]),
+		"RGB SysEx for the bottom-left and top-right pads")
+	check(LedOut.level(0.0) == 0 and LedOut.level(1.0) == 127 and LedOut.level(0.5) < 64, "LED levels follow a gamma curve")
+	check(LedOut.nearest_palette(Color(1, 0, 0)) == 5 and LedOut.nearest_palette(Color(0, 0, 0)) == 0,
+		"palette fallback picks red, and off for black")
+
+
+func test_pad_combos() -> void:
+	var kit := {"sounds": [{"id": "drums-00", "label": "Kick", "pad": [0, 0], "color": "#ff8a3d"},
+			{"id": "bass-01", "label": "E1", "pad": [2, 0], "color": "#3fc1ff"}],
+		"notes": [{"t": 1.0, "pad": "drums-00", "diff": 1}, {"t": 1.01, "pad": "bass-01", "diff": 3},
+			{"t": 2.0, "pad": "drums-00", "diff": 1}]}
+	var song := {"id": "p", "folder": "", "origin": "library", "chart": {"song": {"title": "P", "durationSec": 4.0},
+		"key": {"tonic": "E", "mode": "minor"}, "tracks": {}, "pads": kit}}
+	var easy: Array = Targets.build(song, "pads", 1)["targets"]
+	var hard: Array = Targets.build(song, "pads", 3)["targets"]
+	check(easy.size() == 2 and easy[0]["parts"].size() == 1, "Easy: the kick alone")
+	check(hard.size() == 2 and hard[0]["parts"].size() == 2 and hard[0]["label"] == "Kick + E1",
+		"Hard: kick and bass together are one combination")
+	var judge := Judge.new(hard)
+	judge.pad("drums-00", 1.0)
+	check(hard[0]["state"] == "pending", "half a combination isn't a hit yet")
+	judge.pad("bass-01", 1.02)
+	check(hard[0]["state"] == "hit", "the combination completes when both pads are down")
+
+
+func _write(path: String, text: String) -> void:
+	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_string(text)
+	f.close()
+
+
+func test_song_packs() -> void:
+	var folder := "user://test_pack_song"
+	for name in ["chart.json", "mix.ogg", "stems/bass.ogg", "pads/drums-00.ogg", "background.png", "chart.original.json"]:
+		_write(folder.path_join(name), "{}" if name.ends_with(".json") else "data")
+	var song := {"id": "test_pack_song", "folder": folder, "origin": "library", "chart": {}}
+	var bare := ProjectSettings.globalize_path("user://test_bare.riffline")
+	var full := ProjectSettings.globalize_path("user://test_full.riffline")
+	check(SongMedia.export_pack(song, bare, false) == "" and SongMedia.export_pack(song, full, true) == "", "packs export")
+	var zip := ZIPReader.new()
+	zip.open(bare)
+	var bare_files := zip.get_files()
+	zip.close()
+	check("chart.json" in bare_files and "pads/drums-00.ogg" in bare_files and "background.png" in bare_files
+		and not "mix.ogg" in bare_files and not "stems/bass.ogg" in bare_files and not "chart.original.json" in bare_files,
+		"a pack without audio keeps the chart, pads and background: %s" % [bare_files])
+	zip.open(full)
+	check("mix.ogg" in zip.get_files() and "stems/bass.ogg" in zip.get_files(), "the audio is included only when asked")
+	zip.close()
+	var imported := SongMedia.import_pack(bare)
+	check(imported["error"] == "" and imported["needs_audio"] and FileAccess.file_exists(String(imported["folder"]).path_join("pads/drums-00.ogg")),
+		"importing a pack without audio asks for the song's audio")
+	var evil := ProjectSettings.globalize_path("user://test_evil.riffline")
+	var packer := ZIPPacker.new()
+	packer.open(evil)
+	for name in ["chart.json", "../escaped.txt"]:
+		packer.start_file(name)
+		packer.write_file("x".to_utf8_buffer())
+		packer.close_file()
+	packer.close()
+	var result := SongMedia.import_pack(evil)
+	check(not FileAccess.file_exists(Songs.library_dir().path_join("escaped.txt")) and result["error"] == "",
+		"a pack can't write outside its song's folder")
+	for f in [bare, full, evil]:
+		DirAccess.remove_absolute(f)
+	for d in [folder, imported["folder"], result["folder"]]:
+		_rmtree(ProjectSettings.globalize_path(d))
+
+
+func _rmtree(path: String) -> void:
+	var dir := DirAccess.open(path)
+	if dir == null:
+		return
+	for f in dir.get_files():
+		DirAccess.remove_absolute(path.path_join(f))
+	for d in dir.get_directories():
+		_rmtree(path.path_join(d))
+	DirAccess.remove_absolute(path)
+
+
+func test_chord_timing() -> void:
+	## Players spread a chord's notes over a few tens of ms: the chord counts from its first note.
+	var chord := {"id": 0, "t": 1.0, "d": 0.5, "kind": "chord", "label": "C", "detail": "", "state": "pending",
+		"judgement": "", "hit_time": 0.0, "pressed": {},
+		"parts": [{"midi": 60, "string": -1, "fret": -1, "lane": ""}, {"midi": 64, "string": -1, "fret": -1, "lane": ""},
+			{"midi": 67, "string": -1, "fret": -1, "lane": ""}]}
+	var judge := Judge.new([chord])
+	judge.note(60, 1.0)
+	judge.note(64, 1.03)
+	judge.note(67, 1.06)
+	check(chord["state"] == "hit" and is_equal_approx(chord["hit_time"], 1.0) and chord["judgement"] == "perfect",
+		"a chord rolled over 60 ms is judged from its first note (%.3f, %s)" % [chord["hit_time"], chord["judgement"]])
+
+
+func test_fail_meter() -> void:
+	var FailMeter := load("res://scripts/fail_meter.gd")
+	for level in ["forgiving", "normal", "strict"]:
+		var m = FailMeter.new(level)
+		for i in 500:
+			m.judged("good", i * 0.5)
+		check(not m.failed and m.health == 1.0, "%s: all hits never fail and fill the meter" % level)
+		var n := 0
+		while not m.failed and n < 200:
+			m.judged("miss", 250.0 + n)
+			n += 1
+		check(m.failed and m.failed_at == 250.0 + n - 1, "%s: a run of misses fails the song (after %d)" % [level, n])
+		m.judged("perfect", 1000.0)
+		check(m.failed and m.health == 0.0, "%s: nothing counts after failing" % level)
+		m.reset()
+		check(not m.failed and m.health == FailMeter.START, "%s: reset starts over" % level)
+	# Each level's break-even hit rate: a steady 1-in-2 pattern survives Forgiving and fails Normal and Strict.
+	for level in ["forgiving", "normal", "strict"]:
+		var m = FailMeter.new(level)
+		for i in 400:
+			m.judged("great" if i % 2 == 0 else "miss", i)
+		check(m.failed == (level != "forgiving"), "%s: half the notes %s" % [level, "fails" if m.failed else "gets through"])
+	var two_thirds = FailMeter.new("normal")
+	for i in 600:
+		two_thirds.judged("perfect" if i % 3 != 0 else "miss", i)
+	check(not two_thirds.failed, "normal: two notes in three get through")
+	var strays = FailMeter.new("normal")
+	for i in 40:
+		strays.stray(i)
+	check(strays.failed, "stray notes alone drain the meter")
+	check(FailMeter.new("nonsense").level == "normal", "an unknown level falls back to Normal")
+
+
+func test_one_attack_one_note() -> void:
+	## A ringing bass note mustn't also tick off the next note of the same pitch.
+	var make := func(id: int, t: float) -> Dictionary:
+		return {"id": id, "t": t, "d": 0.1, "kind": "note", "label": "E", "detail": "", "state": "pending",
+			"judgement": "", "hit_time": 0.0, "pressed": {},
+			"parts": [{"midi": 40, "string": 3, "fret": 0, "lane": ""}]}
+	var first: Dictionary = make.call(0, 1.0)
+	var second: Dictionary = make.call(1, 1.12)
+	var judge := Judge.new([first, second])
+	var chroma := []
+	chroma.resize(12)
+	chroma.fill(0.0)
+	for frame in 10:  # the same attack, heard over several frames
+		judge.audio(1.0 + frame * 0.016, 1.0, 40.0, 0.95, chroma)
+	check(first["state"] == "hit" and second["state"] == "pending", "one attack completes one note, not the next")
+	judge.audio(1.13, 1.12, 40.0, 0.95, chroma)
+	check(second["state"] == "hit" and is_equal_approx(second["hit_time"], 1.12), "the next attack completes the next note")
+
+
+func test_calibration() -> void:
+	var Calibration := load("res://scripts/calibration.gd")
+	var Pitch := load("res://scripts/pitch.gd")
+	check(Calibration.inputs("keys", Vector2i(36, 96)).size() == 61, "Tune asks for every key of a 61-key keyboard")
+	check(Calibration.inputs("drums", Vector2i.ZERO).size() == 8, "Tune asks for every drum and cymbal")
+	check(Calibration.inputs("pads", Vector2i.ZERO).size() == 64, "Tune asks for all 64 pads")
+	check(Calibration.inputs("guitar", Vector2i.ZERO).size() == 6 and Calibration.inputs("bass", Vector2i.ZERO).size() == 4,
+		"Tune asks for every open string")
+	check(Calibration.pad_id(36) == "0,0" and Calibration.pad_id(11) == "0,0" and Calibration.pad_id(99) == "7,7",
+		"pads are the same pad from the Drum layout or Programmer mode")
+	check(Calibration.string_for_pitch("guitar", 38.0) == "string:40", "drop D still reads as the low E string")
+	check(Calibration.string_for_pitch("guitar", 70.0) == "", "a note far from every open string isn't a reading")
+	var readings := {"snare": [0.030, 0.032, 0.031, 0.029, 0.033], "kick": [0.042, 0.040, 0.044, 0.041, 0.043],
+		"hihat": [0.030, 0.031, 0.300, 0.029, 0.030]}  # one wild reading: the median ignores it
+	var r: Dictionary = Calibration.summarise(readings)
+	check(r["delay_ms"] == 32.0 and r["detail"]["kick"] == 10.0 and r["detail"]["snare"] == -1.0
+		and r["detail"]["hihat"] == -2.0 and r["count"] == 15, "Tune: the median delay, each drum's own difference (%s)" % [r])
+	var settings := {"input_delay": {"drums": 32.0, "guitar": 20.0}, "input_delay_detail": {"drums": r["detail"],
+		"guitar": {"string:40": 12.0, "string:45": 6.0, "string:64": 0.0}}}
+	check(is_equal_approx(Calibration.delay_seconds(settings, "drums", "kick"), 0.042), "the kick's own delay is applied")
+	check(is_equal_approx(Calibration.delay_seconds(settings, "drums", "ride"), 0.032), "an untuned drum gets the kit's delay")
+	check(is_equal_approx(Calibration.audio_delay_seconds(settings, "guitar", 42.5), 0.029), "between two strings the delay follows the pitch")
+	check(is_equal_approx(Calibration.audio_delay_seconds(settings, "guitar", 30.0), 0.032)
+		and is_equal_approx(Calibration.audio_delay_seconds(settings, "guitar", 80.0), 0.020), "beyond the strings it holds the end values")
+	check(is_equal_approx(Calibration.audio_delay_seconds(settings, "guitar", NAN), 0.020), "an unknown pitch gets the guitar's delay")
+	var c_major := [1.0, 0.0, 0.1, 0.0, 0.8, 0.0, 0.05, 0.9, 0.0, 0.1, 0.0, 0.1]
+	check(Pitch.chord_fit(c_major, [48, 52, 55]) >= Pitch.CHORD_FIT and Pitch.chord_fit(c_major, [49, 53, 56]) < Pitch.CHORD_FIT,
+		"a chord's fit tells it from the one a semitone up")

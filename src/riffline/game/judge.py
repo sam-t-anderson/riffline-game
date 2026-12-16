@@ -6,7 +6,7 @@ import bisect
 from dataclasses import dataclass, field
 from typing import Callable
 
-from .pitch import chord_presence
+from .pitch import CHORD_FIT, chord_fit
 from .targets import Target
 
 WINDOWS = {"perfect": 0.045, "great": 0.09, "good": 0.14}  # seconds either side
@@ -41,8 +41,12 @@ class Judge:
         self.wait_mode = False  # nothing is missed; the song waits for the note
         self.octave_lenient = False  # the right note in any octave counts
         self.reference_cents = 0.0  # how far the recording sits from A = 440
+        # Extra time before an unplayed note counts as missed. Played through an audio input, a low
+        # note's pitch is known only ~0.1 s after its attack (the attack still decides the timing).
+        self.miss_delay = 0.0
         self.on_event: Callable[[Target, str, float], None] = lambda target, judgement, time: None
         self.cursor = 0
+        self._used_onset = float("-inf")  # the attack that last completed a note: one attack, one note
 
     @property
     def multiplier(self) -> int:
@@ -60,7 +64,9 @@ class Judge:
         for t in self.targets[bisect.bisect_left(self.times, start):]:
             t.state, t.judgement, t.hit_time = "pending", None, None
             t.pressed.clear()
+            t.first_press = float("inf")
         self.cursor = bisect.bisect_left(self.times, start)
+        self._used_onset = float("-inf")
 
     def reset_stats(self) -> None:
         self.stats = Stats()
@@ -82,7 +88,7 @@ class Judge:
             if t.state != "pending":
                 self.cursor += 1
                 continue
-            if self.wait_mode or now - t.t <= WINDOWS["good"]:
+            if self.wait_mode or now - t.t <= WINDOWS["good"] + self.miss_delay:
                 break
             t.state = "missed"
             self.stats.miss += 1
@@ -118,8 +124,10 @@ class Judge:
             if not any(self._same(p.midi, midi) for p in t.parts):
                 continue
             t.pressed.add(midi)
+            t.first_press = min(t.first_press, time)
             if all(any(self._same(p.midi, m) for m in t.pressed) for p in t.parts):
-                self._complete(t, time)
+                # Timed by the chord's first note: players spread a chord over a few ms.
+                self._complete(t, t.first_press)
             return t
         return None
 
@@ -133,7 +141,8 @@ class Judge:
     def audio(self, frame: AudioObservation) -> Target | None:
         """Live guitar/bass: single notes must match pitch; chords must show most of
         their pitch classes. The attack decides the timing."""
-        if frame.time - frame.last_onset > 0.25:
+        # Each attack plays one note: a note still ringing mustn't tick off the next one.
+        if frame.time - frame.last_onset > 0.25 or frame.last_onset == self._used_onset:
             return None
         attack = frame.last_onset
         for t in self._candidates(attack):
@@ -144,8 +153,9 @@ class Judge:
                 folded = (diff + 6.0) % 12.0 - 6.0
                 ok = abs(diff) <= 0.5 or (self.octave_lenient and abs(folded) <= 0.5)
             else:
-                ok = chord_presence(frame.chroma, [p.midi for p in t.parts]) >= 0.66
+                ok = chord_fit(frame.chroma, [p.midi for p in t.parts]) >= CHORD_FIT
             if ok:
+                self._used_onset = attack
                 self._complete(t, attack)
                 return t
         return None

@@ -13,6 +13,8 @@ const Songs := preload("res://scripts/songs.gd")
 const Instruments := preload("res://scripts/instruments.gd")
 const Targets := preload("res://scripts/targets.gd")
 const Lessons := preload("res://scripts/lessons.gd")
+const SongMedia := preload("res://scripts/song_media.gd")
+const Importer := preload("res://scripts/importer.gd")
 const AUDIO_FILTERS := ["*.mp3, *.flac, *.wav, *.aif, *.aiff, *.m4a, *.aac, *.alac, *.caf, *.dsf, *.dff, *.ogg, *.opus, *.wma, *.ape, *.wv, *.mp4, *.mkv ; Audio files", "* ; All files"]
 
 var main: Node
@@ -65,6 +67,7 @@ func _ready() -> void:
 	if main.importer.supported():
 		left.add_child(UI.button("Import songs…", _import_audio, true))
 	left.add_child(UI.button("Add a song folder…", _add_folder))
+	left.add_child(UI.button("Open a song pack…", _open_pack))
 	_engine = UI.label("", 13, D.MUTED, false, true)
 	left.add_child(_engine)
 	body.add_child(left)
@@ -198,6 +201,26 @@ func _select(index: int) -> void:
 	buttons.add_child(learn)
 	_details.add_child(buttons)
 	if song["origin"] == "library":
+		var part: String = "drums" if s["play_as"] == "pads" else s["play_as"]
+		var unsure: int = chart["sections"].filter(func(sec): return part in sec.get("unsure", [])).size()
+		if unsure > 0:
+			_details.add_child(UI.label("⚠ The analyser is unsure about %d section%s of this part: worth a check." %
+				[unsure, "" if unsure == 1 else "s"], 14, Color8(255, 211, 107), false, true))
+		var fix := UI.button("Fix this chart", func(): main.show_editor(song, s["play_as"]), false, Vector2(0, 44))
+		fix.tooltip_text = "Correct notes, chords or drum hits the analyser got wrong; the original is kept."
+		_details.add_child(fix)
+		var bg: Dictionary = chart.get("background", {})
+		var bg_row := HBoxContainer.new()
+		bg_row.add_theme_constant_override("separation", 8)
+		var bg_label := UI.label("Background: " + ("a video" if bg.get("kind", "") == "video" else
+			("a picture" if not bg.is_empty() else "none")), 15, D.MUTED)
+		bg_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		bg_row.add_child(bg_label)
+		bg_row.add_child(UI.button("Choose…", _choose_background.bind(song), false, Vector2(110, 40)))
+		if not bg.is_empty():
+			bg_row.add_child(UI.button("Remove", _remove_background.bind(song), false, Vector2(100, 40)))
+		_details.add_child(bg_row)
+		_details.add_child(UI.button("Share this song…", _share.bind(song), false, Vector2(0, 44)))
 		_details.add_child(UI.button("Remove from my songs", _confirm_remove.bind(song), false, Vector2(0, 44)))
 
 
@@ -235,6 +258,87 @@ func _learn(song: Dictionary) -> void:
 	var probe: Array = Targets.build(song, s["play_as"], s["difficulty"], main.settings.keyboard(), tuning_id)["targets"]
 	main.settings.save()
 	main.show_play(song, s["play_as"], Lessons.learn_song(song, s["play_as"], probe))
+
+
+# ---- backgrounds and song packs -----------------------------------------------------------------
+
+func _choose_background(song: Dictionary) -> void:
+	var dialog := _dialog(FileDialog.FILE_MODE_OPEN_FILE, ["*.png, *.jpg, *.jpeg, *.webp ; Pictures",
+		"*.ogv, *.mp4, *.mov, *.webm, *.mkv, *.m4v ; Videos", "* ; All files"])
+	dialog.file_selected.connect(func(path: String):
+		main.notify("Adding the background…")
+		var worker := Thread.new()
+		worker.start(func():
+			var error := SongMedia.set_background(song, path, main.importer.engine)
+			_media_done.call_deferred(worker, error if error != "" else "Background added.", song["id"])))
+	dialog.popup_centered_ratio(0.7)
+
+
+func _remove_background(song: Dictionary) -> void:
+	SongMedia.remove_background(song)
+	main.show_library(song["id"])
+
+
+func _media_done(worker: Thread, message: String, song_id: String) -> void:
+	worker.wait_to_finish()
+	main.notify(message)
+	main.show_library(song_id)
+
+
+func _share(song: Dictionary) -> void:
+	var box := ConfirmationDialog.new()
+	box.title = "Share this song"
+	box.ok_button_text = "Save pack…"
+	var v := VBoxContainer.new()
+	v.add_child(UI.label("Saves one .riffline file with the chart, your fixes, the pad sounds and the background. "
+		+ "Whoever opens it attaches their own copy of the song.", 14, D.TEXT, false, true))
+	var audio := CheckBox.new()
+	audio.text = "Include the song's audio (only if you have the right to share it)"
+	v.add_child(audio)
+	v.custom_minimum_size = Vector2(520, 0)
+	box.add_child(v)
+	box.confirmed.connect(func():
+		var save := _dialog(FileDialog.FILE_MODE_SAVE_FILE, ["*.riffline ; Riffline song packs"])
+		save.current_file = Importer.slug(Songs.title(song)) + ".riffline"
+		save.file_selected.connect(func(path: String):
+			var error := SongMedia.export_pack(song, path, audio.button_pressed)
+			main.notify(error if error != "" else "Saved %s" % path.get_file()))
+		save.popup_centered_ratio(0.7))
+	add_child(box)
+	box.popup_centered()
+
+
+func _open_pack() -> void:
+	var dialog := _dialog(FileDialog.FILE_MODE_OPEN_FILE, ["*.riffline ; Riffline song packs", "* ; All files"])
+	dialog.file_selected.connect(func(path: String):
+		var result := SongMedia.import_pack(path)
+		if result["error"] != "":
+			main.notify(result["error"])
+		elif result["needs_audio"]:
+			_ask_for_audio(result["folder"])
+		else:
+			main.notify("Added the song.")
+			main.show_library(String(result["folder"]).get_file()))
+	dialog.popup_centered_ratio(0.7)
+
+
+func _ask_for_audio(folder: String) -> void:
+	if main.importer.engine.is_empty():
+		main.notify("This pack has no audio. Attaching your copy needs the song analyser (see Settings).", 8.0)
+		return
+	main.notify("This pack has no audio: choose your copy of the song.", 8.0)
+	var dialog := _dialog(FileDialog.FILE_MODE_OPEN_FILE, AUDIO_FILTERS)
+	dialog.file_selected.connect(func(path: String):
+		main.notify("Attaching your copy of the song…", 10.0)
+		var worker := Thread.new()
+		worker.start(func():
+			var out := []
+			var args: Array = main.importer.engine.slice(1) + ["attach-audio", ProjectSettings.globalize_path(folder), path]
+			var code := OS.execute(main.importer.engine[0], PackedStringArray(args), out, true)
+			var last: String = "".join(out).strip_edges().split("\n")[-1].trim_prefix("error: ")
+			_media_done.call_deferred(worker, "Song ready." if code == 0 else
+				"Couldn't attach that audio: " + Importer.readable_error(last), folder.get_file())))
+	dialog.popup_centered_ratio(0.7)
 
 
 func _confirm_remove(song: Dictionary) -> void:

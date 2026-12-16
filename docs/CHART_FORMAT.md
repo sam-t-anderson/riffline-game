@@ -102,6 +102,32 @@ pitches are **MIDI note numbers** (60 = middle C, 40 = low E on a guitar).
 * A track can have notes, chords or both. With only chords, the app plays chord
   gems: strum the shape on guitar, press the triad on keys.
 
+## Optional sections (added in 0.2; older readers ignore them)
+
+```jsonc
+"analysis": { "beats": "beat-this", "chords": "lv-chordia", "edited": true },   // which methods made it; fixed by hand
+"sections": [ { "name": "Bars 1–4", "start": 0.52, "end": 8.52,
+                "confidence": { "chords": 0.92, "guitar": 0.81, "drums": 0.55 },  // 0–1, how sure the analyser is
+                "unsure": ["drums"] } ],                                            // parts worth checking here
+"pads": {                                    // the song's own pad kit (finger drumming)
+  "grid": [8, 8],
+  "sounds": [ { "id": "drums-00", "group": "drums", "key": "kick", "label": "Kick",
+                "pad": [0, 0],               // [row from the bottom, column]
+                "color": "#ff8a3d", "file": "pads/drums-00.ogg" } ],
+  "notes": [ { "t": 1.02, "pad": "drums-00", "diff": 1 } ]   // presses at the same moment form a combination
+},
+"background": { "file": "background.ogv", "kind": "video" }  // or "background.png", "image"
+```
+
+* `pads.notes[].diff` — 1 kick and snare, 2 the rest of the kit, 3 adds bass notes,
+  4 adds chord stabs. Sounds are cut from the song's own stems by the engine.
+* `sections[].unsure` — parts whose confidence is below 0.6. Confidence comes from
+  two chord methods agreeing, notes fitting the chords, and clear drum hits.
+* A song folder fixed in the game's chart editor keeps the analyser's version as
+  `chart.original.json`.
+* A song pack (`.riffline`) is a zip of the song folder; the audio (`mix.ogg`,
+  `stems/`) is included only if its owner chose to.
+
 ## Compatibility
 
 Readers ignore unknown fields. A change that breaks old readers increases

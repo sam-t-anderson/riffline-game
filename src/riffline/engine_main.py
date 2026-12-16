@@ -15,7 +15,7 @@ import os
 import sys
 from pathlib import Path
 
-ENGINE_COMMANDS = ("analyze", "info", "formats")
+ENGINE_COMMANDS = ("analyze", "info", "formats", "midi-out", "video", "attach-audio")
 
 
 def cache_dir() -> Path:
@@ -42,7 +42,8 @@ def configure_frozen(here: Path, cache: Path) -> None:
         os.environ.setdefault("HF_HUB_OFFLINE", "1")  # the weights are here: never go online
     else:
         os.environ.setdefault("HF_HOME", str(cache / "hf"))
-    os.environ.setdefault("TORCH_HOME", str(cache / "torch"))
+    bundled_torch = here / "models" / "torch"
+    os.environ.setdefault("TORCH_HOME", str(bundled_torch if bundled_torch.is_dir() else cache / "torch"))
     os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
 
 

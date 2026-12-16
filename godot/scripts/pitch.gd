@@ -64,6 +64,27 @@ static func hz_to_midi(hz: float, a4 := 440.0) -> float:
 	return 69.0 + 12.0 * log(hz / a4) / log(2.0) if hz > 0.0 else NAN
 
 
+const CHORD_FIT := 0.45  ## share of a strum's sound on the chord's notes that counts as playing it
+
+
+static func chord_fit(chroma: Array, pitches: Array) -> float:
+	## Share of the sound on the chord's pitch classes. A strum's overtones are mostly its own
+	## chord tones (octaves, fifths, thirds), so the right chord scores ~0.6-0.9 and one a
+	## semitone off ~0.3 or less, where counting which notes are present can't tell them apart.
+	var pcs := {}
+	for p in pitches:
+		pcs[posmod(int(p), 12)] = true
+	var total := 0.0
+	for v in chroma:
+		total += float(v)
+	if pcs.is_empty() or chroma.size() < 12 or total <= 0.0:
+		return 0.0
+	var on := 0.0
+	for pc in pcs:
+		on += float(chroma[pc])
+	return on / total
+
+
 static func chord_presence(chroma: Array, pitches: Array, level := 0.35) -> float:
 	var pcs := {}
 	for p in pitches:

@@ -14,11 +14,20 @@ you play along on the real thing.
 * **Two views:** *Names* ("A on the G string", "G chord", "Snare") or *Diagram*
   (notes land on a drawing of the neck, keyboard, drum kit or pad grid).
 * **Your instrument's shape:** keyboards from 25 to 88 keys (songs are fitted to
-  yours), and a drum highway laid out like your kit seen from above: each drum
-  and cymbal has its own track, and notes land right on it.
+  yours), with optional note names on every key. Drums play on a fan: every drum
+  and cymbal sits at the end of its own wedge-shaped lane, in your kit's
+  left-to-right order with cymbals at the back, so notes never cross another
+  piece. A view laid out exactly like the kit seen from above is in Settings.
 * **Practice:** speed 25–150 % without changing pitch, turn your own part down in
   the backing track, loop sections, wait mode, a speed trainer, guided "Learn
   this song" walkthroughs, and tutorials for every instrument.
+* **Input delay:** a slider per instrument, or **Tune**: notes fall down a track in
+  time with a click and you play each key, string, drum or pad at least five times;
+  the game measures how late each one reaches it and corrects for it (anything it
+  didn't hear comes round again).
+* **Failing (optional):** a meter fills as you hit notes and drains on misses and
+  stray notes; if it empties the song stops, with "Try again", "Practise this
+  part slower" or "Keep going without failing". Off, Forgiving, Normal or Strict.
 
 "Riffline" is a working title.
 
@@ -131,6 +140,22 @@ python scripts/make_demo_song.py out/  # the synthesized demo song, with ground 
 * [docs/MOBILE.md](docs/MOBILE.md): the Godot client on iPhone, iPad and Android
 
 Godot tests: `godot --headless --path godot --script res://tests/run_tests.gd`
+
+Test play: a simulated player plays whole songs through the game's real input paths and
+reports how the game judged it, input delay, frame times and clock drift (sound muted):
+
+```bash
+godot --path godot -- --playtest=keys,drums,drums-keyboard,pads,guitar,bass \
+    --playtest-skill=perfect,good,half,poor,bad --playtest-fail=normal --playtest-out=report.json
+```
+
+`keys`, `drums` and `pads` send MIDI the way a controller does; `drums-keyboard` presses the
+computer-keyboard drum keys; `guitar` and `bass` play synthesized strings into the audio input,
+so the real listening chain (attack detection, pitch, chords) is tested. Skill levels run from
+`perfect` through `good` (mostly good), `half`, `poor` (more missed than hit) to `bad` (mostly
+misses): timing scatter, skipped notes, wrong notes and stray presses grow with each. With
+`--playtest-fail` the fail meter is on, so the report also says where weaker players were
+failed. Pads use the song in `RIFFLINE_PAD_SONG` if it has a pad kit, otherwise the demo.
 
 ## Licence
 

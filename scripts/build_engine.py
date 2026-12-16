@@ -31,12 +31,13 @@ NAME = "riffline-engine"
 
 # Never needed by the analyser.
 ALWAYS_EXCLUDE = [
-    "riffline.game", "pygame", "sounddevice", "_sounddevice_data", "rtmidi", "tkinter", "matplotlib",
+    "riffline.game", "pygame", "sounddevice", "_sounddevice_data", "tkinter", "matplotlib",
     "IPython", "jupyter_client", "pytest", "PyInstaller", "setuptools._distutils.tests",
     "PIL.ImageQt", "PyQt5", "PyQt6", "PySide2", "PySide6", "notebook",
 ]
 # Only in the full build.
 MODEL_PACKAGES = ["torch", "torchaudio", "demucs", "basic_pitch", "onnxruntime", "dora", "julius", "openunmix",
+                  "beat_this", "lv_chordia", "transkun", "moduleconf", "rotary_embedding_torch", "h5py",
                   "lameenc", "treetable", "einops", "safetensors", "huggingface_hub", "resampy", "mir_eval",
                   "pretty_midi", "sklearn", "tensorflow", "tflite_runtime", "coremltools"]
 
@@ -53,13 +54,18 @@ def pyinstaller_args(full: bool, work: Path, dist: Path) -> list[str]:
         "--paths", str(ROOT / "src"),
         "--collect-submodules", "riffline.engine",
         "--hidden-import", "riffline.cli",
+        "--hidden-import", "riffline.midi_out",
+        "--hidden-import", "rtmidi",
         "--collect-data", "librosa",          # lazy_loader stubs and example registry
+        "--collect-data", "riffline.engine",  # the drum detector's weights (drums.pt)
     ]
     for module in ALWAYS_EXCLUDE:
         args += ["--exclude-module", module]
     if full:
         args += ["--collect-data", "demucs", "--collect-data", "basic_pitch",
                  "--collect-submodules", "demucs", "--hidden-import", "pkg_resources",
+                 "--collect-all", "beat_this", "--collect-all", "lv_chordia", "--collect-all", "transkun",
+                 "--hidden-import", "moduleconf", "--hidden-import", "rotary_embedding_torch", "--hidden-import", "einops",
                  "--exclude-module", "tensorflow", "--exclude-module", "tflite_runtime",
                  "--exclude-module", "coremltools"]
     else:
@@ -82,6 +88,17 @@ def copy_models(out: Path) -> None:
     for folder in found:
         shutil.copytree(folder, target / folder.name, dirs_exist_ok=True, symlinks=False)
     print("bundled models:", ", ".join(p.name for p in found))
+    # Beat This! downloads its checkpoint into torch's hub cache on first use.
+    import torch
+
+    checkpoints = Path(torch.hub.get_dir()) / "checkpoints"
+    beat = sorted(checkpoints.glob("beat_this-*.ckpt"))
+    if beat:
+        dest = out / "models" / "torch" / "hub" / "checkpoints"
+        dest.mkdir(parents=True, exist_ok=True)
+        for ckpt in beat:
+            shutil.copy2(ckpt, dest / ckpt.name)
+        print("bundled beat model:", ", ".join(c.name for c in beat))
 
 
 def smoke_test(out: Path, full: bool) -> None:

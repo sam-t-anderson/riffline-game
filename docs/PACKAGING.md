@@ -106,4 +106,10 @@ conflict and still lets anyone reuse the code.
 Release builds must include the licence notices of bundled components: pygame-ce
 and SDL (LGPL-2.1 / zlib; ship them as separate libraries, as PyInstaller's
 one-folder build does), PortAudio, RtMidi, numpy, scipy, librosa, libsndfile,
-and ffmpeg (use an LGPL build).
+and ffmpeg (use an LGPL build). The full analyser also bundles PyTorch (BSD),
+Demucs, basic-pitch, Beat This!, lv-chordia and Transkun (MIT or Apache-2.0).
+
+The drum model (`src/riffline/engine/drums.pt`, made by `scripts/train_drums.py`)
+was trained on the Groove MIDI Dataset (Gillick et al., Google Magenta) and the
+StemGMD single hits (Mezza et al.), both CC BY 4.0: keep this attribution in the
+credits of any build that ships it.

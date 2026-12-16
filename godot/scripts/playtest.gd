@@ -1,0 +1,497 @@
+## Test play: a simulated player plays whole songs through the game's real input paths
+## and the report says how the game judged it and how it ran.
+##
+##   godot --path godot -- --playtest=keys,drums,pads,guitar,bass,drums-keyboard
+##       [--playtest-skill=perfect,good,half,poor,bad] [--playtest-fail=off|forgiving|normal|strict]
+##       [--playtest-delay=MS] [--playtest-out=FILE]
+##   tune-keys, tune-drums, tune-pads, tune-guitar, tune-bass: run Tune (input delay) and save it.
+##
+## --playtest-delay makes the bot's instrument that much late (drums and pads also have some
+## pieces later than others, as real kits do), in Tune and in songs alike: run tune-keys,keys
+## to check that Tune measures the delay and that songs are then judged on time.
+##
+## * keys, drums, pads: MIDI notes, exactly as a controller's arrive (InputHub.inject);
+##   drums-keyboard: the computer-keyboard drum keys, as real key events.
+## * guitar, bass: synthesized plucked strings played into the audio input bus, so the
+##   real chain listens: capture, attack detection, YIN pitch, chord chroma, judge.
+## Skill levels go from perfect to mostly missing: timing scattered around a slight lateness,
+## notes skipped, wrong notes and stray presses. With --playtest-fail the game's fail meter
+## is on, so weaker players get failed. The bot keeps its intentions, so the report can say
+## whether the game agreed with what really happened.
+extends Node
+
+const Songs := preload("res://scripts/songs.gd")
+const Instruments := preload("res://scripts/instruments.gd")
+
+const SKILLS := {
+	"perfect": {"label": "perfect", "bias": 0.0, "spread": 0.0, "miss": 0.0, "wrong": 0.0, "extra": 0.0, "chord_spread": 0.0},
+	"good": {"label": "mostly good", "bias": 0.008, "spread": 0.022, "miss": 0.05, "wrong": 0.03, "extra": 0.02, "chord_spread": 0.012},
+	"half": {"label": "about half", "bias": 0.012, "spread": 0.04, "miss": 0.35, "wrong": 0.1, "extra": 0.06, "chord_spread": 0.02},
+	"poor": {"label": "more missed than hit", "bias": 0.02, "spread": 0.06, "miss": 0.55, "wrong": 0.12, "extra": 0.1, "chord_spread": 0.025},
+	"bad": {"label": "mostly misses", "bias": 0.03, "spread": 0.08, "miss": 0.8, "wrong": 0.1, "extra": 0.15, "chord_spread": 0.03},
+}
+const BUFFER_SECONDS := 0.05
+## Pieces that are later than the rest of the instrument, in seconds (e.g. a slow cymbal pad).
+const EXTRA_DELAY := {"drums": {"kick": 0.012, "crash": 0.008, "ride": -0.006}, "pads": {"0,7": 0.01, "7,7": 0.01}}
+const KEYBOARD_DRUMS := {36: KEY_SPACE, 38: KEY_F, 42: KEY_J, 48: KEY_G, 45: KEY_H, 43: KEY_V, 49: KEY_K, 51: KEY_L}
+
+var main: Node
+var report := {}
+var _voices: Array = []  ## [start sample, cached pluck]
+var _plucks := {}  ## midi -> PackedFloat32Array
+var _sample := 0
+var _playback: AudioStreamGeneratorPlayback
+var _shot_dir := ""
+var delay := 0.0  ## seconds the bot's instrument is late (--playtest-delay)
+
+
+func run(instruments: Array, skills: Array, fail_mode: String, out_path: String) -> void:
+	_shot_dir = out_path.get_base_dir() if out_path != "" else ""
+	var s: Dictionary = main.settings.data
+	main.settings.persist = false
+	for k in ["keys", "drums", "pads", "guitar", "bass"]:
+		s["seen_hint"][k] = true
+	s["difficulty"] = 4
+	s["wait_mode"] = false
+	s["octave_lenient"] = false
+	for k in s["input_delay"]:
+		s["input_delay"][k] = 0.0
+	s["input_delay_detail"] = {}
+	s["computer_keyboard"] = true
+	s["pad_lights"] = false
+	s["fail_mode"] = fail_mode
+	AudioServer.set_bus_mute(0, true)  # silent; the clock still runs from the audio driver
+	for name in instruments:
+		if name.begins_with("tune-"):
+			await _tune(name.trim_prefix("tune-"))
+			continue
+		for skill in skills:
+			await _play(name, skill)
+	var text := JSON.stringify(report, "  ")
+	print(text)
+	if out_path != "":
+		var f := FileAccess.open(out_path, FileAccess.WRITE)
+		f.store_string(text)
+		f.close()
+	main.get_tree().quit()
+
+
+func _song_for(name: String) -> Dictionary:
+	if name == "pads":
+		var pad_song := Songs.load_song(OS.get_environment("RIFFLINE_PAD_SONG"), "library")
+		if not pad_song.is_empty() and pad_song["chart"].has("pads"):
+			return pad_song
+	return Songs.load_song("res://songs/demo", "builtin")
+
+
+func _play(name: String, skill_name: String) -> void:
+	var skill: Dictionary = SKILLS[skill_name]
+	var key := "%s/%s" % [name, skill_name]
+	var play_as := "drums" if name == "drums-keyboard" else name
+	var song := _song_for(name)
+	main.input_hub.keyboard_enabled = name == "drums-keyboard"
+	var play: Control = main.show_play(song, play_as)
+	for i in 3:
+		await get_tree().process_frame
+	# After the screen change: leaving Settings re-applies the input settings (the real microphone).
+	if name in ["guitar", "bass"]:
+		_playback = main.live_audio.start_virtual(BUFFER_SECONDS)
+		main.live_audio.gate = 0.004
+		_voices.clear()
+		_sample = 0
+	else:
+		main.live_audio.stop()
+		_playback = null
+	var targets: Array = play.targets
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(key)
+	var events := []  # [song time, kind, payload]
+	var intents := {}  # target id -> {"intent", "offset"}
+	for t in targets:
+		var r := rng.randf()
+		if r < skill["miss"]:
+			intents[t["id"]] = {"intent": "miss"}
+			continue
+		var offset: float = rng.randfn(skill["bias"], skill["spread"])
+		var wrong: bool = r < skill["miss"] + skill["wrong"]
+		intents[t["id"]] = {"intent": "wrong" if wrong else "hit", "offset": offset}
+		var k := 0
+		for p in t["parts"]:
+			var spread: float = k * skill["chord_spread"] if t["parts"].size() > 1 else 0.0
+			var late: float = delay + EXTRA_DELAY.get(play_as, {}).get(_piece(play_as, p, play), 0.0)
+			events.append([float(t["t"]) + offset + spread + late, "press", [play_as, p, wrong, t["id"]]])
+			k += 1
+	for i in int(targets.size() * skill["extra"]):
+		var t: Dictionary = targets[rng.randi_range(0, targets.size() - 1)]
+		events.append([float(t["t"]) + rng.randf_range(0.3, 0.6), "press", [play_as, t["parts"][0], true, -1]])
+	var lead := 0.0
+	if _playback:
+		_prepare_plucks(targets, play_as == "bass")
+		# The generator is topped up every frame, so a new string sounds about one buffer later.
+		lead = BUFFER_SECONDS
+	events.sort_custom(func(a, b): return a[0] < b[0])
+	var fired := {}  # target id -> actual song-time offset of the first press
+	var frame_ms: Array = []
+	var fps: Array = []
+	var clock_checks: Array = []
+	var start_usec := Time.get_ticks_usec()
+	var start_song: float = main.transport.now()
+	var duration := Songs.duration(song)
+	var next := 0
+	var last_usec := Time.get_ticks_usec()
+	var shot_taken := false
+	var started := false
+	var meter_min := 1.0
+	var plucks: Array = []  # song times the bot's strings sounded
+	var onsets: Array = []  # song times the game heard an attack
+	var seen_onset: int = main.live_audio.last_onset_usec
+	while is_instance_valid(play) and main.current == play:
+		if play.meter:
+			meter_min = minf(meter_min, play.meter.health)
+			if play.meter.failed:
+				break
+		# The clock holds at the song's length once it ends: stop when playback stops.
+		started = started or main.transport.playing
+		if started and not main.transport.playing and main.transport.now() >= duration - 0.05:
+			break
+		var now: float = main.transport.now()
+		while next < events.size() and events[next][0] - lead <= now:
+			var payload: Array = events[next][2]
+			if payload[3] >= 0 and not fired.has(payload[3]):
+				fired[payload[3]] = now + lead - _target_time(targets, payload[3])
+			if _playback:
+				plucks.append(now + lead)
+			_press(payload[0], payload[1], payload[2], play)
+			next += 1
+		if _playback:
+			_feed_audio()
+			if main.live_audio.last_onset_usec != seen_onset:
+				seen_onset = main.live_audio.last_onset_usec
+				onsets.append(play._song_time(seen_onset))
+		var tick := Time.get_ticks_usec()
+		if now > 0.5:  # after the song has loaded and started
+			frame_ms.append((tick - last_usec) / 1000.0)
+		last_usec = tick
+		if frame_ms.size() % 30 == 0 and not frame_ms.is_empty():
+			fps.append(Engine.get_frames_per_second())
+			if frame_ms.size() % 3000 == 0:
+				print("  %s: %.1f s of %.1f" % [key, now, duration])
+			clock_checks.append([(tick - start_usec) / 1e6, now - start_song])
+		if not shot_taken and now > 12.0 and _shot_dir != "" and skill_name == "good":
+			shot_taken = true
+			get_viewport().get_texture().get_image().save_png(_shot_dir.path_join("playtest-%s.png" % name))
+		await get_tree().process_frame
+	var failed_at := -1.0
+	if play.meter and play.meter.failed:
+		failed_at = play.meter.failed_at
+		if _shot_dir != "" and skill_name == "poor":
+			for i in 3:
+				await get_tree().process_frame
+			get_viewport().get_texture().get_image().save_png(_shot_dir.path_join("playtest-%s-failed.png" % name))
+	var result := _summarise(play, targets, intents, fired, frame_ms, fps, clock_checks, failed_at)
+	if _playback:
+		result["attacks"] = _attack_report(plucks, onsets, failed_at)
+	result["skill"] = skill["label"]
+	result["fail_mode"] = main.settings.data["fail_mode"]
+	result["failed"] = failed_at >= 0.0
+	result["failed_at_%"] = snappedf(100.0 * failed_at / duration, 0.1) if failed_at >= 0.0 else -1.0
+	result["meter_lowest"] = snappedf(meter_min, 0.01) if play.meter else -1.0
+	report[key] = result
+	print("  %s: done%s" % [key, " (failed at %.0f%%)" % result["failed_at_%"] if result["failed"] else ""])
+	main.live_audio.stop()
+
+
+func _attack_report(plucks: Array, onsets: Array, failed_at: float) -> Dictionary:
+	## How well the game hears attacks: strums (plucks within 90 ms) are one attack.
+	var attacks: Array = []
+	for p in plucks:
+		if failed_at >= 0.0 and p > failed_at:
+			break
+		if attacks.is_empty() or p - attacks[-1] > 0.09:
+			attacks.append(p)
+	var offsets: Array = []
+	var used := {}
+	for a in attacks:
+		var best := -1
+		for i in onsets.size():
+			if not used.has(i) and absf(onsets[i] - a) <= 0.1 and (best < 0 or absf(onsets[i] - a) < absf(onsets[best] - a)):
+				best = i
+		if best >= 0:
+			used[best] = true
+			offsets.append(onsets[best] - a)
+	var heard := 0
+	for o in onsets:
+		if failed_at < 0.0 or o <= failed_at:
+			heard += 1
+	return {"played": attacks.size(), "detected": offsets.size(), "false_attacks": heard - offsets.size(),
+		"offset_ms": _stats(offsets)}
+
+
+func _piece(play_as: String, part: Dictionary, play: Control) -> String:
+	## The input id of a part, as Tune names it (for EXTRA_DELAY).
+	if play_as == "pads":
+		var cell: Vector2i = play.playfield.layout["cells"].get(part["lane"], Vector2i(-1, -1))
+		return "%d,%d" % [cell.x, cell.y]
+	return part.get("lane", "")
+
+
+func _tune(instrument: String) -> void:
+	## Run Tune with the bot's (known) delay, save it, and report what it measured.
+	var key := "tune-" + instrument
+	var s: Dictionary = main.settings.data
+	if instrument == "keys":
+		s["keyboard_size"] = 25  # every key gets five readings: keep the bot's run short
+		s["keyboard_low"] = Instruments.KEYBOARD_SIZES[25]
+	if instrument in ["guitar", "bass"]:
+		_playback = main.live_audio.start_virtual(BUFFER_SECONDS)
+		main.live_audio.gate = 0.004
+		_voices.clear()
+		_sample = 0
+	else:
+		main.live_audio.stop()
+		_playback = null
+	var screen: Control = main.show_calibration(instrument)
+	for i in 3:
+		await get_tree().process_frame
+	screen.start()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(key)
+	var lead := BUFFER_SECONDS if _playback else 0.0
+	var seen := 0
+	var events: Array = []  # [time, input, wrong]
+	var missed := 0
+	var wrong_count := 0
+	var started_usec := Time.get_ticks_usec()
+	var shot_taken := false
+	while is_instance_valid(screen) and screen.state == "running":
+		var now: float = screen.clock()
+		if not shot_taken and now > 7.0 and _shot_dir != "":
+			shot_taken = true
+			get_viewport().get_texture().get_image().save_png(_shot_dir.path_join("playtest-tune-%s-running.png" % instrument))
+		while seen < screen.notes.size():  # a note just appeared on the track: decide how to play it
+			var n: Dictionary = screen.notes[seen]
+			seen += 1
+			var r := rng.randf()
+			if r < 0.08:
+				missed += 1
+				continue
+			var wrong := r < 0.11
+			wrong_count += int(wrong)
+			var late: float = delay + EXTRA_DELAY.get(instrument, {}).get(n["input"]["id"], 0.0)
+			events.append([float(n["t"]) + late + rng.randfn(0.0, 0.004), n["input"], wrong])
+			events.sort_custom(func(a, b): return a[0] < b[0])
+		while not events.is_empty() and events[0][0] - lead <= now:
+			_tune_press(instrument, events[0][1], events[0][2])
+			events.pop_front()
+		if _playback:
+			_feed_audio()
+		await get_tree().process_frame
+	var result: Dictionary = screen.result
+	var detail_error := {}
+	for id in result.get("detail", {}):
+		var injected: float = EXTRA_DELAY.get(instrument, {}).get(id, 0.0) * 1000.0
+		if absf(result["detail"][id] - injected) >= 3.0:
+			detail_error[id] = result["detail"][id] - injected
+	var short := []
+	for input in screen.inputs:
+		if screen.readings.get(input["id"], []).size() < 5:
+			short.append(input["id"])
+	report[key] = {"injected_ms": delay * 1000.0, "measured_ms": result.get("delay_ms", 0.0),
+		"spread_ms": result.get("spread_ms", 0.0), "readings": result.get("count", 0), "inputs": screen.inputs.size(),
+		"under_5_readings": short, "repeats": screen.groups.size() - screen.inputs.size(),
+		"notes_skipped_by_bot": missed, "wrong_inputs_by_bot": wrong_count,
+		"per_input_off_by_3ms_or_more": detail_error, "minutes": snappedf((Time.get_ticks_usec() - started_usec) / 6e7, 0.1)}
+	if _shot_dir != "":
+		get_viewport().get_texture().get_image().save_png(_shot_dir.path_join("playtest-tune-%s.png" % instrument))
+	if result.get("count", 0) > 0:
+		screen.save()
+		report[key]["saved_ms"] = s["input_delay"][instrument]
+	print("  %s: measured %s ms (bot is %d ms late)" % [key, result.get("delay_ms", 0.0), roundi(delay * 1000.0)])
+	main.live_audio.stop()
+
+
+func _tune_press(instrument: String, input: Dictionary, wrong: bool) -> void:
+	match instrument:
+		"keys":
+			main.input_hub.inject(int(input["midi"]) + (1 if wrong else 0), true, "Bot")
+		"drums":
+			var lane: String = input["id"]
+			if wrong:
+				lane = "snare" if lane != "snare" else "kick"
+			main.input_hub.inject(int(main.settings.data["drum_map"][lane][0]), true, "Bot")
+		"pads":
+			var cell: Vector2i = input["cell"]
+			if wrong:
+				cell = Vector2i((cell.x + 1) % 8, cell.y)
+			main.input_hub.inject(Instruments.drum_layout_note(cell), true, "Bot")
+		"guitar", "bass":
+			var midi := int(input["midi"]) + (5 if wrong else 0)  # the next string up instead
+			if not _plucks.has(midi):
+				_plucks[midi] = _render_pluck(midi)
+			_voices.append([_sample, _plucks[midi]])
+
+
+func _target_time(targets: Array, id: int) -> float:
+	for t in targets:
+		if t["id"] == id:
+			return float(t["t"])
+	return 0.0
+
+
+func _press(play_as: String, part: Dictionary, wrong: bool, play: Control) -> void:
+	match play_as:
+		"keys":
+			main.input_hub.inject(int(part["midi"]) + (1 if wrong else 0), true, "Bot")
+		"drums":
+			var lane: String = part["lane"]
+			if wrong:
+				lane = "snare" if lane != "snare" else "kick"
+			var midi := int(main.settings.data["drum_map"][lane][0])
+			if main.input_hub.keyboard_enabled and KEYBOARD_DRUMS.has(midi):
+				var ev := InputEventKey.new()
+				ev.keycode = KEYBOARD_DRUMS[midi]
+				ev.pressed = true
+				Input.parse_input_event(ev)
+				var up := ev.duplicate()
+				up.pressed = false
+				Input.parse_input_event(up)
+			else:
+				main.input_hub.inject(midi, true, "Bot")
+		"pads":
+			var cell: Vector2i = play.playfield.layout["cells"].get(part["lane"], Vector2i(-1, -1))
+			if wrong:
+				cell = Vector2i((cell.x + 1) % 8, cell.y)
+			main.input_hub.inject(Instruments.drum_layout_note(cell), true, "Bot")
+		"guitar", "bass":
+			var midi := int(part["midi"]) + (1 if wrong else 0)
+			if not _plucks.has(midi):
+				_plucks[midi] = _render_pluck(midi)
+			_voices.append([_sample, _plucks[midi]])  # the next sample written: it sounds a buffer later
+
+
+# ---- the virtual instrument ---------------------------------------------------------------------
+
+func _prepare_plucks(targets: Array, bass: bool) -> void:
+	_voices.clear()
+	_sample = 0
+	for t in targets:
+		for p in t["parts"]:
+			for m in [int(p["midi"]), int(p["midi"]) + 1]:
+				if not _plucks.has(m):
+					_plucks[m] = _render_pluck(m)
+
+
+func _render_pluck(midi: int) -> PackedFloat32Array:
+	## A plucked string: harmonics falling off as 1/n, a quick attack and a decay.
+	var rate := AudioServer.get_mix_rate()
+	var hz := 440.0 * pow(2.0, (midi - 69) / 12.0)
+	var n := int(rate * 0.9)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var harmonics := mini(6, int(5000.0 / hz))
+	for i in n:
+		var t := i / rate
+		var v := 0.0
+		for h in range(1, harmonics + 1):
+			v += sin(TAU * hz * h * t) / h
+		out[i] = v * 0.18 * exp(-t * 4.0) * minf(1.0, t / 0.003)
+	return out
+
+
+func _feed_audio() -> void:
+	var frames := _playback.get_frames_available()
+	if frames <= 0:
+		return
+	var buf := PackedVector2Array()
+	buf.resize(frames)
+	for i in frames:
+		buf[i] = Vector2.ZERO
+	var keep := []
+	for v in _voices:
+		var start: int = v[0]
+		var data: PackedFloat32Array = v[1]
+		var from := maxi(0, _sample - start)
+		var to := mini(data.size(), _sample + frames - start)
+		for j in range(from, to):
+			var x := data[j]
+			buf[start + j - _sample] += Vector2(x, x)
+		if to < data.size():
+			keep.append(v)
+	_voices = keep
+	_playback.push_buffer(buf)
+	_sample += frames
+
+
+# ---- the report ------------------------------------------------------------------------------------
+
+func _summarise(play: Control, targets: Array, intents: Dictionary, fired: Dictionary, frame_ms: Array,
+		fps: Array, clock: Array, failed_at: float) -> Dictionary:
+	var counts := {"targets": targets.size(), "intended_hits": 0, "judged_hit_of_intended": 0,
+		"intended_misses": 0, "judged_hit_of_intended_miss": 0, "wrong_notes": 0, "judged_hit_of_wrong": 0}
+	var judgements := {"perfect": 0, "great": 0, "good": 0}
+	var lateness := []  # judged time - target time, for intended hits
+	var pipeline := []  # judged time - when the bot actually pressed
+	for t in targets:
+		if failed_at >= 0.0 and float(t["t"]) > failed_at - 0.2:
+			break  # the song stopped here
+		var intent: Dictionary = intents.get(t["id"], {})
+		var hit: bool = t["state"] == "hit"
+		match intent.get("intent", ""):
+			"hit":
+				counts["intended_hits"] += 1
+				if hit:
+					counts["judged_hit_of_intended"] += 1
+					judgements[t["judgement"]] += 1
+					lateness.append(float(t["hit_time"]) - float(t["t"]))
+					if fired.has(t["id"]):
+						pipeline.append(float(t["hit_time"]) - float(t["t"]) - float(fired[t["id"]]))
+			"miss":
+				counts["intended_misses"] += 1
+				counts["judged_hit_of_intended_miss"] += int(hit)
+			"wrong":
+				counts["wrong_notes"] += 1
+				counts["judged_hit_of_wrong"] += int(hit)
+	var stats: Dictionary = play.judge.stats
+	frame_ms.sort()
+	var drift := 0.0
+	if clock.size() >= 2:
+		var a: Array = clock[0]
+		var b: Array = clock[-1]
+		drift = (b[1] - a[1]) - (b[0] - a[0]) * float(main.transport.speed)
+	return {
+		"counts": counts,
+		"recognised_%": snappedf(100.0 * counts["judged_hit_of_intended"] / maxf(1.0, counts["intended_hits"]), 0.1),
+		"judgements": judgements,
+		"timing_ms": _stats(lateness),
+		"input_pipeline_delay_ms": _stats(pipeline),
+		"score": stats["score"], "accuracy_%": snappedf(play.judge.accuracy() * 100.0, 0.1),
+		"best_streak": stats["best_streak"],
+		"fps": {"median": _median(fps), "min": fps.min() if not fps.is_empty() else 0},
+		"frame_ms": {"median": snappedf(_median(frame_ms), 0.1),
+			"p99": snappedf(frame_ms[int(frame_ms.size() * 0.99)] if not frame_ms.is_empty() else 0.0, 0.1),
+			"max": snappedf(frame_ms.max() if not frame_ms.is_empty() else 0.0, 0.1)},
+		"clock_drift_ms": snappedf(drift * 1000.0, 0.1),
+	}
+
+
+static func _median(values: Array) -> float:
+	if values.is_empty():
+		return 0.0
+	var v := values.duplicate()
+	v.sort()
+	return float(v[v.size() / 2])
+
+
+static func _stats(values: Array) -> Dictionary:
+	if values.is_empty():
+		return {}
+	var mean := 0.0
+	for v in values:
+		mean += v
+	mean /= values.size()
+	var sd := 0.0
+	for v in values:
+		sd += (v - mean) * (v - mean)
+	sd = sqrt(sd / values.size())
+	return {"mean": snappedf(mean * 1000.0, 0.1), "sd": snappedf(sd * 1000.0, 0.1),
+		"median": snappedf(_median(values) * 1000.0, 0.1), "n": values.size()}

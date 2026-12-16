@@ -33,6 +33,7 @@ class Target:
     judgement: str | None = None
     hit_time: float | None = None
     pressed: set[int] = field(default_factory=set)
+    first_press: float = float("inf")  # a chord is timed by its first note
 
 
 @dataclass

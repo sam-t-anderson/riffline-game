@@ -15,17 +15,27 @@ from .analysis import (detect_key, difficulty_levels, find_downbeats, make_secti
                        reference_pitch, refine_relative_key, track_beats)
 from .chords import ChordSegment, bass_per_beat, choose_guitar_tuning, recognise_chords, voice_guitar, voice_keys
 from .decode import load_audio, read_tags, write_ogg
-from .drums import transcribe_drums
+from . import drum_model, padkit
+from .drums import DrumHit, refine_times, transcribe_drums
 from .fretting import assign_frets, infer_tuning
 from .instruments import KEYS_RANGE, MAX_FRET, TRANSCRIBE_RANGE, TUNINGS
 from .notes import Note, basic_pitch_available, transcribe_basic_pitch, transcribe_pyin
 from .separate import DEMUCS_MODEL, demucs_available, hpss_split, separate_demucs
-from .theory import key_uses_flats, name_to_pc
+from .models import (beat_this_available, chordia_available, recognise_chords_neural, track_beats_neural,
+                     transcribe_piano, transkun_available)
+from .theory import key_uses_flats, name_to_pc, parse_chord_label
 
 INSTRUMENTS = ("guitar", "bass", "keys", "drums")
 ANALYSIS_SR = 22050
 OUTPUT_SR = 44100
 CYMBALS = {"hihat", "hihat-open", "hihat-pedal", "ride"}
+SOLO_SHARE = 0.85  # one stem with this share of all the sound: a solo recording
+KEYS_PRESENT = 0.03  # the piano stem must carry this share of the sound to run the piano model
+# Measured with `riffline evaluate` (GuitarSet + Guitar-TECHS): higher thresholds drop
+# the faint false notes that basic-pitch finds in ringing strings.
+BASIC_PITCH_SETTINGS = {"guitar": {"onset_threshold": 0.7, "frame_threshold": 0.35},
+                        "keys": {"onset_threshold": 0.5, "frame_threshold": 0.3},
+                        "bass": {"onset_threshold": 0.5, "frame_threshold": 0.3}}
 
 Progress = Callable[[str, float], None]
 
@@ -38,6 +48,11 @@ class Options:
     stems: dict[str, str] = field(default_factory=dict)  # instrument id -> stem file you already have
     title: str | None = None  # override the file's tags
     artist: str | None = None
+    beats: str = "auto"  # auto | neural (Beat This!) | builtin
+    chords: str = "auto"  # auto | neural (lv-chordia) | builtin
+    drums: str = "auto"  # auto | neural (Riffline's drum model) | builtin (band onsets)
+    write_audio: bool = True  # False: write chart.json only (the measurement tool)
+    cache_dir: str | None = None  # keep separated stems here, keyed by the audio, for re-runs
 
 
 def analyze(path: str | Path, out_dir: str | Path, options: Options | None = None,
@@ -67,7 +82,7 @@ def analyze(path: str | Path, out_dir: str | Path, options: Options | None = Non
             stems[name] = load_audio(stem_path, OUTPUT_SR, 2)
         separation = "provided"
     elif options.separation != "none" and demucs_available():
-        stems = separate_demucs(stereo, OUTPUT_SR)
+        stems = _separate_cached(stereo, options.cache_dir)
         separation = f"demucs:{DEMUCS_MODEL}"
     elif options.separation == "demucs":
         raise RuntimeError("Demucs is not installed. Install it with: pip install riffline[separation]")
@@ -92,6 +107,15 @@ def analyze(path: str | Path, out_dir: str | Path, options: Options | None = Non
             hpss.update(hpss_split(y, ANALYSIS_SR))
         return hpss[part]
 
+    # A recording of one instrument (a solo guitar, a piano piece) transcribes better
+    # from the original audio: separation only loses a little of it.
+    energy = {name: float(np.mean(np.square(data))) for name, data in stems.items()}
+    total_energy = sum(energy.values()) or 1.0
+    solo = next((name for name, e in energy.items() if e / total_energy >= SOLO_SHARE), None)
+
+    def source_for(name: str) -> np.ndarray | None:
+        return y if solo == name else stem(name)
+
     drums_signal = stem("drums") if stem("drums") is not None else fallback("percussive")
     bass_signal = stem("bass") if stem("bass") is not None else fallback("bass")
     pitched = [s for s in (stem("guitar"), stem("keys"), stem("other"), stem("bass")) if s is not None]
@@ -99,7 +123,17 @@ def analyze(path: str | Path, out_dir: str | Path, options: Options | None = Non
 
     # --- Beats ---------------------------------------------------------------------
     report("Finding the beat", 0.5)
-    bpm, beats = track_beats(y, ANALYSIS_SR, drums=drums_signal)
+    neural_downbeats = None
+    beat_source = "builtin"
+    if options.beats != "builtin" and beat_this_available():
+        nn_beats, nn_downbeats = track_beats_neural(y, ANALYSIS_SR)
+        if len(nn_beats) >= 4:
+            beats, neural_downbeats, beat_source = nn_beats, nn_downbeats, "beat-this"
+            bpm = 60.0 / float(np.median(np.diff(beats)))
+    elif options.beats == "neural":
+        raise RuntimeError("Beat This! is not installed. Install it with: pip install beat-this")
+    if beat_source == "builtin":
+        bpm, beats = track_beats(y, ANALYSIS_SR, drums=drums_signal)
 
     use_basic_pitch = options.transcription != "builtin" and basic_pitch_available()
     if options.transcription == "basic-pitch" and not basic_pitch_available():
@@ -108,8 +142,10 @@ def analyze(path: str | Path, out_dir: str | Path, options: Options | None = Non
 
     # --- Bass line (also evidence for the chords) ---------------------------------------
     report("Transcribing bass", 0.54)
+    # Bass lines are one note at a time: the pYIN tracker beats basic-pitch on them
+    # (measured: demo 84 vs 66, Tiny AAM 57 vs 34, BabySlakh 57 vs 48 octave-free F1).
     bass_notes = None
-    if use_basic_pitch and stem("bass") is not None:
+    if options.transcription == "basic-pitch" and stem("bass") is not None:
         bass_notes = transcribe_basic_pitch(bass_signal, ANALYSIS_SR, TRANSCRIBE_RANGE["bass"])
         sources["bass"] = "basic-pitch"
     if bass_notes is None:
@@ -133,15 +169,26 @@ def analyze(path: str | Path, out_dir: str | Path, options: Options | None = Non
     segment_starts = np.concatenate([[0.0], librosa.frames_to_time(beat_frames, sr=ANALYSIS_SR, hop_length=hop)])
     starts = segment_starts[: chroma_sync.shape[1]]
     bass_pcs = bass_per_beat(bass_notes, np.append(starts, duration))
-    chord_segments = recognise_chords(chroma_sync, starts, rms_sync, duration, bass=bass_pcs,
-                                      key=(name_to_pc(key["tonic"]), key["mode"]))
+    chord_source = "templates"
+    if options.chords != "builtin" and chordia_available():
+        chord_segments = _neural_chords(y, beats)
+        chord_source = "lv-chordia"
+    elif options.chords == "neural":
+        raise RuntimeError("lv-chordia is not installed. Install it with: pip install lv-chordia")
+    template_segments = recognise_chords(chroma_sync, starts, rms_sync, duration, bass=bass_pcs,
+                                         key=(name_to_pc(key["tonic"]), key["mode"]))
+    if chord_source == "templates":
+        chord_segments = template_segments
 
     # --- Bars and sections ------------------------------------------------------------
     # Column i+1 of chroma_sync starts at beat i; chords change on downbeats.
     unit = chroma_sync / (np.linalg.norm(chroma_sync, axis=0, keepdims=True) + 1e-9)
     change = 1.0 - np.sum(unit[:, 1:] * unit[:, :-1], axis=0)
     harmonic_change = change[: len(beats)] if len(change) >= len(beats) else None
-    downbeats = find_downbeats(beats, drums_signal, ANALYSIS_SR, harmonic_change=harmonic_change)
+    if neural_downbeats is not None and len(neural_downbeats) >= 2:
+        downbeats = neural_downbeats
+    else:
+        downbeats = find_downbeats(beats, drums_signal, ANALYSIS_SR, harmonic_change=harmonic_change)
     sections = make_sections(downbeats, duration)
     key = refine_relative_key(key, chord_segments, downbeats)
     flats = key_uses_flats(name_to_pc(key["tonic"]), key["mode"])
@@ -163,7 +210,8 @@ def analyze(path: str | Path, out_dir: str | Path, options: Options | None = Non
         report("Transcribing guitar", 0.75)
         notes = None
         if use_basic_pitch and stem("guitar") is not None:
-            notes = transcribe_basic_pitch(stem("guitar"), ANALYSIS_SR, TRANSCRIBE_RANGE["guitar"])
+            notes = transcribe_basic_pitch(source_for("guitar"), ANALYSIS_SR, TRANSCRIBE_RANGE["guitar"],
+                                           **BASIC_PITCH_SETTINGS["guitar"])
             sources["guitar"] = "basic-pitch"
         if notes:
             tracks["guitar"] = _fretted_track("guitar", notes, chord_segments, beats, flats)
@@ -191,13 +239,19 @@ def analyze(path: str | Path, out_dir: str | Path, options: Options | None = Non
     if "keys" in options.instruments:
         report("Transcribing keys", 0.82)
         notes = None
-        if use_basic_pitch and stem("keys") is not None:
-            notes = transcribe_basic_pitch(stem("keys"), ANALYSIS_SR, TRANSCRIBE_RANGE["keys"])
+        keys_source = "basic-pitch"
+        keys_present = stem("keys") is not None and energy.get("keys", 0.0) / total_energy >= KEYS_PRESENT
+        if keys_present and options.transcription != "builtin" and transkun_available():
+            # Transkun (piano model): BabySlakh 40 vs 33, Tiny AAM 27 vs 25 onset F1 over basic-pitch.
+            notes = transcribe_piano(source_for("keys"), ANALYSIS_SR, TRANSCRIBE_RANGE["keys"])
+            keys_source = "transkun"
+        elif use_basic_pitch and stem("keys") is not None:
+            notes = transcribe_basic_pitch(source_for("keys"), ANALYSIS_SR, TRANSCRIBE_RANGE["keys"])
         # Pitches stay as played; the game fits them to the player's keyboard size.
         low, high = KEYS_RANGE
         key_notes = []
         if notes:
-            sources["keys"] = "basic-pitch"
+            sources["keys"] = keys_source
             notes.sort(key=lambda n: (n.t, n.midi))
             levels = difficulty_levels([n.t for n in notes], beats)
             for n, level in zip(notes, levels):
@@ -218,24 +272,43 @@ def analyze(path: str | Path, out_dir: str | Path, options: Options | None = Non
     # --- Drums --------------------------------------------------------------------
     if "drums" in options.instruments:
         report("Transcribing drums", 0.88)
-        hits = transcribe_drums(drums_signal, ANALYSIS_SR)
+        drum_source = "band-onsets"
+        if options.drums != "builtin" and drum_model.available():
+            hits = refine_times([DrumHit(t, piece, vel) for t, piece, vel in drum_model.detect(drums_signal, ANALYSIS_SR)],
+                                drums_signal, ANALYSIS_SR)
+            hits = [DrumHit(round(h.t, 4), h.piece, round(h.vel, 2)) for h in sorted(hits, key=lambda h: (h.t, h.piece))]
+            drum_source = "drum-model"
+        elif options.drums == "neural":
+            raise RuntimeError("The drum model (drums.pt) is missing; run scripts/train_drums.py")
+        else:
+            hits = transcribe_drums(drums_signal, ANALYSIS_SR)
         levels = difficulty_levels([h.t for h in hits], beats)
         tracks["drums"] = {
             "instrument": "drums",
-            "source": "band-onsets",
+            "source": drum_source,
             "notes": [{"t": h.t, "piece": h.piece, "midi": h.midi, "vel": h.vel,
                        "diff": max(level, 2) if h.piece in CYMBALS else level}
                       for h, level in zip(hits, levels)],
         }
-        sources["drums"] = "band-onsets"
+        sources["drums"] = drum_source
+
+    # --- The song's own pad kit (finger drumming) -------------------------------------------
+    pads = None
+    if stems:
+        report("Cutting pad sounds", 0.9)
+        pads = padkit.build(stems, OUTPUT_SR, tracks, chord_segments, flats,
+                            out_dir if options.write_audio else None, write_ogg)
+
+    # --- How sure each section is, per part ---------------------------------------------
+    mark_unsure(sections, tracks, chord_segments, template_segments if chord_source != "templates" else None)
 
     # --- Audio + chart --------------------------------------------------------------
-    report("Writing audio", 0.93)
-    write_ogg(out_dir / "mix.ogg", stereo, OUTPUT_SR)
-    stem_files = {}
-    for name, data in stems.items():
-        write_ogg(out_dir / "stems" / f"{name}.ogg", data, OUTPUT_SR)
-        stem_files[name] = f"stems/{name}.ogg"
+    stem_files = {name: f"stems/{name}.ogg" for name in stems}
+    if options.write_audio:
+        report("Writing audio", 0.93)
+        write_ogg(out_dir / "mix.ogg", stereo, OUTPUT_SR)
+        for name, data in stems.items():
+            write_ogg(out_dir / "stems" / f"{name}.ogg", data, OUTPUT_SR)
 
     chart = {
         "format": "riffline-chart",
@@ -251,6 +324,8 @@ def analyze(path: str | Path, out_dir: str | Path, options: Options | None = Non
             "engineVersion": __version__,
             "createdAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "separation": separation,
+            "beats": beat_source,
+            "chords": chord_source,
             "transcription": sources,
         },
         "audio": {"mix": "mix.ogg", "stems": stem_files},
@@ -265,10 +340,94 @@ def analyze(path: str | Path, out_dir: str | Path, options: Options | None = Non
         "reference": reference,
         "tracks": tracks,
     }
+    if pads:
+        chart["pads"] = pads
     with open(out_dir / "chart.json", "w", encoding="utf-8") as f:
         json.dump(chart, f, ensure_ascii=False, indent=1)
     report("Done", 1.0)
     return chart
+
+
+UNSURE_BELOW = 0.6
+
+
+def _chord_at(segments: list[ChordSegment], t: float):
+    for s in segments:
+        if s.t <= t < s.t + s.d:
+            return s.chord
+    return None
+
+
+def mark_unsure(sections: list[dict], tracks: dict, chords: list[ChordSegment],
+                second_opinion: list[ChordSegment] | None) -> None:
+    """Give each section a confidence per part (0-1) and list the parts below UNSURE_BELOW
+    under "unsure", so players know where to check the chart. Without ground truth:
+    * chords: where two independent chord methods agree on the root;
+    * notes: how many fit the chord sounding at the time (real parts mostly do);
+    * drums: how many hits are clear rather than just over the detector's threshold."""
+    for sec in sections:
+        a, b = float(sec["start"]), float(sec["end"])
+        confidence: dict[str, float] = {}
+        if second_opinion:
+            points = np.arange(a, b, 0.25)
+            pairs = [(_chord_at(chords, t), _chord_at(second_opinion, t)) for t in points]
+            pairs = [(x, y) for x, y in pairs if x is not None and y is not None]
+            if pairs:
+                confidence["chords"] = sum(x.root == y.root for x, y in pairs) / len(pairs)
+        for name in ("guitar", "bass", "keys"):
+            notes = [n for n in tracks.get(name, {}).get("notes", []) if a <= n["t"] < b]
+            if len(notes) >= 4:
+                fits = 0
+                for n in notes:
+                    chord = _chord_at(chords, n["t"])
+                    fits += chord is None or (n["midi"] % 12) in chord.pitch_classes
+                confidence[name] = fits / len(notes)
+        hits = [h for h in tracks.get("drums", {}).get("notes", []) if a <= h["t"] < b]
+        if len(hits) >= 4:
+            confidence["drums"] = sum(h.get("vel", 1.0) >= 0.55 for h in hits) / len(hits)
+        sec["confidence"] = {k: round(v, 2) for k, v in confidence.items()}
+        unsure = sorted(k for k, v in confidence.items() if v < UNSURE_BELOW)
+        if "chords" in unsure:
+            unsure = sorted(set(unsure) - {"chords"} | {"guitar", "keys"})
+        sec["unsure"] = unsure
+
+
+def _neural_chords(y: np.ndarray, beats: np.ndarray) -> list[ChordSegment]:
+    """lv-chordia on the full mix; boundaries within 0.12 s of a beat move onto it."""
+    segments: list[ChordSegment] = []
+    for start, end, label in recognise_chords_neural(y, ANALYSIS_SR):
+        chord = parse_chord_label(label)
+        if chord is None or end - start < 0.05:
+            continue
+        if len(beats):
+            i = int(np.argmin(np.abs(beats - start)))
+            if abs(beats[i] - start) <= 0.12:
+                start = float(beats[i])
+        if segments and segments[-1].chord == chord and start - (segments[-1].t + segments[-1].d) < 0.2:
+            segments[-1] = ChordSegment(segments[-1].t, end - segments[-1].t, chord)
+            continue
+        if segments and segments[-1].t + segments[-1].d > start:
+            prev = segments[-1]
+            segments[-1] = ChordSegment(prev.t, max(0.05, start - prev.t), prev.chord)
+        segments.append(ChordSegment(start, end - start, chord))
+    return segments
+
+
+def _separate_cached(stereo: np.ndarray, cache_dir: str | None) -> dict[str, np.ndarray]:
+    """Demucs, remembering the result per audio content when cache_dir is set."""
+    if not cache_dir:
+        return separate_demucs(stereo, OUTPUT_SR)
+    import hashlib
+
+    key = hashlib.sha1(np.ascontiguousarray(stereo[:, ::97]).tobytes()).hexdigest()[:16]
+    path = Path(cache_dir) / f"{key}-{DEMUCS_MODEL}.npz"
+    if path.exists():
+        with np.load(path) as saved:
+            return {name: saved[name].astype(np.float32) for name in saved.files}
+    stems = separate_demucs(stereo, OUTPUT_SR)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    np.savez(path, **{name: data.astype(np.float16) for name, data in stems.items()})
+    return stems
 
 
 def _chord_dict(segment: ChordSegment, flats: bool, level: int, **extra) -> dict:

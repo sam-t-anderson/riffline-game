@@ -461,6 +461,7 @@ class PlayScreen(Screen):
         self.judge = Judge(self.targets)
         self.judge.wait_mode = wait
         self.judge.octave_lenient = s.octave_lenient
+        self.judge.miss_delay = 0.25 if self.play_as in ("guitar", "bass") else 0.0  # pitch needs audio after the attack
         self.judge.reference_cents = self.song.chart.get("reference", {}).get("offsetCents", 0.0)
         self.judge.on_event = self.on_event
         self.key_range = keyboard  # the player's whole keyboard, so every lane ends on a real key
@@ -618,7 +619,8 @@ class PlayScreen(Screen):
             heard = app.live.analyse(440.0)  # the judge applies the recording's reference offset
             self.heard = heard
             onset = heard["last_onset"]
-            judge.audio(AudioObservation(now, song_time(onset) if math.isfinite(onset) else float("-inf"),
+            # Judged on a clock running as far behind as the input is late (see judge.update below).
+            judge.audio(AudioObservation(now - latency * speed, song_time(onset) if math.isfinite(onset) else float("-inf"),
                                          heard["midi"], heard["clarity"], heard["chroma"]))
 
         if self.autoplay and not self.paused:
@@ -634,7 +636,8 @@ class PlayScreen(Screen):
                 self.waiting = True
                 self.wait_t = nxt[0].t
                 player.pause()
-        judge.update(now)
+        # What's played reaches the game `latency` late: don't give up on a note before it can arrive.
+        judge.update(now - latency * speed)
 
         if not self.paused and not self.waiting and not self.step_passed:
             if self.loop and now >= self.loop[1] + 0.25:

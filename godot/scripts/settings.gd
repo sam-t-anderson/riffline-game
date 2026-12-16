@@ -13,10 +13,14 @@ var data := {
 	"wait_mode": false,
 	"octave_lenient": false,
 	"part_volume": 0.25,
-	"latency_ms": 0.0,
+	## How late each instrument's notes reach the game, in ms (set by hand, or measured by Tune).
+	"input_delay": {"keys": 0.0, "drums": 0.0, "pads": 0.0, "guitar": 0.0, "bass": 0.0},
+	"input_delay_detail": {},  ## instrument -> {input id: ms more or less than its delay}, from Tune
+	"fail_mode": "off",  ## "off" | "forgiving" | "normal" | "strict": songs stop when the meter runs out
 	"keyboard_size": 61,
 	"keyboard_low": 36,
-	"drum_style": "kit",  ## "kit" | "lanes" | "lanes-bar"
+	"drum_style": "fan",  ## "fan" | "kit" (laid out like the photo) | "lanes" | "lanes-bar"
+	"key_labels": false,  ## note names on every key of the keyboard view
 	"computer_keyboard": false,
 	"audio_input": false,
 	"audio_input_device": "Default",
@@ -28,6 +32,12 @@ var data := {
 	"tuning_choice": {},  ## "song id:instrument" -> tuning id the player switched to
 	"engine_command": "",  ## e.g. "C:/Python/python.exe -m riffline"; empty = find it
 	"lessons_done": {},  ## lesson id -> true once finished
+	"backgrounds": true,  ## show songs' background pictures and videos while playing
+	"background_dim": 0.6,  ## how much a background is darkened behind the highway
+	"pad_lights": true,  ## light a Launchpad's pads (desktop, through the engine's MIDI bridge)
+	"pad_effects": true,  ## light effects when pads are hit (on the pads and on screen)
+	"pad_effect_set": ["burst", "ripple", "spiral", "drip", "sparkle"],
+	"pad_colors": {"ready_from": "2846ff", "ready_to": "3cff8c", "hit": "ffffff", "miss": "ff2828"},
 }
 var persist := true  ## off for screenshots and tests
 
@@ -42,6 +52,14 @@ func load_file() -> void:
 	for key in saved:
 		if data.has(key):
 			data[key] = saved[key]
+	if saved.has("latency_ms") and not saved.has("input_delay"):  # the old single offset
+		for instrument in data["input_delay"]:
+			data["input_delay"][instrument] = float(saved["latency_ms"])
+	for instrument in ["keys", "drums", "pads", "guitar", "bass"]:
+		if not data["input_delay"].has(instrument):
+			data["input_delay"][instrument] = 0.0
+	if not saved.has("key_labels") and data["drum_style"] == "kit":
+		data["drum_style"] = "fan"  # settings from before the fan view: start with it once
 	for lane in Instruments.DEFAULT_DRUM_MAP:
 		if not data["drum_map"].has(lane):
 			data["drum_map"][lane] = Instruments.DEFAULT_DRUM_MAP[lane].duplicate()

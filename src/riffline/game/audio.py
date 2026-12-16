@@ -346,6 +346,9 @@ class LiveInput:
         self._ring = np.zeros(self.RING, dtype=np.float32)
         self._write = 0
         self._levels: deque[tuple[float, float]] = deque()
+        self._peaks: deque[float] = deque()  # block peaks spanning one period of the lowest note
+        self._written = 0  # samples captured so far
+        self._onset_written = -1  # _written when the last attack began
         self.level = 0.0
         self.last_onset = float("-inf")  # perf_counter seconds
 
@@ -388,16 +391,28 @@ class LiveInput:
             self._ring[self._write:] = x[:split]
             self._ring[: frames - split] = x[split:]
         self._write = end % self.RING
-        level = float(np.sqrt(np.mean(x * x)))
+        self._written += frames
+        # The level is the waveform's peak over at least one period of the lowest note. A block
+        # alone is shorter than a low string's period, so its level would rise and fall with the
+        # wave and a ringing note would keep looking like new attacks.
+        self._peaks.append(float(np.max(np.abs(x))) if len(x) else 0.0)
+        span = int(np.ceil(self.sr / PROFILES[self.profile]["min_hz"] / max(1, frames))) + 1
+        while len(self._peaks) > span:
+            self._peaks.popleft()
+        level = max(self._peaks) * 0.7071  # as RMS, for a sine: the gate keeps its scale
         self.level = level
         now = time.perf_counter() - frames / self.sr - (self.stream.latency if self.stream else 0.0)
         levels = self._levels
         levels.append((now, level))
         while levels and now - levels[0][0] > 0.15:
             levels.popleft()
-        floor = min((lv for t, lv in levels if now - t > 0.025), default=level)
+        # The quiet before a new attack: never from before the last attack (that silence would
+        # make the note's own ring look like another attack once the 90 ms re-arm has passed),
+        # nor its own rising edge (the first 30 ms).
+        floor = min((lv for t, lv in levels if now - t > 0.025 and t >= self.last_onset + 0.03), default=level)
         if level > self.gate * 2 and level > floor * 1.8 and now - self.last_onset > 0.09:
             self.last_onset = now
+            self._onset_written = self._written - frames
 
     def latest(self, n: int) -> np.ndarray:
         w = self._write
@@ -406,14 +421,18 @@ class LiveInput:
         return np.concatenate([self._ring[self.RING - (n - w):], self._ring[:w]])
 
     def analyse(self, a4: float = 440.0) -> dict:
-        """{"level", "hz", "midi", "clarity", "chroma", "last_onset"} for the newest audio."""
+        """{"level", "hz", "midi", "clarity", "chroma", "last_onset"} for the newest audio.
+        Pitch and chroma come only from audio after the latest attack: just after a new note
+        the window would still hold the previous one ringing, and a wrong note would read as right."""
         p = PROFILES[self.profile]
         hz, clarity = 0.0, 0.0
-        if self.level > self.gate:
-            factor = max(1, int(self.sr // p["target_rate"]))
-            rate = self.sr / factor
-            n = min(self.RING, int(np.ceil(rate * 3 / p["min_hz"])) * factor)
+        since = self._written - self._onset_written if self._onset_written >= 0 else self.RING
+        factor = max(1, int(self.sr // p["target_rate"]))
+        rate = self.sr / factor
+        n = min(self.RING, int(np.ceil(rate * 3 / p["min_hz"])) * factor)
+        if self.level > self.gate and since >= n:
             hz, clarity = yin(decimate(self.latest(n), factor), rate, p["min_hz"], p["max_hz"])
-        frame = chroma(self.latest(8192), self.sr, a4) if self.level > self.gate else [0.0] * 12
+        window = min(8192, max(since, 0))  # chords need ~128 ms after the strum to tell a semitone apart
+        frame = chroma(self.latest(window), self.sr, a4) if self.level > self.gate and window >= int(0.128 * self.sr) else [0.0] * 12
         return {"level": self.level, "hz": hz, "midi": hz_to_midi(hz, a4) if hz > 0 else float("nan"),
                 "clarity": clarity, "chroma": frame, "last_onset": self.last_onset}

@@ -109,7 +109,13 @@ def transcribe_drums(y: np.ndarray, sr: int) -> list[DrumHit]:
 
 
 # Frequency band in which each piece's attack is found precisely.
-ATTACK_BAND = {"kick": (40, 150), "snare": (1500, 5000), "hihat": (7000, 10500), "crash": (5000, 10500)}
+ATTACK_BAND = {"kick": (40, 150), "snare": (1500, 5000), "hihat": (7000, 10500), "hihat-open": (7000, 10500),
+               "hihat-pedal": (7000, 10500), "crash": (5000, 10500), "ride": (4000, 10500),
+               "tom1": (150, 1200), "tom2": (100, 900), "tom3": (60, 600)}
+
+
+def refine_times(hits: list[DrumHit], y: np.ndarray, sr: int) -> list[DrumHit]:
+    return _refine_times(hits, y, sr)
 
 
 def _refine_times(hits: list[DrumHit], y: np.ndarray, sr: int) -> list[DrumHit]:
@@ -128,6 +134,9 @@ def _refine_times(hits: list[DrumHit], y: np.ndarray, sr: int) -> list[DrumHit]:
     envelopes: dict[str, np.ndarray] = {}
     refined = []
     for h in hits:
+        if h.piece not in ATTACK_BAND:
+            refined.append(h)
+            continue
         if h.piece not in envelopes:
             lo, hi = ATTACK_BAND[h.piece]
             hi = min(hi, nyquist * 0.95)

@@ -1,0 +1,445 @@
+## Tune input delay: notes fall down a single track in time with a click, the player plays
+## each one as it reaches the line, and the time between the note and when the game reads
+## it is the instrument's delay. Every key, string, drum or pad is played at least five
+## times; any with too few good readings comes round again. See calibration.gd.
+extends Control
+
+const D := preload("res://scripts/draw.gd")
+const UI := preload("res://scripts/ui.gd")
+const Instruments := preload("res://scripts/instruments.gd")
+const Calibration := preload("res://scripts/calibration.gd")
+
+const LOOP := Calibration.BEAT * Calibration.GROUP_BEATS
+const LOOKAHEAD := 2.0
+
+var main: Node
+var instrument := "keys"
+
+var state := "intro"  ## intro | running | results
+var inputs: Array = []
+var groups: Array = []  ## input index per group; group g plays in loop g + 1 (loop 0 counts in)
+var notes: Array = []  ## {t, input, group, got, offset}
+var readings := {}  ## input id -> [offset seconds]
+var tries := {}  ## input id -> groups played
+var skipped := {}  ## input id -> true
+var result := {}
+var _evaluated := {}  ## group -> true
+var _made_loops := 0  ## notes exist for loops below this
+var _player: AudioStreamPlayer
+var _loops := 0
+var _last_pos := 0.0
+var _clock_last := -INF
+var _feedback := ""
+var _feedback_good := true
+var _feedback_until := 0
+var _onset_usec := -1
+var _onset_done := true
+var _panel: Control
+
+
+func _ready() -> void:
+	inputs = Calibration.inputs(instrument, main.settings.keyboard())
+	main.input_hub.note.connect(_on_note)
+	if instrument in ["keys", "drums", "pads"]:
+		main.input_hub.keyboard_mode = "keys" if instrument == "keys" else "drums"
+	else:
+		main.live_audio.profile = instrument
+	_show_intro()
+
+
+func _exit_tree() -> void:
+	if main.input_hub.note.is_connected(_on_note):
+		main.input_hub.note.disconnect(_on_note)
+	if _player:
+		_player.stop()
+
+
+# ---- the clock: a looping click, counted by its own playback position ---------------------------
+
+func _click_track() -> AudioStreamWAV:
+	var rate := 44100
+	var n := int(LOOP * rate)
+	var pcm := PackedByteArray()
+	pcm.resize(n * 2)
+	for beat in Calibration.GROUP_BEATS:
+		var note := beat < Calibration.READINGS
+		var hz := 1600.0 if beat == 0 else (1000.0 if note else 700.0)
+		var gain := 0.45 if beat == 0 else (0.32 if note else 0.12)
+		var start := int(beat * Calibration.BEAT * rate)
+		for i in int(0.04 * rate):
+			var v := sin(TAU * hz * i / rate) * exp(-i / float(rate) * 90.0) * gain
+			pcm.encode_s16((start + i) * 2, int(v * 32767.0))
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = rate
+	wav.data = pcm
+	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	wav.loop_begin = 0
+	wav.loop_end = n
+	return wav
+
+
+func clock() -> float:
+	## Seconds since the clicks started, as heard (like Transport.now()).
+	if _player == null or not _player.playing:
+		return _clock_last
+	var pos := _player.get_playback_position()
+	if pos < _last_pos - LOOP / 2.0:
+		_loops += 1
+	_last_pos = pos
+	var t := _loops * LOOP + pos + AudioServer.get_time_since_last_mix() - AudioServer.get_output_latency()
+	_clock_last = maxf(t, _clock_last)
+	return _clock_last
+
+
+func _time_of(t_usec: int) -> float:
+	return clock() - (Time.get_ticks_usec() - t_usec) / 1e6
+
+
+# ---- running --------------------------------------------------------------------------------
+
+func start() -> void:
+	_close_panel()
+	groups.clear()
+	for i in inputs.size():
+		groups.append(i)
+	notes.clear()
+	readings.clear()
+	tries.clear()
+	skipped.clear()
+	_evaluated.clear()
+	_made_loops = 0
+	_loops = 0
+	_last_pos = 0.0
+	_clock_last = -INF
+	if instrument in ["guitar", "bass"] and not main.live_audio.active:
+		main.settings.data["audio_input"] = true
+		main.apply_input_settings()
+	_player = AudioStreamPlayer.new()
+	_player.stream = _click_track()
+	add_child(_player)
+	_player.play()
+	state = "running"
+	_add_running_buttons()
+
+
+func _process(_delta: float) -> void:
+	if state != "running":
+		queue_redraw()
+		return
+	var now := clock()
+	var loop := int(floor(now / LOOP))
+	while _made_loops <= loop + 1:  # notes for the loop after this one are already falling
+		var g := _made_loops - 1
+		if g >= 0 and g < groups.size():
+			for j in Calibration.READINGS:
+				notes.append({"t": _made_loops * LOOP + j * Calibration.BEAT, "input": inputs[groups[g]],
+					"group": g, "got": false, "offset": 0.0})
+		_made_loops += 1
+	for g in groups.size():
+		var last := (g + 1) * LOOP + (Calibration.READINGS - 1) * Calibration.BEAT
+		if not _evaluated.has(g) and now > last + Calibration.LATE:
+			_evaluate(g)
+	if instrument in ["guitar", "bass"]:
+		_listen()
+	if loop - 1 >= groups.size() and _evaluated.size() >= groups.size():
+		finish()
+	queue_redraw()
+
+
+func _evaluate(g: int) -> void:
+	## After an input's group: if it has too few readings, it comes round again (after the next one).
+	_evaluated[g] = true
+	var input: Dictionary = inputs[groups[g]]
+	var id: String = input["id"]
+	tries[id] = tries.get(id, 0) + 1
+	if skipped.has(id) or readings.get(id, []).size() >= Calibration.READINGS:
+		return
+	if tries[id] >= Calibration.MAX_TRIES:
+		skipped[id] = true
+		_say("Skipping %s: it wasn't heard enough" % input["label"], false)
+		return
+	groups.insert(mini(g + 2, groups.size()), groups[g])
+	_say("%s again: %d of %d readings so far" % [input["label"], readings.get(id, []).size(), Calibration.READINGS], false)
+
+
+func _on_note(midi: int, _velocity: float, on: bool, time_usec: int, _source: String) -> void:
+	if not on or state != "running":
+		return
+	var id := ""
+	match instrument:
+		"keys":
+			id = str(midi)
+		"drums":
+			id = Instruments.lane_for_note(main.settings.data["drum_map"], midi)
+		"pads":
+			id = Calibration.pad_id(midi)
+	if id != "":
+		_record(id, _time_of(time_usec), Instruments.note_with_octave(midi) if instrument == "keys" else id)
+
+
+func _listen() -> void:
+	## Guitar/bass: each attack, once its pitch is known, is a reading for the nearest open string.
+	var heard: Dictionary = main.live_audio.analyse(440.0)
+	var onset: int = heard["last_onset_usec"]
+	if onset != _onset_usec:
+		_onset_usec = onset
+		_onset_done = onset < 0
+	if _onset_done or heard["clarity"] < 0.8 or is_nan(heard["midi"]):
+		return
+	if (Time.get_ticks_usec() - onset) / 1e6 > 0.4:
+		_onset_done = true
+		return
+	_onset_done = true
+	var id := Calibration.string_for_pitch(instrument, heard["midi"])
+	_record(id, _time_of(onset), Instruments.note_with_octave(roundi(heard["midi"])))
+
+
+func _record(id: String, t: float, heard_as: String) -> void:
+	var best := {}
+	var wanted := {}
+	for n in notes:
+		var d: float = t - n["t"]
+		if n["got"] or d < -Calibration.EARLY or d > Calibration.LATE or skipped.has(n["input"]["id"]):
+			continue
+		if n["input"]["id"] == id:
+			if best.is_empty() or absf(d) < absf(t - best["t"]):
+				best = n
+		elif wanted.is_empty():
+			wanted = n
+	if not best.is_empty():
+		best["got"] = true
+		best["offset"] = t - best["t"]
+		if not readings.has(id):
+			readings[id] = []
+		readings[id].append(best["offset"])
+		_say("%+d ms" % roundi(best["offset"] * 1000.0), true)
+	elif not wanted.is_empty():
+		_say("That was %s: play %s" % [heard_as if id != "" else "something else", wanted["input"]["label"]], false)
+
+
+func skip_current() -> void:
+	var n := _current_note()
+	if n.is_empty():
+		return
+	skipped[n["input"]["id"]] = true
+	_say("Skipped %s" % n["input"]["label"], false)
+
+
+func finish() -> void:
+	if state != "running":
+		return
+	state = "results"
+	if _player:
+		_player.stop()
+	result = Calibration.summarise(readings)
+	_show_results()
+
+
+func save() -> void:
+	var s: Dictionary = main.settings.data
+	s["input_delay"][instrument] = result["delay_ms"]
+	s["input_delay_detail"][instrument] = result["detail"]
+	main.settings.save()
+	main.show_settings()
+	main.notify("%s input delay set to %d ms" % [Instruments.PLAY_AS_LABEL[instrument], roundi(result["delay_ms"])])
+
+
+func _current_note() -> Dictionary:
+	var now := clock()
+	for n in notes:
+		if n["t"] + Calibration.LATE >= now and not skipped.has(n["input"]["id"]):
+			return n
+	return {}
+
+
+func _say(text: String, good: bool) -> void:
+	_feedback = text
+	_feedback_good = good
+	_feedback_until = Time.get_ticks_msec() + 1600
+
+
+# ---- panels ---------------------------------------------------------------------------------
+
+func _close_panel() -> void:
+	if _panel:
+		_panel.queue_free()
+		_panel = null
+
+
+func _panel_box(width := 760.0) -> VBoxContainer:
+	_close_panel()
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(minf(width, get_viewport_rect().size.x - 40.0), 0)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 14)
+	panel.add_child(UI.margin(box, 24))
+	center.add_child(panel)
+	add_child(center)
+	_panel = center
+	return box
+
+
+func _show_intro() -> void:
+	var box := _panel_box()
+	var name: String = Instruments.PLAY_AS_LABEL[instrument]
+	box.add_child(UI.label("Tune input delay: %s" % name, 28, D.TEXT, true))
+	var what: String = {"keys": "key", "drums": "drum and cymbal", "pads": "pad", "guitar": "string", "bass": "string"}[instrument]
+	var minutes := inputs.size() * LOOP / 60.0
+	box.add_child(UI.label(("Notes fall down a track in time with a click. Play each one as it reaches the line, "
+		+ "on the click. Every %s is played %d times, then you move to the next; anything that isn't heard "
+		+ "comes round again. The game then knows how late your %s reaches it, and corrects for it.")
+		% [what, Calibration.READINGS, name.to_lower()], 16, D.MUTED, false, true))
+	box.add_child(UI.label("%d to play · about %s" % [inputs.size(),
+		"%d min" % ceili(minutes) if minutes >= 1.0 else "%d seconds" % ceili(minutes * 60.0)], 16, D.TEXT, true))
+	if instrument in ["guitar", "bass"]:
+		box.add_child(UI.label("Play the open strings. Tune up first (Learn this song has a tuner), and keep the "
+			+ "other strings quiet.", 15, D.MUTED, false, true))
+	box.add_child(UI.label("You can skip one you don't have, or finish early: what's been measured is kept.",
+		15, D.MUTED, false, true))
+	var row := HBoxContainer.new()
+	var go := UI.button("Start", start, true, Vector2(0, 56))
+	go.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(go)
+	var back := UI.button("Cancel", main.show_settings, false, Vector2(0, 56))
+	back.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(back)
+	box.add_child(row)
+
+
+func _add_running_buttons() -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	row.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	row.offset_left = -560
+	row.offset_top = -70
+	row.offset_right = -20
+	row.offset_bottom = -16
+	for b in [["Skip this one", skip_current], ["Finish now", finish], ["Cancel", main.show_settings]]:
+		var button := UI.button(b[0], b[1], false, Vector2(170, 50))
+		row.add_child(button)
+	add_child(row)
+	_panel = row
+
+
+func _show_results() -> void:
+	var box := _panel_box(820.0)
+	var name: String = Instruments.PLAY_AS_LABEL[instrument]
+	if result["count"] == 0:
+		box.add_child(UI.label("Nothing was heard", 28, D.TEXT, true))
+		box.add_child(UI.label("Check that your %s is connected (Settings shows what's found) and try again."
+			% name.to_lower(), 16, D.MUTED, false, true))
+	else:
+		var subject: String = {"keys": "Your keys reach", "drums": "Your drums reach", "pads": "Your pads reach",
+			"guitar": "Your guitar reaches", "bass": "Your bass reaches"}[instrument]
+		box.add_child(UI.label("%s the game %d ms late" % [subject, roundi(result["delay_ms"])], 26, D.TEXT, true))
+		box.add_child(UI.label("From %d readings, give or take %d ms. Saving takes this off every note you play, "
+			% [result["count"], roundi(result["spread_ms"])] + "with a correction for each %s that differs."
+			% {"keys": "key", "drums": "drum", "pads": "pad", "guitar": "string", "bass": "string"}[instrument],
+			16, D.MUTED, false, true))
+		var list := ItemList.new()
+		list.custom_minimum_size = Vector2(0, 220)
+		list.max_columns = 2
+		list.same_column_width = true
+		for input in inputs:
+			var id: String = input["id"]
+			if result["detail"].has(id):
+				var dev: float = result["detail"][id]
+				list.add_item("%s   %d ms%s" % [input["label"], roundi(result["delay_ms"] + dev),
+					("   (%+d)" % roundi(dev)) if absf(dev) >= 5.0 else ""])
+			else:
+				list.add_item("%s   skipped" % input["label"])
+		box.add_child(list)
+	var row := HBoxContainer.new()
+	var buttons := [["Try again", func(): _restart_intro()], ["Cancel", main.show_settings]]
+	if result["count"] > 0:
+		buttons.push_front(["Save", save])
+	for b in buttons:
+		var button := UI.button(b[0], b[1], b[0] == "Save", Vector2(0, 54))
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(button)
+	box.add_child(row)
+
+
+func _restart_intro() -> void:
+	state = "intro"
+	_show_intro()
+
+
+# ---- drawing --------------------------------------------------------------------------------
+
+func _draw() -> void:
+	var w := size.x
+	var h := size.y
+	draw_rect(Rect2(Vector2.ZERO, size), D.BG)
+	if state != "running":
+		return
+	var now := clock()
+	var name: String = Instruments.PLAY_AS_LABEL[instrument]
+	D.text(self, Vector2(24, 20), "Tune input delay: %s" % name, 22, D.TEXT, "left", "top", true)
+	var lane := Rect2(w * 0.5 - 150.0, 70.0, 300.0, h * 0.74 - 70.0)
+	var hit_y := lane.end.y
+	draw_rect(lane, D.ROAD)
+	for b in range(int(floor((now - 0.5) / Calibration.BEAT)), int(ceil((now + LOOKAHEAD) / Calibration.BEAT)) + 1):
+		var y := hit_y - (b * Calibration.BEAT - now) / LOOKAHEAD * (hit_y - lane.position.y)
+		if y >= lane.position.y and y <= hit_y:
+			draw_line(Vector2(lane.position.x, y), Vector2(lane.end.x, y), Color8(44, 50, 78), 1.0)
+	draw_line(Vector2(lane.position.x - 30, hit_y), Vector2(lane.end.x + 30, hit_y), D.TEXT, 3.0)
+	D.text(self, Vector2(lane.end.x + 40, hit_y), "play on the click", 14, D.MUTED, "left", "middle")
+	for n in notes:
+		var dt: float = n["t"] - now
+		if dt > LOOKAHEAD or dt < -0.6:
+			continue
+		var y := hit_y - dt / LOOKAHEAD * (hit_y - lane.position.y)
+		var color := D.ACCENT
+		if skipped.has(n["input"]["id"]):
+			color = Color8(70, 76, 100)
+		elif n["got"]:
+			color = D.GOOD
+		elif dt < -Calibration.LATE:
+			color = D.JUDGEMENT["miss"][1]
+		var r := Rect2(lane.position.x + 30, y - 22, lane.size.x - 60, 44)
+		D.box(self, r, color, 10)
+		var text: String = n["input"]["label"]
+		if n["got"]:
+			text = "%+d ms" % roundi(n["offset"] * 1000.0)
+		D.text(self, r.get_center(), text, 17, D.BG, "center", "middle", true)
+	# The side panel: what to play now and next, and the readings so far.
+	var x := lane.end.x + 60
+	if now < LOOP:
+		D.text(self, Vector2(w * 0.5, h * 0.36), "Get ready: play on the clicks", 24, D.TEXT, "center", "middle", true)
+		D.text(self, Vector2(w * 0.5, h * 0.36 + 50), str(ceili(LOOP - now)), 60, D.TEXT, "center", "middle", true)
+	var current := _current_note()
+	if not current.is_empty():
+		var id: String = current["input"]["id"]
+		D.text(self, Vector2(x, 110), "Now", 15, D.MUTED)
+		D.text(self, Vector2(x, 132), current["input"]["label"], 30, D.TEXT, "left", "top", true)
+		var got: int = readings.get(id, []).size()
+		for i in Calibration.READINGS:
+			var c := Vector2(x + 12 + i * 30, 196)
+			if i < got:
+				draw_circle(c, 10, D.GOOD)
+			else:
+				draw_arc(c, 10, 0, TAU, 24, D.MUTED, 2.0, true)
+		var done := 0
+		for input in inputs:
+			if readings.get(input["id"], []).size() >= Calibration.READINGS or skipped.has(input["id"]):
+				done += 1
+		D.text(self, Vector2(x, 228), "%d of %d done" % [done, inputs.size()], 15, D.MUTED)
+		var next_label := ""
+		for n in notes:
+			if n["t"] > current["t"] and n["input"]["id"] != id:
+				next_label = n["input"]["label"]
+				break
+		if next_label != "":
+			D.text(self, Vector2(x, 258), "Next: " + next_label, 16, D.MUTED)
+	var so_far := Calibration.summarise(readings)
+	if so_far["count"] > 0:
+		D.text(self, Vector2(24, 70), "So far: %d ms late" % roundi(so_far["delay_ms"]), 18, D.TEXT, "left", "top", true)
+		D.text(self, Vector2(24, 98), "give or take %d ms, from %d readings" % [roundi(so_far["spread_ms"]), so_far["count"]],
+			14, D.MUTED)
+	if Time.get_ticks_msec() < _feedback_until:  # beside the track, clear of notes sliding past the line
+		D.text(self, Vector2(x, 300), _feedback, 18, D.GOOD if _feedback_good else D.JUDGEMENT["good"][1],
+			"left", "top", true)

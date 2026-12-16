@@ -95,6 +95,22 @@ static func launchpad_pad(midi: int) -> Vector2i:
 	return Vector2i(-1, -1)
 
 
+static func drum_layout_note(cell: Vector2i) -> int:
+	## The Launchpad Drum-layout note of a pad (column, row from the bottom): the inverse of launchpad_pad.
+	if cell.x < 4:
+		return 36 + cell.y * 4 + cell.x
+	return 68 + cell.y * 4 + (cell.x - 4)
+
+
+static func programmer_cell(midi: int) -> Vector2i:
+	## A pad in a Launchpad's Programmer layout (11 bottom-left .. 88 top-right), or (-1, -1).
+	var row := midi / 10 - 1
+	var col := midi % 10 - 1
+	if row < 0 or row > 7 or col < 0 or col > 7:
+		return Vector2i(-1, -1)
+	return Vector2i(col, row)
+
+
 # ---- keyboards -------------------------------------------------------------------------------
 
 static func keyboard_range(size: int, lowest: int = -1) -> Vector2i:

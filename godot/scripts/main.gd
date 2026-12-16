@@ -12,12 +12,15 @@ const LiveAudioScript := preload("res://scripts/live_audio.gd")
 const ImporterScript := preload("res://scripts/importer.gd")
 const WelcomeScreen := preload("res://scripts/screens/welcome.gd")
 const LessonsScreen := preload("res://scripts/screens/lessons.gd")
+const PlaytestScript := preload("res://scripts/playtest.gd")
+const EditorScreen := preload("res://scripts/screens/editor.gd")
 const Lessons := preload("res://scripts/lessons.gd")
 const Targets := preload("res://scripts/targets.gd")
 const MenuScreen := preload("res://scripts/screens/menu.gd")
 const LibraryScreen := preload("res://scripts/screens/library.gd")
 const PlayScreen := preload("res://scripts/screens/play.gd")
 const SettingsScreen := preload("res://scripts/screens/settings_screen.gd")
+const CalibrateScreen := preload("res://scripts/screens/calibrate.gd")
 
 var settings: Settings
 var transport: Node
@@ -63,6 +66,20 @@ func _ready() -> void:
 		AudioServer.set_bus_mute(0, true)
 		_screenshots.call_deferred()
 		return
+	var playtest := {}
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--playtest"):
+			var kv := arg.trim_prefix("--").split("=", true, 1)
+			playtest[kv[0]] = kv[1] if kv.size() > 1 else ""
+	if playtest.has("playtest"):
+		var bot := PlaytestScript.new()
+		bot.main = self
+		bot.delay = float(playtest.get("playtest-delay", "0")) / 1000.0
+		add_child(bot)
+		bot.run.call_deferred(Array(playtest["playtest"].split(",")),
+			Array(playtest.get("playtest-skill", "good").split(",")), playtest.get("playtest-fail", "off"),
+			playtest.get("playtest-out", ""))
+		return
 	apply_input_settings()
 	importer.progress.connect(_on_import_progress)
 	importer.imported.connect(_on_imported)
@@ -88,6 +105,9 @@ func apply_input_settings() -> void:
 
 func _show(screen: Control) -> Control:
 	if current:
+		# Leave the tree now, not at the end of the frame: otherwise the old screen's clean-up
+		# (a play screen pauses the song) runs after the new screen has started.
+		remove_child(current)
 		current.queue_free()
 	current = screen
 	screen.set("main", self)
@@ -115,12 +135,26 @@ func show_settings() -> void:
 	_show(SettingsScreen.new())
 
 
+func show_calibration(instrument: String) -> Control:
+	var screen := CalibrateScreen.new()
+	screen.set("instrument", instrument)
+	return _show(screen)
+
+
 func show_play(song: Dictionary, play_as: String, lesson := {}) -> Control:
 	var screen := PlayScreen.new()
 	screen.set("song", song)
 	screen.set("play_as", play_as)
 	screen.set("lesson", lesson)
 	return _show(screen)
+
+
+func show_editor(song: Dictionary, play_as: String, at := 0.0) -> void:
+	var screen := EditorScreen.new()
+	screen.set("song", song)
+	screen.set("play_as", play_as)
+	screen.set("start_at", at)
+	_show(screen)
 
 
 func show_lessons(instrument := "", select_id := "") -> void:
@@ -278,17 +312,18 @@ func _screenshots() -> void:
 	await _capture("09-play-first-time-hint")
 	var n := 10
 	var play: Control
-	for cfg in [["drums", "names", "kit"], ["drums", "diagram", "kit"], ["keys", "diagram", "kit"],
-			["guitar", "names", "kit"], ["guitar", "diagram", "kit"], ["bass", "diagram", "kit"],
-			["pads", "diagram", "kit"], ["drums", "diagram", "lanes"]]:
+	for cfg in [["drums", "names", "fan"], ["drums", "diagram", "fan"], ["keys", "diagram", "fan"],
+			["guitar", "names", "fan"], ["guitar", "diagram", "fan"], ["bass", "diagram", "fan"],
+			["pads", "diagram", "fan"], ["drums", "diagram", "lanes"], ["drums", "diagram", "kit"]]:
 		settings.data["mode"] = cfg[1]
 		settings.data["drum_style"] = cfg[2]
+		settings.data["key_labels"] = cfg[0] == "keys"
 		settings.data["difficulty"] = 3
 		play = show_play(demo, cfg[0])
 		await _frames(2)
 		play.call("freeze_at", 12.3)
 		await _frames(3)
-		await _capture("%02d-play-%s-%s%s" % [n, cfg[0], cfg[1], "-lanes" if cfg[2] == "lanes" else ""])
+		await _capture("%02d-play-%s-%s%s" % [n, cfg[0], cfg[1], "-" + cfg[2] if cfg[0] == "drums" else ""])
 		n += 1
 	play.call("toggle_pause")
 	await _frames(3)
@@ -340,9 +375,21 @@ func _lesson_screenshots(n: int) -> void:
 	await _frames(4)
 	await _capture("%02d-learn-this-song" % (n + 5))
 	var rock: Dictionary = Lessons.tutorials()["drums"][2]
-	settings.data["drum_style"] = "kit"
+	settings.data["drum_style"] = "fan"
 	var dp: Control = show_play(rock["song"], "drums", rock)
 	await _frames(2)
 	dp.call("freeze_at", 7.0)
 	await _frames(3)
 	await _capture("%02d-lesson-drums" % (n + 6))
+	show_editor(demo, "guitar", 12.3)
+	await _frames(5)
+	await _capture("%02d-chart-editor" % (n + 7))
+	var pad_song := Songs.load_song(OS.get_environment("RIFFLINE_PAD_SONG"), "library")
+	if not pad_song.is_empty() and pad_song["chart"].has("pads"):
+		for level in [2, 4]:
+			settings.data["difficulty"] = level
+			var pp: Control = show_play(pad_song, "pads")
+			await _frames(2)
+			pp.call("freeze_at", 12.35)
+			await _frames(3)
+			await _capture("%02d-pads-level%d" % [n + 8 + level / 2, level])

@@ -14,7 +14,11 @@ var stats := {"perfect": 0, "great": 0, "good": 0, "miss": 0, "score": 0, "strea
 var wait_mode := false  ## nothing is missed; the song waits for the note
 var octave_lenient := false  ## the right note in any octave counts
 var reference_cents := 0.0  ## how far the recording sits from A = 440
+## Extra time before an unplayed note counts as missed. Played through an audio input, a low
+## note's pitch is known only ~0.1 s after its attack (the attack still decides the timing).
+var miss_delay := 0.0
 var cursor := 0
+var _used_onset := -INF  ## the attack that last completed a note: one attack, one note
 
 
 func _init(list: Array) -> void:
@@ -53,6 +57,7 @@ func reset(time: float) -> void:
 		t["judgement"] = ""
 		t["pressed"] = {}
 	cursor = start
+	_used_onset = -INF
 
 
 func reset_stats() -> void:
@@ -79,7 +84,7 @@ func update(now: float) -> void:
 		if t["state"] != "pending":
 			cursor += 1
 			continue
-		if wait_mode or now - t["t"] <= WINDOWS["good"]:
+		if wait_mode or now - t["t"] <= WINDOWS["good"] + miss_delay:
 			break
 		t["state"] = "missed"
 		stats["miss"] += 1
@@ -100,6 +105,15 @@ func _candidates(time: float) -> Array:
 			found.append(t)
 	found.sort_custom(func(a, b): return absf(a["t"] - time) < absf(b["t"] - time))
 	return found
+
+
+func _first_press(target: Dictionary) -> float:
+	## A chord or combination is timed by its first note: that's when it starts to sound,
+	## and players naturally spread a chord's notes over a few tens of milliseconds.
+	var first := INF
+	for v in target["pressed"].values():
+		first = minf(first, float(v))
+	return first
 
 
 func _same(expected: int, played: int) -> bool:
@@ -132,7 +146,8 @@ func note(midi: int, time: float) -> Dictionary:
 				matches = true
 		if not matches:
 			continue
-		t["pressed"][midi] = true
+		if not t["pressed"].has(midi):
+			t["pressed"][midi] = time
 		var done := true
 		for p in t["parts"]:
 			var any := false
@@ -141,7 +156,7 @@ func note(midi: int, time: float) -> Dictionary:
 					any = true
 			done = done and any
 		if done:
-			_complete(t, time)
+			_complete(t, _first_press(t))
 		return t
 	return {}
 
@@ -154,10 +169,24 @@ func drum(lane: String, time: float) -> Dictionary:
 	return {}
 
 
+func pad(pad_id: String, time: float) -> Dictionary:
+	## A pad press (finger drumming). Combinations complete when every pad in them is down.
+	for t in _candidates(time):
+		var lanes: Array = t["parts"].map(func(p): return p["lane"])
+		if not pad_id in lanes or t["pressed"].has(pad_id):
+			continue
+		t["pressed"][pad_id] = time
+		if lanes.all(func(l): return t["pressed"].has(l)):
+			_complete(t, _first_press(t))
+		return t
+	return {}
+
+
 func audio(frame_time: float, last_onset: float, midi: float, clarity: float, chroma: Array) -> Dictionary:
 	## Live guitar/bass: single notes must match pitch, chords must show most of
-	## their pitch classes. The attack decides the timing.
-	if frame_time - last_onset > 0.25:
+	## their pitch classes. The attack decides the timing, and each attack plays one
+	## note: a note still ringing mustn't also tick off the next one of the same pitch.
+	if frame_time - last_onset > 0.25 or last_onset == _used_onset:
 		return {}
 	for t in _candidates(last_onset):
 		var ok := false
@@ -171,8 +200,9 @@ func audio(frame_time: float, last_onset: float, midi: float, clarity: float, ch
 			var pitches := []
 			for p in t["parts"]:
 				pitches.append(p["midi"])
-			ok = Pitch.chord_presence(chroma, pitches) >= 0.66
+			ok = Pitch.chord_fit(chroma, pitches) >= Pitch.CHORD_FIT
 		if ok:
+			_used_onset = last_onset
 			_complete(t, last_onset)
 			return t
 	return {}
