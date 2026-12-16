@@ -19,13 +19,14 @@ from . import drum_model, padkit
 from .drums import DrumHit, refine_times, transcribe_drums
 from .fretting import assign_frets, infer_tuning
 from .instruments import KEYS_RANGE, MAX_FRET, TRANSCRIBE_RANGE, TUNINGS
-from .notes import Note, basic_pitch_available, transcribe_basic_pitch, transcribe_pyin
+from .notes import Note, basic_pitch_available, transcribe_basic_pitch, transcribe_pyin, transcribe_vocals
+from . import lyrics as lyrics_mod
 from .separate import DEMUCS_MODEL, demucs_available, hpss_split, separate_demucs
 from .models import (beat_this_available, chordia_available, recognise_chords_neural, track_beats_neural,
                      transcribe_piano, transkun_available)
 from .theory import key_uses_flats, name_to_pc, parse_chord_label
 
-INSTRUMENTS = ("guitar", "bass", "keys", "drums")
+INSTRUMENTS = ("guitar", "bass", "keys", "drums", "vocals")
 ANALYSIS_SR = 22050
 OUTPUT_SR = 44100
 CYMBALS = {"hihat", "hihat-open", "hihat-pedal", "ride"}
@@ -53,6 +54,31 @@ class Options:
     drums: str = "auto"  # auto | neural (Riffline's drum model) | builtin (band onsets)
     write_audio: bool = True  # False: write chart.json only (the measurement tool)
     cache_dir: str | None = None  # keep separated stems here, keyed by the audio, for re-runs
+    lyrics: str | None = None  # a lyrics file (.lrc or text) to use instead of looking beside the audio
+    transcribe_lyrics: bool = True  # hear the lyrics in the vocals when none are found (needs faster-whisper)
+
+
+def vocals_track(vnotes: list[Note], audio_path: Path, tags: dict, options: Options, duration: float,
+                 vocal_signal: np.ndarray | None, beats) -> dict | None:
+    """The vocals part: notes to sing (by difficulty) and lyrics, or None with neither."""
+    found = None
+    if options.lyrics:
+        found = (Path(options.lyrics).read_text(encoding="utf-8", errors="replace"), "provided")
+    else:
+        found = lyrics_mod.find(audio_path, tags)
+    lines = lyrics_mod.parse(found[0]) if found else []
+    source = found[1] if found else ""
+    if not lines and vnotes and options.transcribe_lyrics and vocal_signal is not None \
+            and lyrics_mod.transcriber_available():
+        lines = lyrics_mod.transcribe(vocal_signal, ANALYSIS_SR)
+        source = "heard in the vocals"
+    # Every sung note is in every difficulty: easier levels forgive pitch instead of dropping notes.
+    notes = [{"t": n.t, "d": n.d, "midi": n.midi, "vel": n.vel, "diff": 1} for n in vnotes]
+    words = lyrics_mod.align(lines, notes, duration)
+    if not notes and not words:
+        return None
+    return {"instrument": "vocals", "source": "pyin" if notes else "lyrics only", "notes": notes,
+            "lyrics": words, "lyricsSource": source}
 
 
 def analyze(path: str | Path, out_dir: str | Path, options: Options | None = None,
@@ -291,6 +317,16 @@ def analyze(path: str | Path, out_dir: str | Path, options: Options | None = Non
                       for h, level in zip(hits, levels)],
         }
         sources["drums"] = drum_source
+
+    # --- Vocals: the sung melody, and the player's lyrics lined up with it -------------------
+    if "vocals" in options.instruments:
+        report("Following the vocals", 0.88)
+        vocal_signal = source_for("vocals")
+        vnotes = transcribe_vocals(vocal_signal, ANALYSIS_SR, offset_cents) if vocal_signal is not None else []
+        track = vocals_track(vnotes, path, tags, options, duration, vocal_signal, beats)
+        if track:
+            tracks["vocals"] = track
+            sources["vocals"] = "pyin" if vnotes else "lyrics only"
 
     # --- The song's own pad kit (finger drumming) -------------------------------------------
     pads = None

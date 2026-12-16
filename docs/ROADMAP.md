@@ -47,6 +47,11 @@
       results screen, early/late labels, note speed, resume countdown, quick restart,
       song previews, sorting and favourites, volume per sound, colour-blind colours,
       left-handed layouts, auto-pause when a MIDI instrument is unplugged
+- [x] Vocals: the sung melody from the vocals stem, the player's lyrics lined up
+      with it (.lrc, .txt, tags or pasted; optional transcription with faster-whisper),
+      a pitch track with word-by-word lyrics, pitch judging by difficulty, singing
+      lessons, Tune for the microphone, the test bot sings
+- [ ] Vocals: harmonies and backing vocals, vibrato/slide notation, rap (rhythm only)
 - [ ] Hi-hats in dense mixes (BabySlakh), cymbals; chords on solo guitar
 - [ ] Bass-note attacks leak into kick detection without separation
 - [ ] Faster speed changes (real-time time-stretch instead of pre-rendering)

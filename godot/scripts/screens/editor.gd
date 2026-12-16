@@ -324,11 +324,11 @@ func _note_row(n: Dictionary) -> HBoxContainer:
 		pieces.item_selected.connect(func(i): _edit(n, func(): _set_piece(n, Instruments.DRUM_LANES[i]["id"])))
 		row.add_child(pieces)
 	else:
-		if play_as == "keys":
+		if play_as in ["keys", "vocals"]:
 			row.add_child(_small("−8va", func(): _edit(n, func(): _set_pitch(n, int(n["midi"]) - 12))))
 		row.add_child(_small("− ½", func(): _edit(n, func(): _set_pitch(n, int(n["midi"]) - 1))))
 		row.add_child(_small("+ ½", func(): _edit(n, func(): _set_pitch(n, int(n["midi"]) + 1))))
-		if play_as == "keys":
+		if play_as in ["keys", "vocals"]:
 			row.add_child(_small("+8va", func(): _edit(n, func(): _set_pitch(n, int(n["midi"]) + 12))))
 		if n.has("string") and int(n["string"]) >= 0:
 			row.add_child(_small("String ↓", func(): _edit(n, func(): _move_string(n, -1))))

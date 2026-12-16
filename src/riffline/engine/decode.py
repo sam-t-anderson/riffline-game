@@ -98,6 +98,12 @@ def read_tags(path: str | Path) -> dict:
             info["album"] = tags.get("album") or ""
             if fmt.get("duration"):
                 info["durationSec"] = float(fmt["duration"])
+            # Unsynced lyrics: ID3 USLT shows up as "lyrics-eng" and the like, Vorbis/FLAC as
+            # LYRICS or UNSYNCEDLYRICS, MP4 as ©lyr.
+            for k, v in tags.items():
+                if k.startswith(("lyrics", "unsyncedlyrics", "\u00a9lyr")) and str(v).strip():
+                    info["lyrics"] = str(v)
+                    break
         except (subprocess.SubprocessError, ValueError, OSError):
             pass
     return info

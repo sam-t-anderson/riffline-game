@@ -35,6 +35,7 @@ var _feedback_until := 0
 var _onset_usec := -1
 var _onset_done := true
 var _panel: Control
+var _sung := {}  ## vocals: input id -> the pitches sung for it
 
 
 func _ready() -> void:
@@ -43,7 +44,7 @@ func _ready() -> void:
 	if instrument in ["keys", "drums", "pads"]:
 		main.input_hub.keyboard_mode = "keys" if instrument == "keys" else "drums"
 	else:
-		main.live_audio.profile = instrument
+		main.live_audio.profile = instrument  # guitar, bass or vocals
 	_show_intro()
 
 
@@ -112,7 +113,7 @@ func start() -> void:
 	_loops = 0
 	_last_pos = 0.0
 	_clock_last = -INF
-	if instrument in ["guitar", "bass"] and not main.live_audio.active:
+	if instrument in ["guitar", "bass", "vocals"] and not main.live_audio.active:
 		main.settings.data["audio_input"] = true
 		main.apply_input_settings()
 	_player = AudioStreamPlayer.new()
@@ -141,7 +142,7 @@ func _process(_delta: float) -> void:
 		var last := (g + 1) * LOOP + (Calibration.READINGS - 1) * Calibration.BEAT
 		if not _evaluated.has(g) and now > last + Calibration.LATE:
 			_evaluate(g)
-	if instrument in ["guitar", "bass"]:
+	if instrument in ["guitar", "bass", "vocals"]:
 		_listen()
 	if loop - 1 >= groups.size() and _evaluated.size() >= groups.size():
 		finish()
@@ -192,25 +193,31 @@ func _listen() -> void:
 		_onset_done = true
 		return
 	_onset_done = true
-	var id := Calibration.string_for_pitch(instrument, heard["midi"])
-	_record(id, _time_of(onset), Instruments.note_with_octave(roundi(heard["midi"])))
+	var id := Calibration.string_for_pitch(instrument, heard["midi"]) if instrument != "vocals" else ""
+	_record(id, _time_of(onset), Instruments.note_with_octave(roundi(heard["midi"])), heard["midi"])
 
 
-func _record(id: String, t: float, heard_as: String) -> void:
+func _record(id: String, t: float, heard_as: String, midi := NAN) -> void:
+	## A reading for input `id` at time t. Vocals pass "": any sung "ta" counts for the note due.
 	var best := {}
 	var wanted := {}
 	for n in notes:
 		var d: float = t - n["t"]
 		if n["got"] or d < -Calibration.EARLY or d > Calibration.LATE or skipped.has(n["input"]["id"]):
 			continue
-		if n["input"]["id"] == id:
+		if n["input"]["id"] == id or id == "":
 			if best.is_empty() or absf(d) < absf(t - best["t"]):
 				best = n
 		elif wanted.is_empty():
 			wanted = n
 	if not best.is_empty():
+		id = best["input"]["id"]
 		best["got"] = true
 		best["offset"] = t - best["t"]
+		if not is_nan(midi):
+			if not _sung.has(id):
+				_sung[id] = []
+			_sung[id].append(midi)
 		if not readings.has(id):
 			readings[id] = []
 		readings[id].append(best["offset"])
@@ -240,7 +247,14 @@ func finish() -> void:
 func save() -> void:
 	var s: Dictionary = main.settings.data
 	s["input_delay"][instrument] = result["delay_ms"]
-	s["input_delay_detail"][instrument] = result["detail"]
+	var detail: Dictionary = result["detail"]
+	if instrument == "vocals":  # keyed by the pitch actually sung, so the delay can follow pitch
+		var by_pitch := {}
+		for id in detail:
+			if _sung.has(id):
+				by_pitch["pitch:%d" % roundi(Calibration.median(_sung[id]))] = detail[id]
+		detail = by_pitch
+	s["input_delay_detail"][instrument] = detail
 	main.settings.save()
 	main.show_settings()
 	main.notify("%s input delay set to %d ms" % [Instruments.PLAY_AS_LABEL[instrument], roundi(result["delay_ms"])])
@@ -287,7 +301,8 @@ func _show_intro() -> void:
 	var box := _panel_box()
 	var name: String = Instruments.PLAY_AS_LABEL[instrument]
 	box.add_child(UI.label("Tune input delay: %s" % name, 28, D.TEXT, true))
-	var what: String = {"keys": "key", "drums": "drum and cymbal", "pads": "pad", "guitar": "string", "bass": "string"}[instrument]
+	var what: String = {"keys": "key", "drums": "drum and cymbal", "pads": "pad", "guitar": "string", "bass": "string",
+		"vocals": "note"}[instrument]
 	var minutes := inputs.size() * LOOP / 60.0
 	box.add_child(UI.label(("Notes fall down a track in time with a click. Play each one as it reaches the line, "
 		+ "on the click. Every %s is played %d times, then you move to the next; anything that isn't heard "
@@ -334,11 +349,11 @@ func _show_results() -> void:
 			% name.to_lower(), 16, D.MUTED, false, true))
 	else:
 		var subject: String = {"keys": "Your keys reach", "drums": "Your drums reach", "pads": "Your pads reach",
-			"guitar": "Your guitar reaches", "bass": "Your bass reaches"}[instrument]
+			"guitar": "Your guitar reaches", "bass": "Your bass reaches", "vocals": "Your voice reaches"}[instrument]
 		box.add_child(UI.label("%s the game %d ms late" % [subject, roundi(result["delay_ms"])], 26, D.TEXT, true))
 		box.add_child(UI.label("From %d readings, give or take %d ms. Saving takes this off every note you play, "
 			% [result["count"], roundi(result["spread_ms"])] + "with a correction for each %s that differs."
-			% {"keys": "key", "drums": "drum", "pads": "pad", "guitar": "string", "bass": "string"}[instrument],
+			% Instruments.INPUT_WORD[instrument],
 			16, D.MUTED, false, true))
 		var list := ItemList.new()
 		list.custom_minimum_size = Vector2(0, 220)

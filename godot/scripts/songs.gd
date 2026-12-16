@@ -74,7 +74,7 @@ static func track(song: Dictionary, play_as: String) -> Dictionary:
 
 static func playable(song: Dictionary) -> Array:
 	var out := []
-	for p in ["guitar", "bass", "keys", "drums", "pads"]:
+	for p in ["guitar", "bass", "keys", "drums", "pads", "vocals"]:
 		var t := track(song, p)
 		if not t.is_empty() and (not t.get("notes", []).is_empty() or not t.get("chords", []).is_empty()):
 			out.append(p)

@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import sys
 from pathlib import Path
@@ -51,6 +52,7 @@ def cmd_analyze(args: argparse.Namespace) -> int:
         stems=stems,
         title=args.title,
         artist=args.artist,
+        lyrics=args.lyrics,
     )
     chart = analyze(source, out, options, None if args.quiet else _progress)
     key, tempo = chart["key"], chart["tempo"]
@@ -61,6 +63,19 @@ def cmd_analyze(args: argparse.Namespace) -> int:
         tuning = f", tuning {track['tuning']['name']}" if "tuning" in track else ""
         print(f"  {name:7s} {len(track['notes']):5d} notes, {len(track.get('chords', [])):4d} chords"
               f" ({track['source']}){tuning}")
+    return 0
+
+
+def cmd_lyrics(args: argparse.Namespace) -> int:
+    from .engine.lyrics import attach
+
+    try:
+        text = sys.stdin.read() if args.file == "-" else Path(args.file).read_text(encoding="utf-8", errors="replace")
+        result = attach(args.folder, text, args.source)
+    except (OSError, ValueError, KeyError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    print(json.dumps(result))
     return 0
 
 
@@ -93,8 +108,10 @@ def cmd_info(args: argparse.Namespace) -> int:
     if getattr(args, "json", False):  # for the game's importer
         import json
 
+        from .engine.lyrics import transcriber_available
+
         print(json.dumps({"version": __version__, "ffmpeg": bool(find_ffmpeg()), "demucs": demucs_available(),
-                          "basicPitch": basic_pitch_available()}))
+                          "basicPitch": basic_pitch_available(), "lyricsTranscription": transcriber_available()}))
         return 0
     print(f"riffline {__version__}")
     print(f"  ffmpeg       {find_ffmpeg() or 'not found'}")
@@ -133,7 +150,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("-o", "--output", help="output folder (default: ./<file name>)")
     p.add_argument("--separation", choices=["auto", "demucs", "none"], default="auto")
     p.add_argument("--transcription", choices=["auto", "basic-pitch", "builtin"], default="auto")
-    p.add_argument("--instruments", default="guitar,bass,keys,drums")
+    p.add_argument("--instruments", default="guitar,bass,keys,drums,vocals")
+    p.add_argument("--lyrics", help="lyrics to use (.lrc with times, or plain text); default: an .lrc/.txt beside the file, or its tags")
     p.add_argument("--stem", action="append", metavar="INSTRUMENT=FILE",
                    help="use a stem you already have (e.g. from your own multitrack) instead of separating; repeatable")
     p.add_argument("--title", help="song title (default: from the file's tags, else its name)")
@@ -150,6 +168,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("folder")
     p.add_argument("audio")
     p.set_defaults(func=cmd_attach_audio)
+
+    p = sub.add_parser("lyrics", help="give an analysed song lyrics (.lrc or text; - reads them from stdin)")
+    p.add_argument("folder")
+    p.add_argument("file")
+    p.add_argument("--source", default="provided", help="where they came from (shown in the game)")
+    p.set_defaults(func=cmd_lyrics)
 
     p = sub.add_parser("formats", help="list importable audio formats")
     p.set_defaults(func=cmd_formats)

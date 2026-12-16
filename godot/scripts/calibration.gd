@@ -36,6 +36,10 @@ static func inputs(instrument: String, keyboard: Vector2i) -> Array:
 				for col in 8:
 					out.append({"id": "%d,%d" % [col, row], "label": "Row %d, pad %d" % [row + 1, col + 1],
 						"cell": Vector2i(col, row)})
+		"vocals":
+			# Sing a short "ta" on each click: low, middle and high in your range.
+			for r in [["low", "a low note", 50], ["mid", "a middle note", 57], ["high", "a high note", 64]]:
+				out.append({"id": "voice:" + r[0], "label": "Sing \"ta\": %s" % r[1], "midi": r[2]})
 		"guitar", "bass":
 			var strings: Array = Instruments.DEFAULT_TUNINGS[instrument]["strings"]
 			for i in strings.size():
@@ -110,9 +114,10 @@ static func audio_delay_seconds(settings: Dictionary, instrument: String, midi: 
 	var ms := float(settings["input_delay"].get(instrument, 0.0))
 	var detail: Dictionary = settings["input_delay_detail"].get(instrument, {})
 	var points := []
-	for key in detail:
-		if str(key).begins_with("string:"):
-			points.append(Vector2(float(str(key).trim_prefix("string:")), float(detail[key])))
+	for key in detail:  # "string:40" (an open string) or "pitch:57" (a sung note): MIDI -> extra ms
+		for prefix in ["string:", "pitch:"]:
+			if str(key).begins_with(prefix):
+				points.append(Vector2(float(str(key).trim_prefix(prefix)), float(detail[key])))
 	if points.is_empty() or is_nan(midi):
 		return ms / 1000.0
 	points.sort_custom(func(a, b): return a.x < b.x)

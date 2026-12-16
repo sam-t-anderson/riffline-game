@@ -35,6 +35,8 @@ dev = ["pytest>=8", "pyinstaller>=6"]
 # import, so those needn't work on newer Pythons.
 models = ["beat-this>=1.1", "lv-chordia>=1.1", "transkun>=2.0", "moduleconf", "einops", "rotary-embedding-torch",
           "h5py", "joblib", "torch>=2.1"]
+# Lyrics heard in the vocals when a song has none beside it (faster-whisper, MIT).
+lyrics = ["faster-whisper>=1.0"]
 # The measurement tool (riffline evaluate): standard MIR metrics.
 eval = ["mir_eval>=0.7"]
 

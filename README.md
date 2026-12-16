@@ -7,7 +7,14 @@ you play along on the real thing.
 
 * **Instruments:** electric, acoustic and bass guitar through an audio interface;
   keyboards (e.g. Roland GO:KEYS), electronic drum kits (e.g. Alesis Nitro Max)
-  and pad controllers (e.g. Novation Launchpad Mini) over USB MIDI.
+  and pad controllers (e.g. Novation Launchpad Mini) over USB MIDI; and your
+  **voice** through any microphone.
+* **Singing:** the analyser follows the song's separated vocals for the melody;
+  you sing along to a pitch track with the lyrics underneath, lighting up word by
+  word. Lyrics come from you: an .lrc or .txt beside the song, the file's own
+  lyrics tag, or pasted in the game (never fetched), and they stay on your
+  machine. Any octave counts, difficulty sets how close is close enough, and there
+  are singing lessons, Tune for your microphone, and Learn this song.
 * **Any audio file:** MP3, FLAC, WAV, AIFF, AAC/M4A, ALAC, DSD (DSF/DFF), Ogg,
   Opus, WMA, APE, WavPack and anything else ffmpeg decodes. What you import is
   up to you; the game doesn't filter it.

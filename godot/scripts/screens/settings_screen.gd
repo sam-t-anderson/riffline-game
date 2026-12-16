@@ -87,8 +87,8 @@ func _ready() -> void:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 12)
 		var fine: bool = not s["input_delay_detail"].get(instrument, {}).is_empty()
-		var slider := UI.slider(Instruments.PLAY_AS_LABEL[instrument] + ("  (tuned per %s)" % {"keys": "key",
-			"drums": "drum", "pads": "pad", "guitar": "string", "bass": "string"}[instrument] if fine else ""),
+		var slider := UI.slider(Instruments.PLAY_AS_LABEL[instrument] + ("  (tuned per %s)" % Instruments.INPUT_WORD[instrument]
+			if fine else ""),
 			float(s["input_delay"][instrument]), -50, 400, 1, func(v): return "%d ms" % roundi(v),
 			func(v): s["input_delay"][instrument] = v)
 		slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -96,6 +96,8 @@ func _ready() -> void:
 		row.add_child(UI.button("Tune", main.show_calibration.bind(instrument), false, Vector2(96, 46)))
 		left.add_child(row)
 	left.add_child(UI.label("Playing", 18, D.TEXT, true))
+	left.add_child(UI.toggle("Vocals: any octave counts (sing in your own range)", s["vocals_any_octave"],
+		func(v): s["vocals_any_octave"] = v))
 	left.add_child(UI.slider("Note speed (how fast notes travel)", s["note_speed"], 0.5, 2.5, 0.1,
 		func(v): return "%.1f×" % v, func(v): s["note_speed"] = v))
 	left.add_child(UI.toggle("Colour-blind friendly colours", s["colour_blind"], func(v):

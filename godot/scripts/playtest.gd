@@ -4,7 +4,8 @@
 ##   godot --path godot -- --playtest=keys,drums,pads,guitar,bass,drums-keyboard
 ##       [--playtest-skill=perfect,good,half,poor,bad] [--playtest-fail=off|forgiving|normal|strict]
 ##       [--playtest-delay=MS] [--playtest-out=FILE]
-##   tune-keys, tune-drums, tune-pads, tune-guitar, tune-bass: run Tune (input delay) and save it.
+##   vocals: a synthesized voice (with vibrato) sings into the audio input.
+##   tune-keys, tune-drums, tune-pads, tune-guitar, tune-bass, tune-vocals: run Tune and save it.
 ##
 ## --playtest-delay makes the bot's instrument that much late (drums and pads also have some
 ## pieces later than others, as real kits do), in Tune and in songs alike: run tune-keys,keys
@@ -37,7 +38,8 @@ const KEYBOARD_DRUMS := {36: KEY_SPACE, 38: KEY_F, 42: KEY_J, 48: KEY_G, 45: KEY
 
 var main: Node
 var report := {}
-var _voices: Array = []  ## [start sample, cached pluck]
+var _voices: Array = []  ## [start sample, cached sound, samples to play (optional)]
+var _sung := {}  ## midi -> a long sustained sung note (vocals), cut to each note's length
 var _plucks := {}  ## midi -> PackedFloat32Array
 var _sample := 0
 var _playback: AudioStreamGeneratorPlayback
@@ -50,7 +52,7 @@ func run(instruments: Array, skills: Array, fail_mode: String, out_path: String)
 	var s: Dictionary = main.settings.data
 	main.settings.persist = false
 	main.scores.persist = false
-	for k in ["keys", "drums", "pads", "guitar", "bass"]:
+	for k in Instruments.PLAY_AS:
 		s["seen_hint"][k] = true
 	s["difficulty"] = 4
 	s["wait_mode"] = false
@@ -95,7 +97,7 @@ func _play(name: String, skill_name: String) -> void:
 	for i in 3:
 		await get_tree().process_frame
 	# After the screen change: leaving Settings re-applies the input settings (the real microphone).
-	if name in ["guitar", "bass"]:
+	if name in ["guitar", "bass", "vocals"]:
 		_playback = main.live_audio.start_virtual(BUFFER_SECONDS)
 		main.live_audio.gate = 0.004
 		_voices.clear()
@@ -120,14 +122,27 @@ func _play(name: String, skill_name: String) -> void:
 		for p in t["parts"]:
 			var spread: float = k * skill["chord_spread"] if t["parts"].size() > 1 else 0.0
 			var late: float = delay + EXTRA_DELAY.get(play_as, {}).get(_piece(play_as, p, play), 0.0)
-			events.append([float(t["t"]) + offset + spread + late, "press", [play_as, p, wrong, t["id"]]])
+			var part: Dictionary = p
+			if play_as == "vocals":  # sung from its start (give or take) to the note's end
+				part = p.duplicate()
+				part["d"] = maxf(0.08, float(t["d"]) - offset)
+			events.append([float(t["t"]) + offset + spread + late, "press", [play_as, part, wrong, t["id"]]])
 			k += 1
 	for i in int(targets.size() * skill["extra"]):
 		var t: Dictionary = targets[rng.randi_range(0, targets.size() - 1)]
-		events.append([float(t["t"]) + rng.randf_range(0.3, 0.6), "press", [play_as, t["parts"][0], true, -1]])
+		var stray: Dictionary = t["parts"][0].duplicate()
+		stray["d"] = 0.3  # (a sung stray lasts this long)
+		events.append([float(t["t"]) + rng.randf_range(0.3, 0.6), "press", [play_as, stray, true, -1]])
 	var lead := 0.0
 	if _playback:
-		_prepare_plucks(targets, play_as == "bass")
+		if play_as == "vocals":  # render each pitch (and a whole tone up, for wrong notes) before the song
+			_voices.clear()
+			_sample = 0
+			for t in targets:
+				_sung_note(int(t["parts"][0]["midi"]))
+				_sung_note(int(t["parts"][0]["midi"]) + 2)
+		else:
+			_prepare_plucks(targets, play_as == "bass")
 		# The generator is topped up every frame, so a new string sounds about one buffer later.
 		lead = BUFFER_SECONDS
 	events.sort_custom(func(a, b): return a[0] < b[0])
@@ -194,7 +209,7 @@ func _play(name: String, skill_name: String) -> void:
 				await get_tree().process_frame
 			get_viewport().get_texture().get_image().save_png(_shot_dir.path_join("playtest-%s-failed.png" % name))
 	var result := _summarise(play, targets, intents, fired, frame_ms, fps, clock_checks, failed_at)
-	if _playback:
+	if _playback and play_as != "vocals":
 		result["attacks"] = _attack_report(plucks, onsets, failed_at)
 	result["skill"] = skill["label"]
 	result["fail_mode"] = main.settings.data["fail_mode"]
@@ -247,7 +262,7 @@ func _tune(instrument: String) -> void:
 	if instrument == "keys":
 		s["keyboard_size"] = 25  # every key gets five readings: keep the bot's run short
 		s["keyboard_low"] = Instruments.KEYBOARD_SIZES[25]
-	if instrument in ["guitar", "bass"]:
+	if instrument in ["guitar", "bass", "vocals"]:
 		_playback = main.live_audio.start_virtual(BUFFER_SECONDS)
 		main.live_audio.gate = 0.004
 		_voices.clear()
@@ -329,6 +344,8 @@ func _tune_press(instrument: String, input: Dictionary, wrong: bool) -> void:
 			if wrong:
 				cell = Vector2i((cell.x + 1) % 8, cell.y)
 			main.input_hub.inject(Instruments.drum_layout_note(cell), true, "Bot")
+		"vocals":
+			_voices.append([_sample, _sung_note(int(input["midi"]), 0.004), int(0.25 * AudioServer.get_mix_rate())])
 		"guitar", "bass":
 			var midi := int(input["midi"]) + (5 if wrong else 0)  # the next string up instead
 			if not _plucks.has(midi):
@@ -380,6 +397,9 @@ func _press(play_as: String, part: Dictionary, wrong: bool, play: Control) -> vo
 			if not _plucks.has(midi):
 				_plucks[midi] = _render_pluck(midi)
 			_voices.append([_sample, _plucks[midi]])  # the next sample written: it sounds a buffer later
+		"vocals":
+			var midi := int(part["midi"]) + (2 if wrong else 0)  # a wrong note: a whole tone off
+			_voices.append([_sample, _sung_note(midi), int(float(part["d"]) * AudioServer.get_mix_rate())])
 
 
 # ---- the virtual instrument ---------------------------------------------------------------------
@@ -392,6 +412,35 @@ func _prepare_plucks(targets: Array, bass: bool) -> void:
 			for m in [int(p["midi"]), int(p["midi"]) + 1]:
 				if not _plucks.has(m):
 					_plucks[m] = _render_pluck(m)
+
+
+func _sung_note(midi: int, attack := 0.03, seconds := 2.2) -> PackedFloat32Array:
+	## A voice-like "ah" (harmonics under two formants) with vibrato, cached per pitch.
+	var key := midi * 1000 + int(attack * 1000.0)
+	if _sung.has(key):
+		return _sung[key]
+	var rate := AudioServer.get_mix_rate()
+	var n := int(rate * seconds)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var base := 440.0 * pow(2.0, (midi - 69) / 12.0)
+	var gains := []
+	for h in range(1, 13):
+		var f := base * h
+		if f > 4500.0:
+			break
+		gains.append((exp(-pow((f - 700.0) / 260.0, 2.0)) + 0.7 * exp(-pow((f - 1150.0) / 300.0, 2.0)) + 0.15) / h)
+	var phase := 0.0
+	for i in n:
+		var t := i / rate
+		var depth := 0.22 * clampf((t - 0.15) / 0.2, 0.0, 1.0)
+		phase += TAU * base * pow(2.0, depth * sin(TAU * 5.4 * t) / 12.0) / rate
+		var v := 0.0
+		for h in gains.size():
+			v += gains[h] * sin((h + 1) * phase)
+		out[i] = v * 0.12 * minf(1.0, t / attack)
+	_sung[key] = out
+	return out
 
 
 func _render_pluck(midi: int) -> PackedFloat32Array:
@@ -423,12 +472,13 @@ func _feed_audio() -> void:
 	for v in _voices:
 		var start: int = v[0]
 		var data: PackedFloat32Array = v[1]
+		var length: int = mini(data.size(), v[2]) if v.size() > 2 else data.size()
 		var from := maxi(0, _sample - start)
-		var to := mini(data.size(), _sample + frames - start)
+		var to := mini(length, _sample + frames - start)
 		for j in range(from, to):
 			var x := data[j]
 			buf[start + j - _sample] += Vector2(x, x)
-		if to < data.size():
+		if to < length:
 			keep.append(v)
 	_voices = keep
 	_playback.push_buffer(buf)
