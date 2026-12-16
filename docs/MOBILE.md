@@ -46,8 +46,10 @@ func get_devices() -> PackedStringArray
 * **The editor plugin** `godot/addons/riffline_midi` (enabled in the project)
   adds the Android library to Android exports and links CoreMIDI into iOS
   exports. Without the built plugins, exports still work, just without phone MIDI.
-* **CI** (`.github/workflows/ci.yml`) builds both on every push, runs their
-  unit tests, and attaches the built plugins to the run.
+* **CI** (`.github/workflows/plugins.yml`) builds both whenever the plugins
+  change (or on demand from the Actions tab), runs their unit tests, and
+  attaches the built plugins to the run. The parser tests also run on every push
+  (`ci.yml`).
 
 Status: the game's side is tested against a stand-in plugin with the same
 signals (`godot/tests/fake_midi.gd`). The native code hasn't been built or run

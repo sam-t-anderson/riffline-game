@@ -1,0 +1,54 @@
+# Builds riffline-engine, the standalone song analyser, on Windows, macOS and Linux,
+# when the engine changes (or by hand: Actions > Song analyser > Run workflow).
+# Each build is attached to the run: unpack riffline-engine-<OS>.tar.gz into dist/,
+# then scripts/package_game.py puts it in the game.
+name: Song analyser
+
+on:
+  push:
+    paths:
+      - "src/riffline/**"
+      - "pyproject.toml"
+      - "scripts/build_engine.py"
+      - ".github/workflows/engine.yml"
+  workflow_dispatch:
+
+jobs:
+  engine:
+    name: Song analyser (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7  # v6.0.3+ can check out SHA-256 repositories
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e ".[dev]"
+      # An LGPL ffmpeg to ship beside the analyser (AAC, ALAC, DSD, WMA...). Optional:
+      # without it MP3, FLAC, WAV, AIFF and Ogg still import. No such build for macOS here.
+      - name: Fetch an LGPL ffmpeg (Windows)
+        if: runner.os == 'Windows'
+        continue-on-error: true
+        shell: bash
+        run: |
+          curl -sSL -o ffmpeg.zip https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-lgpl.zip
+          unzip -q ffmpeg.zip && echo "FFMPEG=$(ls -d $PWD/ffmpeg-*-lgpl)/bin/ffmpeg.exe" >> $GITHUB_ENV
+      - name: Fetch an LGPL ffmpeg (Linux)
+        if: runner.os == 'Linux'
+        continue-on-error: true
+        run: |
+          curl -sSL -o ffmpeg.tar.xz https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linux64-lgpl.tar.xz
+          tar -xf ffmpeg.tar.xz && echo "FFMPEG=$(ls -d $PWD/ffmpeg-*-lgpl)/bin/ffmpeg" >> $GITHUB_ENV
+      - name: Build and smoke-test the analyser
+        shell: bash
+        run: python scripts/build_engine.py ${FFMPEG:+--ffmpeg "$FFMPEG"}
+      # tar keeps the executable bit, which artifact zips lose.
+      - run: tar -czf riffline-engine-${{ runner.os }}.tar.gz -C dist riffline-engine
+        shell: bash
+      - uses: actions/upload-artifact@v4
+        with:
+          name: riffline-engine-${{ runner.os }}
+          path: riffline-engine-${{ runner.os }}.tar.gz

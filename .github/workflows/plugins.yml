@@ -1,0 +1,48 @@
+# Builds the phone MIDI plugins when they change (or by hand: Actions > Phone MIDI
+# plugins > Run workflow). The iOS/macOS build takes about 20 minutes on a Mac runner,
+# which private repositories pay for at 10x, so it only runs when it has to.
+#   riffline-midi-android -> copy the .aar files into godot/addons/riffline_midi/android/
+#   riffline-midi-apple   -> copy the folder to godot/addons/riffline_midi/apple/ (on a Mac)
+name: Phone MIDI plugins
+
+on:
+  push:
+    paths:
+      - "plugins/**"
+      - "godot/addons/riffline_midi/**"
+      - ".github/workflows/plugins.yml"
+  workflow_dispatch:
+
+jobs:
+  midi-android:
+    name: Android MIDI plugin
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: plugins/android
+    steps:
+      - uses: actions/checkout@v7  # v6.0.3+ can check out SHA-256 repositories
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+      - run: gradle test installToGodot
+      - uses: actions/upload-artifact@v4
+        with:
+          name: riffline-midi-android
+          path: godot/addons/riffline_midi/android/*.aar
+
+  midi-apple:
+    name: iOS/macOS MIDI plugin
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7  # v6.0.3+ can check out SHA-256 repositories
+      - run: brew install scons
+      - run: bash plugins/apple/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: riffline-midi-apple
+          path: godot/addons/riffline_midi/apple
