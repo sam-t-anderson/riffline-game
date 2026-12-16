@@ -2,8 +2,14 @@
 ## Mirrors src/riffline/game/instruments.py and kit.py.
 extends RefCounted
 
-const PLAY_AS := ["guitar", "bass", "keys", "drums", "pads"]
-const PLAY_AS_LABEL := {"guitar": "Guitar", "bass": "Bass", "keys": "Keys", "drums": "Drums", "pads": "Pads"}
+const PLAY_AS := ["guitar", "bass", "keys", "drums", "pads", "vocals"]
+const PLAY_AS_LABEL := {"guitar": "Guitar", "bass": "Bass", "keys": "Keys", "drums": "Drums", "pads": "Pads",
+	"vocals": "Vocals"}
+## Vocals: how many semitones off still counts as in tune, Easy to Expert.
+const VOCAL_TOLERANCE := [2.0, 1.25, 0.8, 0.5]
+## What one input is called, per instrument ("every key", "each string"...).
+const INPUT_WORD := {"keys": "key", "drums": "drum", "pads": "pad", "guitar": "string", "bass": "string",
+	"vocals": "note"}
 const DIFFICULTIES := ["Easy", "Medium", "Hard", "Expert"]
 
 const SHARPS := ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]

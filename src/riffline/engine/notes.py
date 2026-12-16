@@ -150,3 +150,54 @@ def transcribe_pyin(y: np.ndarray, sr: int, midi_range: tuple[int, int],
         if start is None and current >= 0:
             start = i
     return notes
+
+
+VOCAL_RANGE = (40, 84)  # E2 (low bass voice) to C6 (high soprano)
+
+
+def transcribe_vocals(y: np.ndarray, sr: int, offset_cents: float = 0.0, min_duration: float = 0.08) -> list[Note]:
+    """A sung melody from a vocals stem: pYIN, steadied over vibrato and slides (a pitch has
+    to hold ~70 ms to count as a new note), then the same note across a breath merged."""
+    import librosa
+    from scipy.ndimage import median_filter
+
+    target_sr = 22050
+    if sr != target_sr:
+        y = librosa.resample(y, orig_sr=sr, target_sr=target_sr)
+        sr = target_sr
+    hop = 256
+    f0, voiced, prob = librosa.pyin(y, fmin=float(librosa.midi_to_hz(VOCAL_RANGE[0])),
+                                    fmax=float(librosa.midi_to_hz(VOCAL_RANGE[1])), sr=sr,
+                                    frame_length=2048, hop_length=hop, fill_na=np.nan)
+    with np.errstate(invalid="ignore"):
+        midi_float = librosa.hz_to_midi(f0) - offset_cents / 100.0
+    ok = voiced & (prob > 0.3) & np.isfinite(midi_float)
+    # Vibrato swings about half a semitone either way: take the median over ~0.15 s of sung frames.
+    smooth = np.where(ok, midi_float, np.nan)
+    k = 6
+    steady = np.full(len(smooth), np.nan)
+    for i in np.flatnonzero(ok):
+        window = smooth[max(0, i - k):i + k + 1]
+        steady[i] = np.nanmedian(window)
+    pitch = np.where(np.isfinite(steady), np.round(steady), -1).astype(int)
+    pitch = median_filter(pitch, size=7, mode="nearest")  # a pitch must hold ~70 ms
+    rms = librosa.feature.rms(y=y, frame_length=2048, hop_length=hop)[0]
+    rms = rms[: len(pitch)] if len(rms) >= len(pitch) else np.pad(rms, (0, len(pitch) - len(rms)))
+    loud = np.percentile(rms, 95) + 1e-9
+    frame = hop / sr
+    notes: list[Note] = []
+    start = None
+    for i in range(len(pitch) + 1):
+        current = pitch[i] if i < len(pitch) else -1
+        if start is not None and current != pitch[start]:
+            t0, t1 = start * frame, i * frame
+            if pitch[start] >= 0:
+                vel = float(np.clip(rms[start:i].max() / loud, 0.2, 1.0))
+                if notes and notes[-1].midi == pitch[start] and t0 - (notes[-1].t + notes[-1].d) < 0.12:
+                    notes[-1].d = round(t1 - notes[-1].t, 4)  # the same note across a breath or consonant
+                else:
+                    notes.append(Note(round(t0, 4), round(t1 - t0, 4), int(pitch[start]), round(vel, 2)))
+            start = None
+        if start is None and current >= 0:
+            start = i
+    return [n for n in notes if n.d >= min_duration]

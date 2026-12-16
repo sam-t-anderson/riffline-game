@@ -298,6 +298,18 @@ func _select(index: int) -> void:
 		if not bg.is_empty():
 			bg_row.add_child(UI.button("Remove", _remove_background.bind(song), false, Vector2(100, 40)))
 		_details.add_child(bg_row)
+		var vocals: Dictionary = chart["tracks"].get("vocals", {})
+		var lyric_row := HBoxContainer.new()
+		lyric_row.add_theme_constant_override("separation", 8)
+		var lyric_label := UI.label("Lyrics: " + ("%d words (%s)" % [vocals["lyrics"].size(), vocals.get("lyricsSource", "")]
+			if not vocals.get("lyrics", []).is_empty() else "none yet"), 15, D.MUTED)
+		lyric_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lyric_row.add_child(lyric_label)
+		lyric_row.add_child(UI.button("Lyrics…", _edit_lyrics.bind(song), false, Vector2(110, 40)))
+		_details.add_child(lyric_row)
+		if s["play_as"] == "vocals" and vocals.get("notes", []).is_empty():
+			_details.add_child(UI.label("Singing needs the song's vocals separated (stem separation on when it was imported).",
+				14, Color8(255, 211, 107), false, true))
 		_details.add_child(UI.button("Share this song…", _share.bind(song), false, Vector2(0, 44)))
 		_details.add_child(UI.button("Remove from my songs", _confirm_remove.bind(song), false, Vector2(0, 44)))
 
@@ -434,9 +446,10 @@ func _share(song: Dictionary) -> void:
 	box.ok_button_text = "Save pack…"
 	var v := VBoxContainer.new()
 	v.add_child(UI.label("Saves one .riffline file with the chart, your fixes, the pad sounds and the background. "
-		+ "Whoever opens it attaches their own copy of the song.", 14, D.TEXT, false, true))
+		+ "Whoever opens it attaches their own copy of the song. The lyrics go with the audio: only when you tick the box.",
+		14, D.TEXT, false, true))
 	var audio := CheckBox.new()
-	audio.text = "Include the song's audio (only if you have the right to share it)"
+	audio.text = "Include the song's audio and lyrics (only if you have the right to share them)"
 	v.add_child(audio)
 	v.custom_minimum_size = Vector2(520, 0)
 	box.add_child(v)
@@ -463,6 +476,54 @@ func _open_pack() -> void:
 			main.notify("Added the song.")
 			main.show_library(String(result["folder"]).get_file()))
 	dialog.popup_centered_ratio(0.7)
+
+
+func _edit_lyrics(song: Dictionary) -> void:
+	## Paste lyrics (or load an .lrc / .txt): the analyser lines them up with the sung notes.
+	if main.importer.engine.is_empty():
+		main.notify("Adding lyrics needs the song analyser (see Settings).", 8.0)
+		return
+	var dialog := ConfirmationDialog.new()
+	dialog.title = "Lyrics: %s" % Songs.title(song)
+	dialog.ok_button_text = "Save"
+	var box := VBoxContainer.new()
+	box.custom_minimum_size = Vector2(720, 460)
+	box.add_child(UI.label("Paste the words, one sung line per line, or load an .lrc file (with times, the most "
+		+ "accurate). They stay with this song on this device.", 15, D.MUTED, false, true))
+	var text := TextEdit.new()
+	text.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	text.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
+	var current: Array = song["chart"]["tracks"].get("vocals", {}).get("lyrics", [])
+	var lines := {}
+	for w in current:
+		lines[int(w["line"])] = (lines.get(int(w["line"]), "") + " " + str(w["text"])).strip_edges()
+	var keys := lines.keys()
+	keys.sort()
+	text.text = "\n".join(keys.map(func(k): return lines[k]))
+	box.add_child(text)
+	box.add_child(UI.button("Load a file (.lrc or .txt)…", func():
+		var pick := _dialog(FileDialog.FILE_MODE_OPEN_FILE, ["*.lrc, *.txt ; Lyrics", "* ; All files"])
+		pick.file_selected.connect(func(path: String): text.text = FileAccess.get_file_as_string(path))
+		pick.popup_centered_ratio(0.7), false, Vector2(0, 40)))
+	dialog.add_child(box)
+	dialog.confirmed.connect(func():
+		var tmp := "user://lyrics-edit.txt"
+		var f := FileAccess.open(tmp, FileAccess.WRITE)
+		f.store_string(text.text)
+		f.close()
+		var folder: String = song["folder"]
+		main.notify("Lining up the lyrics…")
+		var worker := Thread.new()
+		worker.start(func():
+			var out := []
+			var args: Array = main.importer.engine.slice(1) + ["lyrics", ProjectSettings.globalize_path(folder),
+				ProjectSettings.globalize_path(tmp)]
+			var code := OS.execute(main.importer.engine[0], PackedStringArray(args), out, true)
+			var last: String = "".join(out).strip_edges().split("\n")[-1].trim_prefix("error: ")
+			_media_done.call_deferred(worker, "Lyrics saved." if code == 0 else
+				"Couldn't add those lyrics: " + Importer.readable_error(last), folder.get_file())))
+	add_child(dialog)
+	dialog.popup_centered()
 
 
 func _ask_for_audio(folder: String) -> void:

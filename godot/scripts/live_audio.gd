@@ -7,7 +7,8 @@ extends Node
 const Pitch := preload("res://scripts/pitch.gd")
 const INPUT_BUS := "Input"
 const RING := 16384
-const PROFILES := {"bass": [28.0, 450.0, 6000.0], "guitar": [70.0, 1400.0, 12000.0]}
+const PROFILES := {"bass": [28.0, 450.0, 6000.0], "guitar": [70.0, 1400.0, 12000.0],
+	"vocals": [70.0, 1100.0, 12000.0]}
 
 var active := false
 var profile := "guitar"

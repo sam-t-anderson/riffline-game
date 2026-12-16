@@ -330,7 +330,8 @@ func _screenshots() -> void:
 	var play: Control
 	for cfg in [["drums", "names", "fan"], ["drums", "diagram", "fan"], ["keys", "diagram", "fan"],
 			["guitar", "names", "fan"], ["guitar", "diagram", "fan"], ["bass", "diagram", "fan"],
-			["pads", "diagram", "fan"], ["drums", "diagram", "lanes"], ["drums", "diagram", "kit"]]:
+			["pads", "diagram", "fan"], ["drums", "diagram", "lanes"], ["drums", "diagram", "kit"],
+			["vocals", "names", "fan"]]:
 		settings.data["mode"] = cfg[1]
 		settings.data["drum_style"] = cfg[2]
 		settings.data["key_labels"] = cfg[0] == "keys"
@@ -338,6 +339,8 @@ func _screenshots() -> void:
 		play = show_play(demo, cfg[0])
 		await _frames(2)
 		play.call("freeze_at", 12.3)
+		if cfg[0] == "vocals":
+			play.call("pretend_voice", 12.3)
 		await _frames(3)
 		await _capture("%02d-play-%s-%s%s" % [n, cfg[0], cfg[1], "-" + cfg[2] if cfg[0] == "drums" else ""])
 		n += 1

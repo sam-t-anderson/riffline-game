@@ -56,6 +56,7 @@ func _initialize() -> void:
 	test_one_attack_one_note()
 	test_calibration()
 	test_quality_of_life()
+	test_vocals()
 	print("%d passed, %d failed" % [passed, failures])
 	quit(1 if failures else 0)
 
@@ -87,7 +88,7 @@ func test_keyboards() -> void:
 func test_targets() -> void:
 	var song := demo()
 	check(not song.is_empty(), "demo song loads")
-	check(Songs.playable(song) == ["guitar", "bass", "keys", "drums", "pads"], "all instruments playable")
+	check(Songs.playable(song) == ["guitar", "bass", "keys", "drums", "pads", "vocals"], "all instruments playable (the demo has a singer)")
 	for play_as in Instruments.PLAY_AS:
 		var easy: Array = Targets.build(song, play_as, 1)["targets"]
 		var expert: Array = Targets.build(song, play_as, 4)["targets"]
@@ -693,3 +694,66 @@ func test_quality_of_life() -> void:
 	check(Library.sort_songs(songs, "best", sc, {})[0] == 2, "sort by best score")
 	Mixer.ensure_buses()
 	check(AudioServer.get_bus_index("Click") >= 0 and AudioServer.get_bus_index("Effects") >= 0, "volume buses exist")
+
+
+func test_vocals() -> void:
+	var Calibration := load("res://scripts/calibration.gd")
+	var demo := Songs.load_song("res://songs/demo", "builtin")
+	check("vocals" in Songs.playable(demo), "the demo can be sung")
+	var built: Dictionary = Targets.build(demo, "vocals", 1)
+	var sung: Array = built["targets"]
+	check(sung.size() == 40 and Targets.build(demo, "vocals", 4)["targets"].size() == 40,
+		"every sung note at every difficulty (%d)" % sung.size())
+	check(sung[0]["kind"] == "sung" and sung[0]["detail"] == "First" and sung[4]["detail"] == "water,",
+		"each sung note carries its words ('%s', '%s')" % [sung[0]["detail"], sung[4]["detail"]])
+	# Judging: time in tune builds up; the note is judged when it ends by the share sung in tune.
+	var note := {"id": 0, "t": 1.0, "d": 1.0, "kind": "sung", "label": "C4", "detail": "la", "state": "pending",
+		"judgement": "", "hit_time": 0.0, "pressed": {}, "sung": 0.0, "parts": [{"midi": 60, "string": -1, "fret": -1, "lane": ""}]}
+	var other := note.duplicate(true)
+	other["id"] = 1
+	other["t"] = 3.0
+	var judge := Judge.new([note, other])
+	judge.pitch_tolerance = 0.5
+	judge.octave_lenient = true
+	var r: Dictionary = judge.sing(1.2, 0.5, 72.2, 0.9)  # an octave up, a little sharp
+	check(r["on"] and is_equal_approx(r["shown"], 60.2) and is_equal_approx(note["sung"], 0.5),
+		"any octave counts, and the voice is shown at the note's octave")
+	judge.sing(1.7, 0.3, 61.0, 0.9)  # a semitone off: doesn't count on Expert
+	check(is_equal_approx(note["sung"], 0.5), "a semitone off doesn't count on Expert")
+	judge.pitch_tolerance = Instruments.VOCAL_TOLERANCE[0]
+	judge.sing(1.8, 0.1, 61.0, 0.9)
+	check(is_equal_approx(note["sung"], 0.6), "...but does on Easy")
+	judge.update(2.05)
+	check(note["state"] == "pending", "a sung note isn't judged until it ends")
+	judge.update(2.2)
+	check(note["state"] == "hit" and note["judgement"] == "great", "60%% sung in tune is Great (%s)" % note["judgement"])
+	judge.update(4.5)
+	check(other["state"] == "missed", "a note not sung is missed")
+	judge.octave_lenient = false
+	var r2: Dictionary = judge.sing(3.5, 0.1, 72.0, 0.9)
+	check(not r2["on"], "without any-octave, the octave matters")
+	# Wait mode: the song holds at a note until it's sung for a moment.
+	var held := note.duplicate(true)
+	held["state"] = "pending"
+	held["sung"] = 0.0
+	var wj := Judge.new([held])
+	wj.wait_mode = true
+	wj.pitch_tolerance = 0.5
+	wj.sing(1.0, 0.2, 60.0, 0.9)
+	check(held["state"] == "pending", "wait mode: not yet")
+	wj.sing(1.0, 0.2, 60.0, 0.9)
+	check(held["state"] == "hit", "wait mode: sung for a moment, the song moves on")
+	# Lessons, Tune and sharing.
+	var lessons: Array = Lessons.tutorials()["vocals"]
+	check(lessons.size() == 5 and Targets.build(lessons[1]["song"], "vocals", 4)["targets"].size() == 16
+		and lessons[1]["song"]["chart"]["tracks"]["vocals"]["lyrics"][2]["text"] == "mi", "five singing lessons; the scale sings do re mi")
+	check(Calibration.inputs("vocals", Vector2i.ZERO).size() == 3, "Tune asks for a low, middle and high note")
+	var settings := {"input_delay": {"vocals": 40.0}, "input_delay_detail": {"vocals": {"pitch:50": 6.0, "pitch:64": -2.0}}}
+	check(is_equal_approx(Calibration.audio_delay_seconds(settings, "vocals", 57.0), 0.042),
+		"a sung note's delay follows its pitch between the Tune readings")
+	var stripped = JSON.parse_string(SongMedia.without_lyrics(FileAccess.get_file_as_bytes("res://songs/demo/chart.json")).get_string_from_utf8())
+	check(not stripped["tracks"]["vocals"].has("lyrics") and stripped["tracks"]["vocals"]["notes"].size() == 40,
+		"a shared pack keeps the sung notes but not the lyrics")
+	var layout: Dictionary = Playfield.make_layout("vocals", "names", sung, {}, Vector2i(36, 96), false, "fan")
+	check(layout["kind"] == "vocals" and layout["low"] <= 60 and layout["high"] >= 72 and layout["high"] - layout["low"] >= 12,
+		"the pitch track covers the song's range (%d-%d)" % [layout["low"], layout["high"]])

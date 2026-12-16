@@ -272,9 +272,61 @@ static func _drum_lessons(play_as: String) -> Array:
 	return out
 
 
+static func _sung(notes: Array, words: Array, per_line := 4) -> Array:
+	## One word (or syllable) per note, `per_line` to a line of lyrics.
+	var out := []
+	for i in notes.size():
+		out.append({"t": notes[i]["t"], "d": notes[i]["d"], "text": words[i % words.size()], "line": i / per_line})
+	return out
+
+
+static func _vocal_lessons() -> Array:
+	## Any octave counts (Settings), so each lesson suits any voice.
+	var out := []
+	var c := ChartBuilder.new(70)
+	for midi in [60, 60, 60, 60, 64, 64, 67, 67]:
+		c.note(midi, 2)
+	out.append(lesson("vocals-match", "Match a note", "vocals",
+		"Sing one steady \"ah\" and watch your dot settle on the bar. Any octave counts: sing where it's comfortable.",
+		c.song("vocals-match", "Match a note", "vocals", {"lyrics": _sung(c.notes, ["ah"])}),
+		_two_steps("The song waits until you find each note.", "Now hold each one for its whole bar.")))
+	c = ChartBuilder.new(76)
+	var scale := [60, 62, 64, 65, 67, 69, 71, 72, 72, 71, 69, 67, 65, 64, 62, 60]
+	for midi in scale:
+		c.note(midi, 1)
+	out.append(lesson("vocals-scale", "Up and down the scale", "vocals",
+		"Do, re, mi... up to the high do and back down, one step at a time.",
+		c.song("vocals-scale", "Do re mi", "vocals", {"lyrics": _sung(c.notes,
+			["do", "re", "mi", "fa", "so", "la", "ti", "do", "do", "ti", "la", "so", "fa", "mi", "re", "do"], 8)}),
+		_two_steps("Find each step; the song waits for you.", "Now in time with the click.")))
+	c = ChartBuilder.new(70)
+	for midi in [60, 64, 67, 64, 60]:
+		c.note(midi, 4)
+	out.append(lesson("vocals-hold", "Hold it steady", "vocals",
+		"Long notes: keep the dot on the bar all the way to its end. Breathe between notes, not during them.",
+		c.song("vocals-hold", "Hold it steady", "vocals", {"lyrics": _sung(c.notes, ["oh"], 5)}),
+		_two_steps("Find the note, then hold it.", "Hold each note for its whole length.", 0.8)))
+	c = ChartBuilder.new(72)
+	for midi in [60, 67, 60, 64, 60, 72, 67, 60]:
+		c.note(midi, 2)
+	out.append(lesson("vocals-jumps", "Leaps", "vocals",
+		"Jumps between notes: up a fifth, a third, a whole octave. Hear the next note in your head before you sing it.",
+		c.song("vocals-jumps", "Leaps", "vocals", {"lyrics": _sung(c.notes, ["la"])}),
+		_two_steps("Take each jump at your own pace.", "Now the jumps in time.")))
+	c = ChartBuilder.new(84)
+	for n in [[64, 1], [62, 1], [60, 2], [62, 1], [64, 1], [67, 2], [65, 1], [64, 1], [62, 1], [64, 1], [60, 4]]:
+		c.note(n[0], n[1])
+	out.append(lesson("vocals-tune", "A little tune", "vocals",
+		"A short melody with words: follow the bars and the lyrics underneath.",
+		c.song("vocals-tune", "A little tune", "vocals", {"lyrics": _sung(c.notes,
+			["Sing", "a", "song", "for", "the", "road,", "walk", "a-", "long", "and", "home"], 6)}),
+		_two_steps("Line by line; the song waits for each note.", "Now the whole tune in time.", 0.8)))
+	return out
+
+
 static func tutorials() -> Dictionary:
 	return {"guitar": _guitar_lessons(), "bass": _bass_lessons(), "keys": _keys_lessons(),
-		"drums": _drum_lessons("drums"), "pads": _drum_lessons("pads")}
+		"drums": _drum_lessons("drums"), "pads": _drum_lessons("pads"), "vocals": _vocal_lessons()}
 
 
 static func find(lesson_id: String) -> Dictionary:

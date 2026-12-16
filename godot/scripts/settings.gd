@@ -14,7 +14,8 @@ var data := {
 	"octave_lenient": false,
 	"part_volume": 0.25,
 	## How late each instrument's notes reach the game, in ms (set by hand, or measured by Tune).
-	"input_delay": {"keys": 0.0, "drums": 0.0, "pads": 0.0, "guitar": 0.0, "bass": 0.0},
+	"input_delay": {"keys": 0.0, "drums": 0.0, "pads": 0.0, "guitar": 0.0, "bass": 0.0, "vocals": 0.0},
+	"vocals_any_octave": true,  ## sing in your own octave: any octave of the note counts
 	"input_delay_detail": {},  ## instrument -> {input id: ms more or less than its delay}, from Tune
 	"fail_mode": "off",
 	"note_speed": 1.0,  ## how fast notes travel: 1.0 shows 2.4 s of the song
@@ -62,7 +63,7 @@ func load_file() -> void:
 	if saved.has("latency_ms") and not saved.has("input_delay"):  # the old single offset
 		for instrument in data["input_delay"]:
 			data["input_delay"][instrument] = float(saved["latency_ms"])
-	for instrument in ["keys", "drums", "pads", "guitar", "bass"]:
+	for instrument in ["keys", "drums", "pads", "guitar", "bass", "vocals"]:
 		if not data["input_delay"].has(instrument):
 			data["input_delay"][instrument] = 0.0
 	if not saved.has("key_labels") and data["drum_style"] == "kit":

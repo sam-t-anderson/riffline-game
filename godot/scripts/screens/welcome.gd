@@ -108,7 +108,7 @@ func _choose(play_as: String) -> void:
 # ---- 2. connect -------------------------------------------------------------------------------
 
 func _uses_audio() -> bool:
-	return main.settings.data["play_as"] in ["guitar", "bass"]
+	return main.settings.data["play_as"] in ["guitar", "bass", "vocals"]
 
 
 func _step_connect() -> void:
@@ -116,7 +116,10 @@ func _step_connect() -> void:
 	var play_as: String = s["play_as"]
 	_dots("Connect your %s" % Instruments.PLAY_AS_LABEL[play_as].to_lower())
 	if _uses_audio():
-		_body.add_child(UI.label("Plug your %s into your audio interface and turn its volume up. For an acoustic, a microphone works too." % play_as, 17, D.TEXT, false, true))
+		var how := "Plug your %s into your audio interface and turn its volume up. For an acoustic, a microphone works too." % play_as
+		if play_as == "vocals":
+			how = "Plug in a microphone: a USB mic, or one through your audio interface (a headset or laptop mic works too). Headphones stop the song leaking into it."
+		_body.add_child(UI.label(how, 17, D.TEXT, false, true))
 		_body.add_child(UI.toggle("Listen to my audio interface", s["audio_input"], func(v):
 			s["audio_input"] = v
 			main.apply_input_settings()))
@@ -136,7 +139,7 @@ func _step_connect() -> void:
 		_level.max_value = 1.0
 		_level.custom_minimum_size = Vector2(0, 14)
 		_body.add_child(_level)
-		_status = UI.label("Play an open string…", 22, D.MUTED, true)
+		_status = UI.label("Sing a note…" if play_as == "vocals" else "Play an open string…", 22, D.MUTED, true)
 		_body.add_child(_status)
 	else:
 		var what: String = {"keys": "keyboard", "drums": "drum module", "pads": "pad controller"}[play_as]
@@ -190,7 +193,7 @@ func _process(_delta: float) -> void:
 				_status.text = "Hearing %s  ✓" % Instruments.note_with_octave(roundi(heard["midi"]))
 				_status.add_theme_color_override("font_color", D.GOOD)
 		elif _status:
-			_status.text = "Turn on listening above, then play an open string…"
+			_status.text = "Turn on listening above, then %s…" % ("sing a note" if play_as == "vocals" else "play an open string")
 		return
 	if _devices:
 		var devices: PackedStringArray = main.input_hub.devices()

@@ -116,8 +116,21 @@ pitches are **MIDI note numbers** (60 = middle C, 40 = low E on a guitar).
                 "color": "#ff8a3d", "file": "pads/drums-00.ogg" } ],
   "notes": [ { "t": 1.02, "pad": "drums-00", "diff": 1 } ]   // presses at the same moment form a combination
 },
-"background": { "file": "background.ogv", "kind": "video" }  // or "background.png", "image"
+"background": { "file": "background.ogv", "kind": "video" },  // or "background.png", "image"
+"tracks": { "vocals": {                      // the sung melody (from the separated vocals) and lyrics
+  "instrument": "vocals", "source": "pyin",
+  "notes":  [ { "t": 2.40, "d": 0.55, "midi": 69, "vel": 0.8, "diff": 1 } ],
+  "lyrics": [ { "t": 2.40, "d": 0.55, "text": "First", "line": 0 } ],    // each word, and its lyric line
+  "lyricsSource": "lrc file"                 // lrc file | text file | the file's tags | provided | heard in the vocals
+} }
 ```
+
+* `tracks.vocals.notes` — every note is in every difficulty: easier levels accept a
+  wider pitch (2, 1.25, 0.8, 0.5 semitones) instead of dropping notes. A word sung
+  over several notes spans them (`d`).
+* Lyrics are the player's own (a file beside the song, its tags, or pasted in); the
+  engine never fetches them. `riffline lyrics <song folder> <file>` adds or replaces
+  them. A song pack leaves them out unless its owner includes the audio.
 
 * `pads.notes[].diff` — 1 kick and snare, 2 the rest of the kit, 3 adds bass notes,
   4 adds chord stabs. Sounds are cut from the song's own stems by the engine.

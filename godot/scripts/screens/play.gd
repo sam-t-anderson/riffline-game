@@ -25,7 +25,9 @@ const RESUME_MS := 1500  ## the 3-2-1 before a paused song carries on
 const BASE_LOOKAHEAD := 2.4  ## seconds of song on screen at note speed 1.0
 
 const LEAD_IN := 2.0
-const STEM_FOR := {"guitar": "guitar", "bass": "bass", "keys": "keys", "drums": "drums", "pads": "drums"}
+const STEM_FOR := {"guitar": "guitar", "bass": "bass", "keys": "keys", "drums": "drums", "pads": "drums",
+	"vocals": "vocals"}
+const VOICE_TRAIL := 1.5  ## seconds of the singer's pitch line kept on screen
 
 var main: Node
 var song: Dictionary
@@ -73,6 +75,8 @@ var assisted := false  ## autoplay, wait mode or a slower speed was used: not a 
 var _resume_at := 0  ## msec when a resume countdown ends, or 0
 var _devices := 0
 var _pause_note := ""
+var _voice: Array = []  ## vocals: [time, pitch shown] of the singer, newest last
+var _voice_on := false
 
 
 func _ready() -> void:
@@ -123,7 +127,7 @@ func _ready() -> void:
 	transport.ended.connect(_on_ended)
 	main.input_hub.note.connect(_on_note)
 	main.input_hub.keyboard_mode = "keys" if play_as == "keys" else "drums"
-	main.live_audio.profile = "bass" if play_as == "bass" else "guitar"
+	main.live_audio.profile = play_as if play_as in ["bass", "vocals"] else "guitar"
 	if not lesson.is_empty():
 		start_step(0)
 		return
@@ -162,7 +166,8 @@ func rebuild() -> void:
 	var wait: bool = judge.wait_mode if judge else s["wait_mode"]
 	judge = Judge.new(targets)
 	judge.wait_mode = wait
-	judge.octave_lenient = s["octave_lenient"]
+	judge.octave_lenient = s["vocals_any_octave"] if play_as == "vocals" else s["octave_lenient"]
+	judge.pitch_tolerance = Instruments.VOCAL_TOLERANCE[clampi(difficulty, 1, 4) - 1]
 	judge.miss_delay = 0.25 if play_as in ["guitar", "bass"] else 0.0  # pitch needs audio after the attack
 	judge.reference_cents = song["chart"]["reference"].get("offsetCents", 0.0)
 	judge.judged.connect(_on_judged)
@@ -284,6 +289,35 @@ func _on_note(midi: int, _velocity: float, on: bool, time_usec: int, _source: St
 			_stray(t)
 
 
+func _listen_to_voice(now: float, delta: float) -> void:
+	## Vocals: what's heard now was sung `delay` ago; it builds up the note being sung then.
+	heard = main.live_audio.analyse(440.0)
+	var clear: bool = heard["clarity"] >= 0.6 and not is_nan(heard["midi"])
+	var speed: float = main.transport.speed
+	var sung_at: float = now - Calibration.audio_delay_seconds(main.settings.data, "vocals",
+		heard["midi"] if clear else NAN) * speed
+	var dt := delta * speed if main.transport.playing else delta
+	var r := judge.sing(sung_at, dt, heard["midi"], heard["clarity"])
+	_voice_on = r["on"]
+	_voice.append([sung_at, r["shown"] if clear else NAN])
+	while not _voice.is_empty() and _voice[0][0] < sung_at - VOICE_TRAIL:
+		_voice.pop_front()
+
+
+func pretend_voice(at: float) -> void:
+	## For screenshots: a voice trail that follows the melody up to `at`, a little unsteady.
+	_voice.clear()
+	var t := at - VOICE_TRAIL
+	while t <= at:
+		var m := NAN
+		for target in targets:
+			if float(target["t"]) <= t and t < float(target["t"]) + float(target["d"]):
+				m = float(target["parts"][0]["midi"]) + 0.25 * sin(t * 30.0)
+		_voice.append([t, m])
+		t += 0.02
+	_voice_on = true
+
+
 func _meter_live() -> bool:
 	## The meter counts only in a normal run: not while looping, waiting or watching.
 	return meter != null and not meter.failed and loop == Vector2.ZERO and not judge.wait_mode and not autoplay
@@ -317,7 +351,7 @@ func _pad_picture(now: float, speed: float) -> Array:
 func _on_judged(target: Dictionary, judgement: String, time: float) -> void:
 	if _meter_live():
 		meter.judged(judgement, time)
-	if judgement != "miss" and not autoplay:
+	if judgement != "miss" and not autoplay and target["kind"] != "sung":  # sung notes are judged on pitch, not timing
 		offsets.append(time - float(target["t"]))
 	if lights:
 		var real := Time.get_ticks_msec() / 1000.0
@@ -337,6 +371,8 @@ func _on_judged(target: Dictionary, judgement: String, time: float) -> void:
 			spots.append([lane["x"] + lane["w"] / 2.0, lane["w"]])
 		elif li == -1:
 			spots.append([0.5, 0.3])
+	if play_as == "vocals":
+		spots = [[0.5, 0.3]]
 	if spots.is_empty():
 		return
 	var part: Dictionary = target["parts"][0]
@@ -344,7 +380,8 @@ func _on_judged(target: Dictionary, judgement: String, time: float) -> void:
 	for spot in spots:
 		u += spot[0] / spots.size()
 	bursts.append({"u": u, "lanes": spots, "color": playfield.color_of(part), "judgement": judgement,
-		"key": part["lane"], "born": Time.get_ticks_usec(), "t": time, "offset": time - float(target["t"])})
+		"key": part["lane"], "born": Time.get_ticks_usec(), "t": time, "offset": time - float(target["t"]),
+		"midi": part["midi"], "sung": target["kind"] == "sung"})
 	if bursts.size() > 24:
 		bursts.pop_front()
 
@@ -433,6 +470,8 @@ func _process(_delta: float) -> void:
 			_onset_t = _song_time(onset) - Calibration.audio_delay_seconds(main.settings.data, play_as,
 				heard["midi"] if known else NAN) * transport.speed
 		judge.audio(arriving, _onset_t if not is_nan(_onset_t) else -INF, heard["midi"], heard["clarity"], heard["chroma"])
+	if play_as == "vocals" and main.live_audio.active and not paused:
+		_listen_to_voice(now, _delta)
 	if autoplay and not paused:
 		judge.autoplay(now)
 	if judge.wait_mode and not paused and not step_passed:
@@ -471,6 +510,8 @@ func _process(_delta: float) -> void:
 		"play_as": play_as, "mode": mode, "pressed": pressed, "pressed_lanes": pressed_lanes,
 		"drum_map": main.settings.data["drum_map"], "perspective": perspective,
 		"stats": judge.stats, "multiplier": judge.multiplier(), "accuracy": judge.accuracy(),
+		"lyrics": Songs.track(song, "vocals").get("lyrics", []) if play_as == "vocals" else [],
+		"voice": _voice, "voice_on": _voice_on,
 		"meter": meter.health if meter and (_meter_live() or meter.failed) else -1.0,
 		"duration": Songs.duration(song), "speed": transport.speed,
 		"lookahead": BASE_LOOKAHEAD / clampf(float(main.settings.data["note_speed"]), 0.5, 2.5),
@@ -496,7 +537,7 @@ func _draw() -> void:
 	if trainer:
 		flags.append("SPEED TRAINER")
 	_flags.text = "   ".join(flags)
-	if play_as == "guitar" or play_as == "bass":
+	if play_as in ["guitar", "bass", "vocals"]:
 		if not main.live_audio.active:
 			D.text(self, Vector2(16, size.y - 30), "No audio input: turn it on in Settings", 13, D.MUTED)
 		elif heard.get("clarity", 0.0) > 0.8 and not is_nan(heard.get("midi", NAN)):
@@ -695,6 +736,7 @@ const HINTS := {
 	"keys": "Notes fall onto the keys you'll play. Press each key as its note touches the keyboard. Chords show their name on the left.",
 	"guitar": "Each lane is a string; a note shows which note to play on it. Press F2 (or pause > Diagram) to see the frets on a neck instead.",
 	"bass": "Each lane is a string; a note shows which note to play on it. Press F2 (or pause > Diagram) to see the frets on a neck instead.",
+	"vocals": "Notes slide in from the right: higher bars are higher notes. Sing each one as it crosses the line; your voice is the dot. Hold the note for as long as its bar: the more of it you sing in tune, the better. Any octave counts.",
 }
 
 
@@ -776,15 +818,15 @@ func _show_results() -> void:
 	var right := VBoxContainer.new()
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	right.add_theme_constant_override("separation", 6)
-	right.add_child(UI.label("Timing", 15, D.MUTED, true))
-	var chart := TimingChart.new()
-	chart.offsets = offsets
-	right.add_child(chart)
 	var timing := TimingChart.summary(offsets)
-	var feel := "Right on time on average" if timing["tendency"] == "on time" else \
-		"On average %d ms %s" % [roundi(absf(timing["mean_ms"])), timing["tendency"]]
-	var hint := UI.label("%s, give or take %d ms." % [feel, roundi(timing["spread_ms"])], 14, D.MUTED, false, true)
-	right.add_child(hint)
+	if not offsets.is_empty():  # (vocals are judged on pitch: no timing chart)
+		right.add_child(UI.label("Timing", 15, D.MUTED, true))
+		var chart := TimingChart.new()
+		chart.offsets = offsets
+		right.add_child(chart)
+		var feel := "Right on time on average" if timing["tendency"] == "on time" else \
+			"On average %d ms %s" % [roundi(absf(timing["mean_ms"])), timing["tendency"]]
+		right.add_child(UI.label("%s, give or take %d ms." % [feel, roundi(timing["spread_ms"])], 14, D.MUTED, false, true))
 	if timing["tendency"] != "on time" and offsets.size() >= 20 and absf(timing["mean_ms"]) >= 20.0:
 		right.add_child(UI.button("Always %s? Tune your input delay" % timing["tendency"],
 			main.show_calibration.bind(play_as), false, Vector2(0, 40)))

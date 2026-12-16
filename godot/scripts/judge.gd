@@ -17,6 +17,8 @@ var reference_cents := 0.0  ## how far the recording sits from A = 440
 ## Extra time before an unplayed note counts as missed. Played through an audio input, a low
 ## note's pitch is known only ~0.1 s after its attack (the attack still decides the timing).
 var miss_delay := 0.0
+## Vocals: how many semitones off still counts as in tune (Instruments.VOCAL_TOLERANCE).
+var pitch_tolerance := 0.5
 var cursor := 0
 var _used_onset := -INF  ## the attack that last completed a note: one attack, one note
 
@@ -84,7 +86,16 @@ func update(now: float) -> void:
 		if t["state"] != "pending":
 			cursor += 1
 			continue
-		if wait_mode or now - t["t"] <= WINDOWS["good"] + miss_delay:
+		if t["kind"] == "sung":
+			# A sung note is judged when it ends, by the share of it sung in tune.
+			if wait_mode or now <= float(t["t"]) + float(t["d"]) + 0.1:
+				break
+			var share := float(t.get("sung", 0.0)) / maxf(float(t["d"]), 0.05)
+			if share >= 0.25:
+				_complete(t, float(t["t"]), "perfect" if share >= 0.75 else ("great" if share >= 0.5 else "good"))
+				cursor += 1
+				continue
+		elif wait_mode or now - t["t"] <= WINDOWS["good"] + miss_delay:
 			break
 		t["state"] = "missed"
 		stats["miss"] += 1
@@ -120,10 +131,12 @@ func _same(expected: int, played: int) -> bool:
 	return expected == played or (octave_lenient and posmod(expected - played, 12) == 0)
 
 
-func _complete(target: Dictionary, time: float) -> void:
+func _complete(target: Dictionary, time: float, forced := "") -> void:
 	var offset := absf(time - target["t"])
 	var judgement := "good"
-	if offset <= WINDOWS["perfect"]:
+	if forced != "":
+		judgement = forced
+	elif offset <= WINDOWS["perfect"]:
 		judgement = "perfect"
 	elif offset <= WINDOWS["great"]:
 		judgement = "great"
@@ -180,6 +193,47 @@ func pad(pad_id: String, time: float) -> Dictionary:
 			_complete(t, _first_press(t))
 		return t
 	return {}
+
+
+func sing(time: float, dt: float, midi: float, clarity: float) -> Dictionary:
+	## Vocals, every frame: time sung in tune builds up on the note being sung (judged when it
+	## ends, in update()). In wait mode the song holds at a note until it's sung for a moment.
+	## Returns {"on": in tune now, "shown": the pitch to draw (folded to the note's octave when
+	## any octave counts), "active": a note is being sung}.
+	var active := {}
+	var near := {}
+	if wait_mode:
+		var nxt := next_pending()
+		if not nxt.is_empty() and nxt[0]["kind"] == "sung":
+			near = nxt[0]
+			if float(near["t"]) <= time + 0.05:
+				active = near
+	else:
+		var i := cursor
+		while i < targets.size() and float(targets[i]["t"]) <= time + 2.0:
+			var t: Dictionary = targets[i]
+			if t["state"] == "pending" and t["kind"] == "sung":
+				if float(t["t"]) <= time and time < float(t["t"]) + float(t["d"]):
+					active = t
+					break
+				if near.is_empty() and float(t["t"]) > time:
+					near = t
+			i += 1
+	var ref: Dictionary = active if not active.is_empty() else near
+	var shown := midi
+	var on := false
+	if clarity >= 0.6 and not is_nan(midi) and not ref.is_empty():
+		var target_midi := float(ref["parts"][0]["midi"]) + reference_cents / 100.0
+		var diff := midi - target_midi
+		if octave_lenient:
+			diff = fposmod(diff + 6.0, 12.0) - 6.0
+			shown = target_midi + diff
+		on = not active.is_empty() and absf(diff) <= pitch_tolerance
+		if on:
+			active["sung"] = float(active.get("sung", 0.0)) + dt
+			if wait_mode and active["sung"] >= minf(0.3, float(active["d"]) * 0.5):
+				_complete(active, float(active["t"]), "perfect")
+	return {"on": on, "shown": shown, "active": not active.is_empty()}
 
 
 func audio(frame_time: float, last_onset: float, midi: float, clarity: float, chroma: Array) -> Dictionary:

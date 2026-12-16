@@ -108,6 +108,15 @@ static func is_audio_file(name: String) -> bool:
 	return name == "mix.ogg" or name.begins_with("stems/")
 
 
+static func without_lyrics(chart_bytes: PackedByteArray) -> PackedByteArray:
+	var chart = JSON.parse_string(chart_bytes.get_string_from_utf8())
+	if typeof(chart) != TYPE_DICTIONARY or not chart.get("tracks", {}).has("vocals"):
+		return chart_bytes
+	chart["tracks"]["vocals"].erase("lyrics")
+	chart["tracks"]["vocals"].erase("lyricsSource")
+	return JSON.stringify(chart, " ").to_utf8_buffer()
+
+
 static func export_pack(song: Dictionary, path: String, include_audio: bool) -> String:
 	var folder: String = song["folder"]
 	var zip := ZIPPacker.new()
@@ -116,8 +125,11 @@ static func export_pack(song: Dictionary, path: String, include_audio: bool) -> 
 	for name in _files(folder):
 		if name == "chart.original.json" or (is_audio_file(name) and not include_audio):
 			continue
+		var bytes := FileAccess.get_file_as_bytes(folder.path_join(name))
+		if name == "chart.json" and not include_audio:
+			bytes = without_lyrics(bytes)  # lyrics, like the recording, travel only with the right to share
 		zip.start_file(name)
-		zip.write_file(FileAccess.get_file_as_bytes(folder.path_join(name)))
+		zip.write_file(bytes)
 		zip.close_file()
 	zip.close()
 	return ""

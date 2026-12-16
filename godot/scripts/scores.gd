@@ -10,6 +10,8 @@ var persist := true  ## off for screenshots, tests and the test-play bot
 
 
 func load_file() -> void:
+	if not FileAccess.file_exists(PATH):
+		return
 	var saved = JSON.parse_string(FileAccess.get_file_as_string(PATH))
 	if typeof(saved) != TYPE_DICTIONARY:
 		return

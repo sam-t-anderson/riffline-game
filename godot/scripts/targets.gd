@@ -61,6 +61,9 @@ static func build(song: Dictionary, play_as: String, difficulty: int, keyboard :
 	if track.is_empty():
 		return {"targets": out, "tuning": {}, "pitches": [], "flats": flats}
 
+	if track["instrument"] == "vocals":
+		return _vocal_targets(track, flats)
+
 	if track["instrument"] == "drums":
 		var notes: Array = track["notes"].duplicate()
 		notes.sort_custom(func(a, b): return a["t"] < b["t"])
@@ -220,6 +223,27 @@ static func _pad_targets(kit: Dictionary, difficulty: int, flats: bool) -> Dicti
 		i = j
 	_number(out)
 	return {"targets": out, "tuning": {}, "pitches": [], "flats": flats, "pads": kit}
+
+
+static func _vocal_targets(track: Dictionary, flats: bool) -> Dictionary:
+	## Sung notes: every one at every difficulty (easier levels forgive pitch instead of dropping
+	## notes). Each carries the words sung on it, and how long it's been sung in tune ("sung").
+	var words: Array = track.get("lyrics", [])
+	var out := []
+	for n in track.get("notes", []):
+		var t0 := float(n["t"])
+		var t1 := t0 + float(n["d"])
+		var sung := []
+		for w in words:
+			if float(w["t"]) >= t0 - 0.05 and float(w["t"]) < t1 - 0.02:
+				sung.append(w["text"])
+		var target := _target(t0, float(n["d"]), "sung", [_part(int(n["midi"]))],
+			Instruments.note_with_octave(int(n["midi"]), flats), " ".join(sung))
+		target["sung"] = 0.0
+		out.append(target)
+	out.sort_custom(func(a, b): return a["t"] < b["t"])
+	_number(out)
+	return {"targets": out, "tuning": {}, "pitches": [], "flats": flats}
 
 
 static func _number(targets: Array) -> void:

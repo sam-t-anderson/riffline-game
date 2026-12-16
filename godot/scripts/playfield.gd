@@ -38,6 +38,26 @@ static func _layout(play_as: String, mode: String, targets: Array, tuning: Dicti
 		flats: bool, drum_style: String) -> Dictionary:
 	var l := {"kind": "", "lanes": [], "allow_perspective": true, "kick_bar": false, "margin": 160, "mode": mode,
 		"flats": flats, "tuning": tuning, "index": {}}
+	if play_as == "vocals":
+		# A pitch track: the song's range with a little room, at least an octave.
+		var lo := 128
+		var hi := 0
+		for t in targets:
+			lo = mini(lo, int(t["parts"][0]["midi"]))
+			hi = maxi(hi, int(t["parts"][0]["midi"]))
+		if lo > hi:
+			lo = 57
+			hi = 69
+		lo -= 2
+		hi += 2
+		while hi - lo < 12:
+			lo -= 1
+			hi += 1
+		l["kind"] = "vocals"
+		l["allow_perspective"] = false
+		l["low"] = lo
+		l["high"] = hi
+		return l
 	if play_as == "drums" and (drum_style == "kit" or drum_style == "fan"):
 		l["kind"] = drum_style
 		for lane in Instruments.DRUM_LANES:
@@ -122,6 +142,8 @@ func color_of(part: Dictionary) -> Color:
 			return Instruments.drum_lane(part["lane"])["color"]
 		"keys":
 			return Color8(46, 211, 183) if part["midi"] < 60 else Color8(255, 159, 67)
+		"vocals":
+			return D.judgement_color("perfect")
 	return Instruments.string_color(maxi(0, part["string"]))
 
 
@@ -187,6 +209,8 @@ func _draw() -> void:
 		_draw_fan(drum_area())
 	elif layout["kind"] == "padkit":
 		_draw_padkit(drum_area())
+	elif layout["kind"] == "vocals":
+		_draw_vocals()
 	else:
 		var big: bool = scene["mode"] == "diagram" and scene["play_as"] in ["drums", "pads"]
 		var inst_h := h * (0.34 if big else 0.24)
@@ -945,8 +969,130 @@ func _draw_judgement(pos: Vector2) -> void:
 	if not newest.is_empty():
 		var age: float = (Time.get_ticks_usec() - newest["born"]) / 1e6
 		D.judgement_label(self, pos, newest["judgement"], age)
-		if newest["judgement"] in ["great", "good"] and newest.has("offset"):
+		if newest["judgement"] in ["great", "good"] and newest.has("offset") and not newest.get("sung", false):
 			D.early_late_label(self, pos, newest["offset"], age)
+
+# ---- vocals ------------------------------------------------------------------------------------------
+
+func _draw_vocals() -> void:
+	## Karaoke-style: time runs right to left past a line, each sung note is a bar at its pitch,
+	## the singer's voice is the dot (and its trail), and the words below light up as they're sung.
+	var w := size.x
+	var h := size.y
+	var now: float = scene["now"]
+	var area := Rect2(80, 100, w - 110, h * 0.52)
+	var now_x := area.position.x + area.size.x * 0.24
+	var ahead: float = scene["lookahead"] * 1.6
+	var px_per_s := (area.end.x - now_x) / ahead
+	var behind := (now_x - area.position.x) / px_per_s
+	var lo: int = layout["low"]
+	var hi: int = layout["high"]
+	var row := area.size.y / float(hi - lo + 1)
+	var y_of := func(m: float) -> float: return area.end.y - (m - lo + 0.5) * row
+	var x_of := func(t: float) -> float: return now_x + (t - now) * px_per_s
+	D.box(self, area, D.ROAD, 10)
+	for m in range(lo, hi + 1):
+		var y: float = y_of.call(m)
+		var is_c := posmod(m, 12) == 0
+		draw_line(Vector2(area.position.x + 4, y), Vector2(area.end.x - 4, y), Color8(44, 50, 78) if is_c else Color8(33, 38, 60), 1.0)
+		if scene["mode"] == "diagram" or is_c:
+			D.text(self, Vector2(area.position.x - 10, y), Instruments.note_with_octave(m, layout["flats"]), 12,
+				D.TEXT if is_c else D.MUTED, "right", "middle")
+	for t in scene["targets"]:
+		var t0: float = t["t"]
+		var t1: float = t0 + float(t["d"])
+		if t1 < now - behind or t0 > now + ahead:
+			continue
+		var m: int = t["parts"][0]["midi"]
+		var x0: float = maxf(area.position.x + 2, x_of.call(t0))
+		var x1: float = minf(area.end.x - 2, x_of.call(t1))
+		if x1 - x0 < 2.0:
+			continue
+		var r := Rect2(x0, y_of.call(m) - row * 0.38, x1 - x0, row * 0.76)
+		var base := Color8(110, 140, 220)
+		if t["state"] == "hit":
+			base = D.judgement_color(t["judgement"])
+		elif t["state"] == "missed":
+			base = Color8(70, 76, 100)
+		D.box(self, r, D.mix(D.ROAD, base, 0.6), 6)
+		var sung: float = t.get("sung", 0.0)
+		if sung > 0.0 and t["state"] == "pending":  # how much has been sung in tune so far
+			var fill := clampf(sung / maxf(float(t["d"]), 0.01), 0.0, 1.0)
+			D.box(self, Rect2(r.position, Vector2(maxf(r.size.y, r.size.x * fill), r.size.y)), D.judgement_color("perfect"), 6)
+		if scene["mode"] == "names" and r.size.x > 40 and row > 14:
+			D.text(self, r.position + Vector2(8, r.size.y / 2.0), t["label"], 12, D.BG, "left", "middle", true)
+	draw_line(Vector2(now_x, area.position.y + 4), Vector2(now_x, area.end.y - 4), D.TEXT, 2.0)
+	# The voice: a trail behind the line, the dot on it.
+	var trail: Array = scene.get("voice", [])
+	var prev := Vector2(-1, -1)
+	for v in trail:
+		if is_nan(v[1]):
+			prev = Vector2(-1, -1)
+			continue
+		var p := Vector2(x_of.call(v[0]), clampf(y_of.call(v[1]), area.position.y, area.end.y))
+		if prev.x >= 0.0 and absf(p.y - prev.y) < row * 2.5 and p.x >= area.position.x:
+			draw_line(prev, p, Color(D.TEXT, 0.55), 2.0, true)
+		prev = p
+	if not trail.is_empty() and not is_nan(trail[-1][1]):
+		var dot := Vector2(now_x, clampf(y_of.call(trail[-1][1]), area.position.y, area.end.y))
+		draw_circle(dot, 9.0, D.judgement_color("perfect") if scene.get("voice_on", false) else D.TEXT, true, -1.0, true)
+	var now_usec := Time.get_ticks_usec()
+	for b in scene["bursts"]:
+		if b.has("midi"):
+			var c := Vector2(now_x, y_of.call(float(b["midi"])))
+			D.hit_effect(self, Rect2(c - Vector2(row * 1.4, row * 1.4), Vector2(row * 2.8, row * 2.8)), b["color"],
+				b["judgement"], (now_usec - b["born"]) / 1e6)
+	_draw_judgement(Vector2(now_x + 90, area.position.y + 34))
+	_draw_lyrics(Rect2(40, area.end.y + 18, w - 80, h - area.end.y - 60), now)
+
+
+func _draw_lyrics(rect: Rect2, now: float) -> void:
+	## The line being sung, word by word as it's reached, and the next line under it.
+	var words: Array = scene.get("lyrics", [])
+	if words.is_empty():
+		D.text(self, rect.get_center(), "No lyrics for this song yet: add them in the song list (Lyrics…)", 16, D.MUTED,
+			"center", "middle")
+		return
+	var current := -1
+	for w in words:
+		if float(w["t"]) <= now + 0.25:
+			current = int(w["line"])
+	var first_line: int = int(words[0]["line"])
+	if current < 0:
+		current = first_line
+	# Between lines (the last word of a line has ended and the next starts soon), show the next one.
+	var line_words := words.filter(func(w): return int(w["line"]) == current)
+	var last: Dictionary = line_words[-1]
+	if now > float(last["t"]) + float(last["d"]) + 0.6:
+		var later := words.filter(func(w): return int(w["line"]) > current)
+		if not later.is_empty():
+			current = int(later[0]["line"])
+			line_words = words.filter(func(w): return int(w["line"]) == current)
+	var size_big := 30
+	var font := D.font(true)
+	var widths := []
+	var total := 0.0
+	for w in line_words:
+		var width := font.get_string_size(str(w["text"]) + " ", HORIZONTAL_ALIGNMENT_LEFT, -1, size_big).x
+		widths.append(width)
+		total += width
+	var x := rect.get_center().x - total / 2.0
+	var y := rect.position.y + 30
+	for i in line_words.size():
+		var w: Dictionary = line_words[i]
+		var t0 := float(w["t"])
+		var colour := D.MUTED
+		if now >= t0 + float(w["d"]):
+			colour = D.judgement_color("perfect")
+		elif now >= t0:
+			colour = D.TEXT
+		D.outlined(self, Vector2(x + widths[i] / 2.0, y), str(w["text"]), size_big, colour)
+		x += widths[i]
+	var next_words := words.filter(func(w): return int(w["line"]) == current + 1)
+	if not next_words.is_empty():
+		var text := " ".join(next_words.map(func(w): return str(w["text"])))
+		D.text(self, Vector2(rect.get_center().x, y + 46), text, 20, Color8(120, 128, 160), "center", "middle")
+
 
 # ---- the song's own pad kit ------------------------------------------------------------------------
 

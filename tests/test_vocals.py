@@ -1,0 +1,89 @@
+"""Vocals: the sung melody, and lyrics lined up with it."""
+import json
+
+import numpy as np
+import pytest
+
+from riffline.engine import lyrics
+from riffline.engine.notes import transcribe_vocals
+
+SR = 22050
+
+
+def sung(melody, sr=SR, vibrato=0.4):
+    """A voice-like tone: each (midi, seconds) with vibrato, a short breath between notes."""
+    out = []
+    for midi, dur in melody:
+        n = int(dur * sr)
+        t = np.arange(n) / sr
+        hz = 440 * 2 ** ((midi - 69 + vibrato * np.sin(2 * np.pi * 5.5 * t)) / 12)
+        phase = 2 * np.pi * np.cumsum(hz) / sr
+        env = np.minimum(1, t / 0.03) * np.minimum(1, (dur - t) / 0.03)
+        out.append(env * sum(np.sin(h * phase) / h for h in range(1, 6)) * 0.3)
+        out.append(np.zeros(int(0.05 * sr)))
+    return np.concatenate(out)
+
+
+def test_transcribe_vocals_follows_the_melody_through_vibrato():
+    melody = [(60, 0.6), (62, 0.4), (64, 0.8), (67, 0.5), (64, 0.5), (60, 1.0)]
+    notes = transcribe_vocals(sung(melody), SR)
+    assert [n.midi for n in notes] == [m for m, _ in melody], [(n.midi, n.t, n.d) for n in notes]
+    starts = np.cumsum([0] + [d + 0.05 for _, d in melody[:-1]])
+    assert all(abs(n.t - s) < 0.08 for n, s in zip(notes, starts))
+
+
+def test_lrc_lines_words_and_offset():
+    text = "[ar:Someone]\n[offset:+500]\n[00:01.50]Hello there\n[00:04.00]<00:04.00>Bright <00:04.60>morning\n[00:06.00][00:09.00]La la\n"
+    lines = lyrics.parse(text)
+    assert [line.text for line in lines] == ["Hello there", "Bright morning", "La la", "La la"]
+    assert lines[0].t == pytest.approx(1.0) and lines[2].t == pytest.approx(5.5) and lines[3].t == pytest.approx(8.5)
+    assert lines[1].word_times == [pytest.approx(3.5), pytest.approx(4.1)]
+
+
+def test_syllables():
+    assert [lyrics.syllables(w) for w in ["I", "love", "morning", "beautiful", "fire", "the"]] == [1, 1, 2, 3, 1, 1]
+
+
+def test_align_timed_lines_put_words_on_notes():
+    notes = [{"t": 1.0 + 0.5 * i, "d": 0.4, "midi": 60} for i in range(4)] + [{"t": 4.0 + 0.5 * i, "d": 0.4, "midi": 62} for i in range(3)]
+    words = lyrics.align(lyrics.parse("[00:01.00]sing a morning\n[00:04.00]with me now"), notes, 10.0)
+    assert [w["text"] for w in words] == ["sing", "a", "morning", "with", "me", "now"]
+    assert [w["t"] for w in words[:3]] == [1.0, 1.5, 2.0]  # "morning" takes two notes
+    assert words[2]["d"] == pytest.approx(0.9)
+    assert [w["line"] for w in words] == [0, 0, 0, 1, 1, 1]
+    assert [w["t"] for w in words[3:]] == [4.0, 4.5, 5.0]
+
+
+def test_align_plain_text_onto_phrases():
+    notes = [{"t": 0.5 + 0.4 * i, "d": 0.35, "midi": 60} for i in range(3)] + \
+            [{"t": 5.0 + 0.4 * i, "d": 0.35, "midi": 62} for i in range(2)]
+    words = lyrics.align(lyrics.parse("Oh my love\nCome home"), notes, 8.0)
+    assert [(w["text"], w["t"], w["line"]) for w in words] == [("Oh", 0.5, 0), ("my", 0.9, 0), ("love", 1.3, 0),
+                                                              ("Come", 5.0, 1), ("home", 5.4, 1)]
+
+
+def test_align_without_notes_needs_times():
+    assert lyrics.align(lyrics.parse("no times here"), [], 10.0) == []
+    timed = lyrics.align(lyrics.parse("[00:02.00]two words"), [], 10.0)
+    assert [w["text"] for w in timed] == ["two", "words"] and timed[0]["t"] == 2.0
+
+
+def test_find_beside_the_audio_and_in_tags(tmp_path):
+    audio = tmp_path / "Song.mp3"
+    audio.write_bytes(b"")
+    assert lyrics.find(audio, {"lyrics": "from tags"}) == ("from tags", "the file's tags")
+    (tmp_path / "Song.lrc").write_text("[00:01.00]side file", encoding="utf-8")
+    assert lyrics.find(audio, {"lyrics": "from tags"}) == ("[00:01.00]side file", "lrc file")
+
+
+def test_attach_lyrics_to_a_song(tmp_path):
+    chart = {"song": {"durationSec": 10.0}, "tracks": {"vocals": {"instrument": "vocals", "source": "pyin",
+             "notes": [{"t": 1.0, "d": 0.5, "midi": 60}, {"t": 2.0, "d": 0.5, "midi": 62}]}}}
+    (tmp_path / "chart.json").write_text(json.dumps(chart), encoding="utf-8")
+    assert lyrics.attach(tmp_path, "hello you") == {"words": 2, "lines": 1, "notes": 2}
+    saved = json.loads((tmp_path / "chart.json").read_text(encoding="utf-8"))
+    assert [w["text"] for w in saved["tracks"]["vocals"]["lyrics"]] == ["hello", "you"]
+    assert saved["tracks"]["vocals"]["lyricsSource"] == "provided"
+    (tmp_path / "chart.json").write_text(json.dumps({"song": {"durationSec": 5.0}, "tracks": {}}), encoding="utf-8")
+    with pytest.raises(ValueError):
+        lyrics.attach(tmp_path, "plain words, no notes")
