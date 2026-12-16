@@ -1,0 +1,113 @@
+## Note input from every source, as one stream of note events.
+##
+## * Desktop and web: Godot's MIDI input (GO:KEYS, Nitro Max, Launchpad, MIDI
+##   guitars are all USB class-compliant).
+## * iPhone/iPad and Android: Godot has no MIDI there, so the native plugin
+##   "RifflineMidi" (plugins/apple: CoreMIDI, plugins/android: android.media.midi)
+##   is used when present. Its contract:
+##     signal note_on(midi: int, velocity: int)   velocity 1..127
+##     signal note_off(midi: int)
+##     signal devices_changed                     optional
+##     func get_devices() -> PackedStringArray    optional
+## * The computer keyboard, for trying the game without an instrument.
+## * Touch: tapping a drum or key on screen (see play.gd).
+extends Node
+
+signal note(midi: int, velocity: float, on: bool, time_usec: int, source: String)
+signal devices_changed
+
+const PIANO_KEYS := {KEY_A: 0, KEY_W: 1, KEY_S: 2, KEY_E: 3, KEY_D: 4, KEY_F: 5, KEY_T: 6, KEY_G: 7,
+	KEY_Y: 8, KEY_H: 9, KEY_U: 10, KEY_J: 11, KEY_K: 12, KEY_O: 13, KEY_L: 14, KEY_P: 15, KEY_SEMICOLON: 16}
+const DRUM_KEYS := {KEY_SPACE: 36, KEY_F: 38, KEY_J: 42, KEY_G: 48, KEY_H: 45, KEY_V: 43, KEY_K: 49, KEY_L: 51}
+
+var keyboard_enabled := false
+var keyboard_mode := "keys"  ## "keys" | "drums"
+var octave := 4
+var native_midi := false
+var plugin_midi := false
+var _learner := Callable()
+var _plugin: Object
+
+
+func _ready() -> void:
+	if OS.get_name() in ["Windows", "macOS", "Linux", "FreeBSD", "Web"]:
+		OS.open_midi_inputs()
+		native_midi = true
+	elif Engine.has_singleton("RifflineMidi"):
+		# Only where Godot has no MIDI of its own, so notes never arrive twice.
+		attach_plugin(Engine.get_singleton("RifflineMidi"))
+
+
+func attach_plugin(plugin: Object) -> void:
+	_plugin = plugin
+	plugin.connect("note_on", _on_plugin_note_on)
+	plugin.connect("note_off", _on_plugin_note_off)
+	if plugin.has_signal("devices_changed"):
+		plugin.connect("devices_changed", func(): devices_changed.emit())
+	plugin_midi = true
+
+
+func _on_plugin_note_on(midi: int, velocity: int) -> void:
+	_emit(midi, velocity / 127.0, true, "USB MIDI")
+
+
+func _on_plugin_note_off(midi: int) -> void:
+	_emit(midi, 0.0, false, "USB MIDI")
+
+
+func devices() -> PackedStringArray:
+	if native_midi:
+		return OS.get_connected_midi_inputs()
+	if plugin_midi and _plugin.has_method("get_devices"):
+		return PackedStringArray(_plugin.call("get_devices"))
+	return PackedStringArray()
+
+
+func midi_available() -> bool:
+	return native_midi or plugin_midi
+
+
+func learn_next(callback: Callable) -> void:
+	## The next note-on goes to `callback(midi, source)` instead of the game.
+	_learner = callback
+
+
+func inject(midi: int, on: bool, source := "Touch") -> void:
+	_emit(midi, 0.8 if on else 0.0, on, source)
+
+
+func _emit(midi: int, velocity: float, on: bool, source: String) -> void:
+	var t := Time.get_ticks_usec()
+	if on and _learner.is_valid():
+		var learner := _learner
+		_learner = Callable()
+		learner.call(midi, source)
+		return
+	note.emit(midi, velocity, on, t, source)
+
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventMIDI:
+		var e := event as InputEventMIDI
+		if e.message == MIDI_MESSAGE_NOTE_ON or e.message == MIDI_MESSAGE_NOTE_OFF:
+			var on := e.message == MIDI_MESSAGE_NOTE_ON and e.velocity > 0
+			_emit(e.pitch, e.velocity / 127.0, on, "MIDI")
+		return
+	if keyboard_enabled and event is InputEventKey and not event.echo:
+		var k := event as InputEventKey
+		if handles_key(k.keycode):
+			get_viewport().set_input_as_handled()
+			if keyboard_mode == "keys" and k.keycode in [KEY_Z, KEY_X]:
+				if k.pressed:
+					octave = clampi(octave + (1 if k.keycode == KEY_X else -1), 1, 7)
+				return
+			var midi: int = 12 * (octave + 1) + PIANO_KEYS[k.keycode] if keyboard_mode == "keys" else DRUM_KEYS[k.keycode]
+			_emit(midi, 0.8 if k.pressed else 0.0, k.pressed, "Computer keyboard")
+
+
+func handles_key(keycode: int) -> bool:
+	if not keyboard_enabled:
+		return false
+	if keyboard_mode == "keys":
+		return PIANO_KEYS.has(keycode) or keycode in [KEY_Z, KEY_X]
+	return DRUM_KEYS.has(keycode)

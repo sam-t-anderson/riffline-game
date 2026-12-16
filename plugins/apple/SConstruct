@@ -1,0 +1,30 @@
+#!/usr/bin/env python
+# Builds the RifflineMidi GDExtension with godot-cpp (see build.sh, which runs this
+# for iOS device, iOS simulator and macOS, and installs the result).
+import os
+
+godot_cpp_env = SConscript("godot-cpp/SConstruct")
+env = godot_cpp_env.Clone()  # keep our Objective-C++ flags away from godot-cpp itself
+env.Append(CPPPATH=["src/"])
+# All our sources are Objective-C++: CoreMIDI takes blocks as callbacks.
+env.Append(CXXFLAGS=["-x", "objective-c++"])
+
+sources = Glob("src/*.cpp")
+name = "libriffline_midi"
+platform, target = env["platform"], env["target"]
+
+if platform == "ios":
+    # iOS extensions are static libraries; build.sh wraps them in .xcframeworks.
+    suffix = ".simulator" if env["ios_simulator"] else ""
+    library = env.StaticLibrary(f"bin/{name}.{platform}.{target}{suffix}.a", source=sources)
+elif platform == "macos":
+    # Loaded by the Godot editor on Macs so the extension doesn't error there.
+    env.Append(LINKFLAGS=["-framework", "CoreMIDI", "-framework", "CoreFoundation"])
+    library = env.SharedLibrary(
+        f"bin/{name}.{platform}.{target}.framework/{name}.{platform}.{target}", source=sources
+    )
+else:
+    print("RifflineMidi is only for Apple platforms (Android has its own plugin in plugins/android).")
+    Exit(1)
+
+Default(library)

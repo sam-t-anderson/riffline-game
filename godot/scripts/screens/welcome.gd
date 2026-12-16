@@ -1,0 +1,260 @@
+## First launch: what do you play, is it connected (with a live test), then a song.
+## Also reachable from the menu ("Set up my instrument").
+extends Control
+
+const D := preload("res://scripts/draw.gd")
+const UI := preload("res://scripts/ui.gd")
+const Songs := preload("res://scripts/songs.gd")
+const Instruments := preload("res://scripts/instruments.gd")
+const Lessons := preload("res://scripts/lessons.gd")
+
+const TILES := [
+	["guitar", "Guitar", "Electric or acoustic, through an audio interface (or a mic)"],
+	["bass", "Bass", "Through an audio interface"],
+	["keys", "Keys", "A USB MIDI keyboard, from 25 to 88 keys"],
+	["drums", "Drums", "An electronic kit over USB"],
+	["pads", "Pads", "A Launchpad or other pad controller"],
+]
+
+var main: Node
+var step := 0
+var _body: VBoxContainer
+var _status: Label
+var _devices: Label
+var _level: ProgressBar
+var _heard_note := -1
+var _heard_at := 0
+
+
+func _ready() -> void:
+	var root := VBoxContainer.new()
+	root.add_theme_constant_override("separation", 18)
+	var top := HBoxContainer.new()
+	var title := UI.label("Welcome to Riffline", 30, D.TEXT, true)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(title)
+	top.add_child(UI.button("Skip", _finish_to_menu, false, Vector2(110, 46)))
+	root.add_child(top)
+	var panel := PanelContainer.new()
+	panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_body = VBoxContainer.new()
+	_body.add_theme_constant_override("separation", 14)
+	panel.add_child(UI.margin(_body, 28))
+	root.add_child(panel)
+	add_child(UI.margin(root, 24))
+	main.input_hub.note.connect(_on_note)
+	_build()
+
+
+func _exit_tree() -> void:
+	if main.input_hub.note.is_connected(_on_note):
+		main.input_hub.note.disconnect(_on_note)
+
+
+func _clear() -> void:
+	for child in _body.get_children():
+		child.queue_free()
+	_status = null
+	_devices = null
+	_level = null
+
+
+func _build() -> void:
+	_clear()
+	match step:
+		0:
+			_step_instrument()
+		1:
+			_step_connect()
+		2:
+			_step_song()
+
+
+func _dots(text: String) -> void:
+	_body.add_child(UI.label("Step %d of 3" % (step + 1), 14, D.MUTED, true))
+	_body.add_child(UI.label(text, 26, D.TEXT, true))
+
+
+# ---- 1. instrument ----------------------------------------------------------------------------
+
+func _step_instrument() -> void:
+	_dots("What do you play?")
+	_body.add_child(UI.label("Pick one to start with; you can switch any time on the song screen.", 16, D.MUTED))
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", 14)
+	grid.add_theme_constant_override("v_separation", 14)
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for tile in TILES:
+		var b := Button.new()
+		b.text = "%s\n%s" % [tile[1], tile[2]]
+		b.custom_minimum_size = Vector2(0, 110)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		b.add_theme_font_size_override("font_size", 17)
+		if tile[0] == main.settings.data["play_as"]:
+			b.add_theme_stylebox_override("normal", UI._style(D.mix(D.ACCENT, Color8(38, 44, 70), 0.55), 10, D.ACCENT, 2))
+		b.pressed.connect(_choose.bind(tile[0]))
+		grid.add_child(b)
+	_body.add_child(grid)
+
+
+func _choose(play_as: String) -> void:
+	main.settings.data["play_as"] = play_as
+	step = 1
+	_build()
+
+
+# ---- 2. connect -------------------------------------------------------------------------------
+
+func _uses_audio() -> bool:
+	return main.settings.data["play_as"] in ["guitar", "bass"]
+
+
+func _step_connect() -> void:
+	var s: Dictionary = main.settings.data
+	var play_as: String = s["play_as"]
+	_dots("Connect your %s" % Instruments.PLAY_AS_LABEL[play_as].to_lower())
+	if _uses_audio():
+		_body.add_child(UI.label("Plug your %s into your audio interface and turn its volume up. For an acoustic, a microphone works too." % play_as, 17, D.TEXT, false, true))
+		_body.add_child(UI.toggle("Listen to my audio interface", s["audio_input"], func(v):
+			s["audio_input"] = v
+			main.apply_input_settings()))
+		var devices := OptionButton.new()
+		var names := AudioServer.get_input_device_list()
+		for i in names.size():
+			devices.add_item(names[i])
+			if names[i] == s["audio_input_device"]:
+				devices.select(i)
+		devices.item_selected.connect(func(i):
+			s["audio_input_device"] = names[i]
+			main.live_audio.stop()
+			main.apply_input_settings())
+		_body.add_child(devices)
+		_level = ProgressBar.new()
+		_level.show_percentage = false
+		_level.max_value = 1.0
+		_level.custom_minimum_size = Vector2(0, 14)
+		_body.add_child(_level)
+		_status = UI.label("Play an open string…", 22, D.MUTED, true)
+		_body.add_child(_status)
+	else:
+		var what: String = {"keys": "keyboard", "drums": "drum module", "pads": "pad controller"}[play_as]
+		_body.add_child(UI.label("Plug your %s into this device with a USB cable. It needs no drivers." % what, 17, D.TEXT, false, true))
+		_devices = UI.label("", 15, D.MUTED, false, true)
+		_body.add_child(_devices)
+		if play_as == "keys":
+			var sizes := []
+			for n in Instruments.KEYBOARD_SIZES:
+				sizes.append([n, "%d keys" % n, true])
+			_body.add_child(UI.label("How many keys does it have?", 15, D.MUTED))
+			_body.add_child(UI.segmented(sizes, s["keyboard_size"], func(v):
+				s["keyboard_size"] = v
+				s["keyboard_low"] = Instruments.KEYBOARD_SIZES[v]))
+		var hit: String = {"keys": "Press any key", "drums": "Hit any drum or cymbal", "pads": "Hit any pad"}[play_as]
+		_status = UI.label("%s to test…" % hit, 22, D.MUTED, true)
+		_body.add_child(_status)
+		_body.add_child(UI.toggle("No instrument here? Play with the computer keyboard", s["computer_keyboard"], func(v):
+			s["computer_keyboard"] = v
+			main.apply_input_settings()
+			main.input_hub.keyboard_mode = "keys" if play_as == "keys" else "drums"))
+		main.input_hub.keyboard_mode = "keys" if play_as == "keys" else "drums"
+	var spacer := Control.new()
+	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_body.add_child(spacer)
+	var nav := HBoxContainer.new()
+	nav.add_child(UI.button("Back", _go.bind(0), false, Vector2(140, 50)))
+	var gap := Control.new()
+	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	nav.add_child(gap)
+	nav.add_child(UI.button("Next", _go.bind(2), true, Vector2(200, 50)))
+	_body.add_child(nav)
+
+
+func _on_note(midi: int, _velocity: float, on: bool, _t: int, _source: String) -> void:
+	if on:
+		_heard_note = midi
+		_heard_at = Time.get_ticks_msec()
+
+
+func _process(_delta: float) -> void:
+	if step != 1:
+		return
+	var play_as: String = main.settings.data["play_as"]
+	if _uses_audio():
+		if _level:
+			_level.value = minf(1.0, main.live_audio.level * 12.0) if main.live_audio.active else 0.0
+		if _status and main.live_audio.active:
+			var heard: Dictionary = main.live_audio.analyse(440.0)
+			if heard["clarity"] > 0.85 and not is_nan(heard["midi"]):
+				_status.text = "Hearing %s  ✓" % Instruments.note_with_octave(roundi(heard["midi"]))
+				_status.add_theme_color_override("font_color", D.GOOD)
+		elif _status:
+			_status.text = "Turn on listening above, then play an open string…"
+		return
+	if _devices:
+		var devices: PackedStringArray = main.input_hub.devices()
+		if not main.input_hub.midi_available():
+			_devices.text = "This device needs the Riffline MIDI plugin for USB instruments (see docs/MOBILE.md)."
+		else:
+			_devices.text = "Connected: " + (", ".join(devices) if not devices.is_empty() else "nothing yet")
+	if _status and _heard_note >= 0:
+		var name := Instruments.note_with_octave(_heard_note)
+		if play_as != "keys":
+			var lane := Instruments.lane_for_note(main.settings.data["drum_map"], _heard_note)
+			name = Instruments.drum_lane(lane)["label"] if lane != "" else "note %d (map it in Settings)" % _heard_note
+		_status.text = "Got it: %s  ✓" % name
+		_status.add_theme_color_override("font_color", D.GOOD)
+
+
+# ---- 3. a song --------------------------------------------------------------------------------
+
+func _step_song() -> void:
+	_dots("Get a song")
+	_body.add_child(UI.label("Start with the built-in demo, or bring your own music: any MP3, FLAC, WAV, AAC, ALAC, DSD or other audio file.", 17, D.TEXT, false, true))
+	var first: Dictionary = Lessons.tutorials()[main.settings.data["play_as"]][0]
+	_body.add_child(UI.button("Start with a lesson: %s" % first["title"], _first_lesson.bind(first), true, Vector2(0, 60)))
+	var demo := Songs.load_song("res://songs/demo", "builtin")
+	if not demo.is_empty():
+		_body.add_child(UI.button("Play the demo song", _play_demo.bind(demo), false, Vector2(0, 60)))
+	if main.importer.supported():
+		_body.add_child(UI.button("Import a song from this computer…", _import, false, Vector2(0, 60)))
+		_body.add_child(UI.label("Tip: you can drag audio files onto the Riffline window at any time.", 15, D.MUTED, false, true))
+	else:
+		_body.add_child(UI.label("On phones and tablets, add songs prepared on a computer (see the song screen).", 15, D.MUTED, false, true))
+	_body.add_child(UI.button("Go to my songs", _songs, false, Vector2(0, 52)))
+
+
+func _go(to: int) -> void:
+	step = to
+	_build()
+
+
+func _play_demo(demo: Dictionary) -> void:
+	_mark_done()
+	main.show_play(demo, main.settings.data["play_as"])
+
+
+func _first_lesson(first: Dictionary) -> void:
+	_mark_done()
+	main.show_play(first["song"], first["play_as"], first)
+
+
+func _import() -> void:
+	_mark_done()
+	main.show_library("", true)
+
+
+func _songs() -> void:
+	_mark_done()
+	main.show_library()
+
+
+func _mark_done() -> void:
+	main.settings.data["onboarded"] = true
+	main.settings.save()
+
+
+func _finish_to_menu() -> void:
+	_mark_done()
+	main.show_menu()

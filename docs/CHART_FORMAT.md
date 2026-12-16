@@ -1,0 +1,108 @@
+# Chart format (version 1)
+
+A song folder written by the engine:
+
+```
+my-song/
+  chart.json        the chart (this document)
+  mix.ogg           full mix, always playable in the app
+  stems/            present only when source separation ran
+    drums.ogg  bass.ogg  guitar.ogg  piano.ogg  vocals.ogg  other.ogg
+```
+
+All times are **seconds from the start of the audio**, durations are seconds,
+pitches are **MIDI note numbers** (60 = middle C, 40 = low E on a guitar).
+
+```jsonc
+{
+  "format": "riffline-chart",
+  "version": 1,
+  "song": {
+    "title": "Song title",          // from file tags, else the file name
+    "artist": "",
+    "album": "",
+    "durationSec": 213.4,
+    "sourceFile": "song.flac"        // file name only, never a full path
+  },
+  "analysis": {
+    "engineVersion": "0.1.0",
+    "createdAt": "2026-12-15T12:00:00Z",
+    "separation": "demucs:htdemucs_6s",   // or "hpss" (built-in fallback)
+    "transcription": { "bass": "pyin", "guitar": "basic-pitch", "keys": "chords" }
+  },
+  "audio": {
+    "mix": "mix.ogg",
+    "stems": { "bass": "stems/bass.ogg" }   // instrument id → file; may be empty
+  },
+  "tempo": {
+    "bpm": 120.0,
+    "beats": [0.52, 1.02, 1.52],       // every detected beat
+    "downbeats": [0.52, 2.52],         // first beat of each bar (4/4 assumed)
+    "beatsPerBar": 4
+  },
+  "sections": [ { "name": "Bars 1–4", "start": 0.52, "end": 8.52 } ],
+  "key": {
+    "tonic": "E", "mode": "minor", "name": "E minor",
+    "confidence": 0.81,                // 0–1, gap between best and runner-up
+    "alternatives": [ { "name": "G major", "score": 0.77 } ],
+    "basis": "phrase starts"           // optional: set when the relative key was
+                                       // chosen because phrases start on its tonic
+  },
+  "reference": { "a4Hz": 438.2, "offsetCents": -7.1 },
+  "tracks": {
+    "guitar": {
+      "instrument": "guitar",
+      "tuning": {
+        "id": "drop-d", "name": "Drop D",
+        "strings": [38, 45, 50, 55, 59, 64],   // lowest string first
+        "confidence": 0.74,
+        "alternatives": [                       // other tunings the part can be played in
+          { "id": "e-standard", "name": "E Standard", "strings": [40, 45, 50, 55, 59, 64],
+            "octaveShifted": 3 }                // notes moved up an octave to fit
+        ]
+      },
+      "source": "basic-pitch",                  // or "chords" when only chords were found
+      "notes": [
+        { "t": 1.02, "d": 0.24, "midi": 50, "vel": 0.8, "string": 2, "fret": 0, "diff": 1,
+          "alt": { "e-standard": [2, 0, 50] } }   // [string, fret, midi] per alternative
+      ],
+      "chords": [
+        { "t": 1.02, "d": 2.0, "name": "D5", "root": "D", "quality": "5",
+          "midi": [38, 45, 50], "frets": [0, 0, 0, null, null, null], "diff": 1,
+          "alt": { "e-standard": { "frets": [null, 0, 0, 2, null, null], "midi": [45, 50, 57] } } }
+      ]
+    },
+    "bass":  { "instrument": "bass",  "tuning": { }, "notes": [ ], "chords": [ ] },
+    "keys":  { "instrument": "keys",  "range": [36, 96], "notes": [ ], "chords": [ ] },
+    "drums": {
+      "instrument": "drums",
+      "notes": [ { "t": 1.02, "piece": "kick", "midi": 36, "vel": 0.9, "diff": 1 } ]
+    }
+  }
+}
+```
+
+## Fields
+
+* `string` — 0 is the lowest-pitched string (low E in standard tuning).
+* `fret` — 0 is open. In `chords[].frets`, `null` means the string is not played.
+* `diff` — the lowest difficulty (1 = easy … 4 = expert) that includes this note.
+  The app shows a note when `diff <= selected difficulty`. Level 1 keeps notes on
+  the beat, 2 adds eighth notes, 3 adds sixteenths, 4 is everything.
+* `piece` (drums) — one of `kick`, `snare`, `hihat`, `hihat-open`, `hihat-pedal`,
+  `tom1`, `tom2`, `tom3`, `crash`, `ride`.
+* `keys.range` — the pitch range the part was transcribed in (the full piano,
+  21–108). Notes keep their real pitch; the game moves them by octaves to fit the
+  player's keyboard (25 to 88 keys).
+* `tuning.alternatives` / `alt` — optional. The tuning in `tuning` is what the
+  recording uses; alternatives (a common standard tuning, or the runner-up) let a
+  player keep their guitar as it is. Every note and chord then carries its
+  position in each alternative under `alt`, so the game never re-fingers a part.
+  A note with no entry for an alternative is left out when playing in it.
+* A track can have notes, chords or both. With only chords, the app plays chord
+  gems: strum the shape on guitar, press the triad on keys.
+
+## Compatibility
+
+Readers ignore unknown fields. A change that breaks old readers increases
+`version`.

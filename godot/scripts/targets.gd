@@ -1,0 +1,212 @@
+## Turn a chart track into the things the player must hit.
+## Mirrors src/riffline/game/targets.py.
+##
+## A target is a Dictionary:
+##   {id, t, d, kind ("note"|"chord"|"drum"), parts: [{midi, string, fret, lane}],
+##    label, detail, state ("pending"|"hit"|"missed"), judgement, hit_time, pressed: {}}
+extends RefCounted
+
+const Instruments := preload("res://scripts/instruments.gd")
+const Songs := preload("res://scripts/songs.gd")
+
+const GROUP_WINDOW := 0.035
+
+
+static func _part(midi: int, string := -1, fret := -1, lane := "") -> Dictionary:
+	return {"midi": midi, "string": string, "fret": fret, "lane": lane}
+
+
+static func _target(t: float, d: float, kind: String, parts: Array, label: String, detail: String) -> Dictionary:
+	return {"id": 0, "t": t, "d": d, "kind": kind, "parts": parts, "label": label, "detail": detail,
+		"state": "pending", "judgement": "", "hit_time": 0.0, "pressed": {}}
+
+
+static func _string_word(tuning: Dictionary, s: int, flats: bool) -> String:
+	return "%s string" % Instruments.pc_name(int(tuning["strings"][s]), flats)
+
+
+static func _strum_times(chord: Dictionary, beats: Array, difficulty: int) -> Array:
+	if difficulty <= 1 or beats.is_empty():
+		return [float(chord["t"])]
+	var out := [float(chord["t"])]
+	var every := 2 if difficulty == 2 else 1
+	var i := 0
+	for b in beats:
+		if b > chord["t"] + 0.05 and b < chord["t"] + chord["d"] - 0.05:
+			i += 1
+			if i % every == 0:
+				out.append(float(b))
+	return out
+
+
+static func _bass_position(midi: int, tuning: Dictionary) -> Dictionary:
+	for fret in range(0, 13):
+		for s in tuning["strings"].size():
+			var open_pitch: int = tuning["strings"][s]
+			if posmod(open_pitch + fret - midi, 12) == 0:
+				return _part(open_pitch + fret, s, fret)
+	return _part(midi)
+
+
+static func build(song: Dictionary, play_as: String, difficulty: int, keyboard := Vector2i(-1, -1),
+		tuning_id := "") -> Dictionary:
+	## Returns {targets: Array, tuning: Dictionary, pitches: Array, flats: bool}.
+	## tuning_id: one of the track's alternative tunings to play in instead of the
+	## recorded one; notes and chord shapes come from the chart's "alt" entries.
+	var track := Songs.track(song, play_as)
+	var flats := Songs.uses_flats(song)
+	var out := []
+	if track.is_empty():
+		return {"targets": out, "tuning": {}, "pitches": [], "flats": flats}
+
+	if track["instrument"] == "drums":
+		var notes: Array = track["notes"].duplicate()
+		notes.sort_custom(func(a, b): return a["t"] < b["t"])
+		var seen := {}
+		for n in notes:
+			if int(n.get("diff", 1)) > difficulty:
+				continue
+			var lane := Instruments.lane_of_piece(n["piece"])
+			var key := "%d:%s" % [roundi(n["t"] * 50.0), lane]
+			if seen.has(key):
+				continue
+			seen[key] = true
+			var label: String = Instruments.drum_lane(lane)["label"]
+			out.append(_target(n["t"], 0.0, "drum", [_part(int(n["midi"]), -1, -1, lane)], label, label))
+		_number(out)
+		return {"targets": out, "tuning": {}, "pitches": [], "flats": flats}
+
+	var instrument: String = track["instrument"]
+	var fretted := instrument == "guitar" or instrument == "bass"
+	var tuning: Dictionary = {}
+	if fretted:
+		tuning = track.get("tuning", Instruments.DEFAULT_TUNINGS[instrument])
+	var alt_id := ""
+	if fretted and tuning_id != "" and tuning_id != tuning.get("id", ""):
+		for alt in tuning.get("alternatives", []):
+			if alt["id"] == tuning_id:
+				tuning = alt
+				alt_id = tuning_id
+	var chords: Array = track.get("chords", [])
+
+	var notes := []
+	for n in track.get("notes", []):
+		if int(n.get("diff", 1)) > difficulty:
+			continue
+		if alt_id != "":
+			var pos = n.get("alt", {}).get(alt_id)
+			if pos == null:
+				continue
+			n = n.duplicate()
+			n["string"] = int(pos[0])
+			n["fret"] = int(pos[1])
+			n["midi"] = int(pos[2])
+		notes.append(n)
+	if not notes.is_empty():
+		notes.sort_custom(func(a, b): return a["t"] < b["t"] or (a["t"] == b["t"] and a["midi"] < b["midi"]))
+		var i := 0
+		while i < notes.size():
+			var group := [notes[i]]
+			while i + group.size() < notes.size() and notes[i + group.size()]["t"] - notes[i]["t"] <= GROUP_WINDOW:
+				group.append(notes[i + group.size()])
+			i += group.size()
+			if not fretted:
+				for n in group:
+					var name := Instruments.pc_name(int(n["midi"]), flats)
+					out.append(_target(n["t"], n["d"], "note", [_part(int(n["midi"]))], name,
+						Instruments.note_with_octave(int(n["midi"]), flats)))
+				continue
+			var parts := []
+			for n in group:
+				parts.append(_part(int(n["midi"]), int(n.get("string", -1)), int(n.get("fret", -1))))
+			var first: Dictionary = group[0]
+			if group.size() == 1:
+				var detail := Instruments.pc_name(int(first["midi"]), flats)
+				if first.has("string"):
+					detail = "%s, fret %d" % [_string_word(tuning, int(first["string"]), flats), int(first["fret"])]
+				out.append(_target(first["t"], first["d"], "note", parts, Instruments.pc_name(int(first["midi"]), flats), detail))
+			else:
+				var chord_name := ""
+				for c in chords:
+					if c["t"] <= first["t"] + 0.05 and first["t"] + 0.05 < c["t"] + c["d"]:
+						chord_name = c["name"]
+						break
+				if chord_name.is_empty():
+					var names := []
+					for n in group:
+						names.append(Instruments.pc_name(int(n["midi"]), flats))
+					chord_name = "+".join(names)
+				var longest := 0.0
+				for n in group:
+					longest = maxf(longest, n["d"])
+				out.append(_target(first["t"], longest, "chord", parts, chord_name, "%s chord" % chord_name))
+	else:
+		var beats: Array = song["chart"]["tempo"]["beats"]
+		for chord in chords:
+			if int(chord.get("diff", 1)) > difficulty:
+				continue
+			var parts := []
+			var frets = chord.get("frets")
+			if alt_id != "":
+				frets = chord.get("alt", {}).get(alt_id, {}).get("frets")
+			if instrument == "guitar" and frets:
+				for s in frets.size():
+					var f = frets[s]
+					if f != null:
+						parts.append(_part(int(tuning["strings"][s]) + int(f), s, int(f)))
+			elif instrument == "bass":
+				var root: int = int(chord["midi"][0]) if chord.get("midi") else 40
+				parts.append(_bass_position(root, tuning))
+			else:
+				var midi: Array = chord.get("midi", [])
+				var chosen := midi.slice(1) if difficulty <= 1 else midi
+				for m in chosen:
+					parts.append(_part(int(m)))
+			if parts.is_empty():
+				continue
+			var name: String = chord["name"]
+			for t in _strum_times(chord, beats, difficulty):
+				if parts.size() > 1:
+					out.append(_target(t, minf(chord["d"], 0.5), "chord", parts.duplicate(true), name, "%s chord" % name))
+				else:
+					var p: Dictionary = parts[0]
+					var detail := name
+					if p["string"] >= 0:
+						detail = "%s, fret %d" % [_string_word(tuning, p["string"], flats), p["fret"]]
+					out.append(_target(t, minf(chord["d"], 0.5), "note", parts.duplicate(true), name, detail))
+
+	out.sort_custom(func(a, b): return a["t"] < b["t"])
+	_number(out)
+	if instrument == "keys" and keyboard.x >= 0:
+		_fit_keys(out, keyboard, flats)
+	var pitches := []
+	for t in out:
+		for p in t["parts"]:
+			pitches.append(p["midi"])
+	return {"targets": out, "tuning": tuning, "pitches": pitches, "flats": flats}
+
+
+static func _number(targets: Array) -> void:
+	for i in targets.size():
+		targets[i]["id"] = i
+
+
+static func _fit_keys(targets: Array, keyboard: Vector2i, flats: bool) -> void:
+	## Shift the whole part by the octave that suits this keyboard, then fit each
+	## chord or note that still runs off either end.
+	var all := []
+	for t in targets:
+		for p in t["parts"]:
+			all.append(p["midi"])
+	var shift := 12 * Instruments.best_octave_shift(all, keyboard.x, keyboard.y)
+	for t in targets:
+		var shifted := []
+		for p in t["parts"]:
+			shifted.append(p["midi"] + shift)
+		var fitted := Instruments.fit_to_keyboard(shifted, keyboard.x, keyboard.y)
+		var parts := []
+		for m in fitted:
+			parts.append(_part(m))
+		t["parts"] = parts
+		if t["kind"] == "note":
+			t["detail"] = Instruments.note_with_octave(fitted[0], flats)

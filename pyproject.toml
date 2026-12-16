@@ -1,0 +1,49 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "riffline"
+version = "0.1.0"
+description = "A rhythm game for real instruments: import any song, play it on guitar, bass, keys, drums or pads"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = [
+    # analysis engine
+    "numpy>=1.24",
+    "scipy>=1.10",
+    "librosa>=0.10",
+    "soundfile>=0.12",
+    # game
+    "pygame-ce>=2.4",       # window, rendering, input (LGPL-2.1, dynamically linked)
+    "sounddevice>=0.4.6",   # low-latency audio in/out via PortAudio (MIT)
+    "python-rtmidi>=1.5",   # MIDI keyboards, e-kits, pad controllers (MIT)
+]
+
+[project.optional-dependencies]
+# Source separation (Meta Demucs, MIT). Pulls in PyTorch.
+separation = ["demucs>=4.0", "torch>=2.1", "torchaudio>=2.1"]
+# Polyphonic note transcription (Spotify basic-pitch, Apache-2.0).
+transcription = ["basic-pitch>=0.4"]
+# A bundled ffmpeg binary for machines without one on PATH.
+ffmpeg = ["imageio-ffmpeg>=0.5"]
+dev = ["pytest>=8", "pyinstaller>=6"]
+
+[project.scripts]
+riffline = "riffline.cli:main"
+riffline-engine = "riffline.engine_main:main"
+
+[project.gui-scripts]
+riffline-game = "riffline.game.app:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+"riffline.game" = ["assets/**/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["slow: runs the full analysis pipeline"]

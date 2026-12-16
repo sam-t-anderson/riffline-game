@@ -1,0 +1,212 @@
+# Riffline architecture
+
+Riffline is a rhythm game played with **real instruments**. You import any audio
+file you own; the analysis engine works out the key, tempo, tuning and the notes
+each instrument plays, and writes a *chart*. The game scrolls that chart down a
+note highway onto a picture of your instrument and scores what you actually play,
+heard through an audio interface (guitar, bass) or read over MIDI (keyboard,
+drums, pads).
+
+There are two game clients sharing one engine and one chart format:
+the **Godot client** (`godot/`, GDScript) for desktop, iPhone/iPad, Android and
+Steam, and the original **Python client** (`src/riffline/game/`, pygame-ce),
+the desktop prototype. Both implement the same targets, judging, highway
+layouts and kit view (the Godot tests mirror the Python ones). See MOBILE.md.
+"Riffline" is a working title.
+
+On desktop the Godot client imports songs by running the engine as a child
+process (`godot/scripts/importer.gd`): `riffline info --json` to find it, then
+`riffline analyze FILE -o DIR` per file, one at a time on a background thread,
+reading its `[ 58.0%] stage` lines for the progress card. Files dropped on the
+window from any screen join the queue. `screens/welcome.gd` is the first-run
+setup (instrument, live connection test, first song).
+
+```
+                         riffline (one Python package)
+ ┌───────────────────────────── engine/ ────────────────────────────────────┐
+ │ any audio file ─► decode (ffmpeg) ─► separate stems ─► transcribe notes  │
+ │ mp3 flac aac alac        │           (Demucs, optional)  (basic-pitch,   │
+ │ wav aiff dsd ogg …       ▼                │               optional;      │
+ │                 tempo, beats, bars        ▼               pYIN fallback) │
+ │                 reference pitch      key, chords, drums        ▼         │
+ │                                                     tuning, frets, levels│
+ │                          ─► song folder: chart.json + mix.ogg + stems/   │
+ └──────────────────────────────────────────────────────────────────────────┘
+              ▲ runs in a child process during import (UI stays live)
+ ┌───────────────────────────── game/ ──────────────────────────────────────┐
+ │ pygame-ce window ─ screens: menu, songs, import, play, results, settings, │
+ │                    tutorials, tuner                                      │
+ │ audio.py   PortAudio out: backing + "your part" mixer, pitch-preserving  │
+ │            speed, DAC-timestamped clock.  PortAudio in: attack detection │
+ │            in the callback, YIN pitch + chroma on demand                 │
+ │ midi.py    python-rtmidi: hot-plug, timestamps, MIDI learn, pad lights   │
+ │ targets/judge   what to hit, timing windows, streaks, wait mode          │
+ │ render.py  perspective highway + neck / keyboard / kit / pad grid        │
+ │ lessons.py tutorials and "Learn this song" walkthroughs                  │
+ └──────────────────────────────────────────────────────────────────────────┘
+```
+
+## Why these choices
+
+### One language, one program
+The best open music-analysis tools are Python: **librosa** (ISC), **Demucs**
+(MIT) for source separation and Spotify's **basic-pitch** (Apache-2.0) for
+polyphonic transcription. Writing the game in Python too means the engine runs
+in-process: no second program to bundle, launch or talk to.
+
+The game uses **pygame-ce** (SDL2) for the window, drawing, input and file
+drag-and-drop, **sounddevice** (PortAudio) for low-latency audio in and out, and
+**python-rtmidi** for MIDI. All are cross-platform, ship as wheels, and have
+licences compatible with both MIT and GPL-3.0 (pygame-ce is LGPL and dynamically
+linked). PyInstaller turns it into a normal app folder per OS, which is what
+Steam distributes.
+
+An engine like Unreal was considered: it is far more than a note highway needs,
+it is C++ and a very large toolchain, its licence is incompatible with releasing
+the project under the GPL (MIT would still work), and it would still need the
+Python analysis engine bundled beside it. Godot (MIT) is the natural upgrade
+path if the visuals ever outgrow pygame; the engine, chart format and game logic
+would carry over unchanged.
+
+The heavy machine-learning parts are **optional extras**. Without them the
+engine still works on numpy/scipy/librosa alone using signal-processing
+fallbacks, and the chart records which backends produced it. Libraries with
+non-commercial or AGPL terms (madmom's models, Essentia) are avoided.
+
+### Decoding: ffmpeg
+One decoder for every format: MP3, FLAC, AAC/M4A, ALAC, WAV, AIFF/AIFC, DSD
+(DSF/DFF), Ogg Vorbis, Opus, WMA, APE, WavPack, TTA, CAF, Matroska/WebM audio and
+the audio track of video files. The game never filters what a player imports.
+Every imported song also gets a `mix.ogg` (and stems when separation ran) so
+playback never depends on the original file.
+
+## Engine stages
+
+| Stage | With optional extras | Built-in fallback |
+|---|---|---|
+| Decode | ffmpeg | ffmpeg, or libsndfile for WAV/FLAC/AIFF/OGG |
+| Separate | Demucs `htdemucs_6s`: drums, bass, guitar, piano, vocals, other | Harmonic/percussive split; bass = low-passed harmonic. Or stems you supply (`--stem`) |
+| Beats | librosa beat tracker, snapped to attacks (≈5 ms) | same |
+| Bars | Bar phase from chord changes + kick/bass attacks | same |
+| Reference pitch | e.g. "recorded at A = 437.8 Hz" | same |
+| Key | Krumhansl-Kessler profiles on chroma | same |
+| Chords | Beat-synchronous chroma (C2 and up) vs overtone-aware templates, HMM-smoothed | same |
+| Notes | basic-pitch per stem (polyphonic) | pYIN (monophonic, used for bass), starts snapped to attacks |
+| Tuning | Each candidate tuning scored by how playable the part is | same |
+| Frets | Dynamic programming over string/fret choices | same |
+| Drums | Band-split onsets: kick, snare, hi-hat, crash | same |
+| Difficulty | Each note's lowest level (1–4) from its beat position | same |
+
+On the synthesized test song (known answers) the built-in path gets the key,
+tempo, every chord with its timing, all 128 bass notes and the Drop D tuning
+right. Its known weak spots are listed in the roadmap.
+
+### Tuning inference
+For guitar and bass the engine tries each known tuning (E standard, E♭ standard,
+Drop D, D standard, Drop C♯, Drop C, C standard, DADGAD, Open G, Open D, …),
+lays the part out on the neck with the fret-assignment algorithm, and adds a
+small preference for common tunings. Notes below a tuning's lowest string make it
+lose heavily. Songs that hammer a low D pick Drop D; songs whose lowest note is
+E♭ pick E♭ standard. Bands usually tune together, so a chord-only guitar part
+follows the bass's tuning.
+
+### Fret assignment
+Simultaneous notes form events. For each event the engine lists every way to
+play it (one note per string, higher notes on higher strings), then runs a
+Viterbi pass that charges for stretch inside a chord, moving the hand between
+events (cheaper after a long gap), high positions and skipped strings, with a
+small bonus for open strings. Chord shapes are generated the same way, so chord
+diagrams are correct in any tuning.
+
+## Game
+
+### Input
+* **MIDI** (python-rtmidi): the Roland GO:KEYS and the Alesis Nitro Max are USB
+  class-compliant, so no drivers are needed. MIDI guitar pickups work too.
+  Devices can be plugged in while the game is running. Drums and pads are mapped
+  to kit pieces through an editable map with **MIDI learn**.
+* **Pad controllers** (Novation Launchpad Mini and similar): played as a
+  finger-drumming instrument from the drum chart. In its Drum layout the Launchpad
+  sends General MIDI drum notes, so it shares the e-kit map. The pad view draws
+  the 8x8 grid and lights the pad to hit; an experimental option lights it on the
+  device too.
+* **Audio** (PortAudio): one channel of an audio interface. Attacks are detected
+  in the audio callback; pitch (YIN) and chroma are computed every frame.
+* **Computer keyboard**: optional stand-in for keys and drums, for trying the
+  game without hardware.
+
+Guitar scoring is *verification, not transcription*: the game knows which note or
+chord should sound, so it checks for the expected pitch (single notes) or most of
+the expected pitch classes (chords) right after an attack inside the timing
+window. That is far more reliable than recognising arbitrary polyphony live.
+
+### Timing
+Song time comes from PortAudio's DAC timestamps (which sample is reaching the
+speakers now). On Windows the game uses WASAPI (about 20 ms output latency rather
+than about 90 ms with the default MME). Input events carry their own timestamps
+and are converted to song time, minus a player-set latency offset.
+
+### Display modes
+* **Names**: lanes are strings / keys / drums; every gem says what it is ("A",
+  "Dm", "Snare"), and the panel under the highway says "Next: A — G string,
+  fret 2" or "Next: G chord (G B D)".
+* **Diagram**: guitar and bass switch to fret lanes that land on a drawing of the
+  neck (strings sharing a fret share a striped gem); keys light up on a
+  keyboard; drums light up on a kit; pads light up on the 8x8 grid.
+
+### Instruments of different sizes
+* **Keyboards**: 25, 32, 37, 49, 61, 76 or 88 keys. The highway always shows the
+  player's whole keyboard, so every lane ends on a real key. Charts keep real
+  pitches; the game moves the part by octaves to fit: the whole song first (so
+  melodies stay intact), then any chord or note still off either end, never
+  folding two notes onto one key when a different shift avoids it. Octave
+  buttons are handled with "- oct / + oct" or by detecting the lowest key.
+* **Drum kits** have three highway styles:
+  * **Your kit** (default): the kit is drawn on a floor in perspective, laid out
+    like a 5-piece e-kit seen from above (modelled on the Alesis Nitro Max:
+    hi-hat and module left, crash at the back, two toms over the kick, ride
+    right, snare and floor tom at the front, both pedals). Every piece has its
+    own track running straight back from it; notes travel down the track and
+    land on the piece, and a ring closing in on the piece marks the moment to
+    hit. Tracks keep a constant 3D speed, so pieces further back get slightly
+    less warning (still about 1.8 s). Piece positions live in `game/kit.py`
+    (`KIT_MAP`), so other kit layouts are a table away.
+  * **Lanes**: straight lanes in kit order (hi-hat, crash, snare, tom 1, kick,
+    tom 2, floor tom, ride), each about as wide as its piece, funnelling into a
+    drawing of the kit.
+  * **Lanes, kick bar**: the same, with the kick as a bar across all lanes.
+
+### Practice and tutorials
+* **Speed** 25–150 %, pitch preserved (phase vocoder, rendered in the background
+  and cached per speed).
+* **Mute your part**: with stems, your instrument's stem is turned down in the
+  backing track.
+* **Sections and loops**: 4-bar sections from the engine; loop any of them.
+* **Wait mode**: the song stops at each note until you play it.
+* **Speed trainer**: each clean pass (≥ 90 %) adds 5 % until full speed.
+* **Learn this song**: a walkthrough generated from any chart: key, chords and
+  tuning (with a tuner), then each section in wait mode, then up to speed,
+  joining sections, then the whole song.
+* **Tutorials**: built-in lessons with a metronome for guitar, bass, keys, drums
+  and pads.
+
+In the Godot client the same lessons live in `godot/scripts/lessons.gd`, the
+Tutorials screen in `screens/lessons.gd` (a tick marks each finished lesson),
+and the step runner in `screens/play.gd`: a step card beside the highway while
+playing, full-screen cards for "About this song" and tuning steps (with
+`tuner.gd`), and "Next lesson" when one is done. `Lessons.judge_pass` holds the
+pass rules (clean pass with the trainer: +5 %; reached the step's accuracy:
+passed; else again). Tests on both sides pin the same lessons.
+
+## Repository layout
+
+```
+src/riffline/
+  engine/        analysis (decode, analysis, chords, drums, fretting, notes, pipeline, separate, theory)
+  game/          the game (app, audio, midi, render, ui, targets, judge, lessons, importer, settings)
+  game/assets/   built-in songs
+  cli.py         `riffline` (game) and `riffline analyze|formats|info`
+scripts/         demo-song synthesizer, headless screenshots
+tests/           engine and game tests
+docs/            architecture, chart format, roadmap, packaging
+```

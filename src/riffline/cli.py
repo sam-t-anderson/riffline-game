@@ -1,0 +1,136 @@
+"""Command line. `riffline` alone starts the game; subcommands run the engine.
+
+    riffline                       start the game
+    riffline analyze FILE          chart a song from the command line
+    riffline formats               list importable audio formats
+    riffline info                  show optional backends
+"""
+
+from __future__ import annotations
+
+import argparse
+import re
+import sys
+from pathlib import Path
+
+from . import __version__
+
+
+def slugify(text: str) -> str:
+    slug = re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
+    return slug[:60] or "song"
+
+
+def _progress(stage: str, fraction: float) -> None:
+    print(f"[{fraction * 100:5.1f}%] {stage}", flush=True)
+
+
+def cmd_play(args: argparse.Namespace) -> int:
+    from .game.app import run
+
+    return run(fullscreen=args.fullscreen)
+
+
+def cmd_analyze(args: argparse.Namespace) -> int:
+    from .engine.pipeline import Options, analyze
+
+    source = Path(args.file)
+    out = Path(args.output) if args.output else Path.cwd() / slugify(source.stem)
+    stems = {}
+    for item in args.stem or []:
+        name, _, stem_path = item.partition("=")
+        if not stem_path:
+            print(f"--stem expects instrument=path, got {item!r}", file=sys.stderr)
+            return 2
+        stems[name.strip()] = stem_path.strip()
+    options = Options(
+        separation=args.separation,
+        transcription=args.transcription,
+        instruments=tuple(i.strip() for i in args.instruments.split(",") if i.strip()),
+        stems=stems,
+        title=args.title,
+        artist=args.artist,
+    )
+    chart = analyze(source, out, options, None if args.quiet else _progress)
+    key, tempo = chart["key"], chart["tempo"]
+    print(f"\n{chart['song']['title']}  ->  {out}")
+    print(f"  key {key['name']} ({key['confidence']:.0%}),  {tempo['bpm']:.1f} BPM,  "
+          f"A4 = {chart['reference']['a4Hz']} Hz")
+    for name, track in chart["tracks"].items():
+        tuning = f", tuning {track['tuning']['name']}" if "tuning" in track else ""
+        print(f"  {name:7s} {len(track['notes']):5d} notes, {len(track.get('chords', [])):4d} chords"
+              f" ({track['source']}){tuning}")
+    return 0
+
+
+def cmd_formats(_: argparse.Namespace) -> int:
+    from .engine.decode import AUDIO_EXTENSIONS, find_ffmpeg
+
+    print("Riffline imports anything ffmpeg can decode. Common formats:\n")
+    for ext, label in AUDIO_EXTENSIONS.items():
+        print(f"  {ext:7s} {label}")
+    print("\nffmpeg:", find_ffmpeg() or "NOT FOUND (only WAV, FLAC, AIFF, OGG, MP3 via libsndfile)")
+    return 0
+
+
+def cmd_info(args: argparse.Namespace) -> int:
+    from .engine.decode import find_ffmpeg
+    from .engine.notes import basic_pitch_available
+    from .engine.separate import demucs_available
+
+    if getattr(args, "json", False):  # for the game's importer
+        import json
+
+        print(json.dumps({"version": __version__, "ffmpeg": bool(find_ffmpeg()), "demucs": demucs_available(),
+                          "basicPitch": basic_pitch_available()}))
+        return 0
+    print(f"riffline {__version__}")
+    print(f"  ffmpeg       {find_ffmpeg() or 'not found'}")
+    print(f"  demucs       {'installed' if demucs_available() else 'not installed (pip install riffline[separation])'}")
+    print(f"  basic-pitch  {'installed' if basic_pitch_available() else 'not installed (pip install riffline[transcription])'}")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    # Song titles and tuning names (E♭) may not fit a legacy console code page.
+    for stream in (sys.stdout, sys.stderr):
+        if stream is not None and hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="replace")
+
+    parser = argparse.ArgumentParser(prog="riffline", description="Riffline: a rhythm game for real instruments")
+    parser.add_argument("--version", action="version", version=f"riffline {__version__}")
+    parser.add_argument("--fullscreen", action="store_true", help="start the game fullscreen")
+    sub = parser.add_subparsers(dest="command")
+
+    p = sub.add_parser("play", help="start the game (the default)")
+    p.add_argument("--fullscreen", action="store_true")
+    p.set_defaults(func=cmd_play)
+
+    p = sub.add_parser("analyze", help="analyze an audio file into a song folder")
+    p.add_argument("file", help="any audio file: mp3, flac, wav, aiff, m4a (aac/alac), dsf/dff, ogg, opus, wma …")
+    p.add_argument("-o", "--output", help="output folder (default: ./<file name>)")
+    p.add_argument("--separation", choices=["auto", "demucs", "none"], default="auto")
+    p.add_argument("--transcription", choices=["auto", "basic-pitch", "builtin"], default="auto")
+    p.add_argument("--instruments", default="guitar,bass,keys,drums")
+    p.add_argument("--stem", action="append", metavar="INSTRUMENT=FILE",
+                   help="use a stem you already have (e.g. from your own multitrack) instead of separating; repeatable")
+    p.add_argument("--title", help="song title (default: from the file's tags, else its name)")
+    p.add_argument("--artist", help="artist (default: from the file's tags)")
+    p.add_argument("-q", "--quiet", action="store_true")
+    p.set_defaults(func=cmd_analyze)
+
+    p = sub.add_parser("formats", help="list importable audio formats")
+    p.set_defaults(func=cmd_formats)
+
+    p = sub.add_parser("info", help="show which optional backends are installed")
+    p.add_argument("--json", action="store_true", help="machine-readable output")
+    p.set_defaults(func=cmd_info)
+
+    args = parser.parse_args(argv)
+    if args.command is None:
+        args.func = cmd_play
+    return args.func(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

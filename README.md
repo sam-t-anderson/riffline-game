@@ -1,2 +1,137 @@
 # Riffline
-Real life instrument based learning game. Similar to your favorite rhythm games that you know and love and allows importing your own music.
+
+A rhythm game for **real instruments**. Import any song you own, and Riffline
+works out its key, tempo, tuning, chords and the notes each instrument plays,
+then scrolls them down a note highway onto a picture of your instrument while
+you play along on the real thing.
+
+* **Instruments:** electric, acoustic and bass guitar through an audio interface;
+  keyboards (e.g. Roland GO:KEYS), electronic drum kits (e.g. Alesis Nitro Max)
+  and pad controllers (e.g. Novation Launchpad Mini) over USB MIDI.
+* **Any audio file:** MP3, FLAC, WAV, AIFF, AAC/M4A, ALAC, DSD (DSF/DFF), Ogg,
+  Opus, WMA, APE, WavPack and anything else ffmpeg decodes. What you import is
+  up to you; the game doesn't filter it.
+* **Two views:** *Names* ("A on the G string", "G chord", "Snare") or *Diagram*
+  (notes land on a drawing of the neck, keyboard, drum kit or pad grid).
+* **Your instrument's shape:** keyboards from 25 to 88 keys (songs are fitted to
+  yours), and a drum highway laid out like your kit seen from above: each drum
+  and cymbal has its own track, and notes land right on it.
+* **Practice:** speed 25–150 % without changing pitch, turn your own part down in
+  the backing track, loop sections, wait mode, a speed trainer, guided "Learn
+  this song" walkthroughs, and tutorials for every instrument.
+
+"Riffline" is a working title.
+
+| Names view | Diagram view (lesson) |
+|---|---|
+| ![Guitar, Names view](docs/screenshots/guitar-names.png) | ![Guitar, Diagram view in a lesson](docs/screenshots/guitar-diagram-lesson.png) |
+| ![Keys on an 88-key piano](docs/screenshots/keys-88.png) | ![Drums: the highway laid out like the kit](docs/screenshots/drums-kit.png) |
+
+## Two game clients, one engine
+
+* **`godot/`: the Godot game** (Godot 4.8), the version heading for Steam,
+  the App Store and Google Play. Open `godot/project.godot` in Godot and press
+  Play. Phones and tablets: see [docs/MOBILE.md](docs/MOBILE.md).
+* **`src/riffline/game/`: the Python game** (pygame-ce), the original desktop
+  prototype. Both games have the same instruments, views, practice tools,
+  tutorials and "Learn this song" walkthroughs (tests on both sides check that
+  the lessons match).
+* **`src/riffline/engine/`: the analysis engine** (Python), used by both: it
+  turns audio files into song folders (`chart.json` + audio).
+* **`plugins/`: phone MIDI** for the Godot game (Android in Kotlin, iPhone/iPad
+  with CoreMIDI), since Godot has no MIDI input on phones.
+
+## Importing songs
+
+In the Godot game, **drop audio files anywhere on the window** (or use
+**Songs > Import songs…**). Drop as many as you like: they queue up and are
+analysed one after another while you keep playing, with progress in the corner
+and a summary when each is done (key, tempo, tunings). File names like
+`Artist - Title.mp3` fill in missing tags.
+
+Importing runs the analysis engine, which the game finds by itself:
+1. the `riffline-engine` program shipped inside the game, so players need no
+   Python (build it with `python scripts/build_engine.py`; see
+   [docs/PACKAGING.md](docs/PACKAGING.md)), or
+2. the `riffline` command, or `python -m riffline` (after `pip install -e .`
+   in this folder), or
+3. any command you enter under **Settings > Song analyser**, for example
+   `"C:/Python313/python.exe" -m riffline`.
+
+For the best charts, also install the optional models (see *Better analysis*
+below). On phones and tablets, add song folders made on a computer instead.
+
+**First launch** shows a three-step welcome: pick your instrument, check it's
+connected (play a note and the game names it), then play the demo or import a
+song. Each instrument also gets a one-time "how to play" card. Run it again
+any time from **Set up my instrument** on the menu.
+
+### How accurate is it?
+
+Checked against published chords and tabs for three songs of different styles
+(rock, pop with acoustic guitar, electronic), with stem separation and note
+transcription installed:
+
+| | Key | Tempo | Chord roots | Chord changes | Kicks on the beat* |
+|---|---|---|---|---|---|
+| Rock (E♭ minor, 90 BPM) | ✓ | ✓ | 89 % | 84 % | (syncopated) |
+| Pop/folk (B minor, 124 BPM) | ✓ | ✓ | 98 % | 95 % | 96 % |
+| Electronic (A♭ major, 128 BPM) | ✓ | ✓ | 99 % | 75 % | 92 % |
+
+\*for the two four-on-the-floor songs. Chord quality (major/minor) matched on
+every chord whose root was right. The bass tuning matched the published tab for
+the rock song (E♭ standard, with Drop C♯ offered as an alternative because the
+recording does go down to a low D♭). Weak spots: chords that change mid-bar in
+electronic music, and toms and open hi-hats in busy drum parts.
+
+## Run it (Python)
+
+Needs Python 3.10+ and [ffmpeg](https://ffmpeg.org) on your PATH.
+
+```bash
+pip install -e .
+riffline            # start the game (or: python -m riffline)
+```
+
+Drag an audio file onto the window (or use **Import a song**) to chart it. A
+synthesized demo song is built in.
+
+**In game:** Esc pause and practice menu · F2 Names/Diagram · F3 3D on/off ·
+F4 wait mode · F5 autoplay · Up/Down speed · Left/Right seek · F11 fullscreen.
+
+### Better analysis (optional)
+```bash
+pip install -e ".[separation]"     # Demucs: separate guitar, bass, keys, drums, vocals
+pip install -e ".[transcription]"  # basic-pitch: transcribe chords and melodies note by note
+riffline info                      # see what's installed
+```
+Without these, Riffline still charts every song: bass lines note by note, guitar
+and keys as chords, drums as kick/snare/hi-hat/crash.
+
+### Command line
+```bash
+riffline analyze song.flac -o my-song     # chart a song without the game
+riffline analyze mix.wav --stem bass=bass.wav --stem drums=drums.wav   # use your own multitrack stems
+riffline formats                          # importable formats
+```
+
+## Develop
+
+```bash
+pip install -e ".[dev]"
+pytest                          # engine + game tests (add -m "not slow" to skip full analyses)
+python scripts/screenshots.py shots/   # render every screen to PNG, no window or sound
+python scripts/make_demo_song.py out/  # the synthesized demo song, with ground truth
+```
+
+* [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the engine and game work
+* [docs/CHART_FORMAT.md](docs/CHART_FORMAT.md): the `chart.json` format
+* [docs/ROADMAP.md](docs/ROADMAP.md): what's done and what's next
+* [docs/PACKAGING.md](docs/PACKAGING.md): desktop builds and Steam
+* [docs/MOBILE.md](docs/MOBILE.md): the Godot client on iPhone, iPad and Android
+
+Godot tests: `godot --headless --path godot --script res://tests/run_tests.gd`
+
+## Licence
+
+[MIT](LICENSE). Songs you import are your own files and stay on your machine.

@@ -1,0 +1,222 @@
+## Song playback and the game clock.
+##
+## Song time is seconds of the original recording, so it lines up with the chart
+## at every speed. Speed changes keep the pitch (pitch_scale on the players plus
+## a compensating pitch shift on the Music bus) so a slowed-down song stays in
+## tune with the player's instrument. The clock follows Godot's audio mixer:
+## playback position + time since the last mix - output latency.
+extends Node
+
+signal ended
+
+const MUSIC_BUS := "Music"
+
+var players := {}  ## stem name -> AudioStreamPlayer
+var master: AudioStreamPlayer
+var duration := 0.0
+var speed := 1.0
+var playing := false
+var silent := false  ## no audio device output (tests, screenshots)
+var part_stem := ""
+var part_volume := 1.0
+
+var _paused_at := 0.0
+var _start_usec := 0
+var _preroll := false
+var _last_now := 0.0
+var _pitch_fx: AudioEffectPitchShift
+
+
+func _ready() -> void:
+	var bus := AudioServer.get_bus_index(MUSIC_BUS)
+	if bus < 0:
+		AudioServer.add_bus()
+		bus = AudioServer.bus_count - 1
+		AudioServer.set_bus_name(bus, MUSIC_BUS)
+		AudioServer.set_bus_send(bus, "Master")
+		_pitch_fx = AudioEffectPitchShift.new()
+		_pitch_fx.oversampling = 4
+		AudioServer.add_bus_effect(bus, _pitch_fx)
+	else:
+		_pitch_fx = AudioServer.get_bus_effect(bus, 0) as AudioEffectPitchShift
+
+
+func _clear() -> void:
+	for p in players.values():
+		p.stop()
+		p.queue_free()
+	players.clear()
+	master = null
+
+
+func _add_player(name: String, stream: AudioStream) -> void:
+	var p := AudioStreamPlayer.new()
+	p.stream = stream
+	p.bus = MUSIC_BUS
+	add_child(p)
+	players[name] = p
+	if master == null:
+		master = p
+
+
+func load_song(files: Dictionary, song_duration: float, part: String) -> void:
+	## files: stem name -> path of an .ogg (res://, user:// or absolute).
+	_clear()
+	for name in files:
+		var stream := AudioStreamOggVorbis.load_from_buffer(FileAccess.get_file_as_bytes(files[name]))
+		if stream:
+			_add_player(name, stream)
+	duration = song_duration
+	if master and master.stream:
+		duration = maxf(duration, master.stream.get_length())
+	part_stem = part if players.has(part) else ""
+	_reset()
+
+
+func load_click(beats: Array, downbeats: Array, song_duration: float) -> void:
+	## A metronome track for lessons, which have no recording.
+	_clear()
+	var rate := 44100
+	var n := int((song_duration + 1.0) * rate)
+	var pcm := PackedByteArray()
+	pcm.resize(n * 2)
+	var click_len := int(0.04 * rate)
+	for beat in beats:
+		var accent: bool = beat in downbeats
+		var hz := 1600.0 if accent else 1000.0
+		var start := int(beat * rate)
+		for i in click_len:
+			if start + i >= n:
+				break
+			var v := sin(TAU * hz * i / rate) * exp(-i / float(rate) * 90.0) * (0.45 if accent else 0.3)
+			pcm.encode_s16((start + i) * 2, int(v * 32767.0))
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = rate
+	wav.stereo = false
+	wav.data = pcm
+	_add_player("click", wav)
+	duration = song_duration
+	part_stem = ""
+	_reset()
+
+
+func _reset() -> void:
+	playing = false
+	_paused_at = 0.0
+	_last_now = 0.0
+	speed = 1.0
+	_apply_speed()
+	apply_volumes()
+
+
+func apply_volumes() -> void:
+	for name in players:
+		var vol := part_volume if name == part_stem else 1.0
+		players[name].volume_db = linear_to_db(maxf(vol, 0.0001))
+
+
+func _apply_speed() -> void:
+	for p in players.values():
+		p.pitch_scale = speed
+	if _pitch_fx:
+		_pitch_fx.pitch_scale = 1.0 / speed
+
+
+func now() -> float:
+	if not playing:
+		return _paused_at
+	var t: float
+	if _preroll or silent or master == null:
+		t = _paused_at + (Time.get_ticks_usec() - _start_usec) / 1e6 * speed
+	else:
+		t = master.get_playback_position() + (AudioServer.get_time_since_last_mix()
+			- AudioServer.get_output_latency()) * speed
+	t = maxf(t, _last_now)  # never run backwards between mixes
+	_last_now = t
+	return t
+
+
+func play() -> void:
+	if playing:
+		return
+	if _paused_at >= duration:
+		_paused_at = 0.0
+	playing = true
+	_start_usec = Time.get_ticks_usec()
+	_last_now = _paused_at
+	_preroll = _paused_at < 0.0
+	if not _preroll and not silent:
+		_start_players(_paused_at)
+
+
+func _start_players(at: float) -> void:
+	_apply_speed()
+	for p in players.values():
+		p.play(at)
+
+
+func pause() -> void:
+	if not playing:
+		return
+	_paused_at = now()
+	playing = false
+	_preroll = false
+	for p in players.values():
+		p.stop()
+
+
+func seek(t: float) -> void:
+	var was := playing
+	pause()
+	_paused_at = minf(t, duration)
+	_last_now = _paused_at
+	if was:
+		play()
+
+
+func set_speed(value: float) -> void:
+	value = snappedf(clampf(value, 0.25, 1.5), 0.01)
+	if is_equal_approx(value, speed):
+		return
+	var t := now()
+	var was := playing
+	pause()
+	speed = value
+	_apply_speed()
+	_paused_at = t
+	_last_now = t
+	if was:
+		play()
+
+
+func _process(_delta: float) -> void:
+	if not playing:
+		return
+	if _preroll and now() >= 0.0:
+		_preroll = false
+		_paused_at = 0.0
+		_last_now = 0.0
+		_start_usec = Time.get_ticks_usec()
+		if not silent:
+			_start_players(0.0)
+		return
+	if silent or master == null:
+		if now() >= duration:
+			_finish()
+		return
+	if not _preroll and not master.playing:
+		_finish()
+		return
+	var at := master.get_playback_position()
+	for p in players.values():  # keep stems together
+		if p != master and absf(p.get_playback_position() - at) > 0.05:
+			p.seek(at)
+
+
+func _finish() -> void:
+	playing = false
+	_paused_at = duration
+	for p in players.values():
+		p.stop()
+	ended.emit()

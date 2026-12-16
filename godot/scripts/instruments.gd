@@ -1,0 +1,177 @@
+## Instruments: note names, drum lanes and the kit layout, keyboard sizes.
+## Mirrors src/riffline/game/instruments.py and kit.py.
+extends RefCounted
+
+const PLAY_AS := ["guitar", "bass", "keys", "drums", "pads"]
+const PLAY_AS_LABEL := {"guitar": "Guitar", "bass": "Bass", "keys": "Keys", "drums": "Drums", "pads": "Pads"}
+const DIFFICULTIES := ["Easy", "Medium", "Hard", "Expert"]
+
+const SHARPS := ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
+const FLATS := ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"]
+
+const DEFAULT_TUNINGS := {
+	"guitar": {"id": "e-standard", "name": "E Standard", "strings": [40, 45, 50, 55, 59, 64]},
+	"bass": {"id": "e-standard", "name": "E Standard", "strings": [28, 33, 38, 43]},
+}
+
+const STRING_COLORS := [Color8(255, 93, 93), Color8(255, 178, 56), Color8(123, 211, 79),
+	Color8(63, 193, 255), Color8(180, 124, 255), Color8(255, 111, 181)]
+
+## Left to right as a right-handed drummer sees the kit.
+const DRUM_LANES := [
+	{"id": "hihat", "label": "Hi-hat", "color": Color8(255, 211, 77)},
+	{"id": "crash", "label": "Crash", "color": Color8(46, 211, 183)},
+	{"id": "snare", "label": "Snare", "color": Color8(255, 93, 93)},
+	{"id": "tom1", "label": "Tom 1", "color": Color8(63, 193, 255)},
+	{"id": "kick", "label": "Kick", "color": Color8(255, 138, 61)},
+	{"id": "tom2", "label": "Tom 2", "color": Color8(79, 139, 255)},
+	{"id": "tom3", "label": "Floor", "color": Color8(123, 211, 79)},
+	{"id": "ride", "label": "Ride", "color": Color8(180, 124, 255)},
+]
+const KIT_WIDTHS := {"hihat": 1.0, "crash": 1.1, "snare": 1.0, "tom1": 0.85, "kick": 1.3, "tom2": 0.85,
+	"tom3": 1.1, "ride": 1.2}
+
+## The kit from above (an Alesis Nitro Max-style 5-piece with three cymbals):
+## piece -> [x across 0..1, depth from the drummer, radius, shape].
+const KIT_MAP := {
+	"hihat": [0.20, 0.34, 0.105, "cymbal"],
+	"crash": [0.39, 0.53, 0.105, "cymbal"],
+	"ride": [0.83, 0.42, 0.105, "cymbal"],
+	"tom1": [0.41, 0.25, 0.082, "drum"],
+	"tom2": [0.62, 0.25, 0.082, "drum"],
+	"snare": [0.31, 0.03, 0.105, "drum"],
+	"tom3": [0.80, 0.03, 0.092, "drum"],
+	"kick": [0.52, 0.10, 0.048, "kick"],
+}
+
+## General MIDI drum notes first (Alesis Nitro Max and Launchpad Drum layout);
+## the rest cover rims, edges and bells. Players can re-learn any pad.
+const DEFAULT_DRUM_MAP := {
+	"kick": [36, 35], "snare": [38, 40, 37, 39], "hihat": [42, 46, 44, 22, 26], "tom1": [48, 50],
+	"tom2": [45, 47], "tom3": [43, 41, 58], "crash": [49, 55, 57, 52], "ride": [51, 59, 53],
+}
+
+## Keyboard size -> MIDI note of its lowest key by default.
+const KEYBOARD_SIZES := {25: 48, 32: 53, 37: 48, 49: 36, 61: 36, 76: 28, 88: 21}
+
+
+static func pc_name(midi: int, flats := false) -> String:
+	var names: Array = FLATS if flats else SHARPS
+	return names[posmod(midi, 12)]
+
+
+static func note_with_octave(midi: int, flats := false) -> String:
+	return "%s%d" % [pc_name(midi, flats), floori(midi / 12.0) - 1]
+
+
+static func string_color(index: int) -> Color:
+	return STRING_COLORS[posmod(index, STRING_COLORS.size())]
+
+
+static func drum_lane(id: String) -> Dictionary:
+	for lane in DRUM_LANES:
+		if lane["id"] == id:
+			return lane
+	return DRUM_LANES[4]
+
+
+static func lane_of_piece(piece: String) -> String:
+	return "hihat" if piece.begins_with("hihat") else piece
+
+
+static func lane_for_note(drum_map: Dictionary, midi: int) -> String:
+	for lane in drum_map:
+		if midi in drum_map[lane]:
+			return lane
+	return ""
+
+
+static func launchpad_pad(midi: int) -> Vector2i:
+	## (column, row from the bottom) in the Launchpad Drum layout, or (-1, -1).
+	if midi >= 36 and midi <= 67:
+		return Vector2i((midi - 36) % 4, (midi - 36) / 4)
+	if midi >= 68 and midi <= 99:
+		return Vector2i(4 + (midi - 68) % 4, (midi - 68) / 4)
+	return Vector2i(-1, -1)
+
+
+# ---- keyboards -------------------------------------------------------------------------------
+
+static func keyboard_range(size: int, lowest: int = -1) -> Vector2i:
+	var low: int = KEYBOARD_SIZES.get(size, 36) if lowest < 0 else lowest
+	return Vector2i(low, low + size - 1)
+
+
+static func best_octave_shift(pitches: Array, low: int, high: int) -> int:
+	var best := 0
+	var best_cost := Vector2i(1 << 30, 1 << 30)
+	for k in range(-5, 6):
+		var outside := 0
+		for p in pitches:
+			if p + 12 * k < low or p + 12 * k > high:
+				outside += 1
+		var cost := Vector2i(outside, absi(k))
+		if cost.x < best_cost.x or (cost.x == best_cost.x and cost.y < best_cost.y):
+			best_cost = cost
+			best = k
+	return best
+
+
+static func _fold(pitches: Array, shift: int, low: int, high: int) -> Array:
+	var out := []
+	for p in pitches:
+		var q: int = p + shift
+		while q < low:
+			q += 12
+		while q > high:
+			q -= 12
+		if not q in out:
+			out.append(q)
+	return out
+
+
+static func fit_to_keyboard(pitches: Array, low: int, high: int) -> Array:
+	## Move a chord or note by octaves onto the keyboard: whole shape first, then
+	## stragglers. Prefer shifts that lose no notes, then fewest off the ends.
+	var unique := {}
+	for p in pitches:
+		unique[p] = true
+	var best_k := 0
+	var best_cost := Vector3i(1 << 30, 1 << 30, 1 << 30)
+	for k in range(-5, 6):
+		var lost: int = unique.size() - _fold(pitches, 12 * k, low, high).size()
+		var outside := 0
+		for p in pitches:
+			if p + 12 * k < low or p + 12 * k > high:
+				outside += 1
+		var cost := Vector3i(lost, outside, absi(k))
+		if cost < best_cost:
+			best_cost = cost
+			best_k = k
+	return _fold(pitches, 12 * best_k, low, high)
+
+
+static func is_black(midi: int) -> bool:
+	return posmod(midi, 12) in [1, 3, 6, 8, 10]
+
+
+static func keyboard_geometry(low: int, high: int) -> Array:
+	## [{midi, x, w, black}] across 0..1.
+	while is_black(low):
+		low -= 1
+	while is_black(high):
+		high += 1
+	var whites := 0
+	for m in range(low, high + 1):
+		if not is_black(m):
+			whites += 1
+	var ww := 1.0 / whites
+	var keys := []
+	var wi := 0
+	for m in range(low, high + 1):
+		if is_black(m):
+			keys.append({"midi": m, "x": wi * ww - ww * 0.3, "w": ww * 0.6, "black": true})
+		else:
+			keys.append({"midi": m, "x": wi * ww, "w": ww, "black": false})
+			wi += 1
+	return keys

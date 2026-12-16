@@ -1,0 +1,67 @@
+"""Entry point of `riffline-engine`, the song analyser shipped with the Godot game.
+
+It is the `riffline` command without the Python game: `analyze`, `info`, `formats`.
+Built into a standalone program by scripts/build_engine.py, so players need no
+Python. When frozen it also looks beside itself for:
+
+    ffmpeg(.exe)     decodes AAC, ALAC, DSD, WMA and other formats
+    models/hf/       Demucs weights (the "full" build), used offline
+"""
+
+from __future__ import annotations
+
+import multiprocessing
+import os
+import sys
+from pathlib import Path
+
+ENGINE_COMMANDS = ("analyze", "info", "formats")
+
+
+def cache_dir() -> Path:
+    """Where a frozen engine may write (its own folder can be read-only)."""
+    if sys.platform == "win32":
+        base = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
+        return base / "Riffline" / "cache"
+    if sys.platform == "darwin":
+        return Path.home() / "Library" / "Caches" / "Riffline"
+    return Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "riffline"
+
+
+def configure_frozen(here: Path, cache: Path) -> None:
+    """Point ffmpeg, numba and the model caches at the right places."""
+    for name in ("ffmpeg.exe", "ffmpeg"):
+        if (here / name).is_file():
+            os.environ.setdefault("RIFFLINE_FFMPEG", str(here / name))
+            break
+    # numba caches compiled code next to the library by default: read-only in an install.
+    os.environ.setdefault("NUMBA_CACHE_DIR", str(cache / "numba"))
+    bundled = here / "models" / "hf"
+    if bundled.is_dir():
+        os.environ.setdefault("HF_HOME", str(bundled))
+        os.environ.setdefault("HF_HUB_OFFLINE", "1")  # the weights are here: never go online
+    else:
+        os.environ.setdefault("HF_HOME", str(cache / "hf"))
+    os.environ.setdefault("TORCH_HOME", str(cache / "torch"))
+    os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
+
+
+def main(argv: list[str] | None = None) -> int:
+    multiprocessing.freeze_support()
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if getattr(sys, "frozen", False):
+        configure_frozen(Path(sys.executable).resolve().parent, cache_dir())
+    if not argv or (argv[0] not in ENGINE_COMMANDS and argv[0] not in ("-h", "--help", "--version")):
+        print("riffline-engine: Riffline's song analyser.\n\n"
+              "  riffline-engine analyze FILE -o FOLDER   chart a song\n"
+              "  riffline-engine info [--json]            show what's available\n"
+              "  riffline-engine formats                  list importable formats\n\n"
+              "The game runs this for you when you import songs.")
+        return 0 if not argv else 2
+    from riffline.cli import main as cli_main
+
+    return cli_main(argv)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

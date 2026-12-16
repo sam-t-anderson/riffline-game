@@ -1,0 +1,19 @@
+; Installed into godot/addons/riffline_midi/apple/ by build.sh (on a Mac only:
+; on Windows and Linux the editor would report the missing libraries).
+
+[configuration]
+
+entry_symbol = "riffline_midi_library_init"
+compatibility_minimum = "4.5"
+
+[libraries]
+
+macos.debug = "res://addons/riffline_midi/apple/libriffline_midi.macos.template_debug.framework"
+macos.release = "res://addons/riffline_midi/apple/libriffline_midi.macos.template_release.framework"
+ios.debug = "res://addons/riffline_midi/apple/libriffline_midi.ios.template_debug.xcframework"
+ios.release = "res://addons/riffline_midi/apple/libriffline_midi.ios.template_release.xcframework"
+
+[dependencies]
+
+ios.debug = {"res://addons/riffline_midi/apple/libgodot-cpp.ios.template_debug.xcframework": ""}
+ios.release = {"res://addons/riffline_midi/apple/libgodot-cpp.ios.template_release.xcframework": ""}

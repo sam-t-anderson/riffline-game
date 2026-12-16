@@ -1,0 +1,97 @@
+## Songs: a folder with chart.json plus audio (mix.ogg, stems/*.ogg), as written
+## by the analysis engine. Built-in songs live in res://songs; the player's
+## library in user://songs (on iPhone/iPad that folder is visible in the Files app).
+extends RefCounted
+
+const BUILTIN := "res://songs"
+
+
+static func library_dir() -> String:
+	var path := "user://songs"
+	DirAccess.make_dir_recursive_absolute(path)
+	return path
+
+
+static func load_song(folder: String, origin: String) -> Dictionary:
+	## {} if the folder isn't a valid song.
+	var text := FileAccess.get_file_as_string(folder.path_join("chart.json"))
+	if text.is_empty():
+		return {}
+	var chart = JSON.parse_string(text)
+	if typeof(chart) != TYPE_DICTIONARY or chart.get("format") != "riffline-chart":
+		return {}
+	if int(chart.get("version", 0)) > 1:
+		return {}
+	if not chart.has("audio"):
+		chart["audio"] = {"mix": null, "stems": {}}
+	if not chart["audio"].has("stems") or chart["audio"]["stems"] == null:
+		chart["audio"]["stems"] = {}
+	for key in ["sections", "tracks"]:
+		if not chart.has(key):
+			chart[key] = [] if key == "sections" else {}
+	if not chart.has("reference"):
+		chart["reference"] = {"a4Hz": 440.0, "offsetCents": 0.0}
+	if not chart["tempo"].has("downbeats"):
+		chart["tempo"]["downbeats"] = []
+	return {"id": folder.get_file(), "folder": folder, "origin": origin, "chart": chart}
+
+
+static func list_songs() -> Array:
+	var songs := []
+	for root in [BUILTIN, library_dir()]:
+		var dir := DirAccess.open(root)
+		if dir == null:
+			continue
+		for name in dir.get_directories():
+			var song := load_song(root.path_join(name), "builtin" if root == BUILTIN else "library")
+			if not song.is_empty():
+				songs.append(song)
+	return songs
+
+
+static func title(song: Dictionary) -> String:
+	return song["chart"]["song"]["title"]
+
+
+static func duration(song: Dictionary) -> float:
+	return float(song["chart"]["song"]["durationSec"])
+
+
+static func uses_flats(song: Dictionary) -> bool:
+	var key: Dictionary = song["chart"].get("key", {})
+	var tonic: String = key.get("tonic", "C")
+	if "b" in tonic:
+		return true
+	if key.get("mode", "major") == "major":
+		return tonic == "F"
+	return tonic in ["D", "G", "C", "F"]
+
+
+static func track(song: Dictionary, play_as: String) -> Dictionary:
+	var tracks: Dictionary = song["chart"]["tracks"]
+	return tracks.get("drums" if play_as == "pads" else play_as, {})
+
+
+static func playable(song: Dictionary) -> Array:
+	var out := []
+	for p in ["guitar", "bass", "keys", "drums", "pads"]:
+		var t := track(song, p)
+		if not t.is_empty() and (not t.get("notes", []).is_empty() or not t.get("chords", []).is_empty()):
+			out.append(p)
+	return out
+
+
+static func audio_files(song: Dictionary) -> Dictionary:
+	## Stems when the song has them, else {"mix": path}.
+	var folder: String = song["folder"]
+	var audio: Dictionary = song["chart"]["audio"]
+	var stems := {}
+	for name in audio.get("stems", {}):
+		var path := folder.path_join(audio["stems"][name])
+		if FileAccess.file_exists(path):
+			stems[name] = path
+	if not stems.is_empty():
+		return stems
+	if audio.get("mix") and FileAccess.file_exists(folder.path_join(audio["mix"])):
+		return {"mix": folder.path_join(audio["mix"])}
+	return {}

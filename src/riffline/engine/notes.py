@@ -1,0 +1,130 @@
+"""Note transcription.
+
+* basic-pitch (Spotify, Apache-2.0, optional): polyphonic; used for guitar, keys
+  and bass when installed.
+* pYIN (librosa): monophonic fallback; good for bass lines and single-note riffs.
+"""
+
+from __future__ import annotations
+
+import functools
+import importlib.util
+import logging
+import tempfile
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+
+
+@dataclass
+class Note:
+    t: float
+    d: float
+    midi: int
+    vel: float = 0.8
+
+
+@functools.lru_cache(maxsize=1)
+def basic_pitch_available() -> bool:
+    """Installed *and* importable (a broken dependency means: use the built-in path)."""
+    if importlib.util.find_spec("basic_pitch") is None:
+        return False
+    root = logging.getLogger()
+    level = root.level
+    root.setLevel(logging.ERROR)  # basic-pitch logs a warning per backend it doesn't find
+    try:
+        import basic_pitch.inference  # noqa: F401
+        return True
+    except Exception:
+        return False
+    finally:
+        root.setLevel(level)
+
+
+def transcribe_basic_pitch(y: np.ndarray, sr: int, midi_range: tuple[int, int]) -> list[Note] | None:
+    """Polyphonic transcription with basic-pitch; None if it isn't installed."""
+    if not basic_pitch_available():
+        return None
+    import soundfile as sf
+    from basic_pitch import ICASSP_2022_MODEL_PATH
+    from basic_pitch.inference import predict
+
+    import librosa
+
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "stem.wav"
+        sf.write(str(path), y.astype(np.float32), sr)
+        _, _, events = predict(
+            str(path),
+            ICASSP_2022_MODEL_PATH,
+            onset_threshold=0.5,
+            frame_threshold=0.3,
+            minimum_note_length=60,
+            minimum_frequency=float(librosa.midi_to_hz(midi_range[0])),
+            maximum_frequency=float(librosa.midi_to_hz(midi_range[1])),
+            melodia_trick=True,
+        )
+    notes = [Note(float(s), float(e - s), int(p), float(min(1.0, a)))
+             for s, e, p, a, *_ in events]
+    notes.sort(key=lambda n: (n.t, n.midi))
+    return notes
+
+
+def transcribe_pyin(y: np.ndarray, sr: int, midi_range: tuple[int, int],
+                    offset_cents: float = 0.0, min_duration: float = 0.06) -> list[Note]:
+    """Monophonic transcription: pYIN pitch track, split at pitch changes and onsets."""
+    import librosa
+    from scipy.ndimage import median_filter
+
+    fmin = float(librosa.midi_to_hz(midi_range[0]))
+    fmax = float(librosa.midi_to_hz(midi_range[1]))
+    target_sr = 11025 if midi_range[1] <= 67 else 22050
+    if sr != target_sr:
+        y = librosa.resample(y, orig_sr=sr, target_sr=target_sr)
+        sr = target_sr
+    frame_length = 1 << int(np.ceil(np.log2(4 * sr / fmin)))
+    hop = 128 if sr <= 11025 else 256
+
+    f0, voiced, prob = librosa.pyin(y, fmin=fmin, fmax=fmax, sr=sr, frame_length=frame_length,
+                                    hop_length=hop, fill_na=np.nan)
+    with np.errstate(invalid="ignore"):
+        midi_float = librosa.hz_to_midi(f0) - offset_cents / 100.0
+    pitch = np.where(voiced & (prob > 0.2) & np.isfinite(midi_float), np.round(midi_float), -1).astype(int)
+    pitch = median_filter(pitch, size=5, mode="nearest")
+
+    rms = librosa.feature.rms(y=y, frame_length=frame_length, hop_length=hop)[0]
+    rms = rms[: len(pitch)] if len(rms) >= len(pitch) else np.pad(rms, (0, len(pitch) - len(rms)))
+    loud = np.percentile(rms, 95) + 1e-9
+    onset_frames = np.sort(librosa.onset.onset_detect(y=y, sr=sr, hop_length=hop, units="frames", backtrack=True))
+    onsets = set(int(f) for f in onset_frames)
+    # pYIN only becomes confident once its window holds a few periods of the new
+    # note, so detected starts lag the attack. Snap each start back to the attack.
+    max_lag = int(0.15 * sr / hop)
+
+    def attack_before(frame: int, floor: int) -> int:
+        i = int(np.searchsorted(onset_frames, frame + 2, side="right")) - 1
+        if i >= 0 and frame - onset_frames[i] <= max_lag and onset_frames[i] > floor:
+            return int(onset_frames[i])
+        return frame
+
+    notes: list[Note] = []
+    start = None
+    previous_start = -1
+    for i in range(len(pitch) + 1):
+        current = pitch[i] if i < len(pitch) else -1
+        boundary = (start is not None and (current != pitch[start] or i in onsets))
+        if boundary:
+            attack = attack_before(start, previous_start)
+            t0 = float(librosa.frames_to_time(attack, sr=sr, hop_length=hop))
+            t1 = float(librosa.frames_to_time(i, sr=sr, hop_length=hop))
+            if t1 - t0 >= min_duration and pitch[start] >= 0:
+                if notes and notes[-1].t + notes[-1].d > t0:  # previous note rang into this attack
+                    notes[-1].d = round(max(0.02, t0 - notes[-1].t), 4)
+                vel = float(np.clip(rms[start:i].max() / loud, 0.2, 1.0))
+                notes.append(Note(round(t0, 4), round(t1 - t0, 4), int(pitch[start]), round(vel, 2)))
+                previous_start = attack
+            start = None
+        if start is None and current >= 0:
+            start = i
+    return notes

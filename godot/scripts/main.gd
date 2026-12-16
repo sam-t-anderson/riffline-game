@@ -1,0 +1,348 @@
+## Riffline: owns the shared services (settings, audio, input) and switches screens.
+## Run with `-- --screenshots=DIR` to render every screen to PNG and quit.
+extends Control
+
+const D := preload("res://scripts/draw.gd")
+const UI := preload("res://scripts/ui.gd")
+const Settings := preload("res://scripts/settings.gd")
+const Songs := preload("res://scripts/songs.gd")
+const TransportScript := preload("res://scripts/transport.gd")
+const InputHubScript := preload("res://scripts/input_hub.gd")
+const LiveAudioScript := preload("res://scripts/live_audio.gd")
+const ImporterScript := preload("res://scripts/importer.gd")
+const WelcomeScreen := preload("res://scripts/screens/welcome.gd")
+const LessonsScreen := preload("res://scripts/screens/lessons.gd")
+const Lessons := preload("res://scripts/lessons.gd")
+const Targets := preload("res://scripts/targets.gd")
+const MenuScreen := preload("res://scripts/screens/menu.gd")
+const LibraryScreen := preload("res://scripts/screens/library.gd")
+const PlayScreen := preload("res://scripts/screens/play.gd")
+const SettingsScreen := preload("res://scripts/screens/settings_screen.gd")
+
+var settings: Settings
+var transport: Node
+var input_hub: Node
+var live_audio: Node
+var importer: Node
+var current: Control
+var screenshot_dir := ""
+
+# Shown above every screen: notifications and import progress.
+var _overlay: CanvasLayer
+var _toast: PanelContainer
+var _toast_label: Label
+var _toast_until := 0
+var _import_panel: PanelContainer
+var _import_label: Label
+var _import_bar: ProgressBar
+
+
+func _ready() -> void:
+	RenderingServer.set_default_clear_color(D.BG)
+	theme = UI.make_theme()
+	settings = Settings.new()
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--screenshots="):
+			screenshot_dir = arg.split("=", true, 1)[1]
+	if screenshot_dir.is_empty():
+		settings.load_file()
+	else:
+		settings.persist = false
+	transport = TransportScript.new()
+	add_child(transport)
+	input_hub = InputHubScript.new()
+	add_child(input_hub)
+	live_audio = LiveAudioScript.new()
+	add_child(live_audio)
+	importer = ImporterScript.new()
+	importer.custom_command = settings.data["engine_command"]
+	add_child(importer)
+	_build_overlay()
+	if not screenshot_dir.is_empty():
+		transport.silent = true
+		AudioServer.set_bus_mute(0, true)
+		_screenshots.call_deferred()
+		return
+	apply_input_settings()
+	importer.progress.connect(_on_import_progress)
+	importer.imported.connect(_on_imported)
+	importer.failed.connect(_on_import_failed)
+	importer.check_engine()
+	get_window().files_dropped.connect(_on_files_dropped)
+	if settings.data["onboarded"]:
+		show_menu()
+	else:
+		show_welcome()
+
+
+func apply_input_settings() -> void:
+	var s: Dictionary = settings.data
+	input_hub.keyboard_enabled = s["computer_keyboard"]
+	live_audio.gate = s["input_gate"]
+	live_audio.channel = s["audio_channel"]
+	if s["audio_input"] and not live_audio.active:
+		live_audio.start(s["audio_input_device"])
+	elif not s["audio_input"] and live_audio.active:
+		live_audio.stop()
+
+
+func _show(screen: Control) -> Control:
+	if current:
+		current.queue_free()
+	current = screen
+	screen.set("main", self)
+	add_child(screen)
+	screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	return screen
+
+
+func show_menu() -> void:
+	_show(MenuScreen.new())
+
+
+func show_library(select_id := "", open_import := false) -> void:
+	var screen := LibraryScreen.new()
+	screen.set("select_id", select_id)
+	screen.set("open_import", open_import)
+	_show(screen)
+
+
+func show_welcome() -> void:
+	_show(WelcomeScreen.new())
+
+
+func show_settings() -> void:
+	_show(SettingsScreen.new())
+
+
+func show_play(song: Dictionary, play_as: String, lesson := {}) -> Control:
+	var screen := PlayScreen.new()
+	screen.set("song", song)
+	screen.set("play_as", play_as)
+	screen.set("lesson", lesson)
+	return _show(screen)
+
+
+func show_lessons(instrument := "", select_id := "") -> void:
+	var screen := LessonsScreen.new()
+	screen.set("instrument", instrument)
+	screen.set("select_id", select_id)
+	_show(screen)
+
+
+# ---- importing (drag and drop works on every screen) ---------------------------------------
+
+func _on_files_dropped(files: PackedStringArray) -> void:
+	import_files(files)
+
+
+func import_files(files: PackedStringArray) -> void:
+	if not importer.supported():
+		notify("Importing audio works on computers. On this device, add song folders made on a computer.")
+		return
+	var added: int = importer.add_files(files)
+	if added == 0:
+		notify("Those aren't audio files Riffline can import.")
+	elif importer.engine.is_empty():
+		notify("Riffline's song analyser isn't set up on this computer yet. See \"Importing songs\" in the README, or set its command in Settings.", 8.0)
+	else:
+		notify("Importing %d song%s. Keep playing while it works." % [added, "" if added == 1 else "s"])
+
+
+func _on_import_progress(file: String, fraction: float, stage: String, waiting: int) -> void:
+	_import_panel.visible = true
+	_import_label.text = "Importing %s%s\n%s" % [file, ("   (+%d waiting)" % waiting) if waiting else "", stage]
+	_import_bar.value = fraction
+
+
+func _on_imported(song_id: String, summary: String) -> void:
+	_import_panel.visible = importer.busy
+	var song := Songs.load_song(Songs.library_dir().path_join(song_id), "library")
+	notify("Added %s:  %s" % [Songs.title(song) if not song.is_empty() else song_id, summary], 6.0)
+	if current and current.has_method("on_song_imported"):
+		current.call("on_song_imported", song_id)
+
+
+func _on_import_failed(file: String, message: String) -> void:
+	_import_panel.visible = importer.busy
+	notify("Couldn't import %s: %s" % [file, message], 8.0)
+
+
+func notify(text: String, seconds := 4.0) -> void:
+	_toast_label.text = text
+	_toast.visible = true
+	_toast_until = Time.get_ticks_msec() + int(seconds * 1000)
+
+
+func _process(_delta: float) -> void:
+	if _toast.visible and Time.get_ticks_msec() > _toast_until:
+		_toast.visible = false
+
+
+func _build_overlay() -> void:
+	_overlay = CanvasLayer.new()
+	_overlay.layer = 50
+	add_child(_overlay)
+	var bottom := VBoxContainer.new()
+	bottom.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	bottom.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	bottom.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	bottom.offset_left = -480
+	bottom.offset_right = -20
+	bottom.offset_top = -20
+	bottom.offset_bottom = -20
+	bottom.alignment = BoxContainer.ALIGNMENT_END
+	bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bottom.add_theme_constant_override("separation", 8)
+	_overlay.add_child(bottom)
+	_toast = PanelContainer.new()
+	_toast_label = UI.label("", 16, D.TEXT, true, true)
+	_toast.add_child(UI.margin(_toast_label, 14))
+	_toast.visible = false
+	_toast.add_theme_stylebox_override("panel", UI._style(Color8(30, 36, 60), 12, D.ACCENT, 1))
+	bottom.add_child(_toast)
+	_import_panel = PanelContainer.new()
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 8)
+	_import_label = UI.label("", 14, D.TEXT, true, true)
+	_import_bar = ProgressBar.new()
+	_import_bar.max_value = 1.0
+	_import_bar.show_percentage = false
+	_import_bar.custom_minimum_size = Vector2(0, 10)
+	box.add_child(_import_label)
+	box.add_child(_import_bar)
+	_import_panel.add_child(UI.margin(box, 12))
+	_import_panel.visible = false
+	bottom.add_child(_import_panel)
+	bottom.theme = theme  # a CanvasLayer breaks theme inheritance, so pass it on
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		settings.save()
+
+
+# ---- screenshots ---------------------------------------------------------------------------
+
+func _capture(name: String) -> void:
+	await RenderingServer.frame_post_draw
+	var image := get_viewport().get_texture().get_image()
+	image.save_png(screenshot_dir.path_join(name + ".png"))
+	print("wrote ", name)
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await get_tree().process_frame
+
+
+func _screenshots() -> void:
+	DirAccess.make_dir_recursive_absolute(screenshot_dir)
+	show_menu()
+	await _frames(4)
+	await _capture("01-menu")
+	show_library()
+	await _frames(4)
+	await _capture("02-library")
+	show_settings()
+	await _frames(4)
+	await _capture("03-settings")
+	var welcome := WelcomeScreen.new()
+	_show(welcome)
+	await _frames(4)
+	await _capture("04-welcome-instrument")
+	settings.data["play_as"] = "drums"
+	welcome.call("_go", 1)
+	await _frames(4)
+	await _capture("05-welcome-connect")
+	settings.data["play_as"] = "keys"
+	welcome.call("_go", 1)
+	await _frames(4)
+	await _capture("06-welcome-connect-keys")
+	welcome.call("_go", 2)
+	await _frames(4)
+	await _capture("07-welcome-song")
+	show_library()
+	_on_import_progress("My Song.flac", 0.6, "Detecting key and chords", 2)
+	notify("Importing 3 songs. Keep playing while it works.")
+	await _frames(4)
+	await _capture("08-library-importing")
+	_import_panel.visible = false
+	_toast.visible = false
+	var demo := Songs.load_song("res://songs/demo", "builtin")
+	var hint: Control = show_play(demo, "drums")
+	await _frames(2)
+	hint.call("freeze_at", 0.5)
+	hint.call("_show_hint")
+	await _frames(3)
+	await _capture("09-play-first-time-hint")
+	var n := 10
+	var play: Control
+	for cfg in [["drums", "names", "kit"], ["drums", "diagram", "kit"], ["keys", "diagram", "kit"],
+			["guitar", "names", "kit"], ["guitar", "diagram", "kit"], ["bass", "diagram", "kit"],
+			["pads", "diagram", "kit"], ["drums", "diagram", "lanes"]]:
+		settings.data["mode"] = cfg[1]
+		settings.data["drum_style"] = cfg[2]
+		settings.data["difficulty"] = 3
+		play = show_play(demo, cfg[0])
+		await _frames(2)
+		play.call("freeze_at", 12.3)
+		await _frames(3)
+		await _capture("%02d-play-%s-%s%s" % [n, cfg[0], cfg[1], "-lanes" if cfg[2] == "lanes" else ""])
+		n += 1
+	play.call("toggle_pause")
+	await _frames(3)
+	await _capture("%02d-pause" % n)
+	await _lesson_screenshots(n + 1)
+	get_tree().quit()
+
+
+func _lesson_screenshots(n: int) -> void:
+	## Tutorials, plus an end-to-end check of the lesson flow (printed as "lesson check").
+	show_lessons("keys")
+	await _frames(4)
+	await _capture("%02d-tutorials" % n)
+	var keys_lesson: Dictionary = Lessons.tutorials()["keys"][0]
+	var end: float = Songs.duration(keys_lesson["song"])
+	settings.data["mode"] = "diagram"
+	var lp: Control = show_play(keys_lesson["song"], "keys", keys_lesson)
+	await _frames(2)
+	lp.call("freeze_at", 9.0)
+	await _frames(3)
+	await _capture("%02d-lesson-step" % (n + 1))
+	lp.call("freeze_at", end + 0.5)  # every note played
+	lp.call("_finish_pass", 0.0, end)
+	print("lesson check: step 1 passed = %s, wait mode = %s" % [lp.get("step_passed"), lp.get("judge").wait_mode])
+	await _frames(3)
+	await _capture("%02d-lesson-step-passed" % (n + 2))
+	lp.call("next_step")
+	print("lesson check: step 2 = %d, trainer = %s, speed = %.2f" % [lp.get("step_index"), lp.get("trainer"),
+		transport.speed])
+	lp.call("freeze_at", end + 0.5)
+	lp.call("_finish_pass", 0.0, end)
+	print("lesson check: clean pass at 75%% -> speed %.2f, passed = %s" % [transport.speed, lp.get("step_passed")])
+	lp.call("next_step")
+	await _frames(3)
+	print("lesson check: finished = %s" % settings.data["lessons_done"].get("keys-c", false))
+	await _capture("%02d-lesson-complete" % (n + 3))
+	var tune: Dictionary = Lessons.tutorials()["guitar"][0]
+	var tp: Control = show_play(tune["song"], "guitar", tune)
+	await _frames(3)
+	var tuner := tp.find_child("Tuner", true, false)
+	print("lesson check: tuning step shows a tuner = %s" % (tuner != null))
+	if tuner:
+		tuner.set("preview_midi", 44.8)
+	await _frames(3)
+	await _capture("%02d-lesson-tune" % (n + 4))
+	var demo := Songs.load_song("res://songs/demo", "builtin")
+	var probe: Array = Targets.build(demo, "guitar", 2)["targets"]
+	show_play(demo, "guitar", Lessons.learn_song(demo, "guitar", probe))
+	await _frames(4)
+	await _capture("%02d-learn-this-song" % (n + 5))
+	var rock: Dictionary = Lessons.tutorials()["drums"][2]
+	settings.data["drum_style"] = "kit"
+	var dp: Control = show_play(rock["song"], "drums", rock)
+	await _frames(2)
+	dp.call("freeze_at", 7.0)
+	await _frames(3)
+	await _capture("%02d-lesson-drums" % (n + 6))

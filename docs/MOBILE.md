@@ -1,0 +1,84 @@
+# Riffline on phones and tablets
+
+The game client in [`godot/`](../godot) is one Godot 4.8 project for Windows,
+macOS, Linux, iPhone/iPad and Android (and Steam). Song analysis stays in the
+Python engine, which runs on computers.
+
+## What works where
+
+| | Windows / macOS / Linux | iPhone / iPad | Android |
+|---|---|---|---|
+| Play songs, all five instruments, kit view, practice | yes | yes | yes |
+| Touch: tap the kit's drums on screen | yes | yes | yes |
+| Guitar / bass via USB audio interface (or mic) | yes | yes (class-compliant interfaces) | yes (USB audio, higher latency) |
+| MIDI keyboard / e-kit / Launchpad over USB | yes (built into Godot) | yes, with the `RifflineMidi` plugin (CoreMIDI) | yes, with the `RifflineMidi` plugin (android.media.midi) |
+| Import any audio file | yes, if the engine is installed (`pip install riffline`) | no, add song folders made on a computer | no, add song folders made on a computer |
+| Add a song folder | folder picker | Files app → Riffline | folder picker |
+
+## USB MIDI on phones: the RifflineMidi plugin
+
+Godot has no MIDI input on iOS or Android, so Riffline brings its own, in
+[`plugins/`](../plugins). Both halves present the same engine singleton,
+`RifflineMidi`, which `godot/scripts/input_hub.gd` uses when Godot's own MIDI
+isn't available:
+
+```
+signal note_on(midi: int, velocity: int)   # 1..127, any channel
+signal note_off(midi: int)
+signal devices_changed                     # plugged in or out
+func get_devices() -> PackedStringArray
+```
+
+* **Android** (`plugins/android`, Kotlin): a Godot Android plugin (v2) using
+  `android.media.midi`. It opens every MIDI device as it appears, connects all
+  of its output ports, and parses the byte stream (running status, real-time
+  bytes, SysEx, split reads: see `MidiParser.kt` and its unit tests).
+  Build: `cd plugins/android && gradle installToGodot` (JDK 17 + Android SDK),
+  which drops `riffline-midi-{debug,release}.aar` into
+  `godot/addons/riffline_midi/android/`.
+* **iPhone / iPad** (`plugins/apple`, C++ GDExtension): CoreMIDI with the
+  MIDI 1.0 Universal MIDI Packet API, connected to every source and
+  reconnected when devices change (`ump.h` is the parser, with tests). Build on
+  a Mac with Xcode: `pip install scons && bash plugins/apple/build.sh`. It
+  installs the iOS libraries (and a macOS build, so the Mac editor loads it
+  cleanly) into `godot/addons/riffline_midi/apple/`. It isn't kept in the repo
+  for Windows/Linux, where Godot would report the missing libraries.
+* **The editor plugin** `godot/addons/riffline_midi` (enabled in the project)
+  adds the Android library to Android exports and links CoreMIDI into iOS
+  exports. Without the built plugins, exports still work, just without phone MIDI.
+* **CI** (`.github/workflows/ci.yml`) builds both on every push, runs their
+  unit tests, and attaches the built plugins to the run.
+
+Status: the game's side is tested against a stand-in plugin with the same
+signals (`godot/tests/fake_midi.gd`). The native code hasn't been built or run
+on a device yet: the first CI run builds it, and the first real test is the
+GO:KEYS or Nitro Max on a phone.
+
+GO:KEYS, the Nitro Max and Launchpads plug in with a USB-C or Lightning to USB
+adapter (USB-C iPads and phones take a USB-C cable directly). Bluetooth MIDI
+devices appear too once paired in the system settings.
+
+## Still to do for the stores
+
+1. **Try the MIDI plugin on real phones** (see above).
+2. **Getting songs onto the phone.** Today: copy folders made by
+   `riffline analyze` (Files app on iOS, folder picker on Android). Next: send
+   songs from the desktop game over Wi-Fi, or read them from a cloud folder.
+   Later: an on-device analyser (native DSP plus small ONNX / Core ML models).
+   Players' music is never uploaded to a server.
+3. **Latency on Android.** Godot's audio input is fine for scoring but adds
+   latency on many Android phones; an Oboe-based input plugin would tighten it.
+4. **Builds and accounts.**
+   * Android: Android SDK + JDK 17, Godot export templates, a Google Play
+     developer account ($25 once). `export_presets.cfg` has a starting preset
+     (AAB, microphone permission).
+   * iOS: a Mac with Xcode, an Apple Developer account ($99/yr). The preset
+     enables Files-app access to the song folder and the microphone prompt.
+5. **Store listing.** The app ships only its own demo song and plays files the
+   player adds, like other apps that play the user's own music.
+
+## Running the Godot project
+
+* Open `godot/project.godot` in Godot 4.8 and press Play.
+* Tests: `godot --headless --path godot --script res://tests/run_tests.gd`
+* Screenshots of every screen: `godot --path godot -- --screenshots=<folder>`

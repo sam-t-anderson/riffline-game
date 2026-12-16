@@ -1,0 +1,28 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+build/
+dist/
+*.spec
+.pytest_cache/
+/screenshots/
+/shots/
+# Songs analyzed on a developer machine (the library lives in ~/Riffline by default)
+library/
+
+# Godot
+godot/.godot/
+build/
+
+# MIDI plugin builds (made by plugins/android and plugins/apple/build.sh)
+plugins/android/.gradle/
+plugins/android/riffline-midi/build/
+plugins/android/build/
+plugins/apple/godot-cpp/
+plugins/apple/bin/
+plugins/apple/src/*.o
+plugins/apple/.sconsign.dblite
+godot/addons/riffline_midi/android/
+godot/addons/riffline_midi/apple/

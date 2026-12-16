@@ -1,0 +1,308 @@
+## Song list and the options for the next play.
+##
+## Songs are folders made by the analysis engine. On a computer with the engine
+## set up (bundled with the game, or installed with pip), importing runs it directly: pick files or
+## drop them anywhere on the window. On phones and tablets, add song folders made
+## on a computer: Android has a folder picker; on iPhone/iPad, copy them into
+## Riffline's folder in the Files app.
+extends Control
+
+const D := preload("res://scripts/draw.gd")
+const UI := preload("res://scripts/ui.gd")
+const Songs := preload("res://scripts/songs.gd")
+const Instruments := preload("res://scripts/instruments.gd")
+const Targets := preload("res://scripts/targets.gd")
+const Lessons := preload("res://scripts/lessons.gd")
+const AUDIO_FILTERS := ["*.mp3, *.flac, *.wav, *.aif, *.aiff, *.m4a, *.aac, *.alac, *.caf, *.dsf, *.dff, *.ogg, *.opus, *.wma, *.ape, *.wv, *.mp4, *.mkv ; Audio files", "* ; All files"]
+
+var main: Node
+var select_id := ""
+var open_import := false
+var songs: Array = []
+var _shown: Array = []  ## indexes into `songs` after the search filter
+var _list: ItemList
+var _search: LineEdit
+var _details: VBoxContainer
+var _engine: Label
+var _drop_hint: Label
+
+
+func _ready() -> void:
+	songs = Songs.list_songs()
+	var root := VBoxContainer.new()
+	root.add_theme_constant_override("separation", 14)
+	var top := HBoxContainer.new()
+	var heading := UI.label("Songs", 30, D.TEXT, true)
+	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(heading)
+	top.add_child(UI.button("Back", func(): main.show_menu(), false, Vector2(120, 46)))
+	root.add_child(top)
+	var body := HBoxContainer.new()
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_theme_constant_override("separation", 20)
+	root.add_child(body)
+
+	var left := VBoxContainer.new()
+	left.custom_minimum_size = Vector2(420, 0)
+	left.add_theme_constant_override("separation", 10)
+	_search = LineEdit.new()
+	_search.placeholder_text = "Search songs and artists"
+	_search.clear_button_enabled = true
+	_search.custom_minimum_size = Vector2(0, 44)
+	_search.text_changed.connect(func(_t): _fill_list())
+	left.add_child(_search)
+	_list = ItemList.new()
+	_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_list.add_theme_font_size_override("font_size", 17)
+	_list.max_text_lines = 2
+	_list.auto_height = true
+	_list.item_selected.connect(func(i): _select(_shown[i]))
+	_list.item_activated.connect(func(i): _play(songs[_shown[i]]))
+	left.add_child(_list)
+	_drop_hint = UI.label("Drop audio files anywhere on this window to add them.", 15, D.MUTED, true, true)
+	_drop_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	left.add_child(_drop_hint)
+	if main.importer.supported():
+		left.add_child(UI.button("Import songs…", _import_audio, true))
+	left.add_child(UI.button("Add a song folder…", _add_folder))
+	_engine = UI.label("", 13, D.MUTED, false, true)
+	left.add_child(_engine)
+	body.add_child(left)
+
+	var panel := PanelContainer.new()
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_details = VBoxContainer.new()
+	_details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_details.add_theme_constant_override("separation", 12)
+	scroll.add_child(_details)
+	panel.add_child(UI.margin(scroll, 18))
+	body.add_child(panel)
+	add_child(UI.margin(root, 20))
+
+	_update_engine_status(main.importer.engine_info)
+	main.importer.engine_checked.connect(_update_engine_status)
+	_fill_list()
+	if open_import and main.importer.supported():
+		_import_audio.call_deferred()
+
+
+func _exit_tree() -> void:
+	if main.importer.engine_checked.is_connected(_update_engine_status):
+		main.importer.engine_checked.disconnect(_update_engine_status)
+
+
+func _fill_list() -> void:
+	var query := _search.text.strip_edges().to_lower()
+	_list.clear()
+	_shown.clear()
+	for i in songs.size():
+		var song: Dictionary = songs[i]
+		var chart: Dictionary = song["chart"]
+		var who: String = chart["song"].get("artist", "")
+		if query != "" and not (query in Songs.title(song).to_lower() or query in who.to_lower()):
+			continue
+		_shown.append(i)
+		_list.add_item("%s  ·  %s%s · %d BPM · %s" % [Songs.title(song), (who + " · ") if who != "" else "",
+			chart["key"]["name"], roundi(chart["tempo"]["bpm"]), _mmss(Songs.duration(song))])
+	var own := songs.filter(func(s): return s["origin"] == "library").size()
+	_drop_hint.visible = own == 0 and main.importer.supported()
+	if _shown.is_empty():
+		for child in _details.get_children():
+			child.queue_free()
+		return
+	var pick := 0
+	for j in _shown.size():
+		if songs[_shown[j]]["id"] == select_id:
+			pick = j
+	_list.select(pick)
+	_select(_shown[pick])
+
+
+func on_song_imported(song_id: String) -> void:
+	## Called by main when an import finishes while this screen is open.
+	select_id = song_id
+	songs = Songs.list_songs()
+	_search.text = ""
+	_fill_list()
+
+
+func _update_engine_status(info: Dictionary) -> void:
+	if not main.importer.supported():
+		_engine.text = "On this device, add song folders made by Riffline on a computer" + \
+			(" (copy them into Riffline's folder in the Files app)." if OS.get_name() == "iOS" else ".")
+	elif info.is_empty():
+		_engine.text = "To import audio, set up Riffline's song analyser (README: \"Importing songs\"), or set its command in Settings."
+	else:
+		var extras := []
+		extras.append("stem separation ✓" if info.get("demucs") else "stem separation off (more accurate drums and bass when on)")
+		extras.append("note transcription ✓" if info.get("basicPitch") else "note transcription off (exact guitar and keys notes when on)")
+		_engine.text = "Song analyser %s ready.  %s" % [info.get("version", ""), "  ·  ".join(extras)]
+
+
+func _select(index: int) -> void:
+	for child in _details.get_children():
+		child.queue_free()
+	var song: Dictionary = songs[index]
+	select_id = song["id"]
+	var chart: Dictionary = song["chart"]
+	var s: Dictionary = main.settings.data
+	_details.add_child(UI.label(Songs.title(song), 28, D.TEXT, true))
+	var facts := ["Key %s" % chart["key"]["name"], "%d BPM" % roundi(chart["tempo"]["bpm"]), _mmss(Songs.duration(song))]
+	if absf(chart["reference"].get("offsetCents", 0.0)) >= 10.0:
+		facts.append("tuned to A = %s Hz" % chart["reference"]["a4Hz"])
+	if chart.get("song", {}).get("artist", "") != "":
+		facts.insert(0, chart["song"]["artist"])
+	_details.add_child(UI.label("   ·   ".join(facts), 15, D.MUTED))
+
+	var playable := Songs.playable(song)
+	if not s["play_as"] in playable and not playable.is_empty():
+		s["play_as"] = playable[0]
+	_details.add_child(UI.label("Instrument", 14, D.MUTED))
+	var options := []
+	for p in Instruments.PLAY_AS:
+		options.append([p, Instruments.PLAY_AS_LABEL[p], p in playable])
+	_details.add_child(UI.segmented(options, s["play_as"], func(v):
+		s["play_as"] = v
+		_select(index)))
+	_tuning_choice(song, s["play_as"])
+	if s["play_as"] == "keys":
+		var kb: Vector2i = main.settings.keyboard()
+		_details.add_child(UI.label("Your keyboard: %d keys, %s-%s (change in Settings)" % [s["keyboard_size"],
+			Instruments.note_with_octave(kb.x), Instruments.note_with_octave(kb.y)], 13, D.MUTED))
+	_details.add_child(UI.label("Difficulty", 14, D.MUTED))
+	var diffs := []
+	for i in Instruments.DIFFICULTIES.size():
+		diffs.append([i + 1, Instruments.DIFFICULTIES[i], true])
+	_details.add_child(UI.segmented(diffs, s["difficulty"], func(v): s["difficulty"] = v))
+	_details.add_child(UI.label("Show notes as", 14, D.MUTED))
+	_details.add_child(UI.segmented([["names", "Names (G string, G chord)", true],
+		["diagram", "Diagram (neck, keyboard, kit)", true]], s["mode"], func(v): s["mode"] = v))
+	_details.add_child(UI.slider("Speed", s["speed"], 0.25, 1.5, 0.05, func(v): return "%d%%" % roundi(v * 100.0),
+		func(v): s["speed"] = v))
+	var stem: String = "drums" if s["play_as"] == "pads" else s["play_as"]
+	if chart["audio"]["stems"].has(stem):
+		_details.add_child(UI.slider("Your part in the backing", s["part_volume"], 0.0, 1.0, 0.05,
+			func(v): return "%d%%" % roundi(v * 100.0), func(v): s["part_volume"] = v))
+	_details.add_child(UI.toggle("Wait mode (the song waits for you)", s["wait_mode"], func(v): s["wait_mode"] = v))
+	_details.add_child(UI.toggle("3D highway", s["perspective"], func(v): s["perspective"] = v))
+	var buttons := HBoxContainer.new()
+	buttons.add_theme_constant_override("separation", 10)
+	var play := UI.button("Play", _play.bind(song), true, Vector2(0, 58))
+	play.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var learn := UI.button("Learn this song", _learn.bind(song), false, Vector2(0, 58))
+	learn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	learn.tooltip_text = "A guided walkthrough: each section slowly, then up to speed, then the whole song."
+	buttons.add_child(play)
+	buttons.add_child(learn)
+	_details.add_child(buttons)
+	if song["origin"] == "library":
+		_details.add_child(UI.button("Remove from my songs", _confirm_remove.bind(song), false, Vector2(0, 44)))
+
+
+func _tuning_choice(song: Dictionary, play_as: String) -> void:
+	## Guitar and bass: the recording's tuning, or an alternative the player prefers.
+	var track := Songs.track(song, play_as)
+	if not track.has("tuning") or track["tuning"].get("alternatives", []).is_empty():
+		if track.has("tuning"):
+			_details.add_child(UI.label("Tuning: %s" % track["tuning"]["name"], 15, Color8(200, 210, 255)))
+		return
+	var key := "%s:%s" % [song["id"], play_as]
+	var choices: Dictionary = main.settings.data["tuning_choice"]
+	var options := [[track["tuning"]["id"], "%s (as recorded)" % track["tuning"]["name"], true]]
+	for alt in track["tuning"]["alternatives"]:
+		var label: String = alt["name"]
+		if int(alt.get("octaveShifted", 0)) > 0:
+			label += " (%d notes moved an octave)" % int(alt["octaveShifted"])
+		options.append([alt["id"], label, true])
+	_details.add_child(UI.label("Tuning", 14, D.MUTED))
+	_details.add_child(UI.segmented(options, choices.get(key, track["tuning"]["id"]), func(v):
+		if v == track["tuning"]["id"]:
+			choices.erase(key)
+		else:
+			choices[key] = v))
+
+
+func _play(song: Dictionary) -> void:
+	main.settings.save()
+	main.show_play(song, main.settings.data["play_as"])
+
+
+func _learn(song: Dictionary) -> void:
+	var s: Dictionary = main.settings.data
+	var tuning_id: String = s["tuning_choice"].get("%s:%s" % [song["id"], s["play_as"]], "")
+	var probe: Array = Targets.build(song, s["play_as"], s["difficulty"], main.settings.keyboard(), tuning_id)["targets"]
+	main.settings.save()
+	main.show_play(song, s["play_as"], Lessons.learn_song(song, s["play_as"], probe))
+
+
+func _confirm_remove(song: Dictionary) -> void:
+	var dialog := ConfirmationDialog.new()
+	dialog.dialog_text = "Remove \"%s\" from your songs?\nThis deletes its chart and audio from Riffline (your original file isn't touched)." % Songs.title(song)
+	dialog.ok_button_text = "Remove"
+	dialog.confirmed.connect(func():
+		_remove_dir(song["folder"])
+		main.notify("Removed %s" % Songs.title(song))
+		main.show_library())
+	add_child(dialog)
+	dialog.popup_centered()
+
+
+func _remove_dir(path: String) -> void:
+	var dir := DirAccess.open(path)
+	if dir == null:
+		return
+	for f in dir.get_files():
+		DirAccess.remove_absolute(path.path_join(f))
+	for sub in dir.get_directories():
+		_remove_dir(path.path_join(sub))
+	DirAccess.remove_absolute(path)
+
+
+func _mmss(t: float) -> String:
+	return "%d:%02d" % [int(t / 60.0), int(fmod(t, 60.0))]
+
+
+# ---- adding songs ---------------------------------------------------------------------------------
+
+func _dialog(mode: FileDialog.FileMode, filters: Array) -> FileDialog:
+	var dialog := FileDialog.new()
+	dialog.file_mode = mode
+	dialog.access = FileDialog.ACCESS_FILESYSTEM
+	dialog.use_native_dialog = true
+	dialog.filters = PackedStringArray(filters)
+	add_child(dialog)
+	return dialog
+
+
+func _import_audio() -> void:
+	var dialog := _dialog(FileDialog.FILE_MODE_OPEN_FILES, AUDIO_FILTERS)
+	dialog.files_selected.connect(func(paths): main.import_files(paths))
+	dialog.popup_centered_ratio(0.7)
+
+
+func _add_folder() -> void:
+	var dialog := _dialog(FileDialog.FILE_MODE_OPEN_DIR, [])
+	dialog.dir_selected.connect(_copy_song_folder)
+	dialog.popup_centered_ratio(0.7)
+
+
+func _copy_song_folder(path: String) -> void:
+	if Songs.load_song(path, "library").is_empty():
+		main.notify("That folder has no Riffline chart.json.")
+		return
+	var target := Songs.library_dir().path_join("%s-%d" % [path.get_file().to_lower(), Time.get_unix_time_from_system()])
+	_copy_dir(path, target)
+	main.show_library(target.get_file())
+
+
+func _copy_dir(from: String, to: String) -> void:
+	DirAccess.make_dir_recursive_absolute(to)
+	var dir := DirAccess.open(from)
+	if dir == null:
+		return
+	for f in dir.get_files():
+		DirAccess.copy_absolute(from.path_join(f), to.path_join(f))
+	for sub in dir.get_directories():
+		_copy_dir(from.path_join(sub), to.path_join(sub))
