@@ -14,6 +14,7 @@ var a: float
 var horizon: float
 var width: float
 var speed: float  ## depth units per second
+static var mirrored := false  ## left-handed kit: the hi-hat on the right
 
 
 func _init(area: Rect2, lookahead: float) -> void:
@@ -34,6 +35,8 @@ func y(d: float) -> float:
 
 
 func x(u: float, d: float) -> float:
+	if mirrored:
+		u = 1.0 - u
 	return cx + (u - 0.5) * width * CAMERA / (d + CAMERA)
 
 

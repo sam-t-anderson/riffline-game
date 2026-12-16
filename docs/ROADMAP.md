@@ -43,6 +43,10 @@
 - [x] Optional fail meter (Forgiving / Normal / Strict)
 - [x] Input delay per instrument, and Tune: play along to a click, every key,
       string, drum or pad at least five times; per-input corrections
+- [x] Quality of life (Godot): personal bests, timing chart and section scores on the
+      results screen, early/late labels, note speed, resume countdown, quick restart,
+      song previews, sorting and favourites, volume per sound, colour-blind colours,
+      left-handed layouts, auto-pause when a MIDI instrument is unplugged
 - [ ] Hi-hats in dense mixes (BabySlakh), cymbals; chords on solo guitar
 - [ ] Bass-note attacks leak into kick detection without separation
 - [ ] Faster speed changes (real-time time-stretch instead of pre-rendering)

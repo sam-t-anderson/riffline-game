@@ -49,6 +49,7 @@ func run(instruments: Array, skills: Array, fail_mode: String, out_path: String)
 	_shot_dir = out_path.get_base_dir() if out_path != "" else ""
 	var s: Dictionary = main.settings.data
 	main.settings.persist = false
+	main.scores.persist = false
 	for k in ["keys", "drums", "pads", "guitar", "bass"]:
 		s["seen_hint"][k] = true
 	s["difficulty"] = 4
@@ -177,10 +178,14 @@ func _play(name: String, skill_name: String) -> void:
 			if frame_ms.size() % 3000 == 0:
 				print("  %s: %.1f s of %.1f" % [key, now, duration])
 			clock_checks.append([(tick - start_usec) / 1e6, now - start_song])
-		if not shot_taken and now > 12.0 and _shot_dir != "" and skill_name == "good":
+		if not shot_taken and now > 12.0 and _shot_dir != "" and skill_name == "good" and _fresh_early_late(play):
 			shot_taken = true
 			get_viewport().get_texture().get_image().save_png(_shot_dir.path_join("playtest-%s.png" % name))
 		await get_tree().process_frame
+	if _shot_dir != "" and skill_name == "good" and not (play.meter and play.meter.failed):
+		for i in 4:  # the results screen
+			await get_tree().process_frame
+		get_viewport().get_texture().get_image().save_png(_shot_dir.path_join("playtest-%s-results.png" % name))
 	var failed_at := -1.0
 	if play.meter and play.meter.failed:
 		failed_at = play.meter.failed_at
@@ -329,6 +334,14 @@ func _tune_press(instrument: String, input: Dictionary, wrong: bool) -> void:
 			if not _plucks.has(midi):
 				_plucks[midi] = _render_pluck(midi)
 			_voices.append([_sample, _plucks[midi]])
+
+
+func _fresh_early_late(play: Control) -> bool:
+	## True just after a Great or Good, so the screenshot shows its early/late label.
+	for b in play.bursts:
+		if b["judgement"] in ["great", "good"] and (Time.get_ticks_usec() - b["born"]) < 120000:
+			return true
+	return false
 
 
 func _target_time(targets: Array, id: int) -> float:

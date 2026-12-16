@@ -20,6 +20,7 @@ func load_kit(folder: String, kit: Dictionary) -> int:
 	if _players.is_empty():
 		for i in VOICES:
 			var p := AudioStreamPlayer.new()
+			p.bus = "Effects" if AudioServer.get_bus_index("Effects") >= 0 else "Master"
 			add_child(p)
 			_players.append(p)
 	return _streams.size()

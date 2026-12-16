@@ -95,6 +95,22 @@ func _ready() -> void:
 		row.add_child(slider)
 		row.add_child(UI.button("Tune", main.show_calibration.bind(instrument), false, Vector2(96, 46)))
 		left.add_child(row)
+	left.add_child(UI.label("Playing", 18, D.TEXT, true))
+	left.add_child(UI.slider("Note speed (how fast notes travel)", s["note_speed"], 0.5, 2.5, 0.1,
+		func(v): return "%.1f×" % v, func(v): s["note_speed"] = v))
+	left.add_child(UI.toggle("Colour-blind friendly colours", s["colour_blind"], func(v):
+		s["colour_blind"] = v
+		main.apply_look_and_sound()))
+	left.add_child(UI.toggle("Left-handed (mirrors neck and kit)", s["left_handed"],
+		func(v): s["left_handed"] = v))
+	left.add_child(UI.label("Volume", 18, D.TEXT, true))
+	for v in [["master", "Everything"], ["music", "Music"], ["click", "Metronome and Tune clicks"],
+			["effects", "Pad sounds"]]:
+		left.add_child(UI.slider(v[1], s["volume"][v[0]], 0.0, 1.0, 0.05, func(x): return "%d%%" % roundi(x * 100.0),
+			func(x):
+				s["volume"][v[0]] = x
+				main.apply_look_and_sound()))
+	left.add_child(UI.toggle("Song previews in the song list", s["previews"], func(v): s["previews"] = v))
 	left.add_child(UI.label("Backgrounds", 18, D.TEXT, true))
 	left.add_child(UI.toggle("Show song backgrounds (pictures and videos)", s["backgrounds"], func(v): s["backgrounds"] = v))
 	left.add_child(UI.slider("Darken backgrounds", s["background_dim"], 0.0, 0.9, 0.05,

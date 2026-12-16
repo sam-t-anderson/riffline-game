@@ -21,8 +21,12 @@ const LibraryScreen := preload("res://scripts/screens/library.gd")
 const PlayScreen := preload("res://scripts/screens/play.gd")
 const SettingsScreen := preload("res://scripts/screens/settings_screen.gd")
 const CalibrateScreen := preload("res://scripts/screens/calibrate.gd")
+const Scores := preload("res://scripts/scores.gd")
+const Mixer := preload("res://scripts/mixer.gd")
+const Instruments := preload("res://scripts/instruments.gd")
 
 var settings: Settings
+var scores  ## personal bests and favourites (scores.gd)
 var transport: Node
 var input_hub: Node
 var live_audio: Node
@@ -47,12 +51,16 @@ func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--screenshots="):
 			screenshot_dir = arg.split("=", true, 1)[1]
+	scores = Scores.new()
 	if screenshot_dir.is_empty():
 		settings.load_file()
+		scores.load_file()
 	else:
 		settings.persist = false
+		scores.persist = false
 	transport = TransportScript.new()
 	add_child(transport)
+	apply_look_and_sound()
 	input_hub = InputHubScript.new()
 	add_child(input_hub)
 	live_audio = LiveAudioScript.new()
@@ -90,6 +98,14 @@ func _ready() -> void:
 		show_menu()
 	else:
 		show_welcome()
+
+
+func apply_look_and_sound() -> void:
+	## Colour-blind colours and the volume sliders (called at start and from Settings).
+	var s: Dictionary = settings.data
+	D.colour_blind = s["colour_blind"]
+	Instruments.colour_blind = s["colour_blind"]
+	Mixer.apply(s["volume"])
 
 
 func apply_input_settings() -> void:

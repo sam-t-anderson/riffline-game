@@ -1,0 +1,81 @@
+## Personal bests, favourites and when each song was last played, in user://scores.json.
+## A best is kept per song, instrument and difficulty, and only for a full run at full speed
+## (no loops, wait mode or autoplay): practice doesn't overwrite it.
+extends RefCounted
+
+const PATH := "user://scores.json"
+
+var data := {"bests": {}, "favourites": {}, "played": {}}
+var persist := true  ## off for screenshots, tests and the test-play bot
+
+
+func load_file() -> void:
+	var saved = JSON.parse_string(FileAccess.get_file_as_string(PATH))
+	if typeof(saved) != TYPE_DICTIONARY:
+		return
+	for key in data:
+		if typeof(saved.get(key)) == TYPE_DICTIONARY:
+			data[key] = saved[key]
+
+
+func save() -> void:
+	if not persist:
+		return
+	var f := FileAccess.open(PATH, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify(data, "  "))
+
+
+static func key(song_id: String, play_as: String, difficulty: int) -> String:
+	return "%s|%s|%d" % [song_id, play_as, difficulty]
+
+
+func best(song_id: String, play_as: String, difficulty: int) -> Dictionary:
+	return data["bests"].get(key(song_id, play_as, difficulty), {})
+
+
+func record(song_id: String, play_as: String, difficulty: int, stats: Dictionary, accuracy: float) -> Dictionary:
+	## Store a finished run. Returns {"new_best": bool, "previous": the old best or {}}.
+	var k := key(song_id, play_as, difficulty)
+	var previous: Dictionary = data["bests"].get(k, {})
+	var run := {"score": int(stats["score"]), "accuracy": snappedf(accuracy, 0.001),
+		"best_streak": int(stats["best_streak"]), "full_combo": int(stats["miss"]) == 0,
+		"plays": int(previous.get("plays", 0)) + 1, "when": int(Time.get_unix_time_from_system())}
+	var better: bool = previous.is_empty() or run["score"] > int(previous.get("score", 0))
+	if better:
+		data["bests"][k] = run
+	else:
+		previous["plays"] = run["plays"]
+		previous["full_combo"] = previous.get("full_combo", false) or run["full_combo"]
+	played(song_id)
+	return {"new_best": better and not previous.is_empty(), "first": previous.is_empty(), "previous": previous}
+
+
+func played(song_id: String) -> void:
+	data["played"][song_id] = int(Time.get_unix_time_from_system())
+	save()
+
+
+func last_played(song_id: String) -> int:
+	return int(data["played"].get(song_id, 0))
+
+
+func is_favourite(song_id: String) -> bool:
+	return data["favourites"].get(song_id, false)
+
+
+func set_favourite(song_id: String, on: bool) -> void:
+	if on:
+		data["favourites"][song_id] = true
+	else:
+		data["favourites"].erase(song_id)
+	save()
+
+
+func best_any(song_id: String) -> Dictionary:
+	## The highest-scoring best for a song on any instrument or difficulty (for sorting).
+	var top := {}
+	for k in data["bests"]:
+		if str(k).begins_with(song_id + "|") and (top.is_empty() or data["bests"][k]["accuracy"] > top["accuracy"]):
+			top = data["bests"][k]
+	return top

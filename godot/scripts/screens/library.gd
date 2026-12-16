@@ -15,6 +15,10 @@ const Targets := preload("res://scripts/targets.gd")
 const Lessons := preload("res://scripts/lessons.gd")
 const SongMedia := preload("res://scripts/song_media.gd")
 const Importer := preload("res://scripts/importer.gd")
+const Playfield := preload("res://scripts/playfield.gd")
+const SORTS := [["title", "Title"], ["artist", "Artist"], ["added", "Recently added"], ["played", "Recently played"],
+	["best", "Best score"]]
+const PREVIEW_SECONDS := 15.0
 const AUDIO_FILTERS := ["*.mp3, *.flac, *.wav, *.aif, *.aiff, *.m4a, *.aac, *.alac, *.caf, *.dsf, *.dff, *.ogg, *.opus, *.wma, *.ape, *.wv, *.mp4, *.mkv ; Audio files", "* ; All files"]
 
 var main: Node
@@ -27,6 +31,9 @@ var _search: LineEdit
 var _details: VBoxContainer
 var _engine: Label
 var _drop_hint: Label
+var _preview: Array = []  ## AudioStreamPlayers of the song being previewed
+var _preview_id := ""
+var _preview_tween: Tween
 
 
 func _ready() -> void:
@@ -53,6 +60,28 @@ func _ready() -> void:
 	_search.custom_minimum_size = Vector2(0, 44)
 	_search.text_changed.connect(func(_t): _fill_list())
 	left.add_child(_search)
+	var s: Dictionary = main.settings.data
+	var sort_row := HBoxContainer.new()
+	sort_row.add_theme_constant_override("separation", 8)
+	var sort := OptionButton.new()
+	sort.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sort.custom_minimum_size = Vector2(0, 40)
+	for i in SORTS.size():
+		sort.add_item("Sort: " + SORTS[i][1])
+		if SORTS[i][0] == s["library_sort"]:
+			sort.select(i)
+	sort.item_selected.connect(func(i):
+		s["library_sort"] = SORTS[i][0]
+		_fill_list())
+	sort_row.add_child(sort)
+	var favs := CheckButton.new()
+	favs.text = "★ Favourites"
+	favs.button_pressed = s["favourites_only"]
+	favs.toggled.connect(func(on):
+		s["favourites_only"] = on
+		_fill_list())
+	sort_row.add_child(favs)
+	left.add_child(sort_row)
 	_list = ItemList.new()
 	_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_list.add_theme_font_size_override("font_size", 17)
@@ -94,20 +123,50 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	if main.importer.engine_checked.is_connected(_update_engine_status):
 		main.importer.engine_checked.disconnect(_update_engine_status)
+	_stop_preview()
+
+
+static func sort_songs(list: Array, by: String, scores, added: Dictionary) -> Array:
+	## Indexes into `list`, in the chosen order (newest or best first where that's the point).
+	var order := range(list.size())
+	var key := func(i: int):
+		var song: Dictionary = list[i]
+		match by:
+			"artist":
+				return str(song["chart"]["song"].get("artist", "")).to_lower() + "\u0001" + Songs.title(song).to_lower()
+			"added":
+				return -int(added.get(song["id"], 0))
+			"played":
+				return -scores.last_played(song["id"]) if scores else 0
+			"best":
+				return -float(scores.best_any(song["id"]).get("accuracy", -1.0)) if scores else 0.0
+		return Songs.title(song).to_lower()
+	order.sort_custom(func(a, b):
+		var ka = key.call(a)
+		var kb = key.call(b)
+		return ka < kb if ka != kb else Songs.title(list[a]).to_lower() < Songs.title(list[b]).to_lower())
+	return order
 
 
 func _fill_list() -> void:
 	var query := _search.text.strip_edges().to_lower()
+	var s: Dictionary = main.settings.data
 	_list.clear()
 	_shown.clear()
-	for i in songs.size():
+	var added := {}
+	for song in songs:
+		added[song["id"]] = FileAccess.get_modified_time(str(song["folder"]).path_join("chart.json"))
+	for i in sort_songs(songs, s["library_sort"], main.scores, added):
 		var song: Dictionary = songs[i]
 		var chart: Dictionary = song["chart"]
 		var who: String = chart["song"].get("artist", "")
 		if query != "" and not (query in Songs.title(song).to_lower() or query in who.to_lower()):
 			continue
+		var fav: bool = main.scores.is_favourite(song["id"])
+		if s["favourites_only"] and not fav:
+			continue
 		_shown.append(i)
-		_list.add_item("%s  ·  %s%s · %d BPM · %s" % [Songs.title(song), (who + " · ") if who != "" else "",
+		_list.add_item("%s%s  ·  %s%s · %d BPM · %s" % ["★ " if fav else "", Songs.title(song), (who + " · ") if who != "" else "",
 			chart["key"]["name"], roundi(chart["tempo"]["bpm"]), _mmss(Songs.duration(song))])
 	var own := songs.filter(func(s): return s["origin"] == "library").size()
 	_drop_hint.visible = own == 0 and main.importer.supported()
@@ -158,6 +217,22 @@ func _select(index: int) -> void:
 	if chart.get("song", {}).get("artist", "") != "":
 		facts.insert(0, chart["song"]["artist"])
 	_details.add_child(UI.label("   ·   ".join(facts), 15, D.MUTED))
+	var fav_row := HBoxContainer.new()
+	fav_row.add_theme_constant_override("separation", 10)
+	var fav := Button.new()
+	fav.toggle_mode = true
+	fav.button_pressed = main.scores.is_favourite(song["id"])
+	fav.text = "★ Favourite" if fav.button_pressed else "☆ Add to favourites"
+	fav.custom_minimum_size = Vector2(200, 40)
+	fav.toggled.connect(func(on):
+		main.scores.set_favourite(song["id"], on)
+		_fill_list())
+	fav_row.add_child(fav)
+	var best_label := UI.label("", 15, D.TEXT)
+	best_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	fav_row.add_child(best_label)
+	_details.add_child(fav_row)
+	_start_preview(song)
 
 	var playable := Songs.playable(song)
 	if not s["play_as"] in playable and not playable.is_empty():
@@ -178,7 +253,10 @@ func _select(index: int) -> void:
 	var diffs := []
 	for i in Instruments.DIFFICULTIES.size():
 		diffs.append([i + 1, Instruments.DIFFICULTIES[i], true])
-	_details.add_child(UI.segmented(diffs, s["difficulty"], func(v): s["difficulty"] = v))
+	_details.add_child(UI.segmented(diffs, s["difficulty"], func(v):
+		s["difficulty"] = v
+		_show_best(best_label, song)))
+	_show_best(best_label, song)
 	_details.add_child(UI.label("Show notes as", 14, D.MUTED))
 	_details.add_child(UI.segmented([["names", "Names (G string, G chord)", true],
 		["diagram", "Diagram (neck, keyboard, kit)", true]], s["mode"], func(v): s["mode"] = v))
@@ -224,6 +302,70 @@ func _select(index: int) -> void:
 		_details.add_child(UI.button("Remove from my songs", _confirm_remove.bind(song), false, Vector2(0, 44)))
 
 
+func _show_best(label: Label, song: Dictionary) -> void:
+	var s: Dictionary = main.settings.data
+	var b: Dictionary = main.scores.best(song["id"], s["play_as"], int(s["difficulty"]))
+	if b.is_empty():
+		label.text = "No score yet on %s %s" % [Instruments.PLAY_AS_LABEL[s["play_as"]], Instruments.DIFFICULTIES[int(s["difficulty"]) - 1]]
+		label.add_theme_color_override("font_color", D.MUTED)
+	else:
+		label.text = "Your best: %d%% · %s%s" % [roundi(float(b["accuracy"]) * 100.0), Playfield._thousands(int(b["score"])),
+			" · full combo" if b.get("full_combo", false) else ""]
+		label.add_theme_color_override("font_color", D.TEXT)
+
+
+# ---- previews -----------------------------------------------------------------------------------
+
+func _start_preview(song: Dictionary) -> void:
+	## A snippet of the selected song (from its first chorus, or a third of the way in), faded in.
+	if not main.settings.data["previews"] or song["id"] == _preview_id or main.screenshot_dir != "":
+		return
+	_stop_preview()
+	_preview_id = song["id"]
+	var files := Songs.audio_files(song)
+	var folder: String = song["folder"]
+	var mix: String = song["chart"]["audio"].get("mix", "")
+	if mix != "" and FileAccess.file_exists(folder.path_join(mix)):
+		files = {"mix": folder.path_join(mix)}
+	var start := Songs.duration(song) / 3.0
+	for sec in song["chart"]["sections"]:
+		if "chorus" in str(sec["name"]).to_lower():
+			start = sec["start"]
+			break
+	var level := linear_to_db(maxf(0.0001, float(main.settings.data["volume"]["music"]) * 0.8))
+	for name in files:
+		var stream := AudioStreamOggVorbis.load_from_buffer(FileAccess.get_file_as_bytes(files[name]))
+		if stream == null:
+			continue
+		var p := AudioStreamPlayer.new()
+		p.stream = stream
+		p.volume_db = -60.0
+		add_child(p)
+		p.play(minf(start, maxf(0.0, stream.get_length() - PREVIEW_SECONDS)))
+		_preview.append(p)
+	if _preview.is_empty():
+		return
+	_preview_tween = create_tween().set_parallel(true)
+	for p in _preview:
+		_preview_tween.tween_property(p, "volume_db", level, 0.8)
+	_preview_tween.chain().tween_interval(PREVIEW_SECONDS - 1.6)
+	_preview_tween.chain().tween_property(_preview[0], "volume_db", -60.0, 0.8)  # a new step: all fade together
+	for p in _preview.slice(1):
+		_preview_tween.tween_property(p, "volume_db", -60.0, 0.8)
+	_preview_tween.chain().tween_callback(_stop_preview)
+
+
+func _stop_preview() -> void:
+	if _preview_tween:
+		_preview_tween.kill()
+		_preview_tween = null
+	for p in _preview:
+		if is_instance_valid(p):
+			p.stop()
+			p.queue_free()
+	_preview.clear()
+
+
 func _tuning_choice(song: Dictionary, play_as: String) -> void:
 	## Guitar and bass: the recording's tuning, or an alternative the player prefers.
 	var track := Songs.track(song, play_as)
@@ -248,6 +390,7 @@ func _tuning_choice(song: Dictionary, play_as: String) -> void:
 
 
 func _play(song: Dictionary) -> void:
+	_stop_preview()
 	main.settings.save()
 	main.show_play(song, main.settings.data["play_as"])
 
