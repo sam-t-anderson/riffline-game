@@ -18,6 +18,7 @@ const Editor := preload("res://scripts/screens/editor.gd")
 const PadLights := preload("res://scripts/pad_lights.gd")
 const LedOut := preload("res://scripts/led_out.gd")
 const SongMedia := preload("res://scripts/song_media.gd")
+const Playfield := preload("res://scripts/playfield.gd")
 
 var failures := 0
 var passed := 0
@@ -54,6 +55,7 @@ func _initialize() -> void:
 	test_fail_meter()
 	test_one_attack_one_note()
 	test_calibration()
+	test_quality_of_life()
 	print("%d passed, %d failed" % [passed, failures])
 	quit(1 if failures else 0)
 
@@ -622,3 +624,72 @@ func test_calibration() -> void:
 	var c_major := [1.0, 0.0, 0.1, 0.0, 0.8, 0.0, 0.05, 0.9, 0.0, 0.1, 0.0, 0.1]
 	check(Pitch.chord_fit(c_major, [48, 52, 55]) >= Pitch.CHORD_FIT and Pitch.chord_fit(c_major, [49, 53, 56]) < Pitch.CHORD_FIT,
 		"a chord's fit tells it from the one a semitone up")
+
+
+func test_quality_of_life() -> void:
+	var Scores := load("res://scripts/scores.gd")
+	var TimingChart := load("res://scripts/timing_chart.gd")
+	var Mixer := load("res://scripts/mixer.gd")
+	var Library := load("res://scripts/screens/library.gd")
+	var D := load("res://scripts/draw.gd")
+	# Personal bests: the first run sets one, a worse run counts a play, a better one replaces it.
+	var sc = Scores.new()
+	sc.persist = false
+	var first: Dictionary = sc.record("demo", "keys", 4, {"score": 5000, "best_streak": 20, "miss": 3}, 0.82)
+	check(first["first"] and not first["new_best"], "the first run is recorded as the one to beat")
+	var worse: Dictionary = sc.record("demo", "keys", 4, {"score": 4000, "best_streak": 12, "miss": 6}, 0.7)
+	check(not worse["new_best"] and sc.best("demo", "keys", 4)["score"] == 5000 and sc.best("demo", "keys", 4)["plays"] == 2,
+		"a worse run keeps the best and counts the play")
+	var better: Dictionary = sc.record("demo", "keys", 4, {"score": 7000, "best_streak": 64, "miss": 0}, 0.97)
+	check(better["new_best"] and better["previous"]["score"] == 5000 and sc.best("demo", "keys", 4)["full_combo"],
+		"a better run is a new best, and a full combo is noted")
+	check(sc.best("demo", "keys", 3).is_empty() and sc.best("demo", "drums", 4).is_empty(), "bests are per instrument and difficulty")
+	sc.set_favourite("demo", true)
+	check(sc.is_favourite("demo") and not sc.is_favourite("other"), "favourites")
+	check(is_equal_approx(sc.best_any("demo")["accuracy"], 0.97), "a song's best on any instrument (for sorting)")
+	# The timing chart.
+	var bins: Array = TimingChart.bins([-0.2, -0.001, 0.0, 0.004, 0.139, 0.5])
+	check(bins.size() == 28 and bins[0] == 1 and bins[13] == 1 and bins[14] == 2 and bins[27] == 2,
+		"timing chart buckets, with far-off hits in the end buckets (%s)" % [bins])
+	var late: Dictionary = TimingChart.summary([0.02, 0.03, 0.025, 0.035])
+	check(late["tendency"] == "late" and is_equal_approx(late["mean_ms"], 27.5), "the timing summary says late")
+	check(TimingChart.summary([0.005, -0.004, 0.001])["tendency"] == "on time", "...or on time")
+	# Colour-blind colours change judgements, strings and drums; normal colours come back.
+	var normal_perfect: Color = D.judgement_color("perfect")
+	var normal_string: Color = Instruments.string_color(0)
+	var normal_snare: Color = Instruments.drum_lane("snare")["color"]
+	D.colour_blind = true
+	Instruments.colour_blind = true
+	check(D.judgement_color("perfect") != normal_perfect and Instruments.string_color(0) != normal_string
+		and Instruments.drum_lane("snare")["color"] != normal_snare, "colour-blind colours are used when asked for")
+	var safe := {}
+	for i in 6:
+		safe[Instruments.string_color(i).to_html()] = true
+	check(safe.size() == 6, "six different colour-blind string colours")
+	D.colour_blind = false
+	Instruments.colour_blind = false
+	check(D.judgement_color("perfect") == normal_perfect and Instruments.drum_lane("snare")["color"] == normal_snare,
+		"normal colours are back")
+	# Left-handed: strings and drum lanes mirror; a keyboard doesn't.
+	var tuning := {"strings": [40, 45, 50, 55, 59, 64]}
+	var right_handed: Dictionary = Playfield.make_layout("guitar", "names", [], tuning, Vector2i(36, 96), false, "fan")
+	var left_handed: Dictionary = Playfield.make_layout("guitar", "names", [], tuning, Vector2i(36, 96), false, "fan", true)
+	check(is_equal_approx(left_handed["lanes"][0]["x"], 1.0 - right_handed["lanes"][0]["x"] - right_handed["lanes"][0]["w"])
+		and left_handed["lefty"], "left-handed: the low string is on the other side")
+	var drums_l: Dictionary = Playfield.make_layout("drums", "names", [], {}, Vector2i(36, 96), false, "lanes", true)
+	var drums_r: Dictionary = Playfield.make_layout("drums", "names", [], {}, Vector2i(36, 96), false, "lanes")
+	check(drums_l["lanes"][0]["x"] > drums_r["lanes"][0]["x"], "left-handed: the hi-hat lane moves to the right")
+	var keys_l: Dictionary = Playfield.make_layout("keys", "names", [], {}, Vector2i(36, 96), false, "fan", true)
+	var keys_r: Dictionary = Playfield.make_layout("keys", "names", [], {}, Vector2i(36, 96), false, "fan")
+	check(keys_l["lanes"][0]["x"] == keys_r["lanes"][0]["x"] and not keys_l["lefty"], "a keyboard is never mirrored")
+	# Sorting the song list.
+	var songs := [{"id": "b", "chart": {"song": {"title": "Beta", "artist": "Zed"}}},
+		{"id": "a", "chart": {"song": {"title": "alpha", "artist": "Yan"}}},
+		{"id": "c", "chart": {"song": {"title": "Gamma", "artist": "Abe"}}}]
+	check(Library.sort_songs(songs, "title", sc, {}) == [1, 0, 2], "sort by title, ignoring case")
+	check(Library.sort_songs(songs, "artist", sc, {}) == [2, 1, 0], "sort by artist")
+	check(Library.sort_songs(songs, "added", sc, {"a": 10, "b": 30, "c": 20}) == [0, 2, 1], "sort by newest first")
+	sc.record("c", "drums", 2, {"score": 100, "best_streak": 1, "miss": 9}, 0.5)
+	check(Library.sort_songs(songs, "best", sc, {})[0] == 2, "sort by best score")
+	Mixer.ensure_buses()
+	check(AudioServer.get_bus_index("Click") >= 0 and AudioServer.get_bus_index("Effects") >= 0, "volume buses exist")

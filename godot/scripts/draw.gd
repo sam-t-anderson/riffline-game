@@ -10,7 +10,19 @@ const GOOD := Color8(124, 242, 192)
 const JUDGEMENT := {"perfect": ["Perfect", Color8(124, 242, 192)], "great": ["Great", Color8(143, 211, 255)],
 	"good": ["Good", Color8(255, 211, 107)], "miss": ["Miss", Color8(255, 122, 122)]}
 
+## Colour-blind friendly colours (the Okabe-Ito palette): blue, yellow and orange instead of
+## green, amber and red, so no judgement or lane depends on telling red from green.
+const JUDGEMENT_SAFE := {"perfect": Color8(86, 180, 233), "great": Color8(240, 228, 66),
+	"good": Color8(230, 159, 0), "miss": Color8(213, 94, 0)}
+
+static var colour_blind := false
 static var _box: StyleBoxFlat
+
+
+static func judgement_color(judgement: String) -> Color:
+	if colour_blind:
+		return JUDGEMENT_SAFE.get(judgement, MUTED)
+	return JUDGEMENT[judgement][1] if JUDGEMENT.has(judgement) else MUTED
 static var _bold: FontVariation
 
 
@@ -160,4 +172,13 @@ static func judgement_label(ci: CanvasItem, pos: Vector2, judgement: String, age
 	var style: Array = JUDGEMENT[judgement]
 	var pop := 1.0 + 0.3 * maxf(0.0, 1.0 - age / 0.12)
 	var alpha := 1.0 - clampf((age - 0.35) / 0.35, 0.0, 1.0)
-	outlined(ci, pos - Vector2(0, age * 24.0), style[0], int(base_size * pop), Color(style[1], alpha))
+	outlined(ci, pos - Vector2(0, age * 24.0), style[0], int(base_size * pop), Color(judgement_color(judgement), alpha))
+
+
+static func early_late_label(ci: CanvasItem, pos: Vector2, offset: float, age: float) -> void:
+	## "Early" or "Late" under the judgement word, for hits outside the Perfect window.
+	if age < 0.0 or age > 0.7:
+		return
+	var alpha := 1.0 - clampf((age - 0.35) / 0.35, 0.0, 1.0)
+	outlined(ci, pos + Vector2(0, 30) - Vector2(0, age * 24.0), "EARLY" if offset < 0.0 else "LATE", 15,
+		Color(TEXT, 0.85 * alpha))

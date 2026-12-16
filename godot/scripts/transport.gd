@@ -96,6 +96,7 @@ func load_click(beats: Array, downbeats: Array, song_duration: float) -> void:
 	wav.stereo = false
 	wav.data = pcm
 	_add_player("click", wav)
+	players["click"].bus = "Click"  # its own volume slider
 	duration = song_duration
 	part_stem = ""
 	_reset()

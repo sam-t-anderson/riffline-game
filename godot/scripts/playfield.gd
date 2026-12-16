@@ -23,6 +23,18 @@ var _lookahead := 2.4
 # ---- layouts ------------------------------------------------------------------------------
 
 static func make_layout(play_as: String, mode: String, targets: Array, tuning: Dictionary, keyboard: Vector2i,
+		flats: bool, drum_style: String, lefty := false) -> Dictionary:
+	var l := _layout(play_as, mode, targets, tuning, keyboard, flats, drum_style)
+	# Left-handed: strings, frets and drum lanes mirror (the fan and kit views mirror as they're drawn).
+	# Keyboards never do: a piano is the same for everyone.
+	if lefty and l["kind"] in ["strings", "frets", "drums"]:
+		for lane in l["lanes"]:
+			lane["x"] = 1.0 - lane["x"] - lane["w"]
+	l["lefty"] = lefty and play_as != "keys"
+	return l
+
+
+static func _layout(play_as: String, mode: String, targets: Array, tuning: Dictionary, keyboard: Vector2i,
 		flats: bool, drum_style: String) -> Dictionary:
 	var l := {"kind": "", "lanes": [], "allow_perspective": true, "kick_bar": false, "margin": 160, "mode": mode,
 		"flats": flats, "tuning": tuning, "index": {}}
@@ -30,7 +42,8 @@ static func make_layout(play_as: String, mode: String, targets: Array, tuning: D
 		l["kind"] = drum_style
 		for lane in Instruments.DRUM_LANES:
 			l["index"][lane["id"]] = l["lanes"].size()
-			l["lanes"].append({"x": 0.0, "w": 0.0, "label": lane["label"], "color": lane["color"], "key": lane["id"]})
+			l["lanes"].append({"x": 0.0, "w": 0.0, "label": lane["label"],
+				"color": Instruments.drum_lane(lane["id"])["color"], "key": lane["id"]})
 		return l
 	if play_as == "drums" or play_as == "pads":
 		var kick_bar := drum_style == "lanes-bar" or play_as == "pads"
@@ -45,7 +58,8 @@ static func make_layout(play_as: String, mode: String, targets: Array, tuning: D
 		for lane in pieces:
 			var w: float = (Instruments.KIT_WIDTHS[lane["id"]] if play_as == "drums" else 1.0) / total
 			l["index"][lane["id"]] = l["lanes"].size()
-			l["lanes"].append({"x": x, "w": w, "label": lane["label"], "color": lane["color"], "key": lane["id"]})
+			l["lanes"].append({"x": x, "w": w, "label": lane["label"],
+				"color": Instruments.drum_lane(lane["id"])["color"], "key": lane["id"]})
 			x += w
 		l["kind"] = "drums"
 		l["kick_bar"] = kick_bar
@@ -634,6 +648,7 @@ func _kit_quad(kv, u0: float, u1: float, d0: float, d1: float) -> PackedVector2A
 
 
 func _draw_kit(rect: Rect2) -> void:
+	KitGeometry.mirrored = layout.get("lefty", false)
 	var kv := KitGeometry.new(rect, scene["lookahead"])
 	var now: float = scene["now"]
 	var glow := {}
@@ -784,6 +799,7 @@ func drum_area() -> Rect2:
 
 
 func _draw_fan(rect: Rect2) -> void:
+	FanGeometry.mirrored = layout.get("lefty", false)
 	var fan := FanGeometry.new(rect, scene["lookahead"])
 	var now: float = scene["now"]
 	var look: float = scene["lookahead"]
@@ -927,7 +943,10 @@ func _draw_judgement(pos: Vector2) -> void:
 		if newest.is_empty() or b["born"] > newest["born"]:
 			newest = b
 	if not newest.is_empty():
-		D.judgement_label(self, pos, newest["judgement"], (Time.get_ticks_usec() - newest["born"]) / 1e6)
+		var age: float = (Time.get_ticks_usec() - newest["born"]) / 1e6
+		D.judgement_label(self, pos, newest["judgement"], age)
+		if newest["judgement"] in ["great", "good"] and newest.has("offset"):
+			D.early_late_label(self, pos, newest["offset"], age)
 
 # ---- the song's own pad kit ------------------------------------------------------------------------
 
@@ -1018,8 +1037,8 @@ func _draw_hud() -> void:
 func _draw_meter(r: Rect2, health: float) -> void:
 	## The fail meter: red when nearly empty, amber in the middle, green when full.
 	var low := health < 0.25
-	var red: Color = D.JUDGEMENT["miss"][1]
-	var amber: Color = D.JUDGEMENT["good"][1]
+	var red: Color = D.judgement_color("miss")
+	var amber: Color = D.judgement_color("good")
 	D.box(self, r.grow(2.0), Color8(32, 36, 54), 6)
 	var color: Color = red.lerp(amber, clampf(health / 0.5, 0.0, 1.0)) if health <= 0.5 \
 		else amber.lerp(D.GOOD, (health - 0.5) / 0.5)

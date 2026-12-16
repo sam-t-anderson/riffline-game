@@ -117,6 +117,7 @@ func start() -> void:
 		main.apply_input_settings()
 	_player = AudioStreamPlayer.new()
 	_player.stream = _click_track()
+	_player.bus = "Click" if AudioServer.get_bus_index("Click") >= 0 else "Master"
 	add_child(_player)
 	_player.play()
 	state = "running"
@@ -399,7 +400,7 @@ func _draw() -> void:
 		elif n["got"]:
 			color = D.GOOD
 		elif dt < -Calibration.LATE:
-			color = D.JUDGEMENT["miss"][1]
+			color = D.judgement_color("miss")
 		var r := Rect2(lane.position.x + 30, y - 22, lane.size.x - 60, 44)
 		D.box(self, r, color, 10)
 		var text: String = n["input"]["label"]
@@ -441,5 +442,5 @@ func _draw() -> void:
 		D.text(self, Vector2(24, 98), "give or take %d ms, from %d readings" % [roundi(so_far["spread_ms"]), so_far["count"]],
 			14, D.MUTED)
 	if Time.get_ticks_msec() < _feedback_until:  # beside the track, clear of notes sliding past the line
-		D.text(self, Vector2(x, 300), _feedback, 18, D.GOOD if _feedback_good else D.JUDGEMENT["good"][1],
+		D.text(self, Vector2(x, 300), _feedback, 18, D.GOOD if _feedback_good else D.judgement_color("good"),
 			"left", "top", true)

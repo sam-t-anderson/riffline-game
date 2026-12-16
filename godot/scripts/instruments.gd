@@ -64,15 +64,29 @@ static func note_with_octave(midi: int, flats := false) -> String:
 	return "%s%d" % [pc_name(midi, flats), floori(midi / 12.0) - 1]
 
 
+## Colour-blind friendly lane colours (Okabe-Ito), used when Settings asks for them.
+const STRING_COLORS_SAFE := [Color8(213, 94, 0), Color8(230, 159, 0), Color8(240, 228, 66),
+	Color8(0, 158, 115), Color8(86, 180, 233), Color8(204, 121, 167)]
+const DRUM_COLORS_SAFE := {"hihat": Color8(240, 228, 66), "crash": Color8(0, 158, 115), "snare": Color8(213, 94, 0),
+	"tom1": Color8(86, 180, 233), "kick": Color8(230, 159, 0), "tom2": Color8(0, 114, 178),
+	"tom3": Color8(204, 121, 167), "ride": Color8(220, 220, 220)}
+static var colour_blind := false
+
+
 static func string_color(index: int) -> Color:
-	return STRING_COLORS[posmod(index, STRING_COLORS.size())]
+	var colours: Array = STRING_COLORS_SAFE if colour_blind else STRING_COLORS
+	return colours[posmod(index, colours.size())]
 
 
 static func drum_lane(id: String) -> Dictionary:
+	var found: Dictionary = DRUM_LANES[4]
 	for lane in DRUM_LANES:
 		if lane["id"] == id:
-			return lane
-	return DRUM_LANES[4]
+			found = lane
+	if colour_blind:
+		found = found.duplicate()
+		found["color"] = DRUM_COLORS_SAFE.get(found["id"], found["color"])
+	return found
 
 
 static func lane_of_piece(piece: String) -> String:

@@ -25,6 +25,7 @@ var half_sector := {}  ## piece -> half the angular width it owns
 var reach := {}  ## piece -> distance from the apex to the piece's centre
 var size := {}  ## piece -> the piece's radius in pixels
 var spawn := {}  ## piece -> distance from the apex where its notes appear (the top edge)
+static var mirrored := false  ## left-handed kit: the hi-hat on the right
 
 
 func _init(area: Rect2, look := 2.4) -> void:
@@ -40,6 +41,9 @@ func _init(area: Rect2, look := 2.4) -> void:
 	var kick_w: float = Instruments.KIT_WIDTHS["kick"] / 2.0
 	_spread(left, kick_w, -1.0)
 	_spread(right, kick_w, 1.0)
+	if mirrored:
+		for piece in angle:
+			angle[piece] = -angle[piece]
 	angle["kick"] = 0.0
 	half_sector["kick"] = minf(_unit(left, kick_w), _unit(right, kick_w)) * kick_w
 	# Distances as shares of the radius, then the largest radius that fits the area.
