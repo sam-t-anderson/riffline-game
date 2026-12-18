@@ -48,7 +48,8 @@ var delay := 0.0  ## seconds the bot's instrument is late (--playtest-delay)
 
 
 func run(instruments: Array, skills: Array, fail_mode: String, out_path: String) -> void:
-	_shot_dir = out_path.get_base_dir() if out_path != "" else ""
+	# Screenshots need a screen: none when headless (CI).
+	_shot_dir = out_path.get_base_dir() if out_path != "" and DisplayServer.get_name() != "headless" else ""
 	var s: Dictionary = main.settings.data
 	main.settings.persist = false
 	main.scores.persist = false
@@ -65,6 +66,9 @@ func run(instruments: Array, skills: Array, fail_mode: String, out_path: String)
 	s["fail_mode"] = fail_mode
 	AudioServer.set_bus_mute(0, true)  # silent; the clock still runs from the audio driver
 	for name in instruments:
+		if name.begins_with("band:"):
+			await _band(name.trim_prefix("band:").split("+"))
+			continue
 		if name.begins_with("tune-"):
 			await _tune(name.trim_prefix("tune-"))
 			continue
@@ -253,6 +257,53 @@ func _piece(play_as: String, part: Dictionary, play: Control) -> String:
 		var cell: Vector2i = play.playfield.layout["cells"].get(part["lane"], Vector2i(-1, -1))
 		return "%d,%d" % [cell.x, cell.y]
 	return part.get("lane", "")
+
+
+func _band(instruments: PackedStringArray) -> void:
+	## Band mode: each player plays perfectly on their own (bot) input, and also hits a few
+	## notes meant for the next player, which must not count for anyone.
+	var song := Songs.load_song("res://songs/demo", "builtin")
+	var setup := []
+	for i in instruments.size():
+		setup.append({"play_as": instruments[i], "difficulty": 4, "input": "bot:%d" % (i + 1)})
+	var band: Control = main.show_band(song, setup)
+	for i in 3:
+		await get_tree().process_frame
+	var events := []  # [time, midi, source]
+	for i in band.players.size():
+		var p: Dictionary = band.players[i]
+		var wrong := "Bot%d" % ((i + 1) % band.players.size() + 1)  # the next player's input
+		for k in p["targets"].size():
+			var t: Dictionary = p["targets"][k]
+			for part in t["parts"]:
+				var midi: int = int(main.settings.data["drum_map"][part["lane"]][0]) if p["play_as"] == "drums" else int(part["midi"])
+				# The first six come only from another player's input: they must be missed.
+				events.append([float(t["t"]), midi, wrong if k < 6 else "Bot%d" % (i + 1)])
+	events.sort_custom(func(a, b): return a[0] < b[0])
+	var duration := Songs.duration(song)
+	var next := 0
+	var started := false
+	while is_instance_valid(band) and main.current == band and band.state == "playing":
+		var now: float = main.transport.now()
+		started = started or main.transport.playing
+		while next < events.size() and events[next][0] <= now:
+			main.input_hub.inject(events[next][1], true, events[next][2])
+			next += 1
+		if _shot_dir != "" and now > 12.0 and not band.has_meta("shot"):
+			band.set_meta("shot", true)
+			get_viewport().get_texture().get_image().save_png(_shot_dir.path_join("playtest-band.png"))
+		await get_tree().process_frame
+	for i in band.players.size():
+		var p: Dictionary = band.players[i]
+		var hits := 0
+		for t in p["targets"]:
+			hits += int(t["state"] == "hit")
+		var key := "band:%s/player%d" % ["+".join(instruments), i + 1]
+		report[key] = {"play_as": p["play_as"], "targets": p["targets"].size(), "hit": hits,
+			"expected_hits": p["targets"].size() - 6,
+			"accuracy_%": snappedf(p["judge"].accuracy() * 100.0, 0.1), "score": p["judge"].stats["score"],
+			"results_shown": band.state == "results"}
+		print("  %s: %d of %d hit" % [key, hits, p["targets"].size()])
 
 
 func _tune(instrument: String) -> void:

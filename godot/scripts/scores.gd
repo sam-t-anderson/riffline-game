@@ -5,7 +5,8 @@ extends RefCounted
 
 const PATH := "user://scores.json"
 
-var data := {"bests": {}, "favourites": {}, "played": {}}
+var data := {"bests": {}, "favourites": {}, "played": {}, "history": {}, "days": {}}
+const HISTORY_KEEP := 60  ## runs kept per song and instrument
 var persist := true  ## off for screenshots, tests and the test-play bot
 
 
@@ -51,6 +52,57 @@ func record(song_id: String, play_as: String, difficulty: int, stats: Dictionary
 		previous["full_combo"] = previous.get("full_combo", false) or run["full_combo"]
 	played(song_id)
 	return {"new_best": better and not previous.is_empty(), "first": previous.is_empty(), "previous": previous}
+
+
+func log_run(song_id: String, play_as: String, difficulty: int, accuracy: float, score: int, speed: float,
+		finished: bool) -> void:
+	## Every run counts toward the history, practice included (finished: played to the end).
+	var k := "%s|%s" % [song_id, play_as]
+	var runs: Array = data["history"].get(k, [])
+	runs.append({"when": int(Time.get_unix_time_from_system()), "acc": snappedf(accuracy, 0.001), "score": score,
+		"speed": snappedf(speed, 0.01), "diff": difficulty, "done": finished})
+	while runs.size() > HISTORY_KEEP:
+		runs.pop_front()
+	data["history"][k] = runs
+	save()
+
+
+func history(song_id: String, play_as: String) -> Array:
+	return data["history"].get("%s|%s" % [song_id, play_as], [])
+
+
+func add_practice(seconds: float, day := "") -> void:
+	## Time spent playing (songs or lessons), per calendar day.
+	if seconds < 1.0:
+		return
+	if day == "":
+		day = Time.get_date_string_from_system()
+	data["days"][day] = float(data["days"].get(day, 0.0)) + seconds
+	save()
+
+
+func day_streak(today := "") -> int:
+	## Days in a row with some practice, ending today (or yesterday: today isn't over yet).
+	if today == "":
+		today = Time.get_date_string_from_system()
+	var t := Time.get_unix_time_from_datetime_string(today + "T12:00:00")
+	if not data["days"].has(today):
+		t -= 86400
+	var n := 0
+	while data["days"].has(Time.get_date_string_from_unix_time(int(t))):
+		n += 1
+		t -= 86400
+	return n
+
+
+func week_seconds(today := "") -> float:
+	if today == "":
+		today = Time.get_date_string_from_system()
+	var t := Time.get_unix_time_from_datetime_string(today + "T12:00:00")
+	var total := 0.0
+	for i in 7:
+		total += float(data["days"].get(Time.get_date_string_from_unix_time(int(t - i * 86400)), 0.0))
+	return total
 
 
 func played(song_id: String) -> void:

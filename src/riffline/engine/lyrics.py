@@ -69,8 +69,10 @@ def parse_lrc(text: str) -> list[Line]:
                 words.append(w)
                 word_times.append(pending)
                 pending = None
-        for t in times:  # a line sung more than once has several times
-            out.append(Line(" ".join(words), max(0.0, t - offset), list(word_times)))
+        for t in times:  # a line sung more than once has several times; word times move with it
+            shift = t - times[0]
+            out.append(Line(" ".join(words), max(0.0, t - offset),
+                            [w + shift if w is not None else None for w in word_times]))
     return sorted(out, key=lambda line: line.t or 0.0)
 
 

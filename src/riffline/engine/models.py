@@ -144,10 +144,12 @@ def chordia_available() -> bool:
         return False
     try:
         _install_pydub_shim()
-        import lv_chordia  # noqa: F401
-        return True
+        from lv_chordia.mir.common import CACHE_DATA_PATH
     except Exception:
         return False
+    # Its weights are pip "data files" (<prefix>/share/lv-chordia/cache_data), not package files.
+    # Without them it still runs, on untrained networks, and finds no chords: say it isn't there.
+    return bool(CACHE_DATA_PATH) and any(Path(CACHE_DATA_PATH).glob("*.sdict"))
 
 
 def recognise_chords_neural(y: np.ndarray, sr: int, vocabulary: str = "submission") -> list[tuple[float, float, str]]:

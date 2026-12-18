@@ -19,6 +19,13 @@ func _ready() -> void:
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(title)
 	box.add_child(sub)
+	var streak: int = main.scores.day_streak()
+	var minutes := roundi(main.scores.week_seconds() / 60.0)
+	if streak > 0 or minutes > 0:
+		var practice := UI.label("%s%d min practised this week" % ["%d day%s in a row  ·  " % [streak, "" if streak == 1 else "s"]
+			if streak > 0 else "", minutes], 16, D.GOOD)
+		practice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		box.add_child(practice)
 	var spacer := Control.new()
 	spacer.custom_minimum_size = Vector2(0, 30)
 	box.add_child(spacer)

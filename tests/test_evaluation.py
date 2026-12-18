@@ -106,3 +106,15 @@ def test_mel_filterbank_matches_librosa():
             assert np.abs(fb.numpy() - ref).max() < 1e-4
     finally:
         sys.modules.pop("torchaudio", None)
+
+
+def test_hybrid_adds_only_missing_hats():
+    from riffline.engine.drums import DrumHit
+    from riffline.engine.pipeline import add_missing_hats
+
+    model = [DrumHit(1.0, "kick", 0.9), DrumHit(1.0, "hihat", 0.6), DrumHit(1.5, "snare", 0.8)]
+    band = [DrumHit(1.01, "hihat", 0.5), DrumHit(1.25, "hihat", 0.4), DrumHit(1.5, "snare", 0.7)]
+    out = add_missing_hats(model, band)
+    hats = sorted(h.t for h in out if h.piece == "hihat")
+    assert hats == [1.0, 1.25]  # the near-duplicate at 1.01 and the band snare are not added
+    assert len([h for h in out if h.piece == "snare"]) == 1

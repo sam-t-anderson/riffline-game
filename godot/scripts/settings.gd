@@ -21,7 +21,10 @@ var data := {
 	"note_speed": 1.0,  ## how fast notes travel: 1.0 shows 2.4 s of the song
 	"colour_blind": false,  ## Okabe-Ito colours for judgements and lanes
 	"left_handed": false,  ## mirror the guitar/bass neck and the drum kit
-	"previews": true,  ## play a snippet of the selected song in the song list
+	"previews": true,
+	"ui_scale": 1.0,  ## size of menus and text: 0.75 to 1.5
+	"fullscreen": false,
+	"vsync": true,  ## play a snippet of the selected song in the song list
 	"library_sort": "title",  ## title | artist | added | played | best
 	"favourites_only": false,
 	"volume": {"master": 1.0, "music": 1.0, "click": 0.8, "effects": 0.9},  ## "off" | "forgiving" | "normal" | "strict": songs stop when the meter runs out

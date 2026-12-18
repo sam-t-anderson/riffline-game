@@ -32,12 +32,19 @@ you play along on the real thing.
   time with a click and you play each key, string, drum or pad at least five times;
   the game measures how late each one reaches it and corrects for it (anything it
   didn't hear comes round again).
+* **Band mode:** two to four players on one computer, side by side, each on their
+  own instrument and input (a MIDI device, the drum channel, audio input 1 or 2, or
+  the computer keyboard), with a band score at the end.
+* **Practice history:** every run is logged; the song list charts your progress per
+  instrument, and the menu shows your day streak and minutes this week.
 * **Comforts:** personal bests per song, instrument and difficulty; a results screen
   with a timing chart (are you early or late?) and a score for each section, with
   "Practise" for the weakest; Early/Late under each hit; note speed; a 3-2-1 when you
   resume; Backspace to restart; song previews, sorting and favourites; volume for music,
   clicks and pad sounds; colour-blind friendly colours; a left-handed (mirrored) neck
-  and kit; the song pauses itself if a MIDI instrument is unplugged.
+  and kit; the song pauses itself if a MIDI instrument is unplugged; menu and text size,
+  full screen (F11) and V-sync; gamepads (Steam Deck) work the menus, B goes back and
+  Start pauses.
 * **Failing (optional):** a meter fills as you hit notes and drains on misses and
   stray notes; if it empties the song stops, with "Try again", "Practise this
   part slower" or "Keep going without failing". Off, Forgiving, Normal or Strict.

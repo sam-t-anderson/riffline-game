@@ -57,6 +57,8 @@ func _initialize() -> void:
 	test_calibration()
 	test_quality_of_life()
 	test_vocals()
+	test_practice_log()
+	test_band_routing()
 	print("%d passed, %d failed" % [passed, failures])
 	quit(1 if failures else 0)
 
@@ -276,14 +278,11 @@ func test_alternative_tuning() -> void:
 
 ## [id, steps, targets at expert, duration] for every tutorial, from the Python lessons.
 const PYTHON_LESSONS := {
-	"guitar": [["guitar-tune", 1, 0, 6.857], ["guitar-open", 2, 24, 27.429], ["guitar-frets", 2, 16, 20.571],
-		["guitar-power", 2, 16, 18.0], ["guitar-chords", 2, 24, 27.429], ["guitar-four", 2, 32, 31.579]],
-	"bass": [["bass-tune", 1, 0, 6.857], ["bass-open", 2, 16, 20.571], ["bass-roots", 2, 16, 18.0],
-		["bass-eighths", 2, 64, 26.667]],
-	"keys": [["keys-c", 2, 16, 20.571], ["keys-scale", 2, 16, 18.0], ["keys-triads", 2, 32, 34.286]],
-	"drums": [["drums-kicksnare", 2, 16, 18.0], ["drums-hats", 2, 32, 18.0], ["drums-rock", 2, 48, 16.0]],
-	"pads": [["pads-find", 2, 12, 17.143], ["pads-kicksnare", 2, 16, 18.0], ["pads-hats", 2, 32, 18.0],
-		["pads-rock", 2, 48, 16.0]],
+	"guitar": [["guitar-tune", 1, 0, 6.857], ["guitar-open", 2, 24, 27.429], ["guitar-frets", 2, 16, 20.571], ["guitar-power", 2, 16, 18.0], ["guitar-chords", 2, 24, 27.429], ["guitar-four", 2, 32, 31.579], ["guitar-strum", 2, 48, 30.0]],
+	"bass": [["bass-tune", 1, 0, 6.857], ["bass-open", 2, 16, 20.571], ["bass-roots", 2, 16, 18.0], ["bass-eighths", 2, 64, 26.667], ["bass-fifths", 2, 32, 28.571]],
+	"keys": [["keys-c", 2, 16, 20.571], ["keys-scale", 2, 16, 18.0], ["keys-triads", 2, 32, 34.286], ["keys-rhythm", 2, 34, 30.0]],
+	"drums": [["drums-kicksnare", 2, 16, 18.0], ["drums-hats", 2, 32, 18.0], ["drums-rock", 2, 48, 16.0], ["drums-reading", 2, 36, 18.0], ["drums-fill", 2, 48, 17.857]],
+	"pads": [["pads-find", 2, 12, 17.143], ["pads-kicksnare", 2, 16, 18.0], ["pads-hats", 2, 32, 18.0], ["pads-rock", 2, 48, 16.0], ["pads-reading", 2, 36, 18.0], ["pads-fill", 2, 48, 17.857]],
 }
 
 
@@ -301,7 +300,8 @@ func test_lessons() -> void:
 				and is_equal_approx(dur, want[i][3]),
 				"lesson %s: %d steps, %d notes, %.3f s (Python: %s)" % [l["id"], l["steps"].size(), n, dur, want[i]])
 	check(Lessons.next_lesson("guitar-open")["id"] == "guitar-frets", "next lesson follows on")
-	check(Lessons.next_lesson("guitar-four").is_empty(), "no lesson after the last one")
+	check(Lessons.next_lesson("guitar-four")["id"] == "guitar-strum" and Lessons.next_lesson("guitar-strum").is_empty(),
+		"no lesson after the last one")
 	check(Songs.audio_files(all["keys"][0]["song"]).is_empty(), "lessons play a click, not a recording")
 
 
@@ -743,6 +743,16 @@ func test_vocals() -> void:
 	check(held["state"] == "pending", "wait mode: not yet")
 	wj.sing(1.0, 0.2, 60.0, 0.9)
 	check(held["state"] == "hit", "wait mode: sung for a moment, the song moves on")
+	var late := note.duplicate(true)
+	late["state"] = "pending"
+	late["sung"] = 0.0
+	var lj := Judge.new([late])
+	lj.wait_mode = true
+	lj.holding = true
+	lj.pitch_tolerance = 0.5
+	for i in 3:
+		lj.sing(1.0 - 0.15, 0.2, 60.0, 0.9)  # the mic is 150 ms late: heard time is before the note
+	check(late["state"] == "hit", "wait mode works with a late microphone")
 	# Lessons, Tune and sharing.
 	var lessons: Array = Lessons.tutorials()["vocals"]
 	check(lessons.size() == 5 and Targets.build(lessons[1]["song"], "vocals", 4)["targets"].size() == 16
@@ -757,3 +767,39 @@ func test_vocals() -> void:
 	var layout: Dictionary = Playfield.make_layout("vocals", "names", sung, {}, Vector2i(36, 96), false, "fan")
 	check(layout["kind"] == "vocals" and layout["low"] <= 60 and layout["high"] >= 72 and layout["high"] - layout["low"] >= 12,
 		"the pitch track covers the song's range (%d-%d)" % [layout["low"], layout["high"]])
+
+
+func test_practice_log() -> void:
+	var Scores := load("res://scripts/scores.gd")
+	var Library := load("res://scripts/screens/library.gd")
+	var sc = Scores.new()
+	sc.persist = false
+	for i in 70:
+		sc.log_run("demo", "drums", 3, 0.5 + i * 0.005, 1000 + i, 1.0 if i % 2 == 0 else 0.75, i % 3 != 0)
+	var runs: Array = sc.history("demo", "drums")
+	check(runs.size() == Scores.HISTORY_KEEP and runs[-1]["score"] == 1069 and sc.history("demo", "keys").is_empty(),
+		"the practice log keeps the latest runs per song and instrument")
+	check(Library._progress_text(runs).begins_with("Progress: 60 plays · first 55% · best 85% · last 85%"),
+		"progress summary (%s)" % Library._progress_text(runs))
+	for day in ["2026-12-14", "2026-12-15", "2026-12-16", "2026-12-18"]:
+		sc.add_practice(600.0, day)
+	check(sc.day_streak("2026-12-16") == 3, "three days in a row")
+	check(sc.day_streak("2026-12-17") == 3, "today isn't over: the streak still counts yesterday")
+	check(sc.day_streak("2026-12-18") == 1, "a missed day starts the streak again")
+	check(is_equal_approx(sc.week_seconds("2026-12-18"), 2400.0), "minutes practised this week")
+
+
+func test_band_routing() -> void:
+	var Band := load("res://scripts/screens/band.gd")
+	var kit := "MIDI|Alesis Nitro Max|10"
+	var keys := "MIDI|Roland GO:KEYS|1"
+	check(Band.accepts("midi-drums", kit) and not Band.accepts("midi-drums", keys), "the drum channel takes the e-kit only")
+	check(Band.accepts("midi-other", keys) and not Band.accepts("midi-other", kit), "other channels take the keyboard only")
+	check(Band.accepts("midi:Roland GO:KEYS", keys) and not Band.accepts("midi:Roland GO:KEYS", kit), "a device by name")
+	check(Band.accepts("any-midi", kit) and Band.accepts("any-midi", "USB MIDI") and not Band.accepts("any-midi", "Computer keyboard"),
+		"any MIDI, including phones' plugin, but not the computer keyboard")
+	check(Band.accepts("keyboard", "Computer keyboard") and Band.accepts("bot:2", "Bot2") and not Band.accepts("bot:1", "Bot2"),
+		"the computer keyboard; the test bot's players")
+	var options: Array = Band.input_options(PackedStringArray(["Roland GO:KEYS"]))
+	check(options.any(func(o): return o[0] == "midi:Roland GO:KEYS") and options.any(func(o): return o[0] == "audio2"),
+		"the input list names connected devices and both audio inputs")

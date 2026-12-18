@@ -166,6 +166,22 @@ def _guitar_lessons() -> list[Lesson]:
                           c.song("guitar-four", "G D Em C", "guitar", {"tuning": DEFAULT_TUNINGS["guitar"]}),
                           _two_steps("Skip the strings marked as not played in the diagram.",
                                      "Up to full speed: one strum per bar.", 0.7)))
+
+    c = _Chart(80)
+    # Down, down-up, (miss the down) up-down-up: the strum every busker knows. None is the missed stroke.
+    pattern = [1, 0.5, 0.5, None, 0.5, 0.5, 0.5]
+    for _ in range(2):
+        for name, frets in shapes:
+            for beats in pattern:
+                if beats is None:
+                    c.cursor += 0.5
+                else:
+                    c.chord(name, [tuning[s] + f for s, f in enumerate(frets) if f is not None], beats, frets)
+    lessons.append(Lesson("guitar-strum", "Strumming: down and up", "guitar",
+                          "A strumming pattern over G D Em C: down, down-up, up-down-up, a bar each.",
+                          c.song("guitar-strum", "Strumming", "guitar", {"tuning": DEFAULT_TUNINGS["guitar"]}),
+                          _two_steps("Keep your hand moving down and up with the beat; strum on the gems.",
+                                     "The pattern in time, one bar per chord.", 0.6)))
     return lessons
 
 
@@ -197,6 +213,16 @@ def _bass_lessons() -> list[Lesson]:
     lessons.append(Lesson("bass-eighths", "Eighth-note groove", "bass", "Two notes per beat, steady as a clock.",
                           c.song("bass-eighths", "Eighth-note groove", "bass", {"tuning": tuning}),
                           _two_steps("Two notes per click. Keep them even.", "Up to speed, nice and steady.", 0.6)))
+    c = _Chart(84)
+    for (root, s, f), (fifth, s5, f5) in [((28, 0, 0), (35, 1, 2)), ((33, 1, 0), (40, 2, 2)),
+                                          ((35, 1, 2), (42, 2, 4)), ((28, 0, 0), (35, 1, 2))] * 2:
+        for midi, string, fret in [(root, s, f), (fifth, s5, f5), (root, s, f), (fifth, s5, f5)]:
+            c.note(midi, 1, string, fret)
+    lessons.append(Lesson("bass-fifths", "Roots and fifths", "bass",
+                          "Root, then the fifth: one string up, two frets along. Half of all bass lines start here.",
+                          c.song("bass-fifths", "Roots and fifths", "bass", {"tuning": tuning}),
+                          _two_steps("Root, fifth, root, fifth. The fifth is always the same shape.",
+                                     "Bounce between them with the click.", 0.7)))
     return lessons
 
 
@@ -225,6 +251,20 @@ def _keys_lessons() -> list[Lesson]:
                           c.song("keys-triads", "C F G", "keys"),
                           _two_steps("Press all three keys together.", "Change chords on the first beat of each bar.",
                                      0.7)))
+    c = _Chart(80)
+    # Quarters, eighths and rests (a gap in the notes): count "1 and 2 and" as you play.
+    for bar in [[(60, 1), (60, 1), (60, 1), (60, 1)], [(62, 0.5), (62, 0.5), (62, 1), (62, 0.5), (62, 0.5), (62, 1)],
+                [(64, 1), (None, 1), (64, 1), (None, 1)], [(65, 0.5), (64, 0.5), (62, 0.5), (60, 0.5), (60, 2)]] * 2:
+        for midi, beats in bar:
+            if midi is None:
+                c.cursor += beats
+            else:
+                c.note(midi, beats)
+    lessons.append(Lesson("keys-rhythm", "Reading rhythms", "keys",
+                          "Quarter notes, eighth notes and rests. Count \"1 and 2 and\" out loud as you play.",
+                          c.song("keys-rhythm", "Rhythms", "keys"),
+                          _two_steps("The song waits for each note; feel where it falls in the count.",
+                                     "Now in time: rests are as important as notes.", 0.7)))
     return lessons
 
 
@@ -278,6 +318,38 @@ def _drum_lessons(play_as: str) -> list[Lesson]:
                           "Hi-hat eighths over kick and snare, with a crash to start.",
                           c.song(f"{play_as}-rock", "Rock beat", "drums"),
                           _two_steps("Put the hands and feet together slowly.", "Groove it up to speed.", 0.6)))
+    c = _Chart(80)
+    at = 4.0
+    for beats, n in [(1, 4), (0.5, 8), (0.25, 16), (0.5, 8)]:  # quarters, eighths, sixteenths, eighths
+        for i in range(n):
+            c.drum("snare", 38, at)
+            at += beats
+    c.cursor = at
+    lessons.append(Lesson(f"{play_as}-reading", "Reading rhythms: 4, 8, 16", play_as,
+                          "One bar each of quarter notes, eighth notes and sixteenth notes on the snare.",
+                          c.song(f"{play_as}-reading", "Reading rhythms", "drums"),
+                          _two_steps("Alternate hands: right, left, right, left.", "Keep the hands even at speed.", 0.6)))
+    c = _Chart(84)
+    for bar in range(4):
+        last = bar == 3
+        for e in range(8):
+            beat = 4 + bar * 4 + e * 0.5
+            if last and e >= 4:  # the fill: snare, snare, tom 1, floor tom
+                c.drum(["snare", "snare", "tom1", "tom3"][e - 4], [38, 38, 48, 43][e - 4], beat)
+                continue
+            c.drum("crash" if e == 0 and bar == 0 else "hihat", 49 if e == 0 and bar == 0 else 42, beat)
+            if e in (0, 4):
+                c.drum("kick", 36, beat)
+            if e in (2, 6):
+                c.drum("snare", 38, beat)
+    c.drum("crash", 49, 20)
+    c.drum("kick", 36, 20)
+    c.cursor = 21
+    lessons.append(Lesson(f"{play_as}-fill", "Your first fill", play_as,
+                          "Three bars of beat, then a fill down the toms and a crash on the one.",
+                          c.song(f"{play_as}-fill", "First fill", "drums"),
+                          _two_steps("Play the fill slowly; the crash lands with the kick.", "Beat, fill, crash, in time.",
+                                     0.6)))
     return lessons
 
 

@@ -91,7 +91,10 @@ func _input(event: InputEvent) -> void:
 		var e := event as InputEventMIDI
 		if e.message == MIDI_MESSAGE_NOTE_ON or e.message == MIDI_MESSAGE_NOTE_OFF:
 			var on := e.message == MIDI_MESSAGE_NOTE_ON and e.velocity > 0
-			_emit(e.pitch, e.velocity / 127.0, on, "MIDI")
+			# "MIDI|device|channel": band mode sends each player's device (or channel) to them.
+			var names := devices()
+			var device: String = names[e.device] if e.device >= 0 and e.device < names.size() else ""
+			_emit(e.pitch, e.velocity / 127.0, on, "MIDI|%s|%d" % [device, e.channel + 1])
 		return
 	if keyboard_enabled and event is InputEventKey and not event.echo:
 		var k := event as InputEventKey

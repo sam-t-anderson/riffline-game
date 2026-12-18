@@ -443,7 +443,12 @@ func _next_groups(count: int) -> Array:
 func _names_panel(rect: Rect2) -> void:
 	if layout["kind"] == "strings" or layout["kind"] == "drums":
 		for lane in layout["lanes"]:
-			D.text(self, Vector2(px(lane["x"] + lane["w"] / 2.0, 0), rect.position.y + 8), lane["label"], 13, lane["color"],
+			# Narrow lanes (band mode's side-by-side panels) get a shorter name that fits.
+			var room: float = px(lane["x"] + lane["w"], 0) - px(lane["x"], 0)
+			var label: String = lane["label"]
+			if D.font(true).get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x > room - 4.0:
+				label = label.replace(" string", "").left(4)
+			D.text(self, Vector2(px(lane["x"] + lane["w"] / 2.0, 0), rect.position.y + 8), label, 13, lane["color"],
 				"center", "top", true)
 		if layout["kick_bar"]:
 			D.text(self, Vector2(_cx, rect.position.y + 28), "Kick = the bar across the lanes", 13,

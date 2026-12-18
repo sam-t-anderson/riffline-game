@@ -52,6 +52,17 @@
       a pitch track with word-by-word lyrics, pitch judging by difficulty, singing
       lessons, Tune for the microphone, the test bot sings
 - [ ] Vocals: harmonies and backing vocals, vibrato/slide notation, rap (rhythm only)
+- [x] Lyrics heard in the vocals (faster-whisper "small", bundled in the full analyser)
+- [x] More lessons: strumming, roots and fifths, reading rhythms (keys, drums, pads),
+      a first drum fill
+- [x] Practice history, day streak and weekly minutes
+- [x] The test-play bot runs in CI for every instrument (perfect, mostly good, mostly
+      misses), headless on the silent audio driver
+- [x] Gamepad menus (Steam Deck), menu/text size, full screen, V-sync
+- [x] Band mode: 2-4 players side by side, inputs routed by MIDI device or channel,
+      audio input 1/2, or the computer keyboard
+- [x] A Windows build with the full analyser beside the game (scripts/package_game.py);
+      the analyser imports real songs with no Python, offline
 - [ ] Hi-hats in dense mixes (BabySlakh), cymbals; chords on solo guitar
 - [ ] Bass-note attacks leak into kick detection without separation
 - [ ] Faster speed changes (real-time time-stretch instead of pre-rendering)

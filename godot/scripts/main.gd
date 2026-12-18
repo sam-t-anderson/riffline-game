@@ -21,6 +21,7 @@ const LibraryScreen := preload("res://scripts/screens/library.gd")
 const PlayScreen := preload("res://scripts/screens/play.gd")
 const SettingsScreen := preload("res://scripts/screens/settings_screen.gd")
 const CalibrateScreen := preload("res://scripts/screens/calibrate.gd")
+const BandScreen := preload("res://scripts/screens/band.gd")
 const Scores := preload("res://scripts/scores.gd")
 const Mixer := preload("res://scripts/mixer.gd")
 const Instruments := preload("res://scripts/instruments.gd")
@@ -101,11 +102,55 @@ func _ready() -> void:
 
 
 func apply_look_and_sound() -> void:
-	## Colour-blind colours and the volume sliders (called at start and from Settings).
+	## Colour-blind colours, volumes, UI size and the window (called at start and from Settings).
 	var s: Dictionary = settings.data
 	D.colour_blind = s["colour_blind"]
 	Instruments.colour_blind = s["colour_blind"]
 	Mixer.apply(s["volume"])
+	get_tree().root.content_scale_factor = clampf(float(s["ui_scale"]), 0.75, 1.5)
+	if screenshot_dir.is_empty() and DisplayServer.get_name() != "headless" and not OS.get_name() in ["Android", "iOS"]:
+		var full := DisplayServer.WINDOW_MODE_FULLSCREEN if s["fullscreen"] else DisplayServer.WINDOW_MODE_WINDOWED
+		if DisplayServer.window_get_mode() != full and not (full == DisplayServer.WINDOW_MODE_WINDOWED
+				and DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_MAXIMIZED):
+			DisplayServer.window_set_mode(full)
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if s["vsync"] else DisplayServer.VSYNC_DISABLED)
+
+
+# ---- controllers (Steam Deck, gamepads) -----------------------------------------------------------
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F11:
+		settings.data["fullscreen"] = not settings.data["fullscreen"]
+		apply_look_and_sound()
+		settings.save()
+	elif event is InputEventJoypadButton and event.pressed and current:
+		if event.button_index == JOY_BUTTON_START and current.has_method("toggle_pause"):
+			current.call("toggle_pause")
+		elif event.button_index == JOY_BUTTON_B:
+			_go_back()
+		elif get_viewport().gui_get_focus_owner() == null:
+			focus_first(current)
+
+
+func _go_back() -> void:
+	## Gamepad B: what Back, Cancel or Esc would do on this screen.
+	if current.has_method("toggle_pause"):
+		current.call("toggle_pause")
+		return
+	for b in current.find_children("*", "BaseButton", true, false):
+		if b is Button and b.is_visible_in_tree() and b.text in ["Back", "Cancel", "Quit to songs", "Back to songs"]:
+			b.emit_signal("pressed")
+			return
+
+
+func focus_first(screen: Node) -> void:
+	## With a gamepad connected, the first button gets focus so the D-pad can move from it.
+	if Input.get_connected_joypads().is_empty() or not is_instance_valid(screen):
+		return
+	for b in screen.find_children("*", "BaseButton", true, false):
+		if b.is_visible_in_tree() and b.focus_mode != Control.FOCUS_NONE and not b.disabled:
+			b.grab_focus()
+			return
 
 
 func apply_input_settings() -> void:
@@ -129,6 +174,7 @@ func _show(screen: Control) -> Control:
 	screen.set("main", self)
 	add_child(screen)
 	screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	focus_first.call_deferred(screen)
 	return screen
 
 
@@ -149,6 +195,14 @@ func show_welcome() -> void:
 
 func show_settings() -> void:
 	_show(SettingsScreen.new())
+
+
+func show_band(song: Dictionary, players := []) -> Control:
+	## Band mode; with `players` given (the test bot), it starts straight away.
+	var screen := BandScreen.new()
+	screen.set("song", song)
+	screen.set("players", players)
+	return _show(screen)
 
 
 func show_calibration(instrument: String) -> Control:

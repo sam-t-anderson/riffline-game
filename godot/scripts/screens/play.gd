@@ -77,6 +77,8 @@ var _devices := 0
 var _pause_note := ""
 var _voice: Array = []  ## vocals: [time, pitch shown] of the singer, newest last
 var _voice_on := false
+var _played_seconds := 0.0  ## time spent actually playing (not paused or watching), for the practice log
+var _logged := false
 
 
 func _ready() -> void:
@@ -150,6 +152,7 @@ func _exit_tree() -> void:
 		main.input_hub.note.disconnect(_on_note)
 	if main.input_hub.devices_changed.is_connected(_on_devices_changed):
 		main.input_hub.devices_changed.disconnect(_on_devices_changed)
+	_log_run(false)
 	main.settings.data["mode"] = mode
 	main.settings.data["perspective"] = perspective
 	main.settings.save()
@@ -222,6 +225,7 @@ func restart_from(t: float) -> void:
 	waiting = false
 	judge.reset(t - LEAD_IN)
 	if t <= 0.0:
+		_log_run(false)  # a restart: the run so far still counts as practice
 		judge.reset_stats()
 		offsets.clear()
 		assisted = judge.wait_mode or autoplay or main.transport.speed < 0.999
@@ -300,8 +304,22 @@ func _listen_to_voice(now: float, delta: float) -> void:
 	var r := judge.sing(sung_at, dt, heard["midi"], heard["clarity"])
 	_voice_on = r["on"]
 	_voice.append([sung_at, r["shown"] if clear else NAN])
-	while not _voice.is_empty() and _voice[0][0] < sung_at - VOICE_TRAIL:
-		_voice.pop_front()
+	while not _voice.is_empty() and (_voice[0][0] < sung_at - VOICE_TRAIL or _voice.size() > 400):
+		_voice.pop_front()  # (the count limit matters while wait mode holds the clock still)
+
+
+func _log_run(finished: bool) -> void:
+	## Practice time per day, and (for songs, not lessons) this run in the song's history.
+	if _logged or _played_seconds < 5.0:
+		return
+	_logged = true
+	main.scores.add_practice(_played_seconds)
+	var total: int = judge.stats["perfect"] + judge.stats["great"] + judge.stats["good"] + judge.stats["miss"]
+	if lesson.is_empty() and total > 0:
+		main.scores.log_run(song["id"], play_as, difficulty, judge.accuracy(), int(judge.stats["score"]),
+			main.transport.speed, finished)
+	_played_seconds = 0.0
+	_logged = false
 
 
 func pretend_voice(at: float) -> void:
@@ -454,6 +472,8 @@ func _notification(what: int) -> void:
 func _process(_delta: float) -> void:
 	var transport: Node = main.transport
 	var now: float = transport.now()
+	if transport.playing and not paused and not autoplay:
+		_played_seconds += _delta
 	# What the player plays reaches the game this much later: the judge's clock runs that far
 	# behind, so a late-arriving note isn't given up on (or an attack thought stale) too soon.
 	var arriving := now - _delay()
@@ -471,6 +491,7 @@ func _process(_delta: float) -> void:
 				heard["midi"] if known else NAN) * transport.speed
 		judge.audio(arriving, _onset_t if not is_nan(_onset_t) else -INF, heard["midi"], heard["clarity"], heard["chroma"])
 	if play_as == "vocals" and main.live_audio.active and not paused:
+		judge.holding = waiting
 		_listen_to_voice(now, _delta)
 	if autoplay and not paused:
 		judge.autoplay(now)
@@ -770,6 +791,7 @@ func _play_loop() -> void:
 
 func _show_results() -> void:
 	paused = true
+	_log_run(true)
 	var stats: Dictionary = judge.stats
 	var acc := judge.accuracy()
 	var counted: bool = lesson.is_empty() and loop == Vector2.ZERO and not assisted and not autoplay \
@@ -878,6 +900,7 @@ func _show_results() -> void:
 func _show_failed() -> void:
 	paused = true
 	main.transport.pause()
+	_log_run(false)
 	var at: float = meter.failed_at
 	var duration := Songs.duration(song)
 	var stats: Dictionary = judge.stats
