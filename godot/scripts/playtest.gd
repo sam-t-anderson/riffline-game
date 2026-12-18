@@ -260,8 +260,9 @@ func _piece(play_as: String, part: Dictionary, play: Control) -> String:
 
 
 func _band(instruments: PackedStringArray) -> void:
-	## Band mode: each player plays perfectly on their own (bot) input, and also hits a few
-	## notes meant for the next player, which must not count for anyone.
+	## Band mode: each player plays perfectly on their own (bot) input, except their first six
+	## notes, which come from an input no player listens to: those must not count. (Not from
+	## another player's input: a pads player's notes are real drum notes on a drummer's input.)
 	var song := Songs.load_song("res://songs/demo", "builtin")
 	var setup := []
 	for i in instruments.size():
@@ -272,11 +273,17 @@ func _band(instruments: PackedStringArray) -> void:
 	var events := []  # [time, midi, source]
 	for i in band.players.size():
 		var p: Dictionary = band.players[i]
-		var wrong := "Bot%d" % ((i + 1) % band.players.size() + 1)  # the next player's input
+		var wrong := "Bot%d" % (band.players.size() + 1)  # nobody's input
 		for k in p["targets"].size():
 			var t: Dictionary = p["targets"][k]
 			for part in t["parts"]:
-				var midi: int = int(main.settings.data["drum_map"][part["lane"]][0]) if p["play_as"] == "drums" else int(part["midi"])
+				var midi: int
+				if p.has("kit"):
+					midi = Instruments.drum_layout_note(p["field"].layout["cells"].get(part["lane"], Vector2i(-1, -1)))
+				elif p["play_as"] in ["drums", "pads"]:
+					midi = int(main.settings.data["drum_map"][part["lane"]][0])
+				else:
+					midi = int(part["midi"])
 				# The first six come only from another player's input: they must be missed.
 				events.append([float(t["t"]), midi, wrong if k < 6 else "Bot%d" % (i + 1)])
 	events.sort_custom(func(a, b): return a[0] < b[0])
@@ -296,11 +303,14 @@ func _band(instruments: PackedStringArray) -> void:
 	for i in band.players.size():
 		var p: Dictionary = band.players[i]
 		var hits := 0
-		for t in p["targets"]:
-			hits += int(t["state"] == "hit")
+		var decoyed := 0
+		for k in p["targets"].size():
+			var hit: bool = p["targets"][k]["state"] == "hit"
+			hits += int(hit)
+			decoyed += int(hit and k < 6)
 		var key := "band:%s/player%d" % ["+".join(instruments), i + 1]
 		report[key] = {"play_as": p["play_as"], "targets": p["targets"].size(), "hit": hits,
-			"expected_hits": p["targets"].size() - 6,
+			"expected_hits": p["targets"].size() - 6, "decoys_counted": decoyed,
 			"accuracy_%": snappedf(p["judge"].accuracy() * 100.0, 0.1), "score": p["judge"].stats["score"],
 			"results_shown": band.state == "results"}
 		print("  %s: %d of %d hit" % [key, hits, p["targets"].size()])

@@ -208,7 +208,7 @@ func _setup_pads() -> void:
 	if s["pad_lights"] and main.screenshot_dir.is_empty():
 		led = LedOut.new()
 		add_child(led)
-		led.start(main.importer.engine, main.input_hub.devices())
+		led.start(main.importer.engine, main.input_hub.devices(), main.input_hub.midi_plugin())
 
 
 func _press_pad(cell: Vector2i, velocity: float, t: float) -> void:
@@ -956,6 +956,8 @@ func _restart() -> void:
 
 
 func _set_difficulty(value: int) -> void:
+	if value != difficulty and main.transport.now() > 0.0:
+		assisted = true  # part of the run was on another difficulty: not a personal best
 	difficulty = value
 	var wait := judge.wait_mode
 	rebuild()

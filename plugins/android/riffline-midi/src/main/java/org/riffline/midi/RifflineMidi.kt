@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.media.midi.MidiDevice
 import android.media.midi.MidiDeviceInfo
+import android.media.midi.MidiInputPort
 import android.media.midi.MidiManager
 import android.media.midi.MidiOutputPort
 import android.media.midi.MidiReceiver
@@ -25,6 +26,7 @@ import java.util.concurrent.ConcurrentHashMap
  *   signal note_off(midi: int)
  *   signal devices_changed
  *   func get_devices() -> PackedStringArray
+ *   func send_to(match: String, data: PackedByteArray) -> bool   (Launchpad lights)
  *
  * Every connected device is opened as it appears (keyboards like the Roland
  * GO:KEYS, e-kits like the Alesis Nitro Max, pad grids like the Launchpad), and
@@ -32,7 +34,8 @@ import java.util.concurrent.ConcurrentHashMap
  */
 class RifflineMidi(godot: Godot) : GodotPlugin(godot) {
 
-    private class OpenDevice(val device: MidiDevice, val ports: List<MidiOutputPort>, val name: String)
+    private class OpenDevice(val device: MidiDevice, val ports: List<MidiOutputPort>, val name: String,
+                             val input: MidiInputPort?)  // where to send: the "MIDI" port, not "DAW"
 
     private class Receiver(private val parser: MidiParser) : MidiReceiver() {
         override fun onSend(msg: ByteArray, offset: Int, count: Int, timestamp: Long) {
@@ -80,6 +83,19 @@ class RifflineMidi(godot: Godot) : GodotPlugin(godot) {
     @UsedByGodot
     fun get_devices(): Array<String> = open.values.map { it.name }.toTypedArray()
 
+    /**
+     * Sends MIDI bytes (whole messages, SysEx included) to the first device whose name
+     * contains one of the |-separated words in [match], case ignored. False if none can take it.
+     */
+    @Suppress("FunctionName") // called from GDScript as send_to()
+    @UsedByGodot
+    fun send_to(match: String, data: ByteArray): Boolean {
+        val words = match.split("|").map { it.trim().lowercase() }.filter { it.isNotEmpty() }
+        val device = open.values.firstOrNull { d -> d.input != null && words.any { d.name.lowercase().contains(it) } }
+            ?: return false
+        return runCatching { device.input!!.send(data, 0, data.size) }.isSuccess
+    }
+
     private fun openDevice(info: MidiDeviceInfo) {
         if (info.outputPortCount == 0 || open.containsKey(info.id)) return
         manager?.openDevice(info, { device ->
@@ -88,7 +104,14 @@ class RifflineMidi(godot: Godot) : GodotPlugin(godot) {
             val ports = (0 until info.outputPortCount).mapNotNull { index ->
                 device.openOutputPort(index)?.also { it.connect(Receiver(MidiParser(::onNote))) }
             }
-            open[info.id] = OpenDevice(device, ports, nameOf(info))
+            // The device's own input port, for sending to it (lights on a Launchpad). Launchpads
+            // have a "DAW" and a "MIDI" port; their lights in Programmer mode belong on "MIDI".
+            val inputs = info.ports.filter { it.type == MidiDeviceInfo.PortInfo.TYPE_INPUT }
+            val pick = inputs.firstOrNull { !it.name.contains("daw", ignoreCase = true) && it.name.contains("midi", ignoreCase = true) }
+                ?: inputs.lastOrNull { !it.name.contains("daw", ignoreCase = true) }
+                ?: inputs.firstOrNull()
+            val input = pick?.let { device.openInputPort(it.portNumber) }
+            open[info.id] = OpenDevice(device, ports, nameOf(info), input)
             emitOnGodotThread("devices_changed")
         }, handler)
     }
@@ -96,6 +119,7 @@ class RifflineMidi(godot: Godot) : GodotPlugin(godot) {
     private fun closeDevice(id: Int) {
         val device = open.remove(id) ?: return
         device.ports.forEach { runCatching { it.close() } }
+        device.input?.let { runCatching { it.close() } }
         runCatching { device.device.close() }
         emitOnGodotThread("devices_changed")
     }

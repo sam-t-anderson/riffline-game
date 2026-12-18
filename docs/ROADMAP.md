@@ -60,7 +60,8 @@
       misses), headless on the silent audio driver
 - [x] Gamepad menus (Steam Deck), menu/text size, full screen, V-sync
 - [x] Band mode: 2-4 players side by side, inputs routed by MIDI device or channel,
-      audio input 1/2, or the computer keyboard
+      audio input 1/2, or the computer keyboard; pads with the song's pad kit and lights
+- [x] The demo song has a pad kit; band mode is test-played in CI
 - [x] A Windows build with the full analyser beside the game (scripts/package_game.py);
       the analyser imports real songs with no Python, offline
 - [ ] Hi-hats in dense mixes (BabySlakh), cymbals; chords on solo guitar
@@ -105,7 +106,8 @@ and Steam. See MOBILE.md.
 - [x] `RifflineMidi` native plugins written: Android (Kotlin, android.media.midi),
       iOS (C++ GDExtension, CoreMIDI); export hooks; CI builds; contract tests
 - [ ] Run the MIDI plugins on real phones with the GO:KEYS / Nitro Max
-- [ ] Touch keys for the keyboard view; Launchpad pad lights
+- [x] Launchpad lights on phones: the MIDI plugins can send (`send_to`)
+- [ ] Touch keys for the keyboard view
 - [ ] First Android and iOS builds on real devices
 - [ ] Phones import songs analysed on a computer (Wi-Fi transfer or a cloud
       folder) in the first version; an on-device analyser (native DSP + small

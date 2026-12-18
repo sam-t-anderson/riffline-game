@@ -454,6 +454,25 @@ func test_led_messages() -> void:
 	check(LedOut.level(0.0) == 0 and LedOut.level(1.0) == 127 and LedOut.level(0.5) < 64, "LED levels follow a gamma curve")
 	check(LedOut.nearest_palette(Color(1, 0, 0)) == 5 and LedOut.nearest_palette(Color(0, 0, 0)) == 0,
 		"palette fallback picks red, and off for black")
+	# Phones: the MIDI plugin sends the same messages.
+	var plugin = FakeMidi.new()
+	var led = LedOut.new()
+	check(led.start([], PackedStringArray(["LPMiniMK3 MIDI"]), plugin) and led.active(), "on a phone the plugin lights the pads")
+	check(plugin.sent.size() == 1 and plugin.sent[0][0] == "LPMiniMK3|Launchpad Mini MK3"
+		and plugin.sent[0][1] == PackedByteArray([0xF0, 0x00, 0x20, 0x29, 0x02, 0x0D, 0x0E, 0x01, 0xF7]),
+		"Programmer mode first, to the Launchpad by name")
+	var grid := []
+	for i in 64:
+		grid.append(Color.BLACK)
+	grid[0] = Color(1, 0, 0)
+	led.set("_last_send", 0)  # past the 30-a-second limit
+	led.show(grid)
+	var last: PackedByteArray = plugin.sent[-1][1]
+	check(last[6] == 0x03 and last[8] == 11 and last[9] == 127, "a pad's colour goes out through the plugin (%s)" % [last])
+	led.stop()
+	check(not led.active() and plugin.sent[-1][1][6] == 0x0E, "stopping sends Live mode back")
+	led.free()
+	plugin.free()
 
 
 func test_pad_combos() -> void:

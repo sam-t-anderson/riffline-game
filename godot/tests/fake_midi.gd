@@ -7,5 +7,13 @@ signal note_off(midi: int)
 signal devices_changed
 
 
+var sent: Array = []  ## [match, bytes] for each send_to()
+
+
 func get_devices() -> PackedStringArray:
 	return PackedStringArray(["GO:KEYS", "Nitro Max"])
+
+
+func send_to(match: String, data: PackedByteArray) -> bool:
+	sent.append([match, data])
+	return true

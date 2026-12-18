@@ -4,6 +4,9 @@
 
 With an instrument and skills given, every one of those runs must be in the report.
 
+A band run (instrument "band:keys+drums+pads") needs every player's report: each hits all of
+their own notes, and none of the six sent from an input nobody listens to.
+
 Rules, per instrument:
   perfect  every note recognised (95% for heard instruments: CI's virtual machines are noisy), not failed
   good     at least 90% recognised; skipped or wrong notes credited at most once (a stray can land)
@@ -18,6 +21,13 @@ import sys
 def problems(report: dict) -> list[str]:
     out = []
     for key, r in report.items():
+        if key.startswith("band:"):
+            if r["hit"] != r["expected_hits"] or r["decoys_counted"]:
+                out.append(f"{key} ({r['play_as']}): {r['hit']} of {r['targets']} hit, {r['expected_hits']} expected; "
+                           f"{r['decoys_counted']} notes from nobody's input counted")
+            if not r["results_shown"]:
+                out.append(f"{key}: the band results never showed")
+            continue
         if key.startswith("tune-"):
             if abs(r["measured_ms"] - r["injected_ms"]) > 60 or r["under_5_readings"]:
                 out.append(f"{key}: Tune measured {r['measured_ms']} ms for a {r['injected_ms']} ms delay")
@@ -44,12 +54,19 @@ def problems(report: dict) -> list[str]:
 def main() -> int:
     report = json.load(open(sys.argv[1], encoding="utf-8"))
     found = problems(report)
-    if len(sys.argv) > 3:
+    if len(sys.argv) > 2 and sys.argv[2].startswith("band:"):
+        players = sys.argv[2][len("band:"):].split("+")
+        for i in range(len(players)):
+            if f"{sys.argv[2]}/player{i + 1}" not in report:
+                found.append(f"{sys.argv[2]}/player{i + 1}: missing from the report (the bot stopped)")
+    elif len(sys.argv) > 3:
         for skill in sys.argv[3].split(","):
             if f"{sys.argv[2]}/{skill}" not in report:
                 found.append(f"{sys.argv[2]}/{skill}: missing from the report (the bot stopped)")
     for key, r in sorted(report.items()):
-        if not key.startswith("tune-"):
+        if key.startswith("band:"):
+            print(f"{key:28s} {r['play_as']:7s} {r['hit']} of {r['targets']} hit ({r['expected_hits']} expected)")
+        elif not key.startswith("tune-"):
             print(f"{key:20s} recognised {r['recognised_%']:5.1f}%  accuracy {r['accuracy_%']:5.1f}%  "
                   f"{'failed at %.0f%%' % r['failed_at_%'] if r['failed'] else 'finished'}")
     for p in found:
