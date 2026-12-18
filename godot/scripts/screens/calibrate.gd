@@ -247,6 +247,7 @@ func finish() -> void:
 func save() -> void:
 	var s: Dictionary = main.settings.data
 	s["input_delay"][instrument] = result["delay_ms"]
+	main.award(main.achievements.on_tune())
 	var detail: Dictionary = result["detail"]
 	if instrument == "vocals":  # keyed by the pitch actually sung, so the delay can follow pitch
 		var by_pitch := {}

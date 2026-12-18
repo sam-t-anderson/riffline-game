@@ -26,6 +26,10 @@ const RESUME_MS := 1500  ## the 3-2-1 before a paused song carries on
 const BASE_LOOKAHEAD := 2.4  ## seconds of song on screen at note speed 1.0
 
 const LEAD_IN := 2.0
+## Seconds a new pitch played without an attack is recognised after it starts: about one and a
+## half pitch windows (3 periods of the lowest note, live_audio.gd PROFILES), as measured by
+## the test-play bot's legato bass (bass-legato).
+const LEGATO_LAG := {"bass": 0.16, "guitar": 0.065}
 const STEM_FOR := {"guitar": "guitar", "bass": "bass", "keys": "keys", "drums": "drums", "pads": "drums",
 	"vocals": "vocals"}
 const VOICE_TRAIL := 1.5  ## seconds of the singer's pitch line kept on screen
@@ -72,6 +76,8 @@ var _banner_until := 0
 var meter: FailMeter  ## null unless failing songs is on (never in lessons)
 var _onset_usec := -1  ## the latest attack heard (guitar/bass)...
 var _onset_t := NAN  ## ...and its song time, fixed once its pitch is known
+var _legato_pitch := -1  ## the pitch heard now (rounded), for notes played without an attack...
+var _legato_t := NAN  ## ...and the song time it began
 var offsets: Array = []  ## hit time minus note time, for every hit this run (the timing chart)
 var assisted := false  ## autoplay, wait mode or a slower speed was used: not a personal best
 var _resume_at := 0  ## msec when a resume countdown ends, or 0
@@ -328,6 +334,10 @@ func _log_run(finished: bool) -> void:
 		return
 	_logged = true
 	main.scores.add_practice(_played_seconds)
+	var total_seconds := 0.0
+	for day in main.scores.data["days"]:
+		total_seconds += float(main.scores.data["days"][day])
+	main.award(main.achievements.on_practice(main.scores.day_streak(), total_seconds))
 	var total: int = judge.stats["perfect"] + judge.stats["great"] + judge.stats["good"] + judge.stats["miss"]
 	if lesson.is_empty() and total > 0:
 		main.scores.log_run(song["id"], play_as, difficulty, judge.accuracy(), int(judge.stats["score"]),
@@ -523,6 +533,14 @@ func _process(_delta: float) -> void:
 			_onset_t = _song_time(onset) - Calibration.audio_delay_seconds(main.settings.data, play_as,
 				heard["midi"] if known else NAN) * transport.speed
 		judge.audio(arriving, _onset_t if not is_nan(_onset_t) else -INF, heard["midi"], heard["clarity"], heard["chroma"])
+		# Hammer-ons, pull-offs and slides: a new pitch with no attack. The pitch window holds
+		# about half of the old note when the new one is first recognised.
+		var rounded := roundi(heard["midi"]) if known else -1
+		if rounded != _legato_pitch:
+			_legato_pitch = rounded
+			_legato_t = arriving - LEGATO_LAG.get(play_as, 0.03) * transport.speed if known else NAN
+		if known and not is_nan(_legato_t):
+			judge.legato(_legato_t, heard["midi"], heard["clarity"])
 	if play_as == "vocals" and main.live_audio.active and not paused:
 		judge.holding = waiting
 		_listen_to_voice(now, _delta)
@@ -618,6 +636,8 @@ func _finish_loop() -> void:
 		var faster := minf(1.0, transport.speed + 0.05)
 		say("%d%%: clean pass! Speed up to %d%%" % [roundi(acc * 100), roundi(faster * 100)])
 		transport.set_speed(faster)
+		if faster >= 0.999 and not autoplay:
+			main.award(main.achievements.on_trainer_full_speed())
 	else:
 		say("%d%% on that pass" % roundi(acc * 100))
 	restart_from(loop.x)
@@ -832,6 +852,13 @@ func _show_results() -> void:
 	var record: Dictionary = main.scores.record(song["id"], play_as, difficulty, stats, acc) if counted else {}
 	if not counted:
 		main.scores.played(song["id"])
+	if lesson.is_empty():
+		main.award(main.achievements.on_run({"finished": true, "counted": counted, "autoplay": autoplay,
+			"accuracy": acc, "perfect": stats["perfect"], "miss": stats["miss"],
+			"total": stats["perfect"] + stats["great"] + stats["good"] + stats["miss"], "best_streak": stats["best_streak"],
+			"difficulty": difficulty, "play_as": play_as, "melodic": melodic,
+			"own_instrument": tuning.get("id", "") == "own", "meter_lowest": meter.lowest if meter else 1.0,
+			"failed": meter != null and meter.failed}))
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 12)
 	var title := UI.label(Songs.title(song), 24, D.TEXT, true)
@@ -1049,6 +1076,8 @@ func _finish_pass(start: float, end: float) -> void:
 		"faster":
 			say("%d%%: clean pass! Speed up to %d%%" % [roundi(acc * 100), roundi(result["speed"] * 100)])
 			main.transport.set_speed(result["speed"])
+			if float(result["speed"]) >= 0.999 and not autoplay:
+				main.award(main.achievements.on_trainer_full_speed())
 			restart_from(start)
 		"passed":
 			step_passed = true
@@ -1154,6 +1183,8 @@ func _finish_lesson() -> void:
 	paused = true
 	main.settings.data["lessons_done"][lesson["id"]] = true
 	main.settings.save()
+	if not autoplay:
+		main.award(main.achievements.on_lesson(lesson["id"], main.settings.data["lessons_done"], Lessons.tutorials()))
 	var box := VBoxContainer.new()
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
 	box.add_theme_constant_override("separation", 16)

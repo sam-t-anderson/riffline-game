@@ -6,8 +6,11 @@ extends RefCounted
 const BUILTIN := "res://songs"
 
 
+static var library_override := ""  ## tests use their own library folder
+
+
 static func library_dir() -> String:
-	var path := "user://songs"
+	var path := library_override if library_override != "" else "user://songs"
 	DirAccess.make_dir_recursive_absolute(path)
 	return path
 

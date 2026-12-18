@@ -32,6 +32,7 @@ func _ready() -> void:
 	box.add_child(UI.button("Play", func(): main.show_library(), true))
 	box.add_child(UI.button("Tutorials", func(): main.show_lessons()))
 	box.add_child(UI.button("Set up my instrument", func(): main.show_welcome()))
+	box.add_child(UI.button("Achievements  (%d)" % main.achievements.count(), func(): main.show_achievements()))
 	box.add_child(UI.button("Settings", func(): main.show_settings()))
 	if not OS.get_name() in ["iOS", "Android", "Web"]:  # phones close apps themselves
 		box.add_child(UI.button("Quit", func():

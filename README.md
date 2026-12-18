@@ -45,6 +45,13 @@ you play along on the real thing.
   Dorico: notation for every part, guitar and bass with tab, keys on two staves
   split by hand, drums on a percussion staff, chord symbols and section marks. The
   lyrics only when you tick the box.
+* **Techniques:** hammer-ons, pull-offs, slides and bends are found in guitar and bass
+  lines and marked on the notes (h, p, /, b1); a hammer-on or slide counts when you
+  play its pitch, without picking it.
+* **Songs to your phone:** "Send to a phone" on the computer and "Get songs from a
+  computer" on the phone or tablet move songs over your Wi-Fi with a six-digit code.
+* **Achievements:** 21 of them, from your first song to a full combo on Expert; on Steam
+  they show there too.
 * **Song structure:** the analyser names the parts of a song (Intro, Verse 1,
   Chorus 1, Bridge, Outro) from what repeats, finds 3/4 time, and follows tempo
   changes; sections are what you loop, score and learn by.

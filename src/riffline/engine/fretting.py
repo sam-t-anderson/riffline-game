@@ -104,7 +104,9 @@ class FretResult:
 
 
 def assign_frets(times: list[float], pitches: list[int], strings: tuple[int, ...],
-                 max_fret: int = 22) -> FretResult:
+                 max_fret: int = 22, legato: list[bool] | None = None) -> FretResult:
+    """`legato[i]`: note i is played with the fretting hand (hammer-on, pull-off, slide)
+    from the note before it, so it should stay on that note's string."""
     n = len(pitches)
     if n == 0:
         return FretResult([], [], 0.0, 0)
@@ -136,6 +138,11 @@ def assign_frets(times: list[float], pitches: list[int], strings: tuple[int, ...
         shift[free] = 0.0
         gap = max(0.0, group_time[e] - group_time[e - 1])
         trans = (0.6 * spread + 0.08 * shift) / (1.0 + gap / 0.4)
+        if legato and len(groups[e]) == 1 and len(groups[e - 1]) == 1 and legato[groups[e][0]]:
+            # A hammer-on, pull-off or slide happens on one string.
+            s_prev = np.array([c.positions[0][0] if c.positions[0] else -1 for c in prev])[:, None]
+            s_cur = np.array([c.positions[0][0] if c.positions[0] else -2 for c in cur])[None, :]
+            trans = trans + 3.0 * (s_prev != s_cur)
         total = cost[:, None] + trans
         idx = np.argmin(total, axis=0)
         cost = total[idx, np.arange(len(cur))] + np.array([c.cost for c in cur])

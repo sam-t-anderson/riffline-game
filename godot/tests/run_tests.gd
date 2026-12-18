@@ -21,6 +21,11 @@ const SongMedia := preload("res://scripts/song_media.gd")
 const Playfield := preload("res://scripts/playfield.gd")
 const Fretting := preload("res://scripts/fretting.gd")
 const MelodicPads := preload("res://scripts/melodic_pads.gd")
+const Achievements := preload("res://scripts/achievements.gd")
+const FakeSteam := preload("res://tests/fake_steam.gd")
+const SongShare := preload("res://scripts/song_share.gd")
+const GetSongs := preload("res://scripts/screens/get_songs.gd")
+const FakeMain := preload("res://tests/fake_main.gd")
 const SettingsScript := preload("res://scripts/settings.gd")
 
 var failures := 0
@@ -69,6 +74,9 @@ func _initialize() -> void:
 	test_own_instruments()
 	test_melodic_pads()
 	test_musicxml_export()
+	test_achievements()
+	test_song_share()
+	test_techniques()
 	test_scripts_compile()
 	print("%d passed, %d failed" % [passed, failures])
 	quit(1 if failures else 0)
@@ -1301,6 +1309,193 @@ func test_melodic_pads() -> void:
 	check(layout["by_cell"].size() == 64 and layout["by_cell"][Vector2i(5, 0)]["id"] == layout["by_cell"][Vector2i(0, 1)]["id"],
 		"both pads of a note press the same sound")
 	check(not judge.pad("n65", 1.0).is_empty(), "the other F on the grid counts")
+
+
+func test_achievements() -> void:
+	var a := Achievements.new()
+	a.persist = false
+	var steam := FakeSteam.new()
+	a.backend = steam
+	var ids := {}
+	for x in Achievements.LIST:
+		ids[x["id"]] = true
+	check(ids.size() == Achievements.LIST.size() and ids.keys().all(func(id): return id == id.to_upper()),
+		"achievement ids are unique Steam-style API names")
+	var run := {"finished": true, "counted": true, "accuracy": 1.0, "perfect": 40, "miss": 0, "total": 40,
+		"best_streak": 120, "difficulty": 4, "play_as": "drums"}
+	var got: Array = a.on_run(run)
+	got.sort()
+	check(got == ["EXPERT", "FIRST_SONG", "FLAWLESS", "FULL_COMBO", "STREAK_100"], "a perfect Expert run (%s)" % [got])
+	check(a.on_run(run).is_empty(), "each achievement unlocks once")
+	check(steam.set_ids.size() >= 5 and steam.stored >= 5, "Steam hears about every unlock")
+	var practice := run.duplicate()
+	practice["counted"] = false  # slowed down or looped: a finished song, but no combo or Expert
+	var b := Achievements.new()
+	b.persist = false
+	var practised: Array = b.on_run(practice)
+	check(practised == ["FIRST_SONG", "STREAK_100"], "practice runs don't count for combos (%s)" % [practised])
+	var bot := run.duplicate()
+	bot["autoplay"] = true
+	check(Achievements.new().on_run(bot).is_empty(), "autoplay earns nothing")
+	var failed := run.duplicate()
+	failed["failed"] = true
+	var c := Achievements.new()
+	c.persist = false
+	check(not c.on_run(failed).has("FIRST_SONG"), "a failed song isn't finished")
+	for instrument in Achievements.INSTRUMENTS:
+		var r := {"finished": true, "play_as": instrument, "meter_lowest": 0.05}
+		got = c.on_run(r)
+	check(c.is_unlocked("ALL_INSTRUMENTS") and c.is_unlocked("COMEBACK"), "every instrument, and a comeback")
+	var tutorials := {"keys": [{"id": "k1"}, {"id": "k2"}], "drums": [{"id": "d1"}]}
+	check(c.on_lesson("k1", {"k1": true}, tutorials) == ["FIRST_LESSON"], "a first lesson")
+	check(c.on_lesson("k2", {"k1": true, "k2": true}, tutorials) == ["GRADUATE"], "every keys lesson: graduate")
+	check(c.on_lesson("learn-demo-keys", {}, tutorials) == ["LEARNED_SONG"], "a walkthrough")
+	check(c.on_practice(7, 3600.0) == ["DAYS_7"] and c.on_practice(1, 36000.0) == ["HOURS_10"], "practice habits")
+	check(c.on_library(true, 3) == ["FIRST_IMPORT"] and c.on_library(false, 10) == ["SONGS_10"], "the library")
+
+
+func _pump(server, fetch, ms := 5000) -> void:
+	## Drive both ends until the request finishes (or time runs out).
+	var until := Time.get_ticks_msec() + ms
+	while fetch.state == "busy" and Time.get_ticks_msec() < until:
+		server.step()
+		fetch.step()
+		OS.delay_msec(1)
+
+
+func test_song_share() -> void:
+	var song := demo()
+	var server := SongShare.Server.new()
+	var code := SongShare.new_code()
+	check(code.length() == 6 and code.is_valid_int(), "a six-digit code (%s)" % code)
+	var port := 47890
+	check(server.start([song], code, port, true) == "", "the computer starts sending")
+	var fetch := SongShare.Fetch.new()
+	fetch.host = "127.0.0.1"
+	fetch.port = port
+	fetch.code = "000000" if code != "000000" else "111111"
+	fetch.get_path("/riffline/songs")
+	_pump(server, fetch)
+	check(fetch.state == "failed" and fetch.error == "Wrong code." and server.wrong == 1, "a wrong code gets nothing")
+	fetch.code = code
+	fetch.get_path("/riffline/songs")
+	_pump(server, fetch)
+	var list = JSON.parse_string(fetch.body.get_string_from_utf8())
+	check(fetch.state == "done" and list is Array and list.size() == 1 and list[0]["title"] == Songs.title(song),
+		"the right code lists the songs (%s)" % fetch.error)
+	fetch.get_path("/riffline/pack/%s" % str(song["id"]).uri_encode())
+	_pump(server, fetch, 15000)
+	var path := "user://test-share.riffline"
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_buffer(fetch.body)
+	f.close()
+	var zip := ZIPReader.new()
+	var names: PackedStringArray = zip.get_files() if zip.open(path) == OK else PackedStringArray()
+	zip.close()
+	DirAccess.remove_absolute(path)
+	check(fetch.state == "done" and "chart.json" in names and "mix.ogg" in names,
+		"a whole song arrives, audio included (%d KB)" % (fetch.body.size() / 1024))
+	check(fetch.expected == fetch.body.size() and fetch.progress() == 1.0, "progress reaches 100 %")
+	fetch.get_path("/riffline/pack/..%2F..%2Fsettings.json")
+	_pump(server, fetch)
+	check(fetch.state == "failed" and fetch.status == 404, "only songs in the library are served")
+	# A phone finds the computer by asking on the network.
+	var finder := SongShare.Finder.new()
+	finder.start(1.0, "127.0.0.1")
+	var until := Time.get_ticks_msec() + 1500
+	while finder.searching() and Time.get_ticks_msec() < until:
+		server.step()
+		finder.step()
+		OS.delay_msec(2)
+	finder.step()
+	check(finder.found.values().any(func(c): return c["port"] == port), "the phone finds the computer (%s)" % [finder.found])
+	# Someone guessing codes: the computer stops sending.
+	fetch.code = "999999" if code != "999999" else "888888"
+	for i in SongShare.MAX_WRONG:
+		fetch.get_path("/riffline/songs")
+		_pump(server, fetch)
+	server.step()
+	check(not server.listening() and server.stopped_reason.contains("wrong codes"), "it stops after repeated wrong codes")
+	server.stop()
+	_test_get_songs_window(song)
+
+
+func _test_get_songs_window(song: Dictionary) -> void:
+	## The phone's window, start to finish, against a computer on this machine (into a test library).
+	Songs.library_override = "user://test-library"
+	var server := SongShare.Server.new()
+	server.start([song], "246810", 47891, false)
+	var fake := FakeMain.new()
+	root.add_child(fake)
+	var window: AcceptDialog = GetSongs.new()
+	window.set("main", fake)
+	root.add_child(window)
+	window.call("build")
+	window.get("_address").text = "127.0.0.1:47891"
+	window.get("_code").text = "246 810"
+	window.call("_connect")
+	var until := Time.get_ticks_msec() + 5000
+	while window.get("_get").disabled and Time.get_ticks_msec() < until:
+		server.step()
+		window.call("_process", 0.0)
+		OS.delay_msec(1)
+	var boxes: Array = window.get("_songs").get_children().filter(func(c): return c is CheckBox)
+	check(boxes.size() == 1 and "(already here)" in boxes[0].text and not boxes[0].button_pressed,
+		"the computer's songs are listed; ones already here start unticked")
+	boxes[0].button_pressed = true
+	window.call("_get_ticked")
+	until = Time.get_ticks_msec() + 15000
+	while not str(window.get("_status").text).begins_with("Added") and Time.get_ticks_msec() < until:
+		server.step()
+		window.call("_process", 0.0)
+		OS.delay_msec(1)
+	var arrived := DirAccess.get_directories_at(Songs.library_dir())
+	check(str(window.get("_status").text) == "Added 1 song." and arrived.size() == 1, "the song is added (%s)" % window.get("_status").text)
+	var added := Songs.load_song(Songs.library_dir().path_join(arrived[0]), "library") if arrived.size() == 1 else {}
+	check(not added.is_empty() and Songs.title(added) == Songs.title(song) and FileAccess.file_exists(added["folder"].path_join("mix.ogg")),
+		"it plays like the original, audio and all")
+	check(fake.notes.size() == 1, "and the player is told (%s)" % [fake.notes])
+	window.free()
+	fake.free()
+	server.stop()
+	_remove_tree(Songs.library_dir())
+	Songs.library_override = ""
+
+
+func _remove_tree(path: String) -> void:
+	for d in DirAccess.get_directories_at(path):
+		_remove_tree(path.path_join(d))
+	for f in DirAccess.get_files_at(path):
+		DirAccess.remove_absolute(path.path_join(f))
+	DirAccess.remove_absolute(path)
+
+
+func test_techniques() -> void:
+	var n := func(t: float, midi: int, fret: int, tech := "", bend := 0.0) -> Dictionary:
+		var d := {"t": t, "d": 0.35, "midi": midi, "string": 0 if midi < 45 else 1, "fret": fret, "diff": 1}
+		if tech != "":
+			d["tech"] = tech
+		if bend > 0.0:
+			d["bend"] = bend
+		return d
+	var notes := [n.call(1.0, 40, 0), n.call(1.4, 42, 2, "hammer"), n.call(1.8, 40, 0, "pull"),
+		n.call(2.4, 45, 0), n.call(2.8, 52, 7, "slide"), n.call(3.2, 45, 0, "slide"), n.call(4.0, 50, 5, "bend", 2.0)]
+	var song := {"id": "tech", "chart": {"song": {"title": "Tech", "durationSec": 6.0}, "key": {"tonic": "E", "mode": "minor"},
+		"tempo": {"bpm": 120.0, "beats": [], "downbeats": [], "beatsPerBar": 4}, "sections": [],
+		"tracks": {"bass": {"instrument": "bass", "tuning": {"id": "e-standard", "name": "E Standard",
+			"strings": [28, 33, 38, 43]}, "notes": notes}}}}
+	var targets: Array = Targets.build(song, "bass", 4)["targets"]
+	var marks: Array = targets.map(func(t): return t.get("mark", ""))
+	check(marks == ["", "h", "p", "", "/", "\\", "b1"], "technique marks on the notes (%s)" % [marks])
+	check(targets[6]["detail"].ends_with("(bend full)") and targets[1]["detail"].ends_with("(hammer-on)"),
+		"the names say how to play it (%s)" % targets[6]["detail"])
+	check(Targets.bend_size(1.0) == "½" and Targets.bend_size(2.0) == "full" and Targets.bend_size(3.0) == "1½",
+		"bends in steps")
+	var judge := Judge.new(targets)
+	check(judge.legato(1.0, 40.0, 0.95).is_empty(), "a picked note isn't played by pitch alone")
+	check(judge.legato(1.41, 42.02, 0.95) == targets[1] and targets[1]["state"] == "hit", "a hammer-on counts by its pitch")
+	check(judge.legato(1.8, 43.0, 0.95).is_empty(), "a wrong pitch doesn't")
+	check(not judge.legato(2.82, 52.1, 0.9).is_empty(), "a slide counts when it arrives")
 
 
 func test_scripts_compile() -> void:

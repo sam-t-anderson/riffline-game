@@ -443,6 +443,7 @@ func _show_results() -> void:
 	if state != "playing":
 		return
 	state = "results"
+	main.award(main.achievements.on_band())
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 10)
 	var title := UI.label("%s: the band" % Songs.title(song), 24, D.TEXT, true)

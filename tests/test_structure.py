@@ -122,3 +122,15 @@ def test_meter_from_downbeats():
 def test_number_names():
     assert number_names(["Intro", "Verse", "Chorus", "Verse", "Chorus", "Bridge", "Chorus", "Outro"]) == POP_NAMES
     assert number_names(["Verse", "Bridge", "Verse", "Bridge"]) == ["Verse 1", "Bridge 1", "Verse 2", "Bridge 2"]
+
+
+def test_a_low_note_is_not_a_kick():
+    """A kick's sound drops into its low thud; a low guitar or bass note stays at its pitch."""
+    from riffline.engine.drums import _pitched_low_note
+
+    sr = synth.SR
+    pad = np.zeros(int(0.1 * sr))
+    kick = np.concatenate([pad, synth.demo.kick(0.4)])
+    power_chord = np.concatenate([pad, sum(synth.demo.tone(m, 0.5, 12, 1.0, 2.5) for m in (38, 45, 50))])
+    assert not _pitched_low_note(kick, sr, 0.1)
+    assert _pitched_low_note(power_chord, sr, 0.1)

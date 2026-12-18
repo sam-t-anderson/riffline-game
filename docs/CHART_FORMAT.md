@@ -99,6 +99,10 @@ pitches are **MIDI note numbers** (60 = middle C, 40 = low E on a guitar).
   player keep their guitar as it is. Every note and chord then carries its
   position in each alternative under `alt`, so the game never re-fingers a part.
   A note with no entry for an alternative is left out when playing in it.
+* `notes[].tech` (guitar and bass, optional): `"hammer"`, `"pull"` or `"slide"` for a note
+  played with the fretting hand from the one before it (no pick attack: the game judges it
+  by its pitch), or `"bend"` with `notes[].bend` its size in semitones (0.5 steps). A
+  bend's note is the fretted pitch; it lasts until the string is released.
 * `tempo.beatsPerBar` is the song's usual meter (in quarter-note beats: 3 or 4 from
   the built-in analysis, 2–7 when a neural tracker finds the bars). A bar of another
   length (a 2/4 bar in a 4/4 song) is simply a shorter gap between downbeats; MIDI and

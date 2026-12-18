@@ -21,6 +21,7 @@ var level := "normal"
 var health := START
 var failed := false
 var failed_at := 0.0  ## song time the meter ran out
+var lowest := START  ## the lowest the meter has been this run
 
 
 func _init(strictness := "normal") -> void:
@@ -29,6 +30,7 @@ func _init(strictness := "normal") -> void:
 
 func reset() -> void:
 	health = START
+	lowest = START
 	failed = false
 	failed_at = 0.0
 
@@ -59,6 +61,7 @@ func low() -> bool:
 
 func _settle(time: float) -> void:
 	health = clampf(health, 0.0, 1.0)
+	lowest = minf(lowest, health)
 	if health <= 0.0:
 		failed = true
 		failed_at = time
