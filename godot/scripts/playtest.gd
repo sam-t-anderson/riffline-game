@@ -253,7 +253,7 @@ func _attack_report(plucks: Array, onsets: Array, failed_at: float) -> Dictionar
 
 func _piece(play_as: String, part: Dictionary, play: Control) -> String:
 	## The input id of a part, as Tune names it (for EXTRA_DELAY).
-	if play_as == "pads":
+	if play_as == "pads" and play.playfield.layout.has("cells"):  # a song with its own pad kit
 		var cell: Vector2i = play.playfield.layout["cells"].get(part["lane"], Vector2i(-1, -1))
 		return "%d,%d" % [cell.x, cell.y]
 	return part.get("lane", "")
@@ -439,6 +439,12 @@ func _press(play_as: String, part: Dictionary, wrong: bool, play: Control) -> vo
 			else:
 				main.input_hub.inject(midi, true, "Bot")
 		"pads":
+			if not play.playfield.layout.has("cells"):  # no pad kit: the pads play the drum part's lanes
+				var lane: String = part["lane"]
+				if wrong:
+					lane = "snare" if lane != "snare" else "kick"
+				main.input_hub.inject(int(main.settings.data["drum_map"][lane][0]), true, "Bot")
+				return
 			var cell: Vector2i = play.playfield.layout["cells"].get(part["lane"], Vector2i(-1, -1))
 			if wrong:
 				cell = Vector2i((cell.x + 1) % 8, cell.y)
