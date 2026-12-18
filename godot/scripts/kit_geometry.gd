@@ -54,4 +54,4 @@ func disc(u: float, d: float, r: float) -> Rect2:
 
 
 func depth_of(piece: String, t: float, now: float) -> float:
-	return float(Instruments.KIT_MAP[piece][1]) + (t - now) * speed
+	return float(Instruments.kit_map[piece][1]) + (t - now) * speed

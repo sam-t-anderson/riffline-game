@@ -32,6 +32,8 @@ var data := {
 	"keyboard_low": 36,
 	"drum_style": "fan",  ## "fan" | "kit" (laid out like the photo) | "lanes" | "lanes-bar"
 	"key_labels": false,  ## note names on every key of the keyboard view
+	"keys_hand": "both",  ## keys: "both", or practise "left" or "right" alone
+	"kit_layout": {},  ## piece -> [across, depth, radius] from the kit layout editor ({}: the default kit)
 	"computer_keyboard": false,
 	"audio_input": false,
 	"audio_input_device": "Default",

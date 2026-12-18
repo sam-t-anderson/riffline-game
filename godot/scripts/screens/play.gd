@@ -162,7 +162,8 @@ func rebuild() -> void:
 	var s: Dictionary = main.settings.data
 	var keyboard: Vector2i = main.settings.keyboard()
 	var tuning_id: String = s["tuning_choice"].get("%s:%s" % [song["id"], play_as], "")
-	var result := Targets.build(song, play_as, difficulty, keyboard, tuning_id)
+	var hand: String = {"left": "L", "right": "R"}.get(s.get("keys_hand", "both"), "") if play_as == "keys" else ""
+	var result := Targets.build(song, play_as, difficulty, keyboard, tuning_id, hand)
 	targets = result["targets"]
 	tuning = result["tuning"]
 	flats = result["flats"]
@@ -228,7 +229,7 @@ func restart_from(t: float) -> void:
 		_log_run(false)  # a restart: the run so far still counts as practice
 		judge.reset_stats()
 		offsets.clear()
-		assisted = judge.wait_mode or autoplay or main.transport.speed < 0.999
+		assisted = judge.wait_mode or autoplay or main.transport.speed < 0.999 or one_hand()
 		if meter:
 			meter.reset()
 	main.transport.seek(t - LEAD_IN)
@@ -405,13 +406,18 @@ func _on_judged(target: Dictionary, judgement: String, time: float) -> void:
 
 
 func _gui_input(event: InputEvent) -> void:
-	# Tapping a drum or key on screen plays it (phones and tablets without an instrument).
-	if paused or not (event is InputEventScreenTouch or event is InputEventMouseButton):
-		return
-	if not event.pressed:
+	# Tapping a drum, pad or key on screen plays it (phones and tablets without an instrument).
+	# Each finger is its own touch, so chords can be tapped. A phone also turns every tap into
+	# an emulated mouse click; only the touch counts, or each tap would play twice.
+	if paused or not is_tap(event):
 		return
 	var pos: Vector2 = event.position
 	var layout: Dictionary = playfield.layout
+	if layout["kind"] == "keys":
+		var midi: int = playfield.key_at(pos)
+		if midi >= 0:
+			main.input_hub.inject(midi, true, "Touch")
+		return
 	if layout["kind"] == "padkit":
 		_press_pad(playfield.pad_at(playfield.drum_area(), pos), 1.0, main.transport.now())
 		return
@@ -422,11 +428,25 @@ func _gui_input(event: InputEvent) -> void:
 		return
 	if layout["kind"] == "kit":
 		var kv := KitGeometry.new(playfield.drum_area(), 2.4)
-		for piece in Instruments.KIT_MAP:
-			var m: Array = Instruments.KIT_MAP[piece]
+		for piece in Instruments.kit_map:
+			var m: Array = Instruments.kit_map[piece]
 			if kv.disc(m[0], m[1], m[2] * 1.1).has_point(pos):
 				main.input_hub.inject(int(main.settings.data["drum_map"][piece][0]), true, "Touch")
 				return
+
+
+func one_hand() -> bool:
+	## Practising one hand of a keys part: a run that isn't a personal best.
+	return play_as == "keys" and main.settings.data.get("keys_hand", "both") != "both"
+
+
+static func is_tap(event: InputEvent) -> bool:
+	## A finger or a left click going down; not the mouse click a phone emulates from a touch.
+	if event is InputEventScreenTouch:
+		return event.pressed
+	if event is InputEventMouseButton:
+		return event.pressed and event.button_index == MOUSE_BUTTON_LEFT and event.device != InputEvent.DEVICE_ID_EMULATION
+	return false
 
 
 func _unhandled_input(event: InputEvent) -> void:

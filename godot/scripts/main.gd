@@ -20,6 +20,7 @@ const MenuScreen := preload("res://scripts/screens/menu.gd")
 const LibraryScreen := preload("res://scripts/screens/library.gd")
 const PlayScreen := preload("res://scripts/screens/play.gd")
 const SettingsScreen := preload("res://scripts/screens/settings_screen.gd")
+const KitEditorScreen := preload("res://scripts/screens/kit_editor.gd")
 const CalibrateScreen := preload("res://scripts/screens/calibrate.gd")
 const BandScreen := preload("res://scripts/screens/band.gd")
 const Scores := preload("res://scripts/scores.gd")
@@ -106,6 +107,7 @@ func apply_look_and_sound() -> void:
 	var s: Dictionary = settings.data
 	D.colour_blind = s["colour_blind"]
 	Instruments.colour_blind = s["colour_blind"]
+	Instruments.apply_kit_layout(s["kit_layout"])
 	Mixer.apply(s["volume"])
 	get_tree().root.content_scale_factor = clampf(float(s["ui_scale"]), 0.75, 1.5)
 	if screenshot_dir.is_empty() and DisplayServer.get_name() != "headless" and not OS.get_name() in ["Android", "iOS"]:
@@ -195,6 +197,12 @@ func show_welcome() -> void:
 
 func show_settings() -> void:
 	_show(SettingsScreen.new())
+
+
+func show_kit_editor() -> Control:
+	var screen := KitEditorScreen.new()
+	_show(screen)
+	return screen
 
 
 func show_band(song: Dictionary, players := []) -> Control:
@@ -351,6 +359,13 @@ func _screenshots() -> void:
 	show_settings()
 	await _frames(4)
 	await _capture("03-settings")
+	var kit_editor := show_kit_editor()
+	await _frames(4)
+	kit_editor.call("move", "ride", Vector2(0.9, 0.3))
+	await _frames(3)
+	await _capture("03b-kit-layout")
+	kit_editor.call("_back")
+	await _frames(2)
 	var welcome := WelcomeScreen.new()
 	_show(welcome)
 	await _frames(4)
@@ -386,6 +401,8 @@ func _screenshots() -> void:
 			["guitar", "names", "fan"], ["guitar", "diagram", "fan"], ["bass", "diagram", "fan"],
 			["pads", "diagram", "fan"], ["drums", "diagram", "lanes"], ["drums", "diagram", "kit"],
 			["vocals", "names", "fan"]]:
+		show_menu()  # leaving a play screen saves its view to Settings: leave it before choosing the next one
+		await _frames(1)
 		settings.data["mode"] = cfg[1]
 		settings.data["drum_style"] = cfg[2]
 		settings.data["key_labels"] = cfg[0] == "keys"
