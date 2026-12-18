@@ -8,6 +8,7 @@ extends RefCounted
 
 const Instruments := preload("res://scripts/instruments.gd")
 const Songs := preload("res://scripts/songs.gd")
+const Hands := preload("res://scripts/hands.gd")
 
 const GROUP_WINDOW := 0.035
 
@@ -49,10 +50,11 @@ static func _bass_position(midi: int, tuning: Dictionary) -> Dictionary:
 
 
 static func build(song: Dictionary, play_as: String, difficulty: int, keyboard := Vector2i(-1, -1),
-		tuning_id := "") -> Dictionary:
+		tuning_id := "", hand := "") -> Dictionary:
 	## Returns {targets: Array, tuning: Dictionary, pitches: Array, flats: bool}.
 	## tuning_id: one of the track's alternative tunings to play in instead of the
 	## recorded one; notes and chord shapes come from the chart's "alt" entries.
+	## Keys: every part gets a "hand" ("L"/"R"); hand "L" or "R" keeps that hand's notes only.
 	var flats := Songs.uses_flats(song)
 	if play_as == "pads" and song["chart"].has("pads"):
 		return _pad_targets(song["chart"]["pads"], difficulty, flats)
@@ -184,6 +186,15 @@ static func build(song: Dictionary, play_as: String, difficulty: int, keyboard :
 	_number(out)
 	if instrument == "keys" and keyboard.x >= 0:
 		_fit_keys(out, keyboard, flats)
+	if instrument == "keys":
+		Hands.assign(out)
+		if hand in ["L", "R"]:
+			out = Hands.only(out, hand)
+			for t in out:
+				if t["kind"] == "chord" and t["parts"].size() == 1:
+					t["kind"] = "note"
+					t["detail"] = "%s (%s)" % [Instruments.note_with_octave(int(t["parts"][0]["midi"]), flats), t["label"]]
+			_number(out)
 	var pitches := []
 	for t in out:
 		for p in t["parts"]:
@@ -252,6 +263,7 @@ static func _number(targets: Array) -> void:
 
 
 static func _fit_keys(targets: Array, keyboard: Vector2i, flats: bool) -> void:
+	# (Parts are rebuilt here, so hands are assigned afterwards.)
 	## Shift the whole part by the octave that suits this keyboard, then fit each
 	## chord or note that still runs off either end.
 	var all := []

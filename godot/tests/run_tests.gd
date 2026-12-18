@@ -59,6 +59,11 @@ func _initialize() -> void:
 	test_vocals()
 	test_practice_log()
 	test_band_routing()
+	test_touch()
+	test_midi_export()
+	test_hands()
+	test_kit_layout()
+	test_scripts_compile()
 	print("%d passed, %d failed" % [passed, failures])
 	quit(1 if failures else 0)
 
@@ -822,3 +827,245 @@ func test_band_routing() -> void:
 	var options: Array = Band.input_options(PackedStringArray(["Roland GO:KEYS"]))
 	check(options.any(func(o): return o[0] == "midi:Roland GO:KEYS") and options.any(func(o): return o[0] == "audio2"),
 		"the input list names connected devices and both audio inputs")
+
+
+func test_touch() -> void:
+	# Touch keys: the key under a finger, black keys on top of white ones.
+	var field: Control = Playfield.new()
+	field.size = Vector2(1280, 720)
+	field.layout = Playfield.make_layout("keys", "diagram", [], {}, Vector2i(48, 72), false, "fan")
+	field.scene = {"mode": "diagram", "play_as": "keys", "perspective": false, "lookahead": 2.4}
+	var inst: Rect2 = field.instrument_rect()
+	var x: float = field.key_spot(49).x
+	check(field.key_at(Vector2(x, inst.position.y + 20)) == 49, "the top of a black key plays it")
+	check(field.key_at(Vector2(x, inst.end.y - 12)) in [48, 50], "below the black keys, the white key under the finger")
+	var spots_ok := true
+	for midi in range(48, 73):
+		spots_ok = spots_ok and field.key_at(field.key_spot(midi)) == midi
+	check(spots_ok, "every key's tap spot plays that key")
+	check(field.key_at(Vector2(x, 40)) == -1, "the highway isn't a key")
+	field.scene["mode"] = "names"
+	check(field.key_at(Vector2(x, inst.position.y + 20)) == -1, "no keys to tap in names view")
+	field.free()
+	# A phone turns each tap into a touch and an emulated click: only the touch counts.
+	var Play := load("res://scripts/screens/play.gd")
+	var touch := InputEventScreenTouch.new()
+	touch.pressed = true
+	var click := InputEventMouseButton.new()
+	click.pressed = true
+	click.button_index = MOUSE_BUTTON_LEFT
+	var emulated := click.duplicate()
+	emulated.device = InputEvent.DEVICE_ID_EMULATION
+	var right := click.duplicate()
+	right.button_index = MOUSE_BUTTON_RIGHT
+	check(Play.is_tap(touch) and Play.is_tap(click), "a finger and a left click are taps")
+	check(not Play.is_tap(emulated) and not Play.is_tap(right), "a phone's emulated click and a right click aren't")
+
+
+func test_midi_export() -> void:
+	# The demo as a MIDI file, read back: every note at its song time, on its part's channel.
+	var MidiExport := load("res://scripts/midi_export.gd")
+	var chart: Dictionary = demo()["chart"]
+	var bytes: PackedByteArray = MidiExport.build(chart, false)
+	var read := _read_midi(bytes)
+	check(read["format"] == 1 and read["ppq"] == 480 and read["tracks"].size() == 6,
+		"format 1, a conductor track and five parts (%s tracks)" % read["tracks"].size())
+	var names: Array = read["tracks"].map(func(t): return t["name"])
+	check(names.slice(1) == ["Bass", "Guitar", "Keys", "Drums", "Vocals"], "parts named in order (%s)" % [names])
+	var tempos: Array = read["tracks"][0]["tempos"]
+	var worst := 0.0
+	var counts := {}
+	for part in ["bass", "drums", "vocals"]:
+		var track: Dictionary = read["tracks"][1 + ["bass", "guitar", "keys", "drums", "vocals"].find(part)]
+		var ons: Array = track["ons"]
+		counts[part] = ons.size()
+		var notes: Array = chart["tracks"][part]["notes"]
+		for i in mini(ons.size(), notes.size()):
+			worst = maxf(worst, absf(_seconds(ons[i][0], tempos, 480) - float(notes[i]["t"])))
+		check(ons.size() == notes.size() and ons.all(func(o): return o[2] == MidiExport.CHANNEL[part]),
+			"%s: %d notes of %d, on channel %d" % [part, ons.size(), notes.size(), MidiExport.CHANNEL[part] + 1])
+	check(worst < 0.002, "every note within 2 ms of its song time (worst %.2f ms)" % (worst * 1000.0))
+	var keys: Dictionary = read["tracks"][3]
+	var chord_notes := 0
+	for c in chart["tracks"]["keys"]["chords"]:
+		chord_notes += c["midi"].size()
+	check(keys["ons"].size() == chord_notes and keys["texts"].size() == chart["tracks"]["keys"]["chords"].size(),
+		"keys: the chords as notes, and their names as text")
+	var downbeat_tick := _tick_of(float(chart["tempo"]["downbeats"][0]), tempos, 480)
+	check(downbeat_tick % (480 * 4) == 0, "the first downbeat starts a bar (tick %d)" % downbeat_tick)
+	check(read["tracks"][0]["key"] == [255, 1], "D minor: one flat, minor")
+	check(read["tracks"][5]["lyrics"].is_empty(), "no lyrics unless asked for")
+	var with_words := _read_midi(MidiExport.build(chart, true))
+	check(with_words["tracks"][5]["lyrics"].size() == chart["tracks"]["vocals"]["lyrics"].size(), "lyrics when asked for")
+
+
+func _read_midi(bytes: PackedByteArray) -> Dictionary:
+	## A small Standard MIDI File reader for the test: notes on, names, texts, tempos.
+	var out := {"format": bytes.decode_u16(8), "tracks": []}
+	out["format"] = (bytes[8] << 8) | bytes[9]
+	out["ppq"] = (bytes[12] << 8) | bytes[13]
+	var at := 14
+	while at < bytes.size():
+		var length := (bytes[at + 4] << 24) | (bytes[at + 5] << 16) | (bytes[at + 6] << 8) | bytes[at + 7]
+		var i := at + 8
+		var end := i + length
+		var tick := 0
+		var track := {"name": "", "ons": [], "texts": [], "lyrics": [], "tempos": [], "key": []}
+		while i < end:
+			var delta := 0
+			while true:
+				delta = (delta << 7) | (bytes[i] & 0x7F)
+				i += 1
+				if bytes[i - 1] & 0x80 == 0:
+					break
+			tick += delta
+			var status := bytes[i]
+			if status == 0xFF:
+				var kind := bytes[i + 1]
+				var n := 0
+				i += 2
+				while true:
+					n = (n << 7) | (bytes[i] & 0x7F)
+					i += 1
+					if bytes[i - 1] & 0x80 == 0:
+						break
+				var data := bytes.slice(i, i + n)
+				i += n
+				match kind:
+					0x03: track["name"] = data.get_string_from_utf8()
+					0x01: track["texts"].append([tick, data.get_string_from_utf8()])
+					0x05: track["lyrics"].append([tick, data.get_string_from_utf8()])
+					0x51: track["tempos"].append([tick, (data[0] << 16) | (data[1] << 8) | data[2]])
+					0x59: track["key"] = [data[0], data[1]]
+			elif status & 0xF0 == 0xC0:
+				i += 2
+			else:
+				if status & 0xF0 == 0x90 and bytes[i + 2] > 0:
+					track["ons"].append([tick, bytes[i + 1], status & 0x0F])
+				i += 3
+		out["tracks"].append(track)
+		at = end
+	return out
+
+
+func _seconds(tick: int, tempos: Array, ppq: int) -> float:
+	var t := 0.0
+	for k in tempos.size():
+		var from: int = tempos[k][0]
+		var to: int = tempos[k + 1][0] if k + 1 < tempos.size() else 1 << 40
+		if tick <= from:
+			break
+		t += (mini(tick, to) - from) / float(ppq) * tempos[k][1] / 1e6
+	return t
+
+
+func _tick_of(seconds: float, tempos: Array, ppq: int) -> int:
+	var lo := 0
+	var hi := 1 << 24
+	while hi - lo > 1:
+		var mid := (lo + hi) / 2
+		if _seconds(mid, tempos, ppq) <= seconds + 1e-6:
+			lo = mid
+		else:
+			hi = mid
+	return lo
+
+
+func _hand_targets(groups: Array) -> Array:
+	var out := []
+	for i in groups.size():
+		out.append({"t": float(i), "kind": "chord" if groups[i].size() > 1 else "note", "label": "",
+			"parts": groups[i].map(func(m): return {"midi": m})})
+	return out
+
+
+func _hands_of(t: Dictionary) -> String:
+	var parts: Array = t["parts"].duplicate()
+	parts.sort_custom(func(a, b): return a["midi"] < b["midi"])
+	return "".join(parts.map(func(p): return p["hand"]))
+
+
+func test_hands() -> void:
+	var Hands := load("res://scripts/hands.gd")
+	var chord := _hand_targets([[50, 62, 65, 69]])
+	Hands.assign(chord)
+	check(_hands_of(chord[0]) == "LRRR", "a spread chord: the low note left, the triad right (%s)" % _hands_of(chord[0]))
+	# A bass line climbing over middle C under a right-hand part stays in the left hand.
+	var climb := _hand_targets([[48, 67, 72], [52, 69, 74], [55, 71, 76], [59, 72, 77], [62, 74, 79], [64, 76, 81]])
+	Hands.assign(climb)
+	check(climb.all(func(t): return _hands_of(t) == "LRR"), "a rising bass line stays left (%s)" % [climb.map(_hands_of)])
+	# A melody on its own dipping below middle C stays in the right hand.
+	var melody := _hand_targets([[67], [65], [64], [62], [60], [59], [57], [60], [64]])
+	Hands.assign(melody)
+	check(melody.all(func(t): return t["parts"][0]["hand"] == "R"), "a melody dipping under middle C stays right")
+	var wide := _hand_targets([[36, 48, 60, 64, 67, 72]])
+	Hands.assign(wide)
+	check(_hands_of(wide[0]) == "LLRRRR", "octaves in the left hand, the chord in the right (%s)" % _hands_of(wide[0]))
+	var never_crossed := true
+	for t in climb + chord + wide:
+		var lows: Array = t["parts"].filter(func(p): return p["hand"] == "L").map(func(p): return p["midi"])
+		var highs: Array = t["parts"].filter(func(p): return p["hand"] == "R").map(func(p): return p["midi"])
+		never_crossed = never_crossed and (lows.is_empty() or highs.is_empty() or lows.max() < highs.min())
+	check(never_crossed, "the hands never cross within a chord")
+	# Practising one hand: only its notes, numbered afresh; a lone note is a note.
+	var both: Array = Targets.build(demo(), "keys", 4, Vector2i(36, 96))["targets"]
+	var left: Array = Targets.build(demo(), "keys", 4, Vector2i(36, 96), "", "L")["targets"]
+	var right: Array = Targets.build(demo(), "keys", 4, Vector2i(36, 96), "", "R")["targets"]
+	check(both.all(func(t): return t["parts"].all(func(p): return p.has("hand"))), "every keys note has a hand")
+	var parts_both := 0
+	for t in both:
+		parts_both += t["parts"].size()
+	var parts_split := 0
+	for t in left + right:
+		parts_split += t["parts"].size()
+	check(parts_split == parts_both, "left and right together are every note (%d of %d)" % [parts_split, parts_both])
+	check(left.all(func(t): return t["parts"].all(func(p): return p["hand"] == "L")) and
+		right.all(func(t): return t["parts"].all(func(p): return p["hand"] == "R")), "each hand gets its own notes")
+	check(range(left.size()).all(func(i): return left[i]["id"] == i), "one hand's targets are numbered afresh")
+	check(left.filter(func(t): return t["parts"].size() == 1).all(func(t): return t["kind"] == "note"),
+		"a single left-hand note is a note, not a chord")
+
+
+func test_kit_layout() -> void:
+	for id in Instruments.KIT_PRESETS:
+		var m: Dictionary = Instruments.KIT_PRESETS[id]["map"]
+		check(m.keys().size() == Instruments.KIT_MAP.size() and m.keys().all(func(k): return Instruments.KIT_MAP.has(k)),
+			"the %s preset has every piece" % id)
+	var cleaned: Dictionary = Instruments.clean_kit_layout({"snare": [0.5, 0.2, 0.1], "ride": [5.0, -1.0, 9.0],
+		"tom1": "nonsense", "cowbell": [0.5, 0.5, 0.1]})
+	check(cleaned["snare"] == [0.5, 0.2, 0.1, "drum"], "a saved piece keeps its place and its kind")
+	check(cleaned["ride"][0] == Instruments.KIT_LIMITS["u"].y and cleaned["ride"][1] == 0.0
+		and cleaned["ride"][2] == Instruments.KIT_LIMITS["r"].y, "out-of-range values are kept on the kit")
+	check(cleaned["tom1"] == Instruments.KIT_MAP["tom1"] and not cleaned.has("cowbell"),
+		"bad entries fall back to the default; unknown pieces are ignored")
+	# The fan view follows the layout: move the ride to the far left and it's the first wedge.
+	Instruments.apply_kit_layout({"ride": [0.05, 0.4, 0.1]})
+	var fan := FanGeometry.new(Rect2(0, 0, 1280, 720), 2.4)
+	var first: String = ""
+	var least := INF
+	for piece in Instruments.kit_map:
+		if piece == "kick":
+			continue
+		var x: float = fan.centre(piece).x
+		if x < least:
+			least = x
+			first = piece
+	check(first == "ride", "the views follow a moved piece (%s is leftmost)" % first)
+	Instruments.apply_kit_layout({})
+	check(Instruments.kit_map == Instruments.KIT_MAP, "an empty layout is the default kit")
+
+
+func test_scripts_compile() -> void:
+	# Every script of the game loads (the screens aren't all reached by the other tests).
+	var broken := []
+	var folders := ["res://scripts"]
+	while not folders.is_empty():
+		var folder: String = folders.pop_back()
+		for sub in DirAccess.get_directories_at(folder):
+			folders.append(folder.path_join(sub))
+		for file in DirAccess.get_files_at(folder):
+			if file.ends_with(".gd"):
+				var script := load(folder.path_join(file)) as GDScript
+				if script == null or not script.can_instantiate():
+					broken.append(file)
+	check(broken.is_empty(), "every script compiles (broken: %s)" % [broken])

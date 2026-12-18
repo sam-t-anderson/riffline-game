@@ -147,6 +147,9 @@ func _ready() -> void:
 	right.add_child(UI.label("Drums", 18, D.TEXT, true))
 	right.add_child(UI.segmented([["fan", "Fan", true], ["kit", "Your kit", true], ["lanes", "Lanes", true],
 		["lanes-bar", "Lanes, kick bar", true]], s["drum_style"], func(v): s["drum_style"] = v))
+	right.add_child(UI.button("Kit layout… (match your own kit)", func():
+		main.settings.save()
+		main.show_kit_editor(), false, Vector2(0, 40)))
 	right.add_child(UI.label("Pads (finger drumming)", 18, D.TEXT, true))
 	right.add_child(UI.toggle("Light up the pads on a Launchpad", s["pad_lights"], func(v): s["pad_lights"] = v))
 	right.add_child(UI.toggle("Light effects when you hit a pad", s["pad_effects"], func(v): s["pad_effects"] = v))

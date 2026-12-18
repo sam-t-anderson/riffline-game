@@ -1,7 +1,7 @@
 ## The fan drum view: every drum and cymbal sits at the end of its own wedge-shaped
 ## lane, and the lanes spread out like a fan from a point above the screen.
 ##
-## Pieces keep the kit's left-to-right order (Instruments.KIT_MAP u) and depth:
+## Pieces keep the kit's left-to-right order (Instruments.kit_map u) and depth:
 ## cymbals at the back sit higher (shorter lanes), drums at the front lower; the
 ## kick is dead centre at the bottom. Each piece owns an angular sector sized by
 ## KIT_WIDTHS, and both the piece and its lane stay inside that sector, so no lane
@@ -32,8 +32,8 @@ func _init(area: Rect2, look := 2.4) -> void:
 	rect = area
 	lookahead = look
 	apex = Vector2(area.get_center().x, area.position.y - area.size.y * 0.12)
-	var order: Array = Instruments.KIT_MAP.keys()
-	order.sort_custom(func(a, b): return Instruments.KIT_MAP[a][0] < Instruments.KIT_MAP[b][0])
+	var order: Array = Instruments.kit_map.keys()
+	order.sort_custom(func(a, b): return Instruments.kit_map[a][0] < Instruments.kit_map[b][0])
 	# The kick points straight down; each side shares its 60° by the pieces' widths.
 	var k := order.find("kick")
 	var left := order.slice(0, k)
@@ -50,7 +50,7 @@ func _init(area: Rect2, look := 2.4) -> void:
 	var share := {}
 	var size_share := {}
 	for piece in order:
-		var depth: float = Instruments.KIT_MAP[piece][1]
+		var depth: float = Instruments.kit_map[piece][1]
 		share[piece] = lerpf(NEAR_REACH, FAR_REACH, clampf((depth - 0.03) / 0.5, 0.0, 1.0))
 		size_share[piece] = share[piece] * sin(half_sector[piece]) * FIT
 		if piece == "kick":

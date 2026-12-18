@@ -13,6 +13,7 @@
 ##
 ## * keys, drums, pads: MIDI notes, exactly as a controller's arrive (InputHub.inject);
 ##   drums-keyboard: the computer-keyboard drum keys, as real key events.
+##   keys-touch: taps on the on-screen keyboard, as real touch events (one finger per note).
 ## * guitar, bass: synthesized plucked strings played into the audio input bus, so the
 ##   real chain listens: capture, attack detection, YIN pitch, chord chroma, judge.
 ## Skill levels go from perfect to mostly missing: timing scattered around a slight lateness,
@@ -38,6 +39,8 @@ const KEYBOARD_DRUMS := {36: KEY_SPACE, 38: KEY_F, 42: KEY_J, 48: KEY_G, 45: KEY
 
 var main: Node
 var report := {}
+var _touch := false  ## keys-touch: tap the screen's keyboard
+var _finger := 0
 var _voices: Array = []  ## [start sample, cached sound, samples to play (optional)]
 var _sung := {}  ## midi -> a long sustained sung note (vocals), cut to each note's length
 var _plucks := {}  ## midi -> PackedFloat32Array
@@ -94,9 +97,12 @@ func _song_for(name: String) -> Dictionary:
 func _play(name: String, skill_name: String) -> void:
 	var skill: Dictionary = SKILLS[skill_name]
 	var key := "%s/%s" % [name, skill_name]
-	var play_as := "drums" if name == "drums-keyboard" else name
+	var play_as: String = {"drums-keyboard": "drums", "keys-touch": "keys"}.get(name, name)
 	var song := _song_for(name)
 	main.input_hub.keyboard_enabled = name == "drums-keyboard"
+	_touch = name == "keys-touch"
+	if _touch:
+		main.settings.data["mode"] = "diagram"  # the keyboard is drawn (and tappable) in Diagram view
 	var play: Control = main.show_play(song, play_as)
 	for i in 3:
 		await get_tree().process_frame
@@ -429,10 +435,31 @@ func _target_time(targets: Array, id: int) -> float:
 	return 0.0
 
 
+func _tap(play: Control, midi: int) -> void:
+	## A finger down and up on a key of the on-screen keyboard (each note its own finger).
+	var field: Control = play.playfield
+	var spot: Vector2 = field.key_spot(midi)
+	if spot.x < 0:
+		return
+	_finger = (_finger + 1) % 10
+	var down := InputEventScreenTouch.new()
+	down.index = _finger
+	down.position = field.get_global_transform() * spot
+	down.pressed = true
+	# Straight into the view, in its own coordinates (headless, the window is tiny and scaled up).
+	get_viewport().push_input(down, true)
+	var up := down.duplicate()
+	up.pressed = false
+	get_viewport().push_input(up, true)
+
+
 func _press(play_as: String, part: Dictionary, wrong: bool, play: Control) -> void:
 	match play_as:
 		"keys":
-			main.input_hub.inject(int(part["midi"]) + (1 if wrong else 0), true, "Bot")
+			if _touch:
+				_tap(play, int(part["midi"]) + (1 if wrong else 0))
+			else:
+				main.input_hub.inject(int(part["midi"]) + (1 if wrong else 0), true, "Bot")
 		"drums":
 			var lane: String = part["lane"]
 			if wrong:

@@ -140,8 +140,8 @@ func color_of(part: Dictionary) -> Color:
 			return layout["lanes"][i]["color"] if i >= 0 else D.ACCENT
 		"kit", "fan", "drums":
 			return Instruments.drum_lane(part["lane"])["color"]
-		"keys":
-			return Color8(46, 211, 183) if part["midi"] < 60 else Color8(255, 159, 67)
+		"keys":  # by hand: left teal, right orange
+			return Color8(46, 211, 183) if part.get("hand", "L" if part["midi"] < 60 else "R") == "L" else Color8(255, 159, 67)
 		"vocals":
 			return D.judgement_color("perfect")
 	return Instruments.string_color(maxi(0, part["string"]))
@@ -212,15 +212,59 @@ func _draw() -> void:
 	elif layout["kind"] == "vocals":
 		_draw_vocals()
 	else:
-		var big: bool = scene["mode"] == "diagram" and scene["play_as"] in ["drums", "pads"]
-		var inst_h := h * (0.34 if big else 0.24)
-		var hw_rect := Rect2(0, 78, w, h - 78 - inst_h - 34)
-		var inst_rect := Rect2(0, hw_rect.end.y + 6, w, inst_h)
-		_setup_projector(hw_rect, scene["perspective"] and layout["allow_perspective"], scene["lookahead"],
-			layout["margin"])
+		_project()
 		_draw_highway()
-		_draw_instrument(inst_rect)
-	_draw_hud()
+		_draw_instrument(instrument_rect())
+	if not scene.get("no_hud", false):
+		_draw_hud()
+
+
+func _project() -> void:
+	## The highway's projection for the current size and scene (also what places the keys).
+	var hw_rect := Rect2(0, 78, size.x, instrument_rect().position.y - 6 - 78)
+	_setup_projector(hw_rect, scene.get("perspective", false) and layout.get("allow_perspective", false),
+		scene.get("lookahead", 2.4), layout.get("margin", 0.0))
+
+
+func instrument_rect() -> Rect2:
+	## Where the instrument (keyboard, neck, drum lanes' targets) is drawn under the highway.
+	var big: bool = scene.get("mode", "") == "diagram" and scene.get("play_as", "") in ["drums", "pads"]
+	var inst_h := size.y * (0.34 if big else 0.24)
+	return Rect2(0, size.y - inst_h - 34 + 6, size.x, inst_h)
+
+
+func key_rects() -> Dictionary:
+	## midi -> the drawn key's rectangle, for tapping (empty when no keyboard is drawn).
+	if layout.get("kind", "") != "keys" or scene.get("mode", "") == "names":
+		return {}
+	_project()
+	var rect := instrument_rect()
+	var top := rect.position.y + 4
+	var bottom := rect.end.y - 6
+	var kr: Vector2i = layout["key_range"]
+	var out := {}
+	for k in Instruments.keyboard_geometry(kr.x, kr.y):
+		var x := px(k["x"], 0)
+		out[k["midi"]] = Rect2(x, top, px(k["x"] + k["w"], 0) - x, (bottom - top) * (0.62 if k["black"] else 1.0))
+	return out
+
+
+func key_at(point: Vector2) -> int:
+	## The key under a point (black keys first: they sit on top of the white ones), or -1.
+	var rects := key_rects()
+	for black in [true, false]:
+		for midi in rects:
+			if Instruments.is_black(midi) == black and rects[midi].has_point(point):
+				return midi
+	return -1
+
+
+func key_spot(midi: int) -> Vector2:
+	## Where to tap a key: a black key's middle, a white key's lower part (clear of the black keys).
+	var r: Rect2 = key_rects().get(midi, Rect2())
+	if r.size == Vector2.ZERO:
+		return Vector2(-1, -1)
+	return Vector2(r.get_center().x, r.position.y + r.size.y * (0.5 if Instruments.is_black(midi) else 0.82))
 
 
 func _visible(start: float, end: float) -> Array:
@@ -684,15 +728,15 @@ func _draw_kit(rect: Rect2) -> void:
 	var nearest := {}
 	for entry in _upcoming():
 		var piece: String = entry[0]["parts"][0]["lane"]
-		if not Instruments.KIT_MAP.has(piece):
+		if not Instruments.kit_map.has(piece):
 			continue
 		if not glow.has(piece) or glow[piece][0] < entry[1]:
 			glow[piece] = [entry[1], entry[2]]
 		if not nearest.has(piece):
 			nearest[piece] = entry[0]["t"] - now
 	# Tracks running straight back from every piece, with beat ticks.
-	for piece in Instruments.KIT_MAP:
-		var m: Array = Instruments.KIT_MAP[piece]
+	for piece in Instruments.kit_map:
+		var m: Array = Instruments.kit_map[piece]
 		var color: Color = Instruments.drum_lane(piece)["color"]
 		var half: float = 0.075 if m[3] == "kick" else m[2] * 0.62
 		var lit: float = glow[piece][0] if glow.has(piece) else 0.0
@@ -707,17 +751,17 @@ func _draw_kit(rect: Rect2) -> void:
 				draw_line(kv.point(m[0] - half, dd), kv.point(m[0] + half, dd), D.mix(D.BG, color, 0.45 if strong else 0.22),
 					2.0 if strong else 1.0)
 	_kit_hardware(kv, glow)
-	var order: Array = Instruments.KIT_MAP.keys()
-	order.sort_custom(func(a, b): return Instruments.KIT_MAP[a][1] > Instruments.KIT_MAP[b][1])
+	var order: Array = Instruments.kit_map.keys()
+	order.sort_custom(func(a, b): return Instruments.kit_map[a][1] > Instruments.kit_map[b][1])
 	for piece in order:
 		_kit_piece(kv, piece, glow)
 	# Notes on their tracks, far ones first.
 	var notes := []
 	for t in _visible(now - 0.3, now + scene["lookahead"] * 1.2):
 		var piece: String = t["parts"][0]["lane"]
-		if t["state"] == "hit" or not Instruments.KIT_MAP.has(piece):
+		if t["state"] == "hit" or not Instruments.kit_map.has(piece):
 			continue
-		var home: float = Instruments.KIT_MAP[piece][1]
+		var home: float = Instruments.kit_map[piece][1]
 		var dd := kv.depth_of(piece, t["t"], now)
 		if t["state"] == "pending":
 			dd = maxf(dd, home)
@@ -733,13 +777,13 @@ func _draw_kit(rect: Rect2) -> void:
 	for piece in nearest:
 		var dt: float = nearest[piece]
 		if dt >= 0.0 and dt <= 0.7:
-			var m: Array = Instruments.KIT_MAP[piece]
+			var m: Array = Instruments.kit_map[piece]
 			D.stroke_ellipse(self, kv.disc(m[0], m[1], m[2] * (1.0 + 1.3 * dt / 0.7)),
 				D.mix(D.BG, Instruments.drum_lane(piece)["color"], 1.0 - dt / 0.9), 3.0)
 	var now_usec := Time.get_ticks_usec()
 	for b in scene["bursts"]:
-		if Instruments.KIT_MAP.has(b["key"]):
-			var m: Array = Instruments.KIT_MAP[b["key"]]
+		if Instruments.kit_map.has(b["key"]):
+			var m: Array = Instruments.kit_map[b["key"]]
 			D.hit_effect(self, kv.disc(m[0], m[1], m[2]), b["color"], b["judgement"], (now_usec - b["born"]) / 1e6)
 	_draw_judgement(Vector2(kv.cx, rect.position.y + rect.size.y * 0.3))
 	_drum_footer(rect, kv.cx)
@@ -769,7 +813,7 @@ func _kit_hardware(kv, glow: Dictionary) -> void:
 
 
 func _kit_piece(kv, piece: String, glow: Dictionary) -> void:
-	var m: Array = Instruments.KIT_MAP[piece]
+	var m: Array = Instruments.kit_map[piece]
 	var u: float = m[0]
 	var d: float = m[1]
 	var r: float = m[2]
@@ -801,7 +845,7 @@ func _kit_piece(kv, piece: String, glow: Dictionary) -> void:
 
 
 func _kit_note(kv, piece: String, dd: float, fade: float) -> void:
-	var m: Array = Instruments.KIT_MAP[piece]
+	var m: Array = Instruments.kit_map[piece]
 	var color := D.mix(D.BG, Instruments.drum_lane(piece)["color"], fade)
 	var rim := D.mix(D.BG, Color.WHITE, 0.8 * fade)
 	if m[3] == "kick":
@@ -836,14 +880,14 @@ func _draw_fan(rect: Rect2) -> void:
 	var nearest := {}
 	for entry in _upcoming():
 		var piece: String = entry[0]["parts"][0]["lane"]
-		if not Instruments.KIT_MAP.has(piece):
+		if not Instruments.kit_map.has(piece):
 			continue
 		if not glow.has(piece) or glow[piece][0] < entry[1]:
 			glow[piece] = [entry[1], entry[2]]
 		if not nearest.has(piece):
 			nearest[piece] = entry[0]["t"] - now
 	# Lanes: wedges that fade in towards their piece, with beat lines across them.
-	for piece in Instruments.KIT_MAP:
+	for piece in Instruments.kit_map:
 		var color: Color = Instruments.drum_lane(piece)["color"]
 		var lit: float = glow[piece][0] if glow.has(piece) else 0.0
 		var pts := fan.lane(piece)
@@ -861,13 +905,13 @@ func _draw_fan(rect: Rect2) -> void:
 			var strong: bool = scene["downbeats"].has(beat)
 			draw_line(fan.edge(piece, dist, -1.0), fan.edge(piece, dist, 1.0),
 				Color(color, (0.4 if strong else 0.18) * minf(1.0, (look - dt) * 2.0)), 2.0 if strong else 1.0, true)
-	for piece in Instruments.KIT_MAP:
+	for piece in Instruments.kit_map:
 		_fan_piece(fan, piece, glow)
 	# Notes, far ones first.
 	var notes := []
 	for t in _visible(now - 0.3, now + look):
 		var piece: String = t["parts"][0]["lane"]
-		if t["state"] == "hit" or not Instruments.KIT_MAP.has(piece):
+		if t["state"] == "hit" or not Instruments.kit_map.has(piece):
 			continue
 		var dt: float = t["t"] - now
 		if t["state"] == "pending":
@@ -889,14 +933,14 @@ func _draw_fan(rect: Rect2) -> void:
 				Color(Instruments.drum_lane(piece)["color"], 1.0 - dt / 0.9), 3.0)
 	var now_usec := Time.get_ticks_usec()
 	for b in scene["bursts"]:
-		if Instruments.KIT_MAP.has(b["key"]):
+		if Instruments.kit_map.has(b["key"]):
 			D.hit_effect(self, fan.disc(b["key"]), b["color"], b["judgement"], (now_usec - b["born"]) / 1e6)
 	_draw_judgement(Vector2(fan.apex.x, rect.position.y + rect.size.y * 0.36))
 	_drum_footer(rect, fan.apex.x)
 
 
 func _fan_piece(fan: FanGeometry, piece: String, glow: Dictionary) -> void:
-	var m: Array = Instruments.KIT_MAP[piece]
+	var m: Array = Instruments.kit_map[piece]
 	var shape: String = m[3]
 	var color: Color = Instruments.drum_lane(piece)["color"]
 	var lit: float = glow[piece][0] if glow.has(piece) else 0.0
@@ -931,7 +975,7 @@ func _fan_piece(fan: FanGeometry, piece: String, glow: Dictionary) -> void:
 
 
 func _fan_note(fan: FanGeometry, piece: String, dist: float, fade: float) -> void:
-	var m: Array = Instruments.KIT_MAP[piece]
+	var m: Array = Instruments.kit_map[piece]
 	var color := D.mix(D.BG, Instruments.drum_lane(piece)["color"], fade)
 	var rim := D.mix(D.BG, Color.WHITE, 0.85 * fade)
 	var half := dist * sin(fan.lane_half_angle(piece))  # the lane's half-width here

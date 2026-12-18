@@ -70,8 +70,8 @@
 - [ ] Structure detection (intro / verse / chorus) for section names
 - [ ] Time signatures other than 4/4; tempo changes
 - [ ] Guitar techniques: bends, slides, hammer-ons from pitch contours
-- [ ] Left / right hand split for keys
-- [ ] Store audio devices by name (indices change when devices are plugged in)
+- [x] Left / right hand split for keys (hands follow the music; practise one hand)
+- [x] Store audio devices by name (the Godot game does; the Python prototype still uses indices)
 
 ## 0.3: shipping
 - [x] `riffline-engine`: the analyser as a standalone program (base and full
@@ -81,8 +81,8 @@
 - [ ] Offer the full analyser (Demucs + basic-pitch) as an optional download
 - [ ] Bundle ffmpeg; first-run checks for audio/MIDI permissions (macOS)
 - [ ] Steamworks: achievements, cloud saves for settings and scores
-- [ ] Chart editor: fix notes, move sections, change tuning
-- [ ] Controller-friendly menus, fullscreen and display options, UI scale
+- [x] Chart editor: fix notes and chords, snap, undo, restore; unsure sections marked
+- [x] Controller-friendly menus, fullscreen and display options, UI scale
 
 ## Phones and tablets (Godot client, in progress)
 The Python game can't ship to the App Store or Google Play, so the game client is
@@ -107,19 +107,18 @@ and Steam. See MOBILE.md.
       iOS (C++ GDExtension, CoreMIDI); export hooks; CI builds; contract tests
 - [ ] Run the MIDI plugins on real phones with the GO:KEYS / Nitro Max
 - [x] Launchpad lights on phones: the MIDI plugins can send (`send_to`)
-- [ ] Touch keys for the keyboard view
+- [x] Touch keys for the keyboard view (multi-touch chords; tested by the bot in CI)
 - [ ] First Android and iOS builds on real devices
 - [ ] Phones import songs analysed on a computer (Wi-Fi transfer or a cloud
       folder) in the first version; an on-device analyser (native DSP + small
       ONNX/Core ML models) later. No server-side analysis of players' music
-- [ ] USB MIDI on iOS (CoreMIDI) and Android (android.media.midi); USB audio
-      interfaces for guitar/bass; low-latency audio on Android via Oboe
+- [ ] USB audio interfaces for guitar/bass on phones; low-latency audio on Android via Oboe
 - [ ] Tablet-first layouts; Apple ($99/yr) and Google Play ($25) developer accounts
 
 ## Later
-- [ ] Kit layout editor (other e-kits and acoustic setups, left-handed kits)
+- [x] Kit layout editor (presets for the Nitro Max, an acoustic 5-piece and a compact
+      e-kit; left-handed kits through the mirror option)
 - [ ] More instruments: 5/7-string guitar, 5-string bass, ukulele, vocals
-- [ ] Launchpad melodic (Keys) layout; LED feedback in Programmer mode
-- [ ] MusicXML / Guitar Pro / MIDI export of charts
-- [ ] Two players on one machine
-- [ ] GPU renderer (moderngl, or a move to Godot) if visuals need it
+- [ ] Launchpad melodic (Keys) layout
+- [x] MIDI export of charts (tempo map, sections, chord names, optional lyrics)
+- [ ] MusicXML / Guitar Pro export

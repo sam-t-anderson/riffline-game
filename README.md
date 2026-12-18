@@ -24,10 +24,19 @@ you play along on the real thing.
   yours), with optional note names on every key. Drums play on a fan: every drum
   and cymbal sits at the end of its own wedge-shaped lane, in your kit's
   left-to-right order with cymbals at the back, so notes never cross another
-  piece. A view laid out exactly like the kit seen from above is in Settings.
+  piece. A view laid out exactly like the kit seen from above is in Settings, and
+  the kit layout editor moves and sizes each drum and cymbal to match your own kit
+  (presets: Alesis Nitro Max, acoustic 5-piece, compact e-kit). Keys notes are
+  coloured by hand (left teal, right orange), following where each hand plays.
 * **Practice:** speed 25–150 % without changing pitch, turn your own part down in
   the backing track, loop sections, wait mode, a speed trainer, guided "Learn
-  this song" walkthroughs, and tutorials for every instrument.
+  this song" walkthroughs, tutorials for every instrument, and keys with one hand
+  at a time (left or right alone).
+* **Touch:** on a phone or tablet, tap the on-screen keyboard (a finger per note,
+  so chords work), the drums or the pads.
+* **Export as MIDI:** any song's chart as a .mid file for a DAW or notation program:
+  a track per part, the song's own tempo map (so it lines up with the recording),
+  sections and chord names; the lyrics only when you tick the box.
 * **Input delay:** a slider per instrument, or **Tune**: notes fall down a track in
   time with a click and you play each key, string, drum or pad at least five times;
   the game measures how late each one reaches it and corrects for it (anything it
@@ -170,7 +179,8 @@ godot --path godot -- --playtest=keys,drums,drums-keyboard,pads,guitar,bass \
     --playtest-skill=perfect,good,half,poor,bad --playtest-fail=normal --playtest-out=report.json
 ```
 
-`keys`, `drums` and `pads` send MIDI the way a controller does; `drums-keyboard` presses the
+`keys`, `drums` and `pads` send MIDI the way a controller does; `keys-touch` taps the on-screen
+keyboard with touch events (a finger per note); `drums-keyboard` presses the
 computer-keyboard drum keys; `guitar` and `bass` play synthesized strings into the audio input,
 so the real listening chain (attack detection, pitch, chords) is tested. Skill levels run from
 `perfect` through `good` (mostly good), `half`, `poor` (more missed than hit) to `bad` (mostly

@@ -13,6 +13,7 @@ const Songs := preload("res://scripts/songs.gd")
 const Instruments := preload("res://scripts/instruments.gd")
 const Targets := preload("res://scripts/targets.gd")
 const Lessons := preload("res://scripts/lessons.gd")
+const MidiExport := preload("res://scripts/midi_export.gd")
 const SongMedia := preload("res://scripts/song_media.gd")
 const Importer := preload("res://scripts/importer.gd")
 const Playfield := preload("res://scripts/playfield.gd")
@@ -250,6 +251,10 @@ func _select(index: int) -> void:
 		var kb: Vector2i = main.settings.keyboard()
 		_details.add_child(UI.label("Your keyboard: %d keys, %s-%s (change in Settings)" % [s["keyboard_size"],
 			Instruments.note_with_octave(kb.x), Instruments.note_with_octave(kb.y)], 13, D.MUTED))
+		_details.add_child(UI.segmented([["both", "Both hands", true], ["left", "Left hand (teal)", true],
+			["right", "Right hand (orange)", true]], s["keys_hand"], func(v):
+			s["keys_hand"] = v
+			_show_best(best_label, song)))
 	_details.add_child(UI.label("Difficulty", 14, D.MUTED))
 	var diffs := []
 	for i in Instruments.DIFFICULTIES.size():
@@ -322,6 +327,7 @@ func _select(index: int) -> void:
 			_details.add_child(UI.label("Singing needs the song's vocals separated (stem separation on when it was imported).",
 				14, Color8(255, 211, 107), false, true))
 		_details.add_child(UI.button("Share this song…", _share.bind(song), false, Vector2(0, 44)))
+		_details.add_child(UI.button("Export as MIDI…", _export_midi.bind(song), false, Vector2(0, 44)))
 		_details.add_child(UI.button("Remove from my songs", _confirm_remove.bind(song), false, Vector2(0, 44)))
 
 
@@ -479,6 +485,35 @@ func _share(song: Dictionary) -> void:
 		save.current_file = Importer.slug(Songs.title(song)) + ".riffline"
 		save.file_selected.connect(func(path: String):
 			var error := SongMedia.export_pack(song, path, audio.button_pressed)
+			main.notify(error if error != "" else "Saved %s" % path.get_file()))
+		save.popup_centered_ratio(0.7))
+	add_child(box)
+	box.popup_centered()
+
+
+func _export_midi(song: Dictionary) -> void:
+	## The chart as a MIDI file for a DAW or notation program: every part on its own track,
+	## with the song's tempo map, sections and chord names. Lyrics only when ticked.
+	var box := ConfirmationDialog.new()
+	box.title = "Export as MIDI"
+	box.ok_button_text = "Save…"
+	var v := VBoxContainer.new()
+	v.add_child(UI.label("Saves a .mid file with every part on its own track (with your chart fixes), the song's "
+		+ "tempo map, its sections and the chord names. Line it up with the recording at the very start.",
+		14, D.TEXT, false, true))
+	var words := CheckBox.new()
+	words.text = "Include the lyrics (only if you have the right to share them)"
+	if not song["chart"]["tracks"].get("vocals", {}).get("lyrics", []).is_empty():
+		v.add_child(words)
+	v.custom_minimum_size = Vector2(520, 0)
+	box.add_child(v)
+	box.confirmed.connect(func():
+		var save := _dialog(FileDialog.FILE_MODE_SAVE_FILE, ["*.mid ; MIDI files"])
+		save.current_file = Importer.slug(Songs.title(song)) + ".mid"
+		save.file_selected.connect(func(path: String):
+			if not path.to_lower().ends_with(".mid"):
+				path += ".mid"
+			var error: String = MidiExport.save(song["chart"], path, words.button_pressed)
 			main.notify(error if error != "" else "Saved %s" % path.get_file()))
 		save.popup_centered_ratio(0.7))
 	add_child(box)

@@ -39,6 +39,9 @@ const KIT_WIDTHS := {"hihat": 1.0, "crash": 1.1, "snare": 1.0, "tom1": 0.85, "ki
 
 ## The kit from above (an Alesis Nitro Max-style 5-piece with three cymbals):
 ## piece -> [x across 0..1, depth from the drummer, radius, shape].
+## Where each piece sits, seen from the throne: [across 0..1, depth (front 0 .. back), radius, kind].
+## The default is the Alesis Nitro Max as set up in the photo; players can move pieces in the
+## kit layout editor (Settings), and the kit and fan views follow `kit_map`.
 const KIT_MAP := {
 	"hihat": [0.20, 0.34, 0.105, "cymbal"],
 	"crash": [0.39, 0.53, 0.105, "cymbal"],
@@ -49,6 +52,43 @@ const KIT_MAP := {
 	"tom3": [0.80, 0.03, 0.092, "drum"],
 	"kick": [0.52, 0.10, 0.048, "kick"],
 }
+const KIT_PRESETS := {
+	"nitro": {"label": "Alesis Nitro Max", "map": KIT_MAP},
+	"acoustic": {"label": "Acoustic 5-piece", "map": {
+		"hihat": [0.16, 0.30, 0.10, "cymbal"], "crash": [0.30, 0.50, 0.11, "cymbal"],
+		"ride": [0.86, 0.38, 0.12, "cymbal"], "tom1": [0.42, 0.30, 0.08, "drum"],
+		"tom2": [0.58, 0.30, 0.08, "drum"], "snare": [0.32, 0.06, 0.105, "drum"],
+		"tom3": [0.75, 0.06, 0.10, "drum"], "kick": [0.50, 0.12, 0.05, "kick"]}},
+	"compact": {"label": "Compact e-kit", "map": {
+		"hihat": [0.24, 0.28, 0.09, "cymbal"], "crash": [0.36, 0.46, 0.09, "cymbal"],
+		"ride": [0.76, 0.40, 0.09, "cymbal"], "tom1": [0.43, 0.24, 0.07, "drum"],
+		"tom2": [0.58, 0.24, 0.07, "drum"], "snare": [0.34, 0.05, 0.09, "drum"],
+		"tom3": [0.70, 0.06, 0.08, "drum"], "kick": [0.50, 0.10, 0.045, "kick"]}},
+}
+const KIT_LIMITS := {"u": Vector2(0.04, 0.96), "depth": Vector2(0.0, 0.6), "r": Vector2(0.035, 0.15)}
+static var kit_map: Dictionary = KIT_MAP.duplicate(true)
+
+
+static func clean_kit_layout(saved: Dictionary) -> Dictionary:
+	## The default kit with the saved pieces' places and sizes (checked and kept in range).
+	var out: Dictionary = KIT_MAP.duplicate(true)
+	for piece in KIT_MAP:
+		var v = saved.get(piece)
+		if not (v is Array) or v.size() < 3:
+			continue
+		var ok := true
+		for i in 3:
+			ok = ok and (v[i] is float or v[i] is int)
+		if not ok:
+			continue
+		out[piece] = [clampf(float(v[0]), KIT_LIMITS["u"].x, KIT_LIMITS["u"].y),
+			clampf(float(v[1]), KIT_LIMITS["depth"].x, KIT_LIMITS["depth"].y),
+			clampf(float(v[2]), KIT_LIMITS["r"].x, KIT_LIMITS["r"].y), KIT_MAP[piece][3]]
+	return out
+
+
+static func apply_kit_layout(saved: Dictionary) -> void:
+	kit_map = clean_kit_layout(saved)
 
 ## General MIDI drum notes first (Alesis Nitro Max and Launchpad Drum layout);
 ## the rest cover rims, edges and bells. Players can re-learn any pad.
