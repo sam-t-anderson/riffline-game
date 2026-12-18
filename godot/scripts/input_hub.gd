@@ -30,6 +30,10 @@ var _plugin: Object
 
 
 func _ready() -> void:
+	if DisplayServer.get_name() == "headless":
+		# Tests and the test-play bot (which sends its notes directly). Opening MIDI on a machine
+		# with no sound system (CI's Linux runners) crashes Godot's ALSA driver.
+		return
 	if OS.get_name() in ["Windows", "macOS", "Linux", "FreeBSD", "Web"]:
 		OS.open_midi_inputs()
 		native_midi = true
