@@ -58,9 +58,11 @@ class TickMap:
 	var first := 0.5  ## the first beat's length
 	var last := 0.5
 	var per_bar := 4
+	var downs: Array = []  ## the song's downbeats (seconds)
 
 	func _init(tempo: Dictionary) -> void:
 		beats = tempo.get("beats", []).duplicate()
+		downs = tempo.get("downbeats", []).duplicate()
 		per_bar = maxi(1, int(tempo.get("beatsPerBar", 4)))
 		if beats.size() < 2:
 			beats = []
@@ -105,6 +107,45 @@ class TickMap:
 	func tick(t: float) -> int:
 		return maxi(0, roundi(beat_of(t) * PPQ))
 
+	func bars(end_time: float) -> Array:
+		## [first beat, beats] of every bar from tick 0 to the song's end: bars of per_bar
+		## up to the first downbeat (a short pickup first if they don't divide), then the
+		## song's own bars from its downbeats (a stretch where downbeats were missed is cut
+		## into per_bar bars), then per_bar again.
+		var starts := []
+		for d in downs:
+			var b := roundi(beat_of(float(d)))
+			if b >= 0 and (starts.is_empty() or b > starts[-1]):
+				starts.append(b)
+		var end_beat := maxi(1, ceili(beat_of(end_time) - 0.01))
+		if starts.is_empty():
+			starts = [0]
+		var out := []
+		var pickup: int = starts[0] % per_bar
+		if pickup > 0:
+			out.append([0, pickup])
+		for b in range(pickup, starts[0], per_bar):
+			out.append([b, per_bar])
+		for i in starts.size():
+			var a: int = starts[i]
+			var stop: int = starts[i + 1] if i + 1 < starts.size() else maxi(end_beat, a + 1)
+			if i + 1 == starts.size():  # after the last downbeat: whole bars to the end
+				while a < stop:
+					out.append([a, per_bar])
+					a += per_bar
+				break
+			var length := stop - a
+			if length > 7:  # missed downbeats: bars of per_bar, and what's left
+				while stop - a > 7:
+					out.append([a, per_bar])
+					a += per_bar
+				length = stop - a
+			if length == 1 and not out.is_empty():
+				out[-1][1] += 1  # a stray downbeat a beat after another: one longer bar, not a 1/4 bar
+			elif length > 0:
+				out.append([a, length])
+		return out
+
 	func tempos() -> Array:
 		## [tick, microseconds per quarter note] for each beat whose length changes.
 		var out := [[0, maxi(1, roundi((pre if lead > 0 else first) * 1e6))]]
@@ -122,7 +163,11 @@ static func _conductor(chart: Dictionary, clock: TickMap) -> Array:
 	var events := []
 	var title: String = chart.get("song", {}).get("title", "")
 	events.append([0, 0, _meta(0x03, title.to_utf8_buffer())])
-	events.append([0, 1, _meta(0x58, PackedByteArray([clock.per_bar, 2, 24, 8]))])
+	var meter := -1  # a time signature wherever the bar length changes
+	for bar in clock.bars(float(chart.get("song", {}).get("durationSec", 0.0))):
+		if int(bar[1]) != meter:
+			meter = int(bar[1])
+			events.append([int(bar[0]) * PPQ, 1, _meta(0x58, PackedByteArray([meter, 2, 24, 8]))])
 	var key: Dictionary = chart.get("key", {})
 	if key.has("tonic"):
 		var minor: bool = key.get("mode", "major") == "minor"

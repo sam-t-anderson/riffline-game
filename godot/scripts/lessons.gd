@@ -419,10 +419,12 @@ static func next_lesson(lesson_id: String) -> Dictionary:
 
 # ---- "Learn this song" ---------------------------------------------------------------------------
 
-static func learn_song(song: Dictionary, play_as: String, targets: Array) -> Dictionary:
+static func learn_song(song: Dictionary, play_as: String, targets: Array, play_tuning := {}) -> Dictionary:
 	## Walk through a song: tune, then each section slowly, then up to speed,
 	## joining sections as you go, then the whole song. `targets` (from
-	## Targets.build) is used to skip sections where this part is silent.
+	## Targets.build) is used to skip sections where this part is silent;
+	## `play_tuning` (also from Targets.build) is what the player tunes to: the
+	## recording's tuning, one they chose, or their own 7-string or ukulele.
 	var chart: Dictionary = song["chart"]
 	var track: Dictionary = chart["tracks"].get("drums" if play_as == "pads" else play_as, {})
 	var key: Dictionary = chart.get("key", {})
@@ -434,7 +436,7 @@ static func learn_song(song: Dictionary, play_as: String, targets: Array) -> Dic
 	if not chords.is_empty():
 		intro += " It uses these chords: %s." % ", ".join(chords.slice(0, 10))
 	var steps := [step("About this song", intro, {"kind": "info"})]
-	var tuning: Dictionary = track.get("tuning", {})
+	var tuning: Dictionary = play_tuning if not play_tuning.is_empty() else track.get("tuning", {})
 	if not tuning.is_empty():
 		var ref: Dictionary = chart.get("reference", {})
 		var extra := ""

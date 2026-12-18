@@ -68,3 +68,23 @@ def test_mix_only_fallback(demo, tmp_path):
     check_common(chart, truth)
     assert chart["analysis"]["separation"] == "hpss"
     assert bass_match(chart["tracks"]["bass"]["notes"], truth["bass"]) > 0.5
+
+
+def test_waltz_with_verses_and_choruses(tmp_path):
+    """3/4 time and section names, end to end on the mix alone."""
+    import sys
+
+    import soundfile as sf
+
+    sys.path.insert(0, str(Path(__file__).parent))
+    import synth
+
+    plan = [("Intro", 2, "intro", 0.2), ("Verse", 8, "verse", 0.3), ("Chorus", 8, "chorus", 0.9),
+            ("Verse", 8, "verse", 0.3), ("Chorus", 8, "chorus", 0.9), ("Outro", 4, "intro", 0.2)]
+    y, truth = synth.song(plan, beats_per_bar=3, bpm=120.0)
+    sf.write(str(tmp_path / "waltz.wav"), y, synth.SR)
+    chart = analyze(tmp_path / "waltz.wav", tmp_path / "out", Options(separation="none", transcription="builtin"))
+    assert chart["tempo"]["beatsPerBar"] == 3
+    assert [s["name"] for s in chart["sections"]] == ["Intro", "Verse 1", "Chorus 1", "Verse 2", "Chorus 2", "Outro"]
+    for found, expected in zip(chart["sections"][1:], truth["sections"][1:]):
+        assert abs(found["start"] - expected["start"]) < 0.1

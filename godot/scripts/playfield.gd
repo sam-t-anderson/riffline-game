@@ -101,7 +101,8 @@ static func _layout(play_as: String, mode: String, targets: Array, tuning: Dicti
 		l["kind"] = "strings"
 		for i in strings.size():
 			l["lanes"].append({"x": float(i) / strings.size(), "w": 1.0 / strings.size(),
-				"label": "%s string" % Instruments.pc_name(int(strings[i]), flats), "color": Instruments.string_color(i)})
+				"label": "%s string" % Instruments.pc_name(int(strings[i]), flats),
+				"color": Instruments.string_color(i, int(tuning.get("low_extra", 0)))})
 		return l
 	var highest := 12
 	for t in targets:
@@ -144,7 +145,7 @@ func color_of(part: Dictionary) -> Color:
 			return Color8(46, 211, 183) if part.get("hand", "L" if part["midi"] < 60 else "R") == "L" else Color8(255, 159, 67)
 		"vocals":
 			return D.judgement_color("perfect")
-	return Instruments.string_color(maxi(0, part["string"]))
+	return Instruments.string_color(maxi(0, part["string"]), int(layout.get("tuning", {}).get("low_extra", 0)))
 
 
 func text_of(part: Dictionary) -> String:
@@ -518,6 +519,7 @@ func _neck(rect: Rect2) -> void:
 	var tuning: Dictionary = layout["tuning"]
 	var strings: Array = tuning["strings"]
 	var n := strings.size()
+	var extra := int(tuning.get("low_extra", 0))
 	var lanes: Array = layout["lanes"]
 	var top := rect.position.y + 8
 	var bottom := rect.end.y - 26
@@ -543,9 +545,10 @@ func _neck(rect: Rect2) -> void:
 			5.0 if i == 1 else 2.0)
 	for i in n:
 		var sy: float = string_y.call(i)
-		draw_line(Vector2(x0, sy), Vector2(x1, sy), D.mix(D.BG, Instruments.string_color(i), 0.85), maxf(1.0, 1.0 + (n - i) * 0.5))
+		draw_line(Vector2(x0, sy), Vector2(x1, sy), D.mix(D.BG, Instruments.string_color(i, extra), 0.85),
+			maxf(1.0, 1.0 + (n - i) * 0.5))
 		D.text(self, Vector2(x0 - 10, sy), Instruments.pc_name(int(strings[i]), layout["flats"]), 14,
-			Instruments.string_color(i), "right", "middle", true)
+			Instruments.string_color(i, extra), "right", "middle", true)
 	for i in lanes.size():
 		D.text(self, Vector2(lane_cx.call(i), bottom + 6), lanes[i]["label"], 12, D.MUTED, "center")
 	for entry in _upcoming():
@@ -554,7 +557,7 @@ func _neck(rect: Rect2) -> void:
 			if p["string"] < 0 or p["fret"] < 0 or p["fret"] >= lanes.size():
 				continue
 			var c := Vector2(lane_cx.call(p["fret"]), string_y.call(p["string"]))
-			var color := D.mix(Color8(52, 36, 24), Instruments.string_color(p["string"]), entry[1])
+			var color := D.mix(Color8(52, 36, 24), Instruments.string_color(p["string"], extra), entry[1])
 			var radius := 12.0 if entry[2] else 9.0
 			if p["fret"] == 0:
 				draw_arc(c, radius, 0, TAU, 24, color, 3.0)
@@ -1154,6 +1157,15 @@ static func make_pad_layout(kit: Dictionary, mode: String, flats: bool) -> Dicti
 		l["lanes"].append({"x": 0.0, "w": 0.0, "label": s["label"], "color": Color(s["color"]), "key": s["id"]})
 		l["cells"][s["id"]] = cell
 		l["by_cell"][cell] = s
+	# Melodic pads: several pads can play the same note; every one of them answers to it.
+	var by_id := {}
+	for s in kit.get("sounds", []):
+		by_id[s["id"]] = s
+	for key in kit.get("by_cell", {}):
+		var cell := Vector2i(int(key.get_slice(",", 0)), int(key.get_slice(",", 1)))
+		if by_id.has(kit["by_cell"][key]):
+			l["by_cell"][cell] = by_id[kit["by_cell"][key]]
+	l["melodic"] = kit.get("melodic", false)
 	return l
 
 

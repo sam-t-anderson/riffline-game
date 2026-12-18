@@ -9,6 +9,7 @@ extends RefCounted
 const Instruments := preload("res://scripts/instruments.gd")
 const Songs := preload("res://scripts/songs.gd")
 const Hands := preload("res://scripts/hands.gd")
+const Fretting := preload("res://scripts/fretting.gd")
 
 const GROUP_WINDOW := 0.035
 
@@ -54,6 +55,8 @@ static func build(song: Dictionary, play_as: String, difficulty: int, keyboard :
 	## Returns {targets: Array, tuning: Dictionary, pitches: Array, flats: bool}.
 	## tuning_id: one of the track's alternative tunings to play in instead of the
 	## recorded one; notes and chord shapes come from the chart's "alt" entries.
+	## tuning_id "own": the part re-placed on the player's own guitar or bass (a 7-string,
+	## a ukulele, a 5-string bass...; Instruments.player_tuning).
 	## Keys: every part gets a "hand" ("L"/"R"); hand "L" or "R" keeps that hand's notes only.
 	var flats := Songs.uses_flats(song)
 	if play_as == "pads" and song["chart"].has("pads"):
@@ -85,6 +88,10 @@ static func build(song: Dictionary, play_as: String, difficulty: int, keyboard :
 
 	var instrument: String = track["instrument"]
 	var fretted := instrument == "guitar" or instrument == "bass"
+	var own := {}
+	if fretted and tuning_id == "own":
+		own = Instruments.player_tuning(instrument)
+		tuning_id = ""
 	var tuning: Dictionary = {}
 	if fretted:
 		tuning = track.get("tuning", Instruments.DEFAULT_TUNINGS[instrument])
@@ -184,6 +191,13 @@ static func build(song: Dictionary, play_as: String, difficulty: int, keyboard :
 
 	out.sort_custom(func(a, b): return a["t"] < b["t"])
 	_number(out)
+	if not own.is_empty():
+		Fretting.refret(out, own["strings"], int(own["max_fret"]), own.get("by_tone", false))
+		tuning = own
+		for t in out:
+			if t["kind"] == "note" and t["parts"].size() == 1 and t["parts"][0]["string"] >= 0:
+				var p: Dictionary = t["parts"][0]
+				t["detail"] = "%s, fret %d" % [_string_word(own, p["string"], flats), p["fret"]]
 	if instrument == "keys" and keyboard.x >= 0:
 		_fit_keys(out, keyboard, flats)
 	if instrument == "keys":

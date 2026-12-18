@@ -8,7 +8,12 @@ you play along on the real thing.
 * **Instruments:** electric, acoustic and bass guitar through an audio interface;
   keyboards (e.g. Roland GO:KEYS), electronic drum kits (e.g. Alesis Nitro Max)
   and pad controllers (e.g. Novation Launchpad Mini) over USB MIDI; and your
-  **voice** through any microphone.
+  **voice** through any microphone. Own a 7- or 8-string guitar, a ukulele, or a
+  5- or 6-string bass? Say so in Settings and every song is re-placed on it (a
+  Drop C song on a 7-string needs no retuning; ukulele chords get ukulele shapes).
+* **Pads as a keyboard:** play a song's keys part on a Launchpad's 8x8 grid, laid
+  out in fourths like the Launchpad's own Note layout, with each note's pad lit
+  as it comes up and a soft piano sound on every press.
 * **Singing:** the analyser follows the song's separated vocals for the melody;
   you sing along to a pitch track with the lyrics underneath, lighting up word by
   word. Lyrics come from you: an .lrc or .txt beside the song, the file's own
@@ -34,9 +39,15 @@ you play along on the real thing.
   at a time (left or right alone).
 * **Touch:** on a phone or tablet, tap the on-screen keyboard (a finger per note,
   so chords work), the drums or the pads.
-* **Export as MIDI:** any song's chart as a .mid file for a DAW or notation program:
-  a track per part, the song's own tempo map (so it lines up with the recording),
-  sections and chord names; the lyrics only when you tick the box.
+* **Export as MIDI or sheet music:** any song's chart as a .mid file for a DAW (a
+  track per part, the song's own tempo map so it lines up with the recording,
+  sections and chord names), or as MusicXML for MuseScore, Guitar Pro, Sibelius or
+  Dorico: notation for every part, guitar and bass with tab, keys on two staves
+  split by hand, drums on a percussion staff, chord symbols and section marks. The
+  lyrics only when you tick the box.
+* **Song structure:** the analyser names the parts of a song (Intro, Verse 1,
+  Chorus 1, Bridge, Outro) from what repeats, finds 3/4 time, and follows tempo
+  changes; sections are what you loop, score and learn by.
 * **Input delay:** a slider per instrument, or **Tune**: notes fall down a track in
   time with a click and you play each key, string, drum or pad at least five times;
   the game measures how late each one reaches it and corrects for it (anything it

@@ -86,8 +86,9 @@ playback never depends on the original file.
 |---|---|---|
 | Decode | ffmpeg | ffmpeg, or libsndfile for WAV/FLAC/AIFF/OGG |
 | Separate | Demucs `htdemucs_6s`: drums, bass, guitar, piano, vocals, other | Harmonic/percussive split; bass = low-passed harmonic. Or stems you supply (`--stem`) |
-| Beats | librosa beat tracker, snapped to attacks (≈5 ms) | same |
-| Bars | Bar phase from chord changes + kick/bass attacks | same |
+| Beats | Beat This! (neural) | librosa beat tracker, snapped to attacks (≈5 ms); a per-frame tempo when the song clearly changes tempo |
+| Bars | Beat This! downbeats; meter = the usual beats between them | 3 or 4 beats to the bar from where accents repeat; bar phase from chord changes + kick/bass attacks |
+| Sections | Intro / Verse / Chorus / Bridge / Outro from repeated 4-bar blocks | same |
 | Reference pitch | e.g. "recorded at A = 437.8 Hz" | same |
 | Key | Krumhansl-Kessler profiles on chroma | same |
 | Chords | Beat-synchronous chroma (C2 and up) vs overtone-aware templates, HMM-smoothed | same |
@@ -100,6 +101,18 @@ playback never depends on the original file.
 On the synthesized test song (known answers) the built-in path gets the key,
 tempo, every chord with its timing, all 128 bass notes and the Drop D tuning
 right. Its known weak spots are listed in the roadmap.
+
+### Song structure
+`engine/structure.py` cuts the song into four-bar blocks, starting at the bar where
+the music changes most (so a two-bar intro doesn't shift every block). Two blocks
+are the same part when their harmony matches beat for beat (chroma, without the
+vocals when stems exist), they are about as loud, and their tone colour (MFCC)
+matches: a chorus often has the verse's chords but a fuller, brighter sound. Runs
+of the same block become one section; the loudest repeated part is the chorus, a
+part that leads into each chorus is a pre-chorus, one-off parts are the intro,
+bridge or outro. Songs where nothing repeats, or everything sounds the same, keep
+"Bars 1–4" names. Tested on synthetic songs with known structure (4/4 and 3/4, a
+chorus with the verse's chords).
 
 ### Tuning inference
 For guitar and bass the engine tries each known tuning (E standard, E♭ standard,
@@ -176,12 +189,24 @@ and are converted to song time, minus a player-set latency offset.
     drawing of the kit.
   * **Lanes, kick bar**: the same, with the kick as a bar across all lanes.
 
+* **Your own guitar or bass** (`godot/scripts/fretting.gd`): a 7- or 8-string
+  guitar, a ukulele, a 5- or 6-string bass. The game re-places every note with the
+  engine's fret-assignment method (every fingering scored, Viterbi over hand
+  position); the part first moves by whole octaves to fit, so melodies keep their
+  shape. Ukulele chords are voiced from their chord tones on all four strings,
+  since its G string is tuned high. Extra low strings get their own colours.
+* **Pads as a keyboard** (`godot/scripts/melodic_pads.gd`): the keys part on the
+  8x8 grid, a semitone per pad to the right and a fourth per row up. Every note
+  can be on one or two pads; each chord gets the most compact shape near where the
+  hand just was, and any pad with the right note counts.
+
 ### Practice and tutorials
 * **Speed** 25–150 %, pitch preserved (phase vocoder, rendered in the background
   and cached per speed).
 * **Mute your part**: with stems, your instrument's stem is turned down in the
   backing track.
-* **Sections and loops**: 4-bar sections from the engine; loop any of them.
+* **Sections and loops**: the song's parts (Verse 1, Chorus 1...) from the engine,
+  or 4-bar sections; loop any of them.
 * **Wait mode**: the song stops at each note until you play it.
 * **Speed trainer**: each clean pass (≥ 90 %) adds 5 % until full speed.
 * **Learn this song**: a walkthrough generated from any chart: key, chords and
@@ -202,7 +227,8 @@ passed; else again). Tests on both sides pin the same lessons.
 
 ```
 src/riffline/
-  engine/        analysis (decode, analysis, chords, drums, fretting, notes, pipeline, separate, theory)
+  engine/        analysis (decode, analysis, chords, drums, fretting, notes, pipeline, separate,
+                 structure, theory)
   game/          the game (app, audio, midi, render, ui, targets, judge, lessons, importer, settings)
   game/assets/   built-in songs
   cli.py         `riffline` (game) and `riffline analyze|formats|info`

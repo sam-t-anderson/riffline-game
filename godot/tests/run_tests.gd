@@ -19,6 +19,9 @@ const PadLights := preload("res://scripts/pad_lights.gd")
 const LedOut := preload("res://scripts/led_out.gd")
 const SongMedia := preload("res://scripts/song_media.gd")
 const Playfield := preload("res://scripts/playfield.gd")
+const Fretting := preload("res://scripts/fretting.gd")
+const MelodicPads := preload("res://scripts/melodic_pads.gd")
+const SettingsScript := preload("res://scripts/settings.gd")
 
 var failures := 0
 var passed := 0
@@ -63,6 +66,9 @@ func _initialize() -> void:
 	test_midi_export()
 	test_hands()
 	test_kit_layout()
+	test_own_instruments()
+	test_melodic_pads()
+	test_musicxml_export()
 	test_scripts_compile()
 	print("%d passed, %d failed" % [passed, failures])
 	quit(1 if failures else 0)
@@ -897,6 +903,148 @@ func test_midi_export() -> void:
 	check(read["tracks"][5]["lyrics"].is_empty(), "no lyrics unless asked for")
 	var with_words := _read_midi(MidiExport.build(chart, true))
 	check(with_words["tracks"][5]["lyrics"].size() == chart["tracks"]["vocals"]["lyrics"].size(), "lyrics when asked for")
+	check(read["tracks"][0]["meters"] == [[0, 4]], "4/4 from the start (%s)" % [read["tracks"][0]["meters"]])
+	# 3/4, then a 2/4 bar, then 3/4 again: a time signature wherever the bar length changes.
+	var waltz := _meter_chart([3, 3, 3, 2, 3, 3])
+	var meters: Array = _read_midi(MidiExport.build(waltz))["tracks"][0]["meters"]
+	check(meters.map(func(m): return m[1]) == [3, 2, 3], "time signatures follow the bars (%s)" % [meters])
+	check(meters[1][0] == 9 * 480, "the 2/4 bar starts on beat 10 (tick %d)" % meters[1][0])
+	var stray: Array = _read_midi(MidiExport.build(_meter_chart([4, 4, 1, 4, 4])))["tracks"][0]["meters"]
+	check(stray.map(func(m): return m[1]) == [4, 5, 4], "a stray downbeat makes a longer bar, not a 1/4 bar (%s)" % [stray])
+
+
+func _meter_chart(bar_lengths: Array) -> Dictionary:
+	## A chart whose bars have these lengths (in beats) at 120 BPM, with one note per beat.
+	var beats := []
+	var downs := []
+	var t := 0.0
+	for n in bar_lengths:
+		downs.append(t)
+		for k in n:
+			beats.append(t)
+			t += 0.5
+	var notes := beats.map(func(b): return {"t": b, "d": 0.4, "midi": 60})
+	return {"song": {"title": "Meter", "durationSec": t + 0.5}, "key": {"tonic": "C", "mode": "major"},
+		"tempo": {"bpm": 120.0, "beats": beats, "downbeats": downs, "beatsPerBar": int(bar_lengths[0])},
+		"sections": [{"name": "Verse 1", "start": 0.0, "end": t}],
+		"tracks": {"keys": {"instrument": "keys", "notes": notes}}}
+
+
+func test_musicxml_export() -> void:
+	var MusicXmlExport := load("res://scripts/musicxml_export.gd")
+	var chart: Dictionary = demo()["chart"]
+	var text: String = MusicXmlExport.build(chart, false)
+	var read := _read_musicxml(text)
+	check(read["ok"], "the score is well-formed XML")
+	check(read["parts"] == ["Vocals", "Guitar", "Bass", "Keys", "Drums"], "every part (%s)" % [read["parts"]])
+	check(read["short"].is_empty(), "every voice fills every bar exactly (%s)" % [read["short"].slice(0, 3)])
+	check(read["frets"] > 0 and read["tab"], "guitar and bass carry a tab staff with strings and frets")
+	check(read["notes"]["Drums"] == chart["tracks"]["drums"]["notes"].size(), "every drum hit is written (%d of %d)"
+		% [read["notes"]["Drums"], chart["tracks"]["drums"]["notes"].size()])
+	check(read["notes"]["Bass"] == chart["tracks"]["bass"]["notes"].size(), "every bass note is written")
+	check(read["harmonies"] == chart["tracks"]["guitar"]["chords"].size(), "a chord symbol for every chord")
+	check(read["lyrics"] == 0 and _read_musicxml(MusicXmlExport.build(chart, true))["lyrics"] > 0,
+		"lyrics only when asked for")
+	var waltz := _read_musicxml(MusicXmlExport.build(_meter_chart([3, 3, 3, 2, 3, 3])))
+	check(waltz["short"].is_empty() and waltz["times"] == [3, 2, 3], "3/4 with a 2/4 bar (%s)" % [waltz["times"]])
+	check(waltz["rehearsals"] == ["Verse 1"], "sections are marked")
+
+
+func _read_musicxml(text: String) -> Dictionary:
+	## Parse the score: part names, notes per part (not counting chord tones twice), and any
+	## voice in any bar whose durations don't add up to the time signature.
+	var out := {"ok": true, "parts": [], "notes": {}, "short": [], "frets": 0, "tab": false, "harmonies": 0,
+		"lyrics": 0, "times": [], "rehearsals": []}
+	var xml := XMLParser.new()
+	if xml.open_buffer(text.to_utf8_buffer()) != OK:
+		out["ok"] = false
+		return out
+	var names := []
+	var stack := []
+	var part := -1
+	var measure_len := 0
+	var pos := 0
+	var ends := {}
+	var cur := {}
+	var leaf := ""
+	var divisions := 4
+	var beats := 4
+	while true:
+		var err := xml.read()
+		if err == ERR_FILE_EOF:
+			break
+		if err != OK:
+			out["ok"] = false
+			break
+		match xml.get_node_type():
+			XMLParser.NODE_ELEMENT:
+				var tag := xml.get_node_name()
+				leaf = tag
+				if not xml.is_empty():
+					stack.append(tag)
+				match tag:
+					"part":
+						part += 1
+						out["notes"][names[part]] = 0
+					"measure":
+						pos = 0
+						ends = {}
+					"note":
+						cur = {"chord": false, "rest": false, "dur": 0, "voice": "1"}
+					"chord":
+						cur["chord"] = true
+					"rest":
+						cur["rest"] = true
+					"harmony":
+						if part == 1:
+							out["harmonies"] += 1
+					"lyric":
+						out["lyrics"] += 1
+					"clef":
+						pass
+				if tag == "note" and xml.is_empty():
+					pass
+			XMLParser.NODE_TEXT:
+				var value := xml.get_node_data().strip_edges()
+				if value == "" or stack.is_empty():
+					continue
+				match stack[-1]:
+					"part-name": names.append(value)
+					"divisions": divisions = int(value)
+					"beats":
+						beats = int(value)
+						if part == 0:
+							out["times"].append(beats)
+					"duration":
+						if stack.size() >= 2 and stack[-2] == "note":
+							cur["dur"] = int(value)
+						elif stack.size() >= 2 and stack[-2] == "backup":
+							pos -= int(value)
+					"voice": cur["voice"] = value
+					"fret": out["frets"] += 1
+					"sign":
+						if value == "TAB":
+							out["tab"] = true
+					"rehearsal":
+						if part == 0:
+							out["rehearsals"].append(value)
+			XMLParser.NODE_ELEMENT_END:
+				var tag := xml.get_node_name()
+				if not stack.is_empty():
+					stack.pop_back()
+				if tag == "note" and not cur["chord"]:
+					pos += int(cur["dur"])
+					ends[cur["voice"]] = maxi(ends.get(cur["voice"], 0), pos)
+					if not cur["rest"] and cur.get("staff2", false) == false:
+						pass
+				if tag == "note" and not cur["rest"] and part >= 0 and cur["voice"] == "1":
+					out["notes"][names[part]] += 1
+				if tag == "measure":
+					for v in ends:
+						if ends[v] != beats * divisions:
+							out["short"].append("%s bar voice %s: %d of %d" % [names[part], v, ends[v], beats * divisions])
+	out["parts"] = names
+	return out
 
 
 func _read_midi(bytes: PackedByteArray) -> Dictionary:
@@ -910,7 +1058,7 @@ func _read_midi(bytes: PackedByteArray) -> Dictionary:
 		var i := at + 8
 		var end := i + length
 		var tick := 0
-		var track := {"name": "", "ons": [], "texts": [], "lyrics": [], "tempos": [], "key": []}
+		var track := {"name": "", "ons": [], "texts": [], "lyrics": [], "tempos": [], "key": [], "meters": []}
 		while i < end:
 			var delta := 0
 			while true:
@@ -937,6 +1085,7 @@ func _read_midi(bytes: PackedByteArray) -> Dictionary:
 					0x05: track["lyrics"].append([tick, data.get_string_from_utf8()])
 					0x51: track["tempos"].append([tick, (data[0] << 16) | (data[1] << 8) | data[2]])
 					0x59: track["key"] = [data[0], data[1]]
+					0x58: track["meters"].append([tick, data[0]])
 			elif status & 0xF0 == 0xC0:
 				i += 2
 			else:
@@ -1053,6 +1202,105 @@ func test_kit_layout() -> void:
 	check(first == "ride", "the views follow a moved piece (%s is leftmost)" % first)
 	Instruments.apply_kit_layout({})
 	check(Instruments.kit_map == Instruments.KIT_MAP, "an empty layout is the default kit")
+
+
+func _placed_right(targets: Array, tuning: Dictionary) -> bool:
+	## Every part sits on a real string and fret of `tuning` and sounds its pitch.
+	for t in targets:
+		for p in t["parts"]:
+			if p["string"] < 0 or p["string"] >= tuning["strings"].size() or p["fret"] < 0 \
+					or p["fret"] > int(tuning.get("max_fret", 24)) \
+					or int(tuning["strings"][p["string"]]) + int(p["fret"]) != int(p["midi"]):
+				return false
+	return true
+
+
+func test_own_instruments() -> void:
+	var song := demo()
+	var recorded: Dictionary = Targets.build(song, "guitar", 4)
+	# A 7-string guitar: the demo (Drop D) needs no retuning; every note keeps its pitch.
+	Instruments.own_kind = {"guitar": "7", "bass": "5"}
+	var seven: Dictionary = Targets.build(song, "guitar", 4, Vector2i(-1, -1), "own")
+	check(seven["tuning"]["strings"].size() == 7 and seven["tuning"]["id"] == "own", "the part is on 7 strings")
+	check(_placed_right(seven["targets"], seven["tuning"]), "every 7-string note is on a real string and fret")
+	var same: bool = recorded["targets"].size() == seven["targets"].size()
+	for i in mini(recorded["targets"].size(), seven["targets"].size()):
+		var a: Array = recorded["targets"][i]["parts"].map(func(p): return p["midi"])
+		var b: Array = seven["targets"][i]["parts"].map(func(p): return p["midi"])
+		a.sort()
+		b.sort()
+		same = same and a == b
+	check(same, "a 7-string plays the recorded notes, not octave-moved ones")
+	var walk := Lessons.learn_song(song, "guitar", seven["targets"], seven["tuning"])
+	var tune_steps: Array = walk["steps"].filter(func(st): return st["title"] == "Tune up")
+	check(not tune_steps.is_empty() and "7-string" in tune_steps[0]["text"] and "B E A D G B E" in tune_steps[0]["text"],
+		"Learn this song tunes you to your own instrument")
+	# A 5-string bass reaches the Drop D bass's low D on its B string (fret 3).
+	var bass: Dictionary = Targets.build(song, "bass", 4, Vector2i(-1, -1), "own")
+	check(_placed_right(bass["targets"], bass["tuning"]), "every 5-string bass note is on a real string and fret")
+	var low_d: Array = bass["targets"].filter(func(t): return t["parts"][0]["midi"] == 26)
+	check(not low_d.is_empty() and low_d.all(func(t): return t["parts"][0]["string"] == 0 and t["parts"][0]["fret"] == 3),
+		"the low D is on the B string, fret 3")
+	# Ukulele: everything in its range, chords on all four strings with their chord tones.
+	Instruments.own_kind = {"guitar": "ukulele", "bass": "4"}
+	var uke: Dictionary = Targets.build(song, "guitar", 1, Vector2i(-1, -1), "own")
+	check(_placed_right(uke["targets"], uke["tuning"]), "every ukulele note is on a real string and fret")
+	var chords: Array = uke["targets"].filter(func(t): return t["kind"] == "chord")
+	check(not chords.is_empty() and chords.all(func(t): return t["parts"].size() == 4), "ukulele chords use all four strings")
+	check(Fretting.voice_all_strings([0, 4, 7], [67, 60, 64, 69], 15) == [0, 0, 0, 3], "C on ukulele is 0-0-0-3")
+	check(Fretting.voice_all_strings([7, 11, 2], [67, 60, 64, 69], 15) == [0, 2, 3, 2], "G on ukulele is 0-2-3-2")
+	check(Fretting.voice_all_strings([9, 0, 4], [67, 60, 64, 69], 15) == [2, 0, 0, 0], "Am on ukulele is 2-0-0-0")
+	# A melody keeps its shape: the whole part moves by an octave before single notes do.
+	var line := []
+	for m in [48, 52, 55, 60, 64]:
+		line.append({"t": line.size() * 0.5, "kind": "note", "parts": [{"midi": m, "string": -1, "fret": -1, "lane": ""}]})
+	Fretting.refret(line, [67, 60, 64, 69], 15)
+	check(line.map(func(t): return t["parts"][0]["midi"]) == [60, 64, 67, 72, 76], "the melody moved up one octave whole")
+	# Settings: a player with a 7-string gets their instrument unless they picked a tuning.
+	Instruments.own_kind = {"guitar": "7", "bass": "4"}
+	var settings := SettingsScript.new()
+	settings.persist = false
+	check(settings.tuning_for("song", "guitar") == "own" and settings.tuning_for("song", "bass") == "",
+		"your own instrument by default, only where it isn't the standard one")
+	settings.data["tuning_choice"]["song:guitar"] = "drop-d"
+	check(settings.tuning_for("song", "guitar") == "drop-d", "a tuning picked for a song wins")
+	# Colours: the six standard strings keep theirs; the extra low string has its own.
+	check(Instruments.string_color(1, 1) == Instruments.string_color(0) and
+		Instruments.string_color(0, 1) == Instruments.EXTRA_STRING_COLORS[0], "extra strings get their own colour")
+	Instruments.own_kind = Instruments.OWN_DEFAULT.duplicate()
+
+
+func test_melodic_pads() -> void:
+	var song := demo()
+	check(MelodicPads.available(song), "the demo's keys part can be played on pads")
+	var kit := MelodicPads.kit(song, false)
+	var base: int = kit["base"]
+	check(posmod(base, 12) == 0 or posmod(base, 12) == 5, "the bottom-left pad is a C (or an F)")
+	check(kit["by_cell"].size() == 64, "every pad plays a note")
+	check(kit["by_cell"]["1,0"] == "n%d" % (base + 1) and kit["by_cell"]["0,1"] == "n%d" % (base + 5),
+		"a semitone to the right, a fourth up")
+	check(kit["by_cell"]["5,0"] == kit["by_cell"]["0,1"], "the same note on two pads is one sound")
+	var built := MelodicPads.build(song, 4)
+	var right := true
+	for t in built["targets"]:
+		for p in t["parts"]:
+			var cell: Vector2i = p["cell"]
+			right = right and MelodicPads.pitch_at(base, cell) == int(p["midi"]) and p["lane"] == "n%d" % int(p["midi"])
+	check(right and not built["targets"].is_empty(), "every note lights a pad that plays it")
+	# A C major triad is a compact shape under one hand, not spread over the grid.
+	var triad := [{"t": 0.0, "kind": "chord", "parts": [{"midi": 60}, {"midi": 64}, {"midi": 67}]}]
+	MelodicPads.place(triad, 60)
+	var cols: Array = triad[0]["parts"].map(func(p): return p["cell"].x)
+	var rows: Array = triad[0]["parts"].map(func(p): return p["cell"].y)
+	check(cols.max() - cols.min() <= 4 and rows.max() - rows.min() <= 1, "C E G under one hand (%s, %s)" % [cols, rows])
+	# Any pad that plays the note answers it.
+	var judge := Judge.new([{"id": 0, "t": 1.0, "d": 0.0, "kind": "note", "parts": [{"midi": 65, "lane": "n65",
+		"cell": Vector2i(0, 1)}], "label": "F", "detail": "", "state": "pending", "judgement": "", "hit_time": 0.0,
+		"pressed": {}}])
+	var layout := Playfield.make_pad_layout(kit, "names", false)
+	check(layout["by_cell"].size() == 64 and layout["by_cell"][Vector2i(5, 0)]["id"] == layout["by_cell"][Vector2i(0, 1)]["id"],
+		"both pads of a note press the same sound")
+	check(not judge.pad("n65", 1.0).is_empty(), "the other F on the grid counts")
 
 
 func test_scripts_compile() -> void:

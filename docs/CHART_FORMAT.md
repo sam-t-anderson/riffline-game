@@ -36,11 +36,11 @@ pitches are **MIDI note numbers** (60 = middle C, 40 = low E on a guitar).
   },
   "tempo": {
     "bpm": 120.0,
-    "beats": [0.52, 1.02, 1.52],       // every detected beat
-    "downbeats": [0.52, 2.52],         // first beat of each bar (4/4 assumed)
-    "beatsPerBar": 4
+    "beats": [0.52, 1.02, 1.52],       // every detected beat (they follow tempo changes)
+    "downbeats": [0.52, 2.52],         // first beat of each bar; bars may differ in length
+    "beatsPerBar": 4                   // the most common bar length (3 for a waltz)
   },
-  "sections": [ { "name": "Bars 1–4", "start": 0.52, "end": 8.52 } ],
+  "sections": [ { "name": "Verse 1", "start": 0.52, "end": 8.52, "bars": [1, 4] } ],
   "key": {
     "tonic": "E", "mode": "minor", "name": "E minor",
     "confidence": 0.81,                // 0–1, gap between best and runner-up
@@ -99,6 +99,14 @@ pitches are **MIDI note numbers** (60 = middle C, 40 = low E on a guitar).
   player keep their guitar as it is. Every note and chord then carries its
   position in each alternative under `alt`, so the game never re-fingers a part.
   A note with no entry for an alternative is left out when playing in it.
+* `tempo.beatsPerBar` is the song's usual meter (in quarter-note beats: 3 or 4 from
+  the built-in analysis, 2–7 when a neural tracker finds the bars). A bar of another
+  length (a 2/4 bar in a 4/4 song) is simply a shorter gap between downbeats; MIDI and
+  MusicXML export write a time signature wherever the bar length changes.
+* `sections[].name` is the part of the song (Intro, Verse 1, Pre-chorus 1, Chorus 1,
+  Bridge, Outro; "(part 2)" when a part longer than eight bars is split) when the
+  analyser finds repeated parts, else "Bars 1–4". `bars` gives the first and last bar
+  (1-based); older charts may not have it.
 * A track can have notes, chords or both. With only chords, the app plays chord
   gems: strum the shape on guitar, press the triad on keys.
 

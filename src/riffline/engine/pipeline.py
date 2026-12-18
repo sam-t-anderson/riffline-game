@@ -11,7 +11,7 @@ from typing import Callable
 import numpy as np
 
 from .. import __version__
-from .analysis import (detect_key, difficulty_levels, find_downbeats, make_sections,
+from .analysis import (detect_key, difficulty_levels, find_bars, make_sections, meter_from_downbeats,
                        reference_pitch, refine_relative_key, track_beats)
 from .chords import ChordSegment, bass_per_beat, choose_guitar_tuning, recognise_chords, voice_guitar, voice_keys
 from .decode import load_audio, read_tags, write_ogg
@@ -21,6 +21,7 @@ from .fretting import assign_frets, infer_tuning
 from .instruments import KEYS_RANGE, MAX_FRET, TRANSCRIBE_RANGE, TUNINGS
 from .notes import Note, basic_pitch_available, transcribe_basic_pitch, transcribe_pyin, transcribe_vocals
 from . import lyrics as lyrics_mod
+from .structure import structure_sections
 from .separate import DEMUCS_MODEL, demucs_available, hpss_split, separate_demucs
 from .models import (beat_this_available, chordia_available, recognise_chords_neural, track_beats_neural,
                      transcribe_piano, transkun_available)
@@ -248,9 +249,18 @@ def analyze(path: str | Path, out_dir: str | Path, options: Options | None = Non
     harmonic_change = change[: len(beats)] if len(change) >= len(beats) else None
     if neural_downbeats is not None and len(neural_downbeats) >= 2:
         downbeats = neural_downbeats
+        beats_per_bar = meter_from_downbeats(beats, downbeats)
     else:
-        downbeats = find_downbeats(beats, drums_signal, ANALYSIS_SR, harmonic_change=harmonic_change)
-    sections = make_sections(downbeats, duration)
+        downbeats, beats_per_bar = find_bars(beats, drums_signal, ANALYSIS_SR, harmonic_change=harmonic_change)
+    # Verse / chorus names from what repeats: harmony without the vocals, loudness
+    # and tone colour of the whole mix.
+    mix_rms = librosa.feature.rms(y=y, hop_length=hop)[0][: chroma.shape[1]]
+    loud_db = 20.0 * np.log10(librosa.util.sync(mix_rms[None, :], beat_frames, aggregate=np.mean)[0] + 1e-6)
+    mfcc = librosa.feature.mfcc(y=y, sr=ANALYSIS_SR, n_mfcc=13, hop_length=hop)[1:, : chroma.shape[1]]
+    tone = librosa.util.sync(mfcc, beat_frames, aggregate=np.mean)
+    sections = (structure_sections(np.asarray(downbeats), duration, starts, chroma_sync, loud_db[: len(starts)],
+                                   beats_per_bar, timbre=tone[:, : len(starts)])
+                or make_sections(downbeats, duration))
     key = refine_relative_key(key, chord_segments, downbeats)
     flats = key_uses_flats(name_to_pc(key["tonic"]), key["mode"])
 
@@ -406,7 +416,7 @@ def analyze(path: str | Path, out_dir: str | Path, options: Options | None = Non
             "bpm": round(bpm, 2),
             "beats": [round(float(b), 4) for b in beats],
             "downbeats": [round(float(b), 4) for b in downbeats],
-            "beatsPerBar": 4,
+            "beatsPerBar": beats_per_bar,
         },
         "sections": sections,
         "key": key,

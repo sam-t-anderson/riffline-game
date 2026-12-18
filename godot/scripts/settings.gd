@@ -43,10 +43,12 @@ var data := {
 	"onboarded": false,  ## the welcome flow has been completed (or skipped)
 	"seen_hint": {},  ## instrument -> true once its how-to-play hint was shown
 	"tuning_choice": {},  ## "song id:instrument" -> tuning id the player switched to
+	"own_instrument": {"guitar": "6", "bass": "4"},  ## 6/7/8-string or ukulele; 4/5/6-string bass
 	"engine_command": "",  ## e.g. "C:/Python/python.exe -m riffline"; empty = find it
 	"lessons_done": {},  ## lesson id -> true once finished
 	"backgrounds": true,  ## show songs' background pictures and videos while playing
 	"background_dim": 0.6,  ## how much a background is darkened behind the highway
+	"pads_layout": "kit",  ## what the pads play: "kit" (the song's pad kit or drums) or "melodic" (the keys part)
 	"pad_lights": true,  ## light a Launchpad's pads (desktop, through the engine's MIDI bridge)
 	"pad_effects": true,  ## light effects when pads are hit (on the pads and on screen)
 	"pad_effect_set": ["burst", "ripple", "spiral", "drip", "sparkle"],
@@ -73,6 +75,10 @@ func load_file() -> void:
 			data["input_delay"][instrument] = 0.0
 	if not saved.has("key_labels") and data["drum_style"] == "kit":
 		data["drum_style"] = "fan"  # settings from before the fan view: start with it once
+	for instrument in Instruments.OWN_DEFAULT:
+		var kind = data["own_instrument"].get(instrument)
+		if not (kind is String) or not Instruments.OWN_INSTRUMENTS[instrument].has(kind):
+			data["own_instrument"][instrument] = Instruments.OWN_DEFAULT[instrument]
 	for lane in Instruments.DEFAULT_DRUM_MAP:
 		if not data["drum_map"].has(lane):
 			data["drum_map"][lane] = Instruments.DEFAULT_DRUM_MAP[lane].duplicate()
@@ -92,6 +98,15 @@ func get_value(key: String):
 
 func set_value(key: String, value) -> void:
 	data[key] = value
+
+
+func tuning_for(song_id: String, play_as: String) -> String:
+	## The tuning a song's part is played in: the one the player chose for it, else
+	## their own instrument when it isn't a standard 6-string guitar or 4-string bass.
+	var chosen: String = data["tuning_choice"].get("%s:%s" % [song_id, play_as], "")
+	if chosen.is_empty() and play_as in ["guitar", "bass"] and not Instruments.owns_standard(play_as):
+		return "own"
+	return chosen
 
 
 func keyboard() -> Vector2i:

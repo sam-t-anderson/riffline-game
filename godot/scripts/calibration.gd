@@ -41,7 +41,7 @@ static func inputs(instrument: String, keyboard: Vector2i) -> Array:
 			for r in [["low", "a low note", 50], ["mid", "a middle note", 57], ["high", "a high note", 64]]:
 				out.append({"id": "voice:" + r[0], "label": "Sing \"ta\": %s" % r[1], "midi": r[2]})
 		"guitar", "bass":
-			var strings: Array = Instruments.DEFAULT_TUNINGS[instrument]["strings"]
+			var strings: Array = Instruments.player_tuning(instrument)["strings"]
 			for i in strings.size():
 				var m: int = strings[i]
 				out.append({"id": "string:%d" % m, "midi": m,
@@ -64,7 +64,7 @@ static func string_for_pitch(instrument: String, midi: float) -> String:
 		return ""
 	var best := ""
 	var best_d := 2.5
-	for m in Instruments.DEFAULT_TUNINGS[instrument]["strings"]:
+	for m in Instruments.player_tuning(instrument)["strings"]:
 		var d := absf(midi - m)
 		if d <= best_d:
 			best_d = d
