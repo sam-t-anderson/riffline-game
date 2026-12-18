@@ -176,6 +176,15 @@ and are converted to song time, minus a player-set latency offset.
   neck (strings sharing a fret share a striped gem); keys light up on a
   keyboard; drums light up on a kit; pads light up on the 8x8 grid.
 
+### Look
+`godot/scripts/draw.gd` holds the palette (near-black violet stage, magenta-to-coral for the
+main action, cyan and gold accents), the Barlow fonts (Barlow Condensed ExtraBold Italic for
+the logo, headings, scores and judgements) and drawing helpers (glowing text and lines,
+gradients, glossy gems and pads). `ui.gd` turns them into the theme every screen uses:
+slanted buttons that light up on hover and focus, glass panels, pill toggles and matching
+pop-up windows. `backdrop.gd` is the stage behind every screen (spotlight beams, dust, a
+vignette), dimmed while playing and still with "Reduce motion".
+
 ### Instruments of different sizes
 * **Keyboards**: 25, 32, 37, 49, 61, 76 or 88 keys. The highway always shows the
   player's whole keyboard, so every lane ends on a real key. Charts keep real

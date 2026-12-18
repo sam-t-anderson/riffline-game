@@ -712,7 +712,7 @@ func _open_overlay(content: Control) -> void:
 	scroll.custom_minimum_size = box_size - Vector2(40, 40)
 	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	content.custom_minimum_size.y = box_size.y - 40
-	scroll.add_child(content)
+	scroll.add_child(UI.slant_room(content))
 	panel.add_child(UI.margin(scroll, 20))
 	center.add_child(panel)
 	shade.add_child(center)
@@ -820,7 +820,7 @@ func _show_hint() -> void:
 	var box := VBoxContainer.new()
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
 	box.add_theme_constant_override("separation", 18)
-	box.add_child(UI.label("How to play", 26, D.TEXT, true))
+	box.add_child(UI.heading("How to play", 34))
 	box.add_child(UI.label(HINTS[play_as], 19, D.TEXT, false, true))
 	box.add_child(UI.label("Too fast? Pause (Esc or II) to slow the song down, loop a section, or turn on wait mode.", 16, D.MUTED, false, true))
 	box.add_child(UI.button("Let's play", _dismiss_hint, true, Vector2(0, 58)))
@@ -842,6 +842,41 @@ func _play_loop() -> void:
 		restart_from(loop.x)
 
 
+static func grade_of(accuracy: float) -> String:
+	## The letter for a run: S from 95 %, then A, B, C (90, 80, 70) and D.
+	for g in [[0.95, "S"], [0.9, "A"], [0.8, "B"], [0.7, "C"]]:
+		if accuracy >= g[0]:
+			return g[1]
+	return "D"
+
+
+class GradeBadge:
+	## The run's letter in a glowing, slanted frame; "FULL COMBO" under it when nothing was missed.
+	extends Control
+	const DR := preload("res://scripts/draw.gd")
+	const COLORS := {"S": Color8(255, 196, 70), "A": Color8(124, 242, 192), "B": Color8(56, 216, 255),
+		"C": Color8(255, 122, 69), "D": Color8(165, 154, 200)}
+	var grade := "D"
+	var full_combo := false
+
+	func _draw() -> void:
+		var c: Color = COLORS.get(grade, DR.MUTED)
+		var r := Rect2(Vector2.ZERO, size)
+		var lean := size.y * 0.14
+		var frame := PackedVector2Array([r.position + Vector2(lean, 0), Vector2(r.end.x, r.position.y),
+			r.end - Vector2(lean, 0), Vector2(r.position.x, r.end.y)])
+		draw_colored_polygon(frame, Color(c, 0.14))
+		var outline := frame.duplicate()
+		outline.append(frame[0])
+		draw_polyline(outline, Color(c, 0.25), 9.0, true)
+		draw_polyline(outline, c, 2.5, true)
+		DR.glow_text(self, r.get_center() + Vector2(0, -4), grade, int(size.y * 0.78), Color.WHITE, "center", "middle",
+			DR.display(), 1.4, c)
+		if full_combo:
+			DR.text(self, Vector2(r.get_center().x, r.end.y + 6), "FULL COMBO", 14, DR.GOLD, "center", "top", false,
+				DR.condensed())
+
+
 func _show_results() -> void:
 	paused = true
 	_log_run(true)
@@ -861,7 +896,7 @@ func _show_results() -> void:
 			"failed": meter != null and meter.failed}))
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 12)
-	var title := UI.label(Songs.title(song), 24, D.TEXT, true)
+	var title := UI.heading(Songs.title(song), 34)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(title)
 	var row := HBoxContainer.new()
@@ -872,7 +907,17 @@ func _show_results() -> void:
 	var left := VBoxContainer.new()
 	left.custom_minimum_size = Vector2(300, 0)
 	left.add_theme_constant_override("separation", 6)
-	for item in [["%d%%" % roundi(acc * 100), 64, D.GOOD], ["Score %s" % Playfield._thousands(stats["score"]), 20, D.TEXT],
+	var grade_row := HBoxContainer.new()
+	grade_row.add_theme_constant_override("separation", 18)
+	var grade := GradeBadge.new()
+	grade.grade = grade_of(acc)
+	grade.full_combo = int(stats["miss"]) == 0 and lesson.is_empty()
+	grade.custom_minimum_size = Vector2(96, 96)
+	grade_row.add_child(grade)
+	var big := UI.heading("%d%%" % roundi(acc * 100), 72, D.GOOD)
+	grade_row.add_child(big)
+	left.add_child(grade_row)
+	for item in [["Score %s" % Playfield._thousands(stats["score"]), 22, D.TEXT],
 			["Best streak %d" % stats["best_streak"], 17, D.TEXT],
 			["Perfect %d   Great %d   Good %d   Missed %d" % [stats["perfect"], stats["great"], stats["good"], stats["miss"]], 15, D.MUTED]]:
 		left.add_child(UI.label(item[0], item[1], item[2], item[1] > 18))

@@ -25,7 +25,7 @@ func _ready() -> void:
 	var root := VBoxContainer.new()
 	root.add_theme_constant_override("separation", 12)
 	var top := HBoxContainer.new()
-	var heading := UI.label("Kit layout", 30, D.TEXT, true)
+	var heading := UI.heading("Kit layout", 40)
 	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(heading)
 	top.add_child(UI.button("Save", _save, true, Vector2(120, 46)))
@@ -170,8 +170,7 @@ func _update() -> void:
 
 func _draw_plan() -> void:
 	var a := _area()
-	_plan.draw_rect(a, Color8(22, 24, 32))
-	_plan.draw_rect(a, Color8(60, 64, 80), false, 1.0)
+	D.box(_plan, a, Color(D.SURFACE, 0.92), 14, Color(D.LINE, 0.9), 1)
 	D.text(_plan, Vector2(a.get_center().x, a.end.y - 8), "you sit here", 13, D.MUTED, "center", "bottom")
 	D.text(_plan, Vector2(a.get_center().x, a.position.y + 8), "back", 13, D.MUTED, "center", "top")
 	var order: Array = working.keys()

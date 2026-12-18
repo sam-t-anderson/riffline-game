@@ -46,7 +46,7 @@ static func summary(values: Array) -> Dictionary:
 
 func _draw() -> void:
 	var r := Rect2(Vector2(0, 0), size - Vector2(0, 22))
-	D.box(self, r, Color8(20, 24, 40), 8)
+	D.box(self, r, Color(D.BG, 0.55), 10, Color(D.LINE, 0.6), 1)
 	var counts := bins(offsets)
 	var peak := 1
 	for c in counts:

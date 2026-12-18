@@ -1,19 +1,36 @@
-## Small drawing helpers for CanvasItem._draw(): text, ellipses, rounded boxes.
+## The look of Riffline: colours, fonts and drawing helpers for CanvasItem._draw().
+##
+## Direction: a concert stage at night. Near-black with a violet cast, light that moves,
+## hot coral-to-magenta for what matters most, cyan and gold as accents, and type in
+## Barlow (Barlow Condensed ExtraBold Italic for the logo, headings and scores).
 extends RefCounted
 
-const BG := Color8(12, 14, 24)
-const ROAD := Color8(26, 31, 52)
-const TEXT := Color8(233, 236, 255)
-const MUTED := Color8(150, 160, 200)
-const ACCENT := Color8(91, 140, 255)
+const BG := Color8(10, 8, 20)  ## the stage: near-black, violet cast
+const BG_TOP := Color8(30, 18, 52)  ## where the backdrop's light comes from
+const SURFACE := Color8(24, 19, 42)  ## panels
+const SURFACE_HI := Color8(40, 31, 68)  ## buttons, raised things
+const LINE := Color8(70, 58, 110)  ## hairlines and borders
+const ROAD := Color8(22, 18, 40)  ## the note highway
+const TEXT := Color8(246, 242, 255)
+const MUTED := Color8(165, 154, 200)
+const ACCENT := Color8(255, 64, 129)  ## hot magenta: the main action, selection, focus
+const ACCENT_WARM := Color8(255, 122, 69)  ## coral: the other end of the accent gradient
+const ACCENT2 := Color8(56, 216, 255)  ## cyan: secondary highlights
+const GOLD := Color8(255, 196, 70)  ## scores, streaks, achievements
 const GOOD := Color8(124, 242, 192)
-const JUDGEMENT := {"perfect": ["Perfect", Color8(124, 242, 192)], "great": ["Great", Color8(143, 211, 255)],
-	"good": ["Good", Color8(255, 211, 107)], "miss": ["Miss", Color8(255, 122, 122)]}
+const JUDGEMENT := {"perfect": ["Perfect", Color8(124, 242, 192)], "great": ["Great", Color8(110, 205, 255)],
+	"good": ["Good", Color8(255, 206, 92)], "miss": ["Miss", Color8(255, 96, 110)]}
 
 ## Colour-blind friendly colours (the Okabe-Ito palette): blue, yellow and orange instead of
 ## green, amber and red, so no judgement or lane depends on telling red from green.
 const JUDGEMENT_SAFE := {"perfect": Color8(86, 180, 233), "great": Color8(240, 228, 66),
 	"good": Color8(230, 159, 0), "miss": Color8(213, 94, 0)}
+
+const FONT_REGULAR := preload("res://assets/fonts/Barlow-Regular.ttf")
+const FONT_SEMIBOLD := preload("res://assets/fonts/Barlow-SemiBold.ttf")
+const FONT_BOLD := preload("res://assets/fonts/Barlow-Bold.ttf")
+const FONT_CONDENSED := preload("res://assets/fonts/BarlowCondensed-Bold.ttf")
+const FONT_DISPLAY := preload("res://assets/fonts/BarlowCondensed-ExtraBoldItalic.ttf")
 
 static var colour_blind := false
 static var _box: StyleBoxFlat
@@ -23,7 +40,6 @@ static func judgement_color(judgement: String) -> Color:
 	if colour_blind:
 		return JUDGEMENT_SAFE.get(judgement, MUTED)
 	return JUDGEMENT[judgement][1] if JUDGEMENT.has(judgement) else MUTED
-static var _bold: FontVariation
 
 
 static func mix(a: Color, b: Color, t: float) -> Color:
@@ -31,18 +47,22 @@ static func mix(a: Color, b: Color, t: float) -> Color:
 
 
 static func font(bold := false) -> Font:
-	if not bold:
-		return ThemeDB.fallback_font
-	if _bold == null:
-		_bold = FontVariation.new()
-		_bold.base_font = ThemeDB.fallback_font
-		_bold.variation_embolden = 0.9
-	return _bold
+	return FONT_BOLD if bold else FONT_SEMIBOLD
+
+
+static func display() -> Font:
+	## Barlow Condensed ExtraBold Italic: the logo, headings, scores, judgements.
+	return FONT_DISPLAY
+
+
+static func condensed() -> Font:
+	return FONT_CONDENSED
 
 
 static func text(ci: CanvasItem, pos: Vector2, s: String, size: int, color: Color, align := "left",
-		valign := "top", bold := false) -> void:
-	var f := font(bold)
+		valign := "top", bold := false, f: Font = null) -> void:
+	if f == null:
+		f = font(bold)
 	var w := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 	var x := pos.x
 	if align == "center":
@@ -57,6 +77,80 @@ static func text(ci: CanvasItem, pos: Vector2, s: String, size: int, color: Colo
 	elif valign == "bottom":
 		y = pos.y - descent
 	ci.draw_string(f, Vector2(x, y), s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
+
+
+static func glow_text(ci: CanvasItem, pos: Vector2, s: String, size: int, color: Color, align := "center",
+		valign := "middle", f: Font = null, glow := 1.0, halo := Color(0, 0, 0, 0), edge := true) -> void:
+	## Text with a soft halo (many wide, very faint outlines under the letters), in `halo`'s
+	## colour or the text's own; `edge`: a thin dark rim that keeps it readable over light.
+	if f == null:
+		f = display()
+	var w := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	var x := pos.x - (w / 2.0 if align == "center" else (w if align == "right" else 0.0))
+	var ascent := f.get_ascent(size)
+	var descent := f.get_descent(size)
+	var y := pos.y + ascent
+	if valign == "middle":
+		y = pos.y + (ascent - descent) / 2.0
+	elif valign == "bottom":
+		y = pos.y - descent
+	var at := Vector2(x, y)
+	var light := halo if halo.a > 0.0 else color
+	for k in [[0.62, 0.025], [0.48, 0.035], [0.36, 0.05], [0.26, 0.07], [0.17, 0.09], [0.1, 0.12]]:
+		ci.draw_string_outline(f, at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, maxi(2, int(size * k[0])),
+			Color(light, color.a * k[1] * glow))
+	if edge:
+		ci.draw_string_outline(f, at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, maxi(2, int(size * 0.05)),
+			Color(BG, 0.55 * color.a))
+	ci.draw_string(f, at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
+
+
+static func gradient_quad(ci: CanvasItem, pts: PackedVector2Array, near: Color, far: Color) -> void:
+	## A quad (near edge first: pts[0], pts[3]; far edge: pts[1], pts[2]) shaded from near to far.
+	ci.draw_polygon(pts, PackedColorArray([near, far, far, near]))
+
+
+static func gradient_rect(ci: CanvasItem, rect: Rect2, top: Color, bottom: Color, horizontal := false) -> void:
+	var p := PackedVector2Array([rect.position, Vector2(rect.end.x, rect.position.y), rect.end,
+		Vector2(rect.position.x, rect.end.y)])
+	var c := PackedColorArray([top, bottom, bottom, top]) if horizontal else PackedColorArray([top, top, bottom, bottom])
+	ci.draw_polygon(p, c)
+
+
+static func glow_line(ci: CanvasItem, a: Vector2, b: Vector2, color: Color, width := 2.0, glow := 1.0) -> void:
+	## A bright line with light spilling either side of it.
+	for k in [[width * 7.0, 0.06], [width * 3.5, 0.14], [width * 1.8, 0.3]]:
+		ci.draw_line(a, b, Color(color, color.a * k[1] * glow), k[0], true)
+	ci.draw_line(a, b, color, width, true)
+
+
+static func gem(ci: CanvasItem, rect: Rect2, color: Color, radius: int, fade := 1.0, glow := 0.0) -> void:
+	## A note: a soft glow under it when it's close, a body darker at the bottom, a bright
+	## band across the top and a light rim, so it reads as a lit, raised object.
+	var base := mix(ROAD, color, fade)
+	if glow > 0.01:
+		box(ci, rect.grow(rect.size.y * 0.35), Color(color, 0.16 * glow * fade), radius + int(rect.size.y * 0.35))
+	box(ci, Rect2(rect.position + Vector2(0, rect.size.y * 0.14), rect.size), Color(0, 0, 0, 0.35 * fade), radius)
+	box(ci, rect, mix(base, Color.BLACK, 0.28), radius)
+	var top := Rect2(rect.position, Vector2(rect.size.x, rect.size.y * 0.62))
+	box(ci, top, base, radius)
+	var shine := Rect2(rect.position + Vector2(rect.size.x * 0.12, rect.size.y * 0.12),
+		Vector2(rect.size.x * 0.76, maxf(1.5, rect.size.y * 0.16)))
+	box(ci, shine, Color(1, 1, 1, 0.32 * fade), int(shine.size.y))
+	box(ci, rect, Color(0, 0, 0, 0), radius, Color(mix(base, Color.WHITE, 0.55), 0.9 * fade), 2)
+
+
+static func pad(ci: CanvasItem, rect: Rect2, color: Color, lit: float, pressed := false, radius := 8) -> void:
+	## A silicone pad: a dark well, the pad lit in `color` by `lit` (0..1), a soft sheen.
+	box(ci, rect.grow(2), Color(0, 0, 0, 0.5), radius + 2)
+	if lit > 0.05:
+		box(ci, rect.grow(rect.size.x * 0.14), Color(color, 0.2 * lit), radius + 8)
+	var body := mix(Color8(30, 26, 46), color, lit)
+	box(ci, rect, mix(body, Color.BLACK, 0.3), radius)
+	box(ci, Rect2(rect.position, Vector2(rect.size.x, rect.size.y * 0.9)), body, radius)
+	box(ci, Rect2(rect.position + Vector2(rect.size.x * 0.12, rect.size.y * 0.08), Vector2(rect.size.x * 0.76, rect.size.y * 0.14)),
+		Color(1, 1, 1, 0.07 + 0.13 * lit), radius)
+	box(ci, rect, Color(0, 0, 0, 0), radius, Color.WHITE if pressed else Color(mix(body, Color.WHITE, 0.4), 0.7), 3 if pressed else 1)
 
 
 static func ellipse(rect: Rect2, segments := 0) -> PackedVector2Array:
@@ -166,13 +260,14 @@ static func hit_effect(ci: CanvasItem, shape: Rect2, color: Color, judgement: St
 
 
 static func judgement_label(ci: CanvasItem, pos: Vector2, judgement: String, age: float, base_size := 30) -> void:
-	## The one word for the latest hit ("Perfect", "Miss"...): pops in, then fades.
+	## The one word for the latest hit ("PERFECT", "MISS"...): pops in, glows, then fades.
 	if age < 0.0 or age > 0.7:
 		return
 	var style: Array = JUDGEMENT[judgement]
-	var pop := 1.0 + 0.3 * maxf(0.0, 1.0 - age / 0.12)
+	var pop := 1.0 + 0.35 * maxf(0.0, 1.0 - age / 0.12)
 	var alpha := 1.0 - clampf((age - 0.35) / 0.35, 0.0, 1.0)
-	outlined(ci, pos - Vector2(0, age * 24.0), style[0], int(base_size * pop), Color(judgement_color(judgement), alpha))
+	glow_text(ci, pos - Vector2(0, age * 24.0), str(style[0]).to_upper(), int(base_size * 1.25 * pop),
+		Color(judgement_color(judgement), alpha), "center", "middle", display(), 1.2 if judgement == "perfect" else 0.8)
 
 
 static func early_late_label(ci: CanvasItem, pos: Vector2, offset: float, age: float) -> void:
@@ -180,5 +275,5 @@ static func early_late_label(ci: CanvasItem, pos: Vector2, offset: float, age: f
 	if age < 0.0 or age > 0.7:
 		return
 	var alpha := 1.0 - clampf((age - 0.35) / 0.35, 0.0, 1.0)
-	outlined(ci, pos + Vector2(0, 30) - Vector2(0, age * 24.0), "EARLY" if offset < 0.0 else "LATE", 15,
-		Color(TEXT, 0.85 * alpha))
+	glow_text(ci, pos + Vector2(0, 34) - Vector2(0, age * 24.0), "EARLY" if offset < 0.0 else "LATE", 17,
+		Color(ACCENT2 if offset < 0.0 else ACCENT_WARM, 0.95 * alpha), "center", "middle", condensed(), 0.6)

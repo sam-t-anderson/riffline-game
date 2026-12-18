@@ -30,7 +30,7 @@ func _ready() -> void:
 	var root := VBoxContainer.new()
 	root.add_theme_constant_override("separation", 18)
 	var top := HBoxContainer.new()
-	var title := UI.label("Welcome to Riffline", 30, D.TEXT, true)
+	var title := UI.heading("Welcome to Riffline", 40)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(title)
 	top.add_child(UI.button("Skip", _finish_to_menu, false, Vector2(110, 46)))
@@ -92,8 +92,9 @@ func _step_instrument() -> void:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		b.add_theme_font_size_override("font_size", 17)
-		if tile[0] == main.settings.data["play_as"]:
-			b.add_theme_stylebox_override("normal", UI._style(D.mix(D.ACCENT, Color8(38, 44, 70), 0.55), 10, D.ACCENT, 2))
+		var look := UI.card_style(tile[0] == main.settings.data["play_as"])
+		for state in look:
+			b.add_theme_stylebox_override(state, look[state])
 		b.pressed.connect(_choose.bind(tile[0]))
 		grid.add_child(b)
 	_body.add_child(grid)

@@ -20,7 +20,7 @@ func _ready() -> void:
 	var root := VBoxContainer.new()
 	root.add_theme_constant_override("separation", 14)
 	var top := HBoxContainer.new()
-	var heading := UI.label("Settings", 30, D.TEXT, true)
+	var heading := UI.heading("Settings", 40)
 	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(heading)
 	top.add_child(UI.button("Back", _back, false, Vector2(120, 46)))
@@ -59,9 +59,16 @@ func _ready() -> void:
 		var kinds := []
 		for kind in Instruments.OWN_INSTRUMENTS[instrument]:
 			kinds.append([kind, Instruments.OWN_INSTRUMENTS[instrument][kind]["label"], true])
-		left.add_child(UI.segmented(kinds, s["own_instrument"][instrument], func(v):
+		var own_row := HBoxContainer.new()
+		var name := UI.label(Instruments.PLAY_AS_LABEL[instrument], 16, D.MUTED, true)
+		name.custom_minimum_size = Vector2(64, 0)
+		own_row.add_child(name)
+		var picker := UI.segmented(kinds, s["own_instrument"][instrument], func(v):
 			s["own_instrument"][instrument] = v
-			Instruments.own_kind = s["own_instrument"].duplicate()))
+			Instruments.own_kind = s["own_instrument"].duplicate())
+		picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		own_row.add_child(picker)
+		left.add_child(own_row)
 
 	left.add_child(UI.label("Guitar / bass (audio interface)", 18, D.TEXT, true))
 	left.add_child(UI.toggle("Listen to my audio interface", s["audio_input"], func(v):
@@ -135,6 +142,9 @@ func _ready() -> void:
 				s["volume"][v[0]] = x
 				main.apply_look_and_sound()))
 	left.add_child(UI.toggle("Song previews in the song list", s["previews"], func(v): s["previews"] = v))
+	left.add_child(UI.toggle("Reduce motion (a still background, quick screen changes)", s["reduce_motion"], func(v):
+		s["reduce_motion"] = v
+		main.apply_look_and_sound()))
 	left.add_child(UI.label("Backgrounds", 18, D.TEXT, true))
 	left.add_child(UI.toggle("Show song backgrounds (pictures and videos)", s["backgrounds"], func(v): s["backgrounds"] = v))
 	left.add_child(UI.slider("Darken backgrounds", s["background_dim"], 0.0, 0.9, 0.05,
@@ -191,7 +201,7 @@ func _ready() -> void:
 	_midi_label = UI.label(midi, 14, D.MUTED, false, true)
 	right.add_child(_midi_label)
 	main.input_hub.devices_changed.connect(_on_devices_changed)
-	right.add_child(UI.toggle("Computer keyboard plays keys/drums (A W S… / Space F J…)", s["computer_keyboard"],
+	right.add_child(UI.toggle("Computer keyboard plays keys and drums", s["computer_keyboard"],
 		func(v):
 			s["computer_keyboard"] = v
 			main.apply_input_settings()))
@@ -269,7 +279,7 @@ func _column(parent: Control) -> VBoxContainer:
 	var box := VBoxContainer.new()
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.add_theme_constant_override("separation", 10)
-	scroll.add_child(box)
+	scroll.add_child(UI.slant_room(box))
 	panel.add_child(UI.margin(scroll, 16))
 	parent.add_child(panel)
 	return box

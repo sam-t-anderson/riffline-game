@@ -111,6 +111,12 @@ Demucs, basic-pitch, Beat This!, lv-chordia and Transkun (MIT or Apache-2.0), an
 lyrics faster-whisper, CTranslate2 (MIT), the Whisper "small" model (MIT) and PyAV
 (BSD; its wheels carry FFmpeg libraries: check their licence before shipping).
 
+The Godot game bundles the Barlow and Barlow Condensed typefaces (© 2017 The Barlow
+Project Authors, SIL Open Font License 1.1): `godot/assets/fonts/OFL.txt` ships inside
+every export (the presets' include filter) and its text belongs in the store listing's
+third-party notices. The OFL allows bundling the fonts in a commercial or free game;
+they may not be sold on their own.
+
 The full Windows analyser is about 1.6 GB (the game itself about 110 MB). lv-chordia's
 weights are pip *data files* (`<prefix>/share/lv-chordia/cache_data`), not package
 files: `build_engine.py --full` adds them, and its self-test fails if the demo comes out

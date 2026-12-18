@@ -30,7 +30,7 @@ func _ready() -> void:
 	var root := VBoxContainer.new()
 	root.add_theme_constant_override("separation", 14)
 	var top := HBoxContainer.new()
-	var heading := UI.label("Tutorials", 30, D.TEXT, true)
+	var heading := UI.heading("Tutorials", 40)
 	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(heading)
 	top.add_child(UI.button("Back", func(): main.show_menu(), false, Vector2(120, 46)))
@@ -56,7 +56,7 @@ func _ready() -> void:
 	_details = VBoxContainer.new()
 	_details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_details.add_theme_constant_override("separation", 10)
-	scroll.add_child(_details)
+	scroll.add_child(UI.slant_room(_details))
 	panel.add_child(UI.margin(scroll, 20))
 	body.add_child(panel)
 	add_child(UI.margin(root, 20))
