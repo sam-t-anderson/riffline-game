@@ -10,6 +10,7 @@ using namespace godot;
 
 void RifflineMidi::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_devices"), &RifflineMidi::get_devices);
+	ClassDB::bind_method(D_METHOD("send_to", "match", "data"), &RifflineMidi::send_to);
 	ADD_SIGNAL(MethodInfo("note_on", PropertyInfo(Variant::INT, "midi"), PropertyInfo(Variant::INT, "velocity")));
 	ADD_SIGNAL(MethodInfo("note_off", PropertyInfo(Variant::INT, "midi")));
 	ADD_SIGNAL(MethodInfo("devices_changed"));
@@ -18,6 +19,9 @@ void RifflineMidi::_bind_methods() {
 RifflineMidi::~RifflineMidi() {
 	if (port) {
 		MIDIPortDispose(port);
+	}
+	if (out_port) {
+		MIDIPortDispose(out_port);
 	}
 	if (client) {
 		MIDIClientDispose(client);
@@ -74,6 +78,53 @@ void RifflineMidi::connect_sources() {
 		MIDIPortDisconnectSource(port, source); // no-op if not connected; avoids double delivery
 		MIDIPortConnectSource(port, source, nullptr);
 	}
+}
+
+static String display_name(MIDIObjectRef object) {
+	CFStringRef name = nullptr;
+	if (MIDIObjectGetStringProperty(object, kMIDIPropertyDisplayName, &name) != noErr || !name) {
+		return String();
+	}
+	char buffer[256];
+	String out = CFStringGetCString(name, buffer, sizeof(buffer), kCFStringEncodingUTF8) ? String::utf8(buffer) : String();
+	CFRelease(name);
+	return out;
+}
+
+bool RifflineMidi::send_to(const String &match, const PackedByteArray &data) {
+	if (!client || data.is_empty() || data.size() > 1000) {
+		return false;
+	}
+	if (!out_port && MIDIOutputPortCreate(client, CFSTR("Riffline output"), &out_port) != noErr) {
+		return false;
+	}
+	const PackedStringArray words = match.to_lower().split("|", false);
+	// Launchpads have a "DAW" and a "MIDI" destination; Programmer-mode lights belong on "MIDI".
+	MIDIEndpointRef chosen = 0;
+	bool chosen_daw = true;
+	const ItemCount count = MIDIGetNumberOfDestinations();
+	for (ItemCount i = 0; i < count; i++) {
+		MIDIEndpointRef destination = MIDIGetDestination(i);
+		const String name = display_name(destination).to_lower();
+		bool matches = false;
+		for (int w = 0; w < words.size(); w++) {
+			matches = matches || name.contains(words[w].strip_edges());
+		}
+		const bool daw = name.contains("daw");
+		if (matches && (!chosen || (chosen_daw && !daw))) {
+			chosen = destination;
+			chosen_daw = daw;
+		}
+	}
+	if (!chosen) {
+		return false;
+	}
+	// The classic packet list carries whole messages, SysEx included (up to the buffer).
+	Byte buffer[1024 + sizeof(MIDIPacketList)];
+	MIDIPacketList *list = reinterpret_cast<MIDIPacketList *>(buffer);
+	MIDIPacket *packet = MIDIPacketListInit(list);
+	packet = MIDIPacketListAdd(list, sizeof(buffer), packet, 0, data.size(), data.ptr());
+	return packet != nullptr && MIDISend(out_port, chosen, list) == noErr;
 }
 
 PackedStringArray RifflineMidi::get_devices() const {

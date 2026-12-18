@@ -34,7 +34,8 @@ you play along on the real thing.
   didn't hear comes round again).
 * **Band mode:** two to four players on one computer, side by side, each on their
   own instrument and input (a MIDI device, the drum channel, audio input 1 or 2, or
-  the computer keyboard), with a band score at the end.
+  the computer keyboard), with a band score at the end. Pads join in with the song's
+  pad kit, its sounds and the Launchpad's lights.
 * **Practice history:** every run is logged; the song list charts your progress per
   instrument, and the menu shows your day streak and minutes this week.
 * **Comforts:** personal bests per song, instrument and difficulty; a results screen
@@ -175,7 +176,9 @@ so the real listening chain (attack detection, pitch, chords) is tested. Skill l
 `perfect` through `good` (mostly good), `half`, `poor` (more missed than hit) to `bad` (mostly
 misses): timing scatter, skipped notes, wrong notes and stray presses grow with each. With
 `--playtest-fail` the fail meter is on, so the report also says where weaker players were
-failed. Pads use the song in `RIFFLINE_PAD_SONG` if it has a pad kit, otherwise the demo.
+failed. Pads use the song in `RIFFLINE_PAD_SONG` if it has a pad kit, otherwise the demo's
+(made by `scripts/make_demo_padkit.py`). `--playtest=band:keys+drums+pads` plays band mode:
+every player on their own input, plus notes from an input nobody listens to, which mustn't count.
 
 ## Licence
 

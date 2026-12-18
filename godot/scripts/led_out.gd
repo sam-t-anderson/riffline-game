@@ -1,7 +1,6 @@
 ## Lights a Launchpad's pads. Godot reads MIDI but can't send it, so messages go
-## through the analysis engine's MIDI output bridge (`riffline midi-out`), which
-## ships with the game on desktop. Phones: not yet (the phone MIDI plugins would
-## need a send method).
+## through the analysis engine's MIDI output bridge (`riffline midi-out`) on desktop,
+## and through the phone MIDI plugin's send_to() on iPhone, iPad and Android.
 ##
 ## Launchpad Mini MK3, X and Pro MK3 are switched to Programmer mode and get full RGB
 ## colours (Novation's documented SysEx "LED lighting" message, type 3); other
@@ -20,6 +19,8 @@ var device_byte := 0x0D
 var programmer := false
 var _stdio: FileAccess
 var _pid := -1
+var _plugin: Object  ## phones: the RifflineMidi plugin sends instead of the bridge
+var _match := ""
 var _last: Array = []
 var _last_send := 0
 
@@ -41,22 +42,28 @@ static func detect(input_names: PackedStringArray) -> Dictionary:
 
 
 func active() -> bool:
-	return _stdio != null
+	return _stdio != null or _plugin != null
 
 
-func start(engine: Array, input_names: PackedStringArray) -> bool:
+func start(engine: Array, input_names: PackedStringArray, plugin: Object = null) -> bool:
 	stop()
 	var kind := detect(input_names)
-	if kind.is_empty() or engine.is_empty() or not OS.has_feature("pc"):
+	if kind.is_empty():
 		return false
-	var pipe := OS.execute_with_pipe(engine[0], PackedStringArray(engine.slice(1) + ["midi-out"]), false)
-	if pipe.is_empty():
+	if plugin != null and plugin.has_method("send_to"):
+		_plugin = plugin
+		_match = kind["match"]
+	elif engine.is_empty() or not OS.has_feature("pc"):
 		return false
-	_pid = pipe["pid"]
-	_stdio = pipe["stdio"]
+	else:
+		var pipe := OS.execute_with_pipe(engine[0], PackedStringArray(engine.slice(1) + ["midi-out"]), false)
+		if pipe.is_empty():
+			return false
+		_pid = pipe["pid"]
+		_stdio = pipe["stdio"]
+		_line("open " + kind["match"])
 	protocol = kind["protocol"]
 	device_byte = kind["device"]
-	_line("open " + kind["match"])
 	if protocol == "mk3":
 		_sysex([0x0E, 0x01])  # Programmer mode: pads send 11..88 and take RGB
 		programmer = true
@@ -102,7 +109,7 @@ static func rgb_message(device: int, changes: Array) -> PackedByteArray:
 
 func show(grid: Array) -> void:
 	## Send the grid (row-major from the bottom, 64 Colors) to the pads.
-	if _stdio == null or Time.get_ticks_msec() - _last_send < 33:
+	if not active() or Time.get_ticks_msec() - _last_send < 33:
 		return
 	if _last.size() != grid.size():
 		_last.resize(grid.size())
@@ -126,7 +133,7 @@ func show(grid: Array) -> void:
 
 
 func stop() -> void:
-	if _stdio == null:
+	if not active():
 		return
 	var dark := []
 	for i in 64:
@@ -137,6 +144,7 @@ func stop() -> void:
 		_sysex([0x0E, 0x00])  # back to Live mode
 	_line("quit")
 	_stdio = null
+	_plugin = null
 	programmer = false
 	protocol = ""
 
@@ -149,6 +157,9 @@ func _sysex(body: Array) -> void:
 
 
 func _bytes(data: PackedByteArray) -> void:
+	if _plugin != null:
+		_plugin.call("send_to", _match, data)
+		return
 	var hex := []
 	for b in data:
 		hex.append("%02x" % b)

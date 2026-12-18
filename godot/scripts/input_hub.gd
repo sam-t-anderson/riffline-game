@@ -27,6 +27,14 @@ var native_midi := false
 var plugin_midi := false
 var _learner := Callable()
 var _plugin: Object
+## Desktop: Godot reads the MIDI device list only when inputs are opened, so a refresh means
+## reopening. It happens every REFRESH_EVERY seconds, and only after QUIET seconds without a
+## note, so nothing being played is ever lost; a change in the list emits devices_changed.
+const REFRESH_EVERY := 3.0
+const QUIET := 1.5
+var _known: PackedStringArray = PackedStringArray()
+var _last_note_usec := 0
+var _since_refresh := 0.0
 
 
 func _ready() -> void:
@@ -37,6 +45,7 @@ func _ready() -> void:
 	if OS.get_name() in ["Windows", "macOS", "Linux", "FreeBSD", "Web"]:
 		OS.open_midi_inputs()
 		native_midi = true
+		_known = OS.get_connected_midi_inputs()
 	elif Engine.has_singleton("RifflineMidi"):
 		# Only where Godot has no MIDI of its own, so notes never arrive twice.
 		attach_plugin(Engine.get_singleton("RifflineMidi"))
@@ -67,6 +76,11 @@ func devices() -> PackedStringArray:
 	return PackedStringArray()
 
 
+func midi_plugin() -> Object:
+	## The phone MIDI plugin, when there is one (it can also send: Launchpad lights).
+	return _plugin
+
+
 func midi_available() -> bool:
 	return native_midi or plugin_midi
 
@@ -82,12 +96,32 @@ func inject(midi: int, on: bool, source := "Touch") -> void:
 
 func _emit(midi: int, velocity: float, on: bool, source: String) -> void:
 	var t := Time.get_ticks_usec()
+	_last_note_usec = t
 	if on and _learner.is_valid():
 		var learner := _learner
 		_learner = Callable()
 		learner.call(midi, source)
 		return
 	note.emit(midi, velocity, on, t, source)
+
+
+func _process(delta: float) -> void:
+	if not native_midi:
+		return
+	_since_refresh += delta
+	if _since_refresh < REFRESH_EVERY or (Time.get_ticks_usec() - _last_note_usec) < QUIET * 1e6:
+		return
+	_since_refresh = 0.0
+	refresh_devices()
+
+
+func refresh_devices() -> void:
+	OS.close_midi_inputs()
+	OS.open_midi_inputs()
+	var now := OS.get_connected_midi_inputs()
+	if now != _known:
+		_known = now
+		devices_changed.emit()
 
 
 func _input(event: InputEvent) -> void:

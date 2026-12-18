@@ -3,7 +3,8 @@
 ##
 ## Inputs: a MIDI device by name, "any MIDI", the drum channel (10, where e-kits send) or the
 ## other channels (keyboards), audio input 1 or 2 (guitar, bass or a microphone; each gets its
-## own listener), or the computer keyboard. Pads (the Launchpad pad kit) stay single-player.
+## own listener), or the computer keyboard. Pads play the song's pad kit (with its sounds, and
+## the Launchpad's lights for the first pads player); without a kit they play the drum part.
 extends Control
 
 const D := preload("res://scripts/draw.gd")
@@ -15,8 +16,11 @@ const Judge := preload("res://scripts/judge.gd")
 const Playfield := preload("res://scripts/playfield.gd")
 const Calibration := preload("res://scripts/calibration.gd")
 const LiveAudioScript := preload("res://scripts/live_audio.gd")
+const PadLights := preload("res://scripts/pad_lights.gd")
+const PadSampler := preload("res://scripts/pad_sampler.gd")
+const LedOut := preload("res://scripts/led_out.gd")
 
-const BAND_INSTRUMENTS := ["guitar", "bass", "keys", "drums", "vocals"]
+const BAND_INSTRUMENTS := ["guitar", "bass", "keys", "drums", "pads", "vocals"]
 const LEAD_IN := 2.0
 const COLORS := [Color8(91, 140, 255), Color8(255, 159, 67), Color8(124, 242, 192), Color8(204, 121, 167)]
 
@@ -154,6 +158,8 @@ func _start() -> void:
 	var audio_inputs := 0
 	for i in players.size():
 		var p: Dictionary = players[i]
+		for k in ["kit", "sampler", "lights", "led", "live"]:  # from an earlier start: those nodes are gone
+			p.erase(k)
 		var built: Dictionary = Targets.build(song, p["play_as"], p["difficulty"], main.settings.keyboard(), "")
 		p["targets"] = built["targets"]
 		p["judge"] = Judge.new(p["targets"])
@@ -170,8 +176,13 @@ func _start() -> void:
 		p["onset_t"] = NAN
 		var field := Playfield.new()
 		field.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		field.layout = Playfield.make_layout(p["play_as"], s["mode"], p["targets"], built["tuning"], main.settings.keyboard(),
-			built["flats"], "lanes", s["left_handed"])
+		var kit: Dictionary = song["chart"].get("pads", {}) if p["play_as"] == "pads" else {}
+		if not kit.is_empty():
+			field.layout = Playfield.make_pad_layout(kit, s["mode"], built["flats"])
+			_setup_pads(p, kit)
+		else:
+			field.layout = Playfield.make_layout(p["play_as"], s["mode"], p["targets"], built["tuning"],
+				main.settings.keyboard(), built["flats"], "lanes", s["left_handed"])
 		add_child(field)
 		p["field"] = field
 		if p["play_as"] in ["guitar", "bass", "vocals"] and p["input"] in ["audio1", "audio2"]:
@@ -185,9 +196,16 @@ func _start() -> void:
 			p["live"] = live
 			audio_inputs += 1
 		stems.append("drums" if p["play_as"] == "pads" else p["play_as"])
+		if not kit.is_empty():  # as on the play screen: bass on Hard, harmony on Expert
+			stems.append_array((["bass"] if p["difficulty"] >= 3 else []) + (["guitar", "keys", "other"] if p["difficulty"] >= 4 else []))
+	var unique := []
+	for stem in stems:
+		if stem not in unique:
+			unique.append(stem)
+	stems = unique
 	_layout_fields()
 	main.input_hub.note.connect(_on_note)
-	main.input_hub.keyboard_mode = "drums" if players.any(func(p): return p["input"] == "keyboard" and p["play_as"] == "drums") else "keys"
+	main.input_hub.keyboard_mode = "drums" if players.any(func(p): return p["input"] == "keyboard" and p["play_as"] in ["drums", "pads"]) else "keys"
 	var t: Node = main.transport
 	t.load_song(Songs.audio_files(song), Songs.duration(song), stems[0])
 	t.extra_parts = stems.slice(1)
@@ -198,6 +216,53 @@ func _start() -> void:
 	t.set_speed(1.0)
 	t.seek(-LEAD_IN)
 	t.play()
+
+
+func _setup_pads(p: Dictionary, kit: Dictionary) -> void:
+	## A pads player with the song's pad kit: its sounds, the lit-up picture, and (for the first
+	## pads player only, since there is one set of lights per Launchpad) the Launchpad's LEDs.
+	var s: Dictionary = main.settings.data
+	p["kit"] = kit
+	if song.get("folder"):
+		var sampler := PadSampler.new()
+		add_child(sampler)
+		sampler.load_kit(song["folder"], kit)
+		p["sampler"] = sampler
+	var lights := PadLights.new()
+	for key in s["pad_colors"]:
+		lights.colors[key] = Color(s["pad_colors"][key])
+	lights.effects_on = s["pad_effects"]
+	lights.effect_set = s["pad_effect_set"]
+	for sound in kit["sounds"]:
+		lights.base[Targets.pad_cell(sound)] = Color(sound["color"])
+	p["lights"] = lights
+	if s["pad_lights"] and main.screenshot_dir.is_empty() and not players.any(func(o): return o.has("led")):
+		var led := LedOut.new()
+		add_child(led)
+		if led.start(main.importer.engine, main.input_hub.devices(), main.input_hub.midi_plugin()):
+			p["led"] = led
+		else:
+			led.queue_free()
+
+
+func _pad_picture(p: Dictionary, now: float, speed: float) -> Array:
+	## The pads' colours now: the next pads fade in, hits flash, misses go red (as on the play screen).
+	if not p.has("lights"):
+		return []
+	var upcoming := []
+	var cells: Dictionary = p["field"].layout["cells"]
+	for t in p["targets"]:
+		if t["state"] != "pending":
+			continue
+		var dt: float = (t["t"] - now) / maxf(speed, 0.1)
+		if dt > PadLights.LOOKAHEAD:
+			break
+		for part in t["parts"]:
+			upcoming.append([cells.get(part["lane"], Vector2i(-1, -1)), dt])
+	var grid: Array = p["lights"].frame(Time.get_ticks_msec() / 1000.0, upcoming)
+	if p.has("led") and p["led"].active():
+		p["led"].show(grid)
+	return grid
 
 
 func _layout_fields() -> void:
@@ -228,11 +293,22 @@ func _on_note(midi: int, _velocity: float, on: bool, time_usec: int, source: Str
 			continue
 		var raw := _song_time(time_usec)
 		var judge: Judge = p["judge"]
-		if p["play_as"] == "drums":
+		if p.has("kit"):  # the song's pad kit: a pad is a sound, not a drum
+			var cell: Vector2i = p["led"].cell_for_note(midi) if p.has("led") and p["led"].active() \
+				else Instruments.launchpad_pad(midi)
+			var sound: Dictionary = p["field"].layout["by_cell"].get(cell, {})
+			if sound.is_empty():
+				continue
+			if p.has("sampler"):
+				p["sampler"].play(sound["id"], _velocity)
+			p["pressed_lanes"][sound["id"]] = Time.get_ticks_usec()
+			judge.pad(sound["id"], raw - Calibration.delay_seconds(main.settings.data, "pads", "%d,%d" % [cell.x, cell.y]))
+		elif p["play_as"] in ["drums", "pads"]:  # pads without a kit play the drum part
 			var lane := Instruments.lane_for_note(main.settings.data["drum_map"], midi)
 			if lane != "":
 				p["pressed_lanes"][lane] = Time.get_ticks_usec()
-				judge.drum(lane, raw - Calibration.delay_seconds(main.settings.data, "drums", lane))
+				var id: String = Calibration.pad_id(midi) if p["play_as"] == "pads" else lane
+				judge.drum(lane, raw - Calibration.delay_seconds(main.settings.data, p["play_as"], id))
 		elif p["play_as"] in ["keys", "guitar", "bass"]:  # MIDI guitars and basses play like keys
 			p["pressed"][midi] = Time.get_ticks_usec()
 			judge.note(midi, raw - Calibration.delay_seconds(main.settings.data, p["play_as"], str(midi)))
@@ -264,7 +340,7 @@ func _process(delta: float) -> void:
 			"voice": p["voice"], "voice_on": p.get("voice_on", false), "meter": -1.0,
 			"duration": Songs.duration(song), "speed": t.speed,
 			"lookahead": 2.4 / clampf(float(main.settings.data["note_speed"]), 0.5, 2.5),
-			"key_labels": main.settings.data["key_labels"], "pad_grid": [], "reserve_right": 0.0,
+			"key_labels": main.settings.data["key_labels"], "pad_grid": _pad_picture(p, now, t.speed), "reserve_right": 0.0,
 			"title": "Player %d  ·  %s" % [i + 1, Instruments.PLAY_AS_LABEL[p["play_as"]]],
 		}
 	queue_redraw()
@@ -313,6 +389,16 @@ func _on_judged(target: Dictionary, judgement: String, time: float, i: int) -> v
 		"midi": part["midi"], "sung": target["kind"] == "sung"})
 	if p["bursts"].size() > 16:
 		p["bursts"].pop_front()
+	if p.has("lights"):
+		var real := Time.get_ticks_msec() / 1000.0
+		for pt in target["parts"]:
+			var cell: Vector2i = field.layout["cells"].get(pt["lane"], Vector2i(-1, -1))
+			if judgement == "miss":
+				p["lights"].miss(cell, real)
+			else:
+				p["lights"].hit(cell, real, field.color_of(pt))
+		if judgement != "miss" and p["judge"].stats["streak"] > 0 and p["judge"].stats["streak"] % 25 == 0:
+			p["lights"].streak(real)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -346,6 +432,8 @@ func _restart() -> void:
 		p["judge"].reset(-LEAD_IN)
 		p["judge"].reset_stats()
 		p["bursts"].clear()
+		if p.has("lights"):
+			p["lights"].reset()
 	state = "playing"
 	main.transport.seek(-LEAD_IN)
 	main.transport.play()

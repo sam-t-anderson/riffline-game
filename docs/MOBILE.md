@@ -27,11 +27,17 @@ signal note_on(midi: int, velocity: int)   # 1..127, any channel
 signal note_off(midi: int)
 signal devices_changed                     # plugged in or out
 func get_devices() -> PackedStringArray
+func send_to(match: String, data: PackedByteArray) -> bool   # Launchpad lights
 ```
+
+`send_to` sends whole MIDI messages (SysEx included) to the first device whose
+name contains one of the `|`-separated words in `match`. `led_out.gd` uses it
+on phones for the Launchpad's lights; on computers it goes through the
+analyser's MIDI bridge instead, because Godot itself can't send MIDI.
 
 * **Android** (`plugins/android`, Kotlin): a Godot Android plugin (v2) using
   `android.media.midi`. It opens every MIDI device as it appears, connects all
-  of its output ports, and parses the byte stream (running status, real-time
+  of its output ports (and its first input port, for sending), and parses the byte stream (running status, real-time
   bytes, SysEx, split reads: see `MidiParser.kt` and its unit tests).
   Build: `cd plugins/android && gradle installToGodot` (JDK 17 + Android SDK),
   which drops `riffline-midi-{debug,release}.aar` into
@@ -52,9 +58,9 @@ func get_devices() -> PackedStringArray
   (`ci.yml`).
 
 Status: the game's side is tested against a stand-in plugin with the same
-signals (`godot/tests/fake_midi.gd`). The native code hasn't been built or run
-on a device yet: the first CI run builds it, and the first real test is the
-GO:KEYS or Nitro Max on a phone.
+signals and methods (`godot/tests/fake_midi.gd`), including the Launchpad's
+lights going out through `send_to`. CI builds the native code; it hasn't run on
+a device yet, so the first real test is the GO:KEYS, Nitro Max or Launchpad on a phone.
 
 GO:KEYS, the Nitro Max and Launchpads plug in with a USB-C or Lightning to USB
 adapter (USB-C iPads and phones take a USB-C cable directly). Bluetooth MIDI

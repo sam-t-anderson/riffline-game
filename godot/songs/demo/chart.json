@@ -3592,5 +3592,1702 @@
    ],
    "lyricsSource": "written for the demo"
   }
+ },
+ "pads": {
+  "grid": [
+   8,
+   8
+  ],
+  "sounds": [
+   {
+    "id": "drums-00",
+    "group": "drums",
+    "key": "kick",
+    "label": "Kick",
+    "pad": [
+     0,
+     0
+    ],
+    "color": "#ff8a3d",
+    "file": "pads/drums-00.ogg"
+   },
+   {
+    "id": "drums-01",
+    "group": "drums",
+    "key": "snare",
+    "label": "Snare",
+    "pad": [
+     0,
+     1
+    ],
+    "color": "#ff8a3d",
+    "file": "pads/drums-01.ogg"
+   },
+   {
+    "id": "drums-02",
+    "group": "drums",
+    "key": "hihat",
+    "label": "Hi Hat",
+    "pad": [
+     0,
+     2
+    ],
+    "color": "#ff8a3d",
+    "file": "pads/drums-02.ogg"
+   },
+   {
+    "id": "drums-03",
+    "group": "drums",
+    "key": "crash",
+    "label": "Crash",
+    "pad": [
+     0,
+     3
+    ],
+    "color": "#ff8a3d",
+    "file": "pads/drums-03.ogg"
+   },
+   {
+    "id": "bass-04",
+    "group": "bass",
+    "key": "bass:26",
+    "label": "D1",
+    "pad": [
+     2,
+     0
+    ],
+    "color": "#3fc1ff",
+    "file": "pads/bass-04.ogg"
+   },
+   {
+    "id": "bass-05",
+    "group": "bass",
+    "key": "bass:34",
+    "label": "Bb1",
+    "pad": [
+     2,
+     1
+    ],
+    "color": "#3fc1ff",
+    "file": "pads/bass-05.ogg"
+   },
+   {
+    "id": "bass-06",
+    "group": "bass",
+    "key": "bass:29",
+    "label": "F1",
+    "pad": [
+     2,
+     2
+    ],
+    "color": "#3fc1ff",
+    "file": "pads/bass-06.ogg"
+   },
+   {
+    "id": "bass-07",
+    "group": "bass",
+    "key": "bass:33",
+    "label": "A1",
+    "pad": [
+     2,
+     3
+    ],
+    "color": "#3fc1ff",
+    "file": "pads/bass-07.ogg"
+   },
+   {
+    "id": "chords-08",
+    "group": "chords",
+    "key": "chord:A",
+    "label": "A",
+    "pad": [
+     4,
+     0
+    ],
+    "color": "#b47cff",
+    "file": "pads/chords-08.ogg"
+   },
+   {
+    "id": "chords-09",
+    "group": "chords",
+    "key": "chord:Dm",
+    "label": "Dm",
+    "pad": [
+     4,
+     1
+    ],
+    "color": "#b47cff",
+    "file": "pads/chords-09.ogg"
+   },
+   {
+    "id": "chords-10",
+    "group": "chords",
+    "key": "chord:F",
+    "label": "F",
+    "pad": [
+     4,
+     2
+    ],
+    "color": "#b47cff",
+    "file": "pads/chords-10.ogg"
+   },
+   {
+    "id": "chords-11",
+    "group": "chords",
+    "key": "chord:Bb",
+    "label": "Bb",
+    "pad": [
+     4,
+     3
+    ],
+    "color": "#b47cff",
+    "file": "pads/chords-11.ogg"
+   }
+  ],
+  "notes": [
+   {
+    "t": 0.5689,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 1.1726,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 1.7647,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 2.3684,
+    "pad": "drums-03",
+    "diff": 2
+   },
+   {
+    "t": 2.3917,
+    "pad": "chords-09",
+    "diff": 4
+   },
+   {
+    "t": 2.4033,
+    "pad": "bass-04",
+    "diff": 3
+   },
+   {
+    "t": 2.4033,
+    "pad": "drums-00",
+    "diff": 1
+   },
+   {
+    "t": 2.6703,
+    "pad": "bass-04",
+    "diff": 3
+   },
+   {
+    "t": 2.9605,
+    "pad": "bass-04",
+    "diff": 3
+   },
+   {
+    "t": 2.9722,
+    "pad": "drums-01",
+    "diff": 1
+   },
+   {
+    "t": 3.274,
+    "pad": "bass-04",
+    "diff": 3
+   },
+   {
+    "t": 3.5759,
+    "pad": "bass-04",
+    "diff": 3
+   },
+   {
+    "t": 3.5875,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 3.6107,
+    "pad": "drums-00",
+    "diff": 1
+   },
+   {
+    "t": 3.8777,
+    "pad": "bass-04",
+    "diff": 3
+   },
+   {
+    "t": 3.8777,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 4.168,
+    "pad": "drums-01",
+    "diff": 1
+   },
+   {
+    "t": 4.1796,
+    "pad": "bass-04",
+    "diff": 3
+   },
+   {
+    "t": 4.4698,
+    "pad": "bass-04",
+    "diff": 3
+   },
+   {
+    "t": 4.4698,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 4.7601,
+    "pad": "bass-05",
+    "diff": 3
+   },
+   {
+    "t": 4.7717,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 4.7833,
+    "pad": "chords-11",
+    "diff": 4
+   },
+   {
+    "t": 4.8065,
+    "pad": "drums-00",
+    "diff": 1
+   },
+   {
+    "t": 5.0736,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 5.0968,
+    "pad": "bass-05",
+    "diff": 3
+   },
+   {
+    "t": 5.3638,
+    "pad": "drums-01",
+    "diff": 1
+   },
+   {
+    "t": 5.3754,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 5.3986,
+    "pad": "bass-05",
+    "diff": 3
+   },
+   {
+    "t": 5.6773,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 5.7005,
+    "pad": "bass-05",
+    "diff": 3
+   },
+   {
+    "t": 5.9675,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 5.9907,
+    "pad": "bass-05",
+    "diff": 3
+   },
+   {
+    "t": 6.0024,
+    "pad": "drums-00",
+    "diff": 1
+   },
+   {
+    "t": 6.2694,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 6.2926,
+    "pad": "bass-05",
+    "diff": 3
+   },
+   {
+    "t": 6.5712,
+    "pad": "drums-01",
+    "diff": 1
+   },
+   {
+    "t": 6.5945,
+    "pad": "bass-05",
+    "diff": 3
+   },
+   {
+    "t": 6.8731,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 6.8963,
+    "pad": "bass-05",
+    "diff": 3
+   },
+   {
+    "t": 7.175,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 7.1982,
+    "pad": "bass-06",
+    "diff": 3
+   },
+   {
+    "t": 7.1982,
+    "pad": "chords-10",
+    "diff": 4
+   },
+   {
+    "t": 7.2098,
+    "pad": "drums-00",
+    "diff": 1
+   },
+   {
+    "t": 7.4768,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 7.5465,
+    "pad": "bass-06",
+    "diff": 3
+   },
+   {
+    "t": 7.7671,
+    "pad": "drums-01",
+    "diff": 1
+   },
+   {
+    "t": 7.8483,
+    "pad": "bass-06",
+    "diff": 3
+   },
+   {
+    "t": 8.0689,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 8.0805,
+    "pad": "bass-06",
+    "diff": 3
+   },
+   {
+    "t": 8.3708,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 8.3824,
+    "pad": "bass-06",
+    "diff": 3
+   },
+   {
+    "t": 8.4056,
+    "pad": "drums-00",
+    "diff": 1
+   },
+   {
+    "t": 8.6727,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 8.6843,
+    "pad": "bass-06",
+    "diff": 3
+   },
+   {
+    "t": 8.9745,
+    "pad": "drums-01",
+    "diff": 1
+   },
+   {
+    "t": 8.9745,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 8.9861,
+    "pad": "bass-06",
+    "diff": 3
+   },
+   {
+    "t": 9.2764,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 9.288,
+    "pad": "bass-06",
+    "diff": 3
+   },
+   {
+    "t": 9.5666,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 9.5898,
+    "pad": "bass-07",
+    "diff": 3
+   },
+   {
+    "t": 9.5898,
+    "pad": "chords-08",
+    "diff": 4
+   },
+   {
+    "t": 9.6131,
+    "pad": "drums-00",
+    "diff": 2
+   },
+   {
+    "t": 9.8569,
+    "pad": "bass-07",
+    "diff": 3
+   },
+   {
+    "t": 9.8685,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 10.1703,
+    "pad": "bass-07",
+    "diff": 3
+   },
+   {
+    "t": 10.1703,
+    "pad": "drums-01",
+    "diff": 1
+   },
+   {
+    "t": 10.4722,
+    "pad": "bass-07",
+    "diff": 3
+   },
+   {
+    "t": 10.4722,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 10.7624,
+    "pad": "bass-07",
+    "diff": 3
+   },
+   {
+    "t": 10.7741,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 10.8089,
+    "pad": "drums-00",
+    "diff": 1
+   },
+   {
+    "t": 11.0643,
+    "pad": "bass-07",
+    "diff": 3
+   },
+   {
+    "t": 11.0759,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 11.3662,
+    "pad": "bass-07",
+    "diff": 3
+   },
+   {
+    "t": 11.3662,
+    "pad": "drums-01",
+    "diff": 1
+   },
+   {
+    "t": 11.6564,
+    "pad": "bass-07",
+    "diff": 3
+   },
+   {
+    "t": 11.668,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 11.9699,
+    "pad": "bass-04",
+    "diff": 3
+   },
+   {
+    "t": 11.9699,
+    "pad": "drums-03",
+    "diff": 2
+   },
+   {
+    "t": 11.9815,
+    "pad": "chords-09",
+    "diff": 4
+   },
+   {
+    "t": 12.0047,
+    "pad": "drums-00",
+    "diff": 1
+   },
+   {
+    "t": 12.2601,
+    "pad": "bass-04",
+    "diff": 3
+   },
+   {
+    "t": 12.5736,
+    "pad": "bass-04",
+    "diff": 3
+   },
+   {
+    "t": 12.5736,
+    "pad": "drums-01",
+    "diff": 1
+   },
+   {
+    "t": 12.8755,
+    "pad": "bass-04",
+    "diff": 3
+   },
+   {
+    "t": 13.1773,
+    "pad": "bass-04",
+    "diff": 3
+   },
+   {
+    "t": 13.1889,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 13.2122,
+    "pad": "drums-00",
+    "diff": 1
+   },
+   {
+    "t": 13.4792,
+    "pad": "bass-04",
+    "diff": 3
+   },
+   {
+    "t": 13.4792,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 13.7578,
+    "pad": "bass-04",
+    "diff": 3
+   },
+   {
+    "t": 13.7694,
+    "pad": "drums-01",
+    "diff": 1
+   },
+   {
+    "t": 14.0597,
+    "pad": "bass-04",
+    "diff": 3
+   },
+   {
+    "t": 14.0713,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 14.3732,
+    "pad": "bass-05",
+    "diff": 3
+   },
+   {
+    "t": 14.3732,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 14.3964,
+    "pad": "chords-11",
+    "diff": 4
+   },
+   {
+    "t": 14.408,
+    "pad": "drums-00",
+    "diff": 1
+   },
+   {
+    "t": 14.675,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 14.6982,
+    "pad": "bass-05",
+    "diff": 3
+   },
+   {
+    "t": 14.9653,
+    "pad": "drums-01",
+    "diff": 1
+   },
+   {
+    "t": 15.0001,
+    "pad": "bass-05",
+    "diff": 3
+   },
+   {
+    "t": 15.2671,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 15.2903,
+    "pad": "bass-05",
+    "diff": 3
+   },
+   {
+    "t": 15.569,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 15.5922,
+    "pad": "bass-05",
+    "diff": 3
+   },
+   {
+    "t": 15.6038,
+    "pad": "drums-00",
+    "diff": 1
+   },
+   {
+    "t": 15.8708,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 15.8941,
+    "pad": "bass-05",
+    "diff": 3
+   },
+   {
+    "t": 16.1727,
+    "pad": "drums-01",
+    "diff": 1
+   },
+   {
+    "t": 16.1727,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 16.1959,
+    "pad": "bass-05",
+    "diff": 3
+   },
+   {
+    "t": 16.4746,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 16.4978,
+    "pad": "bass-05",
+    "diff": 3
+   },
+   {
+    "t": 16.7648,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 16.788,
+    "pad": "chords-10",
+    "diff": 4
+   },
+   {
+    "t": 16.7996,
+    "pad": "bass-06",
+    "diff": 3
+   },
+   {
+    "t": 16.8112,
+    "pad": "drums-00",
+    "diff": 2
+   },
+   {
+    "t": 17.0667,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 17.1479,
+    "pad": "bass-06",
+    "diff": 3
+   },
+   {
+    "t": 17.3685,
+    "pad": "drums-01",
+    "diff": 1
+   },
+   {
+    "t": 17.3801,
+    "pad": "bass-06",
+    "diff": 3
+   },
+   {
+    "t": 17.6704,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 17.682,
+    "pad": "bass-06",
+    "diff": 3
+   },
+   {
+    "t": 17.9722,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 17.9839,
+    "pad": "bass-06",
+    "diff": 3
+   },
+   {
+    "t": 18.0071,
+    "pad": "drums-00",
+    "diff": 1
+   },
+   {
+    "t": 18.2741,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 18.2857,
+    "pad": "bass-06",
+    "diff": 3
+   },
+   {
+    "t": 18.5644,
+    "pad": "drums-01",
+    "diff": 1
+   },
+   {
+    "t": 18.5876,
+    "pad": "bass-06",
+    "diff": 3
+   },
+   {
+    "t": 18.8662,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 18.9475,
+    "pad": "bass-06",
+    "diff": 3
+   },
+   {
+    "t": 19.1681,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 19.1797,
+    "pad": "bass-07",
+    "diff": 3
+   },
+   {
+    "t": 19.2029,
+    "pad": "chords-08",
+    "diff": 4
+   },
+   {
+    "t": 19.2029,
+    "pad": "drums-00",
+    "diff": 1
+   },
+   {
+    "t": 19.4699,
+    "pad": "bass-07",
+    "diff": 3
+   },
+   {
+    "t": 19.4699,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 19.7718,
+    "pad": "bass-07",
+    "diff": 3
+   },
+   {
+    "t": 19.7718,
+    "pad": "drums-01",
+    "diff": 1
+   },
+   {
+    "t": 20.062,
+    "pad": "bass-07",
+    "diff": 3
+   },
+   {
+    "t": 20.0737,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 20.3639,
+    "pad": "bass-07",
+    "diff": 3
+   },
+   {
+    "t": 20.3755,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 20.4103,
+    "pad": "drums-00",
+    "diff": 1
+   },
+   {
+    "t": 20.6658,
+    "pad": "bass-07",
+    "diff": 3
+   },
+   {
+    "t": 20.6658,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 20.956,
+    "pad": "bass-07",
+    "diff": 3
+   },
+   {
+    "t": 20.9676,
+    "pad": "drums-01",
+    "diff": 1
+   },
+   {
+    "t": 21.2695,
+    "pad": "bass-07",
+    "diff": 3
+   },
+   {
+    "t": 21.2695,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 21.5713,
+    "pad": "bass-04",
+    "diff": 3
+   },
+   {
+    "t": 21.5713,
+    "pad": "drums-03",
+    "diff": 2
+   },
+   {
+    "t": 21.5946,
+    "pad": "chords-09",
+    "diff": 4
+   },
+   {
+    "t": 21.6062,
+    "pad": "drums-00",
+    "diff": 1
+   },
+   {
+    "t": 21.8732,
+    "pad": "bass-04",
+    "diff": 3
+   },
+   {
+    "t": 22.1751,
+    "pad": "bass-04",
+    "diff": 3
+   },
+   {
+    "t": 22.1751,
+    "pad": "drums-01",
+    "diff": 1
+   },
+   {
+    "t": 22.4769,
+    "pad": "bass-04",
+    "diff": 3
+   },
+   {
+    "t": 22.4885,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 22.7788,
+    "pad": "bass-04",
+    "diff": 3
+   },
+   {
+    "t": 22.7788,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 22.8136,
+    "pad": "drums-00",
+    "diff": 1
+   },
+   {
+    "t": 23.0806,
+    "pad": "bass-04",
+    "diff": 3
+   },
+   {
+    "t": 23.0806,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 23.3709,
+    "pad": "bass-04",
+    "diff": 3
+   },
+   {
+    "t": 23.3709,
+    "pad": "drums-01",
+    "diff": 1
+   },
+   {
+    "t": 23.6727,
+    "pad": "bass-04",
+    "diff": 3
+   },
+   {
+    "t": 23.6727,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 23.9746,
+    "pad": "bass-05",
+    "diff": 3
+   },
+   {
+    "t": 23.9746,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 23.9862,
+    "pad": "chords-11",
+    "diff": 4
+   },
+   {
+    "t": 24.0094,
+    "pad": "drums-00",
+    "diff": 1
+   },
+   {
+    "t": 24.2649,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 24.2997,
+    "pad": "bass-05",
+    "diff": 3
+   },
+   {
+    "t": 24.5667,
+    "pad": "drums-01",
+    "diff": 1
+   },
+   {
+    "t": 24.5899,
+    "pad": "bass-05",
+    "diff": 3
+   },
+   {
+    "t": 24.8686,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 24.8918,
+    "pad": "bass-05",
+    "diff": 3
+   },
+   {
+    "t": 25.1704,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 25.1937,
+    "pad": "bass-05",
+    "diff": 3
+   },
+   {
+    "t": 25.2053,
+    "pad": "drums-00",
+    "diff": 1
+   },
+   {
+    "t": 25.4723,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 25.4955,
+    "pad": "bass-05",
+    "diff": 3
+   },
+   {
+    "t": 25.7741,
+    "pad": "drums-01",
+    "diff": 1
+   },
+   {
+    "t": 25.7741,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 25.7974,
+    "pad": "bass-05",
+    "diff": 3
+   },
+   {
+    "t": 26.076,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 26.0992,
+    "pad": "bass-05",
+    "diff": 3
+   },
+   {
+    "t": 26.3663,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 26.3779,
+    "pad": "chords-10",
+    "diff": 4
+   },
+   {
+    "t": 26.4011,
+    "pad": "bass-06",
+    "diff": 3
+   },
+   {
+    "t": 26.4127,
+    "pad": "drums-00",
+    "diff": 2
+   },
+   {
+    "t": 26.6681,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 26.6797,
+    "pad": "bass-06",
+    "diff": 3
+   },
+   {
+    "t": 26.97,
+    "pad": "drums-01",
+    "diff": 1
+   },
+   {
+    "t": 26.9816,
+    "pad": "bass-06",
+    "diff": 3
+   },
+   {
+    "t": 27.2718,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 27.2834,
+    "pad": "bass-06",
+    "diff": 3
+   },
+   {
+    "t": 27.5737,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 27.5853,
+    "pad": "bass-06",
+    "diff": 3
+   },
+   {
+    "t": 27.6085,
+    "pad": "drums-00",
+    "diff": 1
+   },
+   {
+    "t": 27.8756,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 27.8872,
+    "pad": "bass-06",
+    "diff": 3
+   },
+   {
+    "t": 28.1658,
+    "pad": "drums-01",
+    "diff": 1
+   },
+   {
+    "t": 28.2471,
+    "pad": "bass-06",
+    "diff": 3
+   },
+   {
+    "t": 28.4677,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 28.4909,
+    "pad": "bass-06",
+    "diff": 3
+   },
+   {
+    "t": 28.7695,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 28.7811,
+    "pad": "bass-07",
+    "diff": 3
+   },
+   {
+    "t": 28.7927,
+    "pad": "chords-08",
+    "diff": 4
+   },
+   {
+    "t": 28.8044,
+    "pad": "drums-00",
+    "diff": 1
+   },
+   {
+    "t": 29.0714,
+    "pad": "bass-07",
+    "diff": 3
+   },
+   {
+    "t": 29.0714,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 29.3616,
+    "pad": "bass-07",
+    "diff": 3
+   },
+   {
+    "t": 29.3732,
+    "pad": "drums-01",
+    "diff": 1
+   },
+   {
+    "t": 29.6635,
+    "pad": "bass-07",
+    "diff": 3
+   },
+   {
+    "t": 29.6751,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 29.9654,
+    "pad": "bass-07",
+    "diff": 3
+   },
+   {
+    "t": 29.9654,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 30.0118,
+    "pad": "drums-00",
+    "diff": 2
+   },
+   {
+    "t": 30.2556,
+    "pad": "bass-07",
+    "diff": 3
+   },
+   {
+    "t": 30.2672,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 30.5575,
+    "pad": "bass-07",
+    "diff": 3
+   },
+   {
+    "t": 30.5691,
+    "pad": "drums-01",
+    "diff": 1
+   },
+   {
+    "t": 30.8709,
+    "pad": "bass-07",
+    "diff": 3
+   },
+   {
+    "t": 30.8709,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 31.1612,
+    "pad": "bass-04",
+    "diff": 3
+   },
+   {
+    "t": 31.1728,
+    "pad": "drums-03",
+    "diff": 2
+   },
+   {
+    "t": 31.1844,
+    "pad": "chords-09",
+    "diff": 4
+   },
+   {
+    "t": 31.2076,
+    "pad": "drums-00",
+    "diff": 1
+   },
+   {
+    "t": 31.4746,
+    "pad": "bass-04",
+    "diff": 3
+   },
+   {
+    "t": 31.7649,
+    "pad": "drums-01",
+    "diff": 1
+   },
+   {
+    "t": 31.7765,
+    "pad": "bass-04",
+    "diff": 3
+   },
+   {
+    "t": 32.0784,
+    "pad": "bass-04",
+    "diff": 3
+   },
+   {
+    "t": 32.3802,
+    "pad": "bass-04",
+    "diff": 3
+   },
+   {
+    "t": 32.3802,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 32.4034,
+    "pad": "drums-00",
+    "diff": 1
+   },
+   {
+    "t": 32.6705,
+    "pad": "bass-04",
+    "diff": 3
+   },
+   {
+    "t": 32.6821,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 32.9607,
+    "pad": "bass-04",
+    "diff": 3
+   },
+   {
+    "t": 32.9723,
+    "pad": "drums-01",
+    "diff": 1
+   },
+   {
+    "t": 33.2742,
+    "pad": "bass-04",
+    "diff": 3
+   },
+   {
+    "t": 33.2742,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 33.5644,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 33.5761,
+    "pad": "bass-05",
+    "diff": 3
+   },
+   {
+    "t": 33.5993,
+    "pad": "chords-11",
+    "diff": 4
+   },
+   {
+    "t": 33.6109,
+    "pad": "drums-00",
+    "diff": 2
+   },
+   {
+    "t": 33.8779,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 33.9011,
+    "pad": "bass-05",
+    "diff": 3
+   },
+   {
+    "t": 34.1682,
+    "pad": "drums-01",
+    "diff": 1
+   },
+   {
+    "t": 34.1914,
+    "pad": "bass-05",
+    "diff": 3
+   },
+   {
+    "t": 34.47,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 34.4932,
+    "pad": "bass-05",
+    "diff": 3
+   },
+   {
+    "t": 34.7719,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 34.7951,
+    "pad": "bass-05",
+    "diff": 3
+   },
+   {
+    "t": 34.8067,
+    "pad": "drums-00",
+    "diff": 1
+   },
+   {
+    "t": 35.0737,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 35.097,
+    "pad": "bass-05",
+    "diff": 3
+   },
+   {
+    "t": 35.364,
+    "pad": "drums-01",
+    "diff": 1
+   },
+   {
+    "t": 35.3756,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 35.3988,
+    "pad": "bass-05",
+    "diff": 3
+   },
+   {
+    "t": 35.6775,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 35.7007,
+    "pad": "bass-05",
+    "diff": 3
+   },
+   {
+    "t": 35.9677,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 35.9909,
+    "pad": "bass-06",
+    "diff": 3
+   },
+   {
+    "t": 35.9909,
+    "pad": "chords-10",
+    "diff": 4
+   },
+   {
+    "t": 36.0025,
+    "pad": "drums-00",
+    "diff": 1
+   },
+   {
+    "t": 36.2696,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 36.2812,
+    "pad": "bass-06",
+    "diff": 3
+   },
+   {
+    "t": 36.5714,
+    "pad": "drums-01",
+    "diff": 1
+   },
+   {
+    "t": 36.583,
+    "pad": "bass-06",
+    "diff": 3
+   },
+   {
+    "t": 36.8733,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 36.8849,
+    "pad": "bass-06",
+    "diff": 3
+   },
+   {
+    "t": 37.1751,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 37.1868,
+    "pad": "bass-06",
+    "diff": 3
+   },
+   {
+    "t": 37.21,
+    "pad": "drums-00",
+    "diff": 1
+   },
+   {
+    "t": 37.4654,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 37.5467,
+    "pad": "bass-06",
+    "diff": 3
+   },
+   {
+    "t": 37.7673,
+    "pad": "drums-01",
+    "diff": 1
+   },
+   {
+    "t": 37.8485,
+    "pad": "bass-06",
+    "diff": 3
+   },
+   {
+    "t": 38.0691,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 38.0807,
+    "pad": "bass-06",
+    "diff": 3
+   },
+   {
+    "t": 38.371,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 38.3826,
+    "pad": "bass-07",
+    "diff": 3
+   },
+   {
+    "t": 38.3826,
+    "pad": "chords-08",
+    "diff": 4
+   },
+   {
+    "t": 38.4058,
+    "pad": "drums-00",
+    "diff": 1
+   },
+   {
+    "t": 38.6612,
+    "pad": "bass-07",
+    "diff": 3
+   },
+   {
+    "t": 38.6728,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 38.9631,
+    "pad": "bass-07",
+    "diff": 3
+   },
+   {
+    "t": 38.9631,
+    "pad": "drums-01",
+    "diff": 1
+   },
+   {
+    "t": 39.2649,
+    "pad": "bass-07",
+    "diff": 3
+   },
+   {
+    "t": 39.2649,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 39.5668,
+    "pad": "bass-07",
+    "diff": 3
+   },
+   {
+    "t": 39.5668,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 39.6132,
+    "pad": "drums-00",
+    "diff": 2
+   },
+   {
+    "t": 39.8571,
+    "pad": "bass-07",
+    "diff": 3
+   },
+   {
+    "t": 39.8687,
+    "pad": "drums-02",
+    "diff": 2
+   },
+   {
+    "t": 40.1705,
+    "pad": "bass-07",
+    "diff": 3
+   },
+   {
+    "t": 40.1705,
+    "pad": "drums-01",
+    "diff": 1
+   },
+   {
+    "t": 40.4608,
+    "pad": "bass-07",
+    "diff": 3
+   },
+   {
+    "t": 40.4724,
+    "pad": "drums-02",
+    "diff": 2
+   }
+  ],
+  "levels": {
+   "1": [
+    "drums:kick",
+    "drums:snare"
+   ],
+   "2": [
+    "drums"
+   ],
+   "3": [
+    "drums",
+    "bass"
+   ],
+   "4": [
+    "drums",
+    "bass",
+    "chords"
+   ]
+  }
  }
 }
