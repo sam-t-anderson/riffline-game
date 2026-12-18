@@ -47,6 +47,31 @@ def _peaks(flux: np.ndarray, sr: int, delta: float) -> np.ndarray:
                                   delta=delta, wait=wait)
 
 
+WEAK_KICK = 0.65  # kick-band attacks weaker than this get the pitched-note check
+KICK_BODY_HZ = 122.0  # a kick's low end settles below this within 30-70 ms
+
+
+def _pitched_low_note(y: np.ndarray, sr: int, t: float) -> bool:
+    """Without separation, a bass note or a low guitar chord also puts an attack in
+    the kick band. A kick's sound drops into its low thud within a few tens of
+    milliseconds (the beater's pitch falls); a note's stays at its pitch and its
+    overtones. So: is the centre of the 25-250 Hz spectrum 30-70 ms after the
+    attack (46 ms frames every 3 ms) still above where a kick settles?"""
+    n_fft, hop = 1024, 64
+    window = np.hanning(n_fft)
+    freqs = np.fft.rfftfreq(n_fft, 1.0 / sr)
+    band = (freqs >= 25) & (freqs < 250)
+    total = np.zeros(int(band.sum()))
+    for centre in range(int((t + 0.03) * sr), int((t + 0.07) * sr), hop):
+        a = centre - n_fft // 2
+        if a < 0 or a + n_fft > len(y):
+            return False
+        total += np.abs(np.fft.rfft(y[a:a + n_fft] * window))[band]
+    if total.sum() <= 0:
+        return False
+    return float((freqs[band] * total).sum() / total.sum()) >= KICK_BODY_HZ
+
+
 def transcribe_drums(y: np.ndarray, sr: int) -> list[DrumHit]:
     import librosa
 
@@ -104,6 +129,8 @@ def transcribe_drums(y: np.ndarray, sr: int) -> list[DrumHit]:
         hits.append(DrumHit(float(times[f]), piece, float(np.clip(high_flux[f], 0.3, 1.0))))
 
     hits = _refine_times(hits, y, sr)
+    # (After timing: the check looks a fixed time after the attack.)
+    hits = [h for h in hits if not (h.piece == "kick" and h.vel < WEAK_KICK and _pitched_low_note(y, sr, h.t))]
     hits.sort(key=lambda h: (h.t, h.piece))
     return [DrumHit(round(h.t, 4), h.piece, round(h.vel, 2)) for h in hits]
 

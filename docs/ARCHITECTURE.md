@@ -114,6 +114,15 @@ bridge or outro. Songs where nothing repeats, or everything sounds the same, kee
 "Bars 1–4" names. Tested on synthetic songs with known structure (4/4 and 3/4, a
 chorus with the verse's chords).
 
+### Techniques
+`engine/techniques.py` reads a single-note line's attacks and pitch: a new note with no
+pick attack (the string doesn't get louder) right after another is played with the
+fretting hand: a hammer-on or pull-off, or a slide when it moves five frets or more or
+is heard gliding. A slow glide up of up to two and a half steps from a picked note is a
+bend; its in-between notes are folded back into it. Fret assignment keeps a legato note
+on the string before it. In the game such notes count when their pitch is heard at the
+right time (`Judge.legato`), since there's no attack to time them by.
+
 ### Tuning inference
 For guitar and bass the engine tries each known tuning (E standard, E♭ standard,
 Drop D, D standard, Drop C♯, Drop C, C standard, DADGAD, Open G, Open D, …),
@@ -228,7 +237,7 @@ passed; else again). Tests on both sides pin the same lessons.
 ```
 src/riffline/
   engine/        analysis (decode, analysis, chords, drums, fretting, notes, pipeline, separate,
-                 structure, theory)
+                 structure, techniques, theory)
   game/          the game (app, audio, midi, render, ui, targets, judge, lessons, importer, settings)
   game/assets/   built-in songs
   cli.py         `riffline` (game) and `riffline analyze|formats|info`

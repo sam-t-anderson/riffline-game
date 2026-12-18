@@ -12,6 +12,36 @@ const Hands := preload("res://scripts/hands.gd")
 const Fretting := preload("res://scripts/fretting.gd")
 
 const GROUP_WINDOW := 0.035
+## Notes played with the fretting hand (no new pick attack) and bends.
+const LEGATO := ["hammer", "pull", "slide"]
+const TECH_WORD := {"hammer": "hammer-on", "pull": "pull-off", "slide": "slide", "bend": "bend"}
+
+
+static func bend_size(semitones: float) -> String:
+	## "½", "full", "1½"...: bends are counted in whole steps.
+	var steps := semitones / 2.0
+	var whole := floori(steps + 0.01)
+	var half := steps - whole >= 0.25
+	if whole == 0:
+		return "½"
+	if whole == 1 and not half:
+		return "full"
+	return "%d%s" % [whole, "½" if half else ""]
+
+
+static func tech_mark(target: Dictionary, previous_midi := -1) -> String:
+	## The mark drawn on a note: h, p, / or \ (a slide up or down), b½ / b1...
+	match str(target.get("tech", "")):
+		"hammer":
+			return "h"
+		"pull":
+			return "p"
+		"slide":
+			return "\\" if previous_midi > int(target["parts"][0]["midi"]) else "/"
+		"bend":
+			var size := bend_size(float(target.get("bend", 0.0)))
+			return "b" + ("1" if size == "full" else size)
+	return ""
 
 
 static func _part(midi: int, string := -1, fret := -1, lane := "") -> Dictionary:
@@ -138,7 +168,15 @@ static func build(song: Dictionary, play_as: String, difficulty: int, keyboard :
 				var detail := Instruments.pc_name(int(first["midi"]), flats)
 				if first.has("string"):
 					detail = "%s, fret %d" % [_string_word(tuning, int(first["string"]), flats), int(first["fret"])]
-				out.append(_target(first["t"], first["d"], "note", parts, Instruments.pc_name(int(first["midi"]), flats), detail))
+				var single := _target(first["t"], first["d"], "note", parts, Instruments.pc_name(int(first["midi"]), flats), detail)
+				if first.has("tech"):
+					single["tech"] = str(first["tech"])
+					single["bend"] = float(first.get("bend", 0.0))
+					var how: String = TECH_WORD.get(single["tech"], single["tech"])
+					if single["tech"] == "bend":
+						how += " " + bend_size(single["bend"])
+					single["detail"] += " (%s)" % how
+				out.append(single)
 			else:
 				var chord_name := ""
 				for c in chords:
@@ -198,6 +236,11 @@ static func build(song: Dictionary, play_as: String, difficulty: int, keyboard :
 			if t["kind"] == "note" and t["parts"].size() == 1 and t["parts"][0]["string"] >= 0:
 				var p: Dictionary = t["parts"][0]
 				t["detail"] = "%s, fret %d" % [_string_word(own, p["string"], flats), p["fret"]]
+	var previous := -1
+	for t in out:  # the mark each technique gets on the highway
+		if t.has("tech"):
+			t["mark"] = tech_mark(t, previous)
+		previous = int(t["parts"][0]["midi"]) if not t["parts"].is_empty() else -1
 	if instrument == "keys" and keyboard.x >= 0:
 		_fit_keys(out, keyboard, flats)
 	if instrument == "keys":

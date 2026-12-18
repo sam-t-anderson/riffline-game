@@ -35,7 +35,10 @@ def problems(report: dict) -> list[str]:
         name, skill = key.split("/")
         c = r["counts"]
         credited = c["judged_hit_of_intended_miss"] + c["judged_hit_of_wrong"]
-        heard = name in ("guitar", "bass", "vocals")
+        heard = name.split("-")[0] in ("guitar", "bass", "vocals")
+        legato = r.get("legato")
+        if legato and skill == "perfect" and legato["hit"] < 0.9 * legato["intended"]:
+            out.append(f"{key}: only {legato['hit']} of {legato['intended']} hammer-ons, pull-offs and slides recognised")
         if skill == "perfect":
             if r["recognised_%"] < (95.0 if heard else 100.0):
                 out.append(f"{key}: only {r['recognised_%']}% of a perfect run recognised")

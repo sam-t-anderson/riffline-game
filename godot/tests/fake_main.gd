@@ -1,0 +1,9 @@
+## Stands in for main.gd in tests of a single window: collects notifications.
+extends Node
+
+var notes: Array = []
+var current: Control = null
+
+
+func notify(text: String, _seconds := 4.0) -> void:
+	notes.append(text)

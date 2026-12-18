@@ -79,3 +79,52 @@ def song(plan: list[tuple], beats_per_bar: int = 4, bpm: float = 100.0, seed: in
         truth["sections"].append({"name": name, "start": round(start, 4), "end": round(t, 4)})
     y = y / (np.max(np.abs(y)) + 1e-9) * 0.9
     return y.astype(np.float32), truth
+
+
+def legato_line(events: list[tuple], sr: int = SR, harmonics: int = 6) -> tuple[np.ndarray, list[dict]]:
+    """A bass-like line with techniques. `events`: (kind, MIDI, seconds[, glide seconds]) where
+    kind is "pick" (a new attack), "hammer"/"pull" (a new pitch, no attack), "slide" (a glide
+    to the pitch, no attack) or "bend" (a slow rise to the pitch and hold, no attack); "rest"
+    is silence. Returns the audio and the truth: one entry per event with its start time
+    and when its pitch arrives (after a slide's or bend's glide)."""
+    curve = []  # (MIDI pitch, amplitude envelope start flag) per sample
+    pitch_track = []
+    amp = []
+    truth = []
+    level = 0.0
+    t = 0.3
+    out_pitch = [np.nan] * int(t * sr)
+    out_amp = [0.0] * int(t * sr)
+    last = None
+    for ev in events:
+        kind, midi, seconds = ev[0], ev[1], ev[2]
+        glide = ev[3] if len(ev) > 3 else (0.05 if kind == "slide" else 0.2 if kind == "bend" else 0.0)
+        n = int(seconds * sr)
+        arrive = t + (glide if kind in ("slide", "bend") and last is not None else 0.0)
+        truth.append({"kind": kind, "midi": midi, "t": round(t, 4), "arrive": round(arrive, 4)})
+        if kind == "rest":
+            out_pitch += [np.nan] * n
+            out_amp += [0.0] * n
+            last = None
+            t += seconds
+            continue
+        g = int(glide * sr) if kind in ("slide", "bend") and last is not None else 0
+        pitches = list(np.linspace(last, midi, g, endpoint=False)) if g else []
+        pitches += [float(midi)] * (n - len(pitches))
+        times = np.arange(n) / sr
+        if kind == "pick" or last is None:
+            env = np.minimum(1.0, times / 0.003) * np.exp(-times * 2.2)
+            level = 1.0
+        else:
+            env = level * np.exp(-times * 2.2)  # the string keeps ringing: no new attack
+        level = float(env[-1]) if len(env) else level
+        out_pitch += pitches
+        out_amp += list(env)
+        last = float(midi)
+        t += seconds
+    pitch = np.array(out_pitch + [np.nan] * int(0.3 * sr))
+    amp = np.array(out_amp + [0.0] * int(0.3 * sr))
+    freq = 440.0 * 2 ** ((np.nan_to_num(pitch, nan=40.0) - 69) / 12)
+    phase = 2 * np.pi * np.cumsum(freq) / sr
+    y = sum(np.sin(k * phase) / k ** 1.2 for k in range(1, harmonics + 1)) * amp * 0.4
+    return y.astype(np.float32), truth

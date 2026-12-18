@@ -24,11 +24,14 @@ const KitEditorScreen := preload("res://scripts/screens/kit_editor.gd")
 const CalibrateScreen := preload("res://scripts/screens/calibrate.gd")
 const BandScreen := preload("res://scripts/screens/band.gd")
 const Scores := preload("res://scripts/scores.gd")
+const Achievements := preload("res://scripts/achievements.gd")
+const AchievementsScreen := preload("res://scripts/screens/achievements.gd")
 const Mixer := preload("res://scripts/mixer.gd")
 const Instruments := preload("res://scripts/instruments.gd")
 
 var settings: Settings
 var scores  ## personal bests and favourites (scores.gd)
+var achievements  ## achievements.gd: unlocked once, shown as a toast (and on Steam when it's there)
 var transport: Node
 var input_hub: Node
 var live_audio: Node
@@ -54,12 +57,15 @@ func _ready() -> void:
 		if arg.begins_with("--screenshots="):
 			screenshot_dir = arg.split("=", true, 1)[1]
 	scores = Scores.new()
+	achievements = Achievements.new()
 	if screenshot_dir.is_empty():
 		settings.load_file()
 		scores.load_file()
+		achievements.load_file()
 	else:
 		settings.persist = false
 		scores.persist = false
+		achievements.persist = false
 	transport = TransportScript.new()
 	add_child(transport)
 	apply_look_and_sound()
@@ -196,6 +202,18 @@ func show_welcome() -> void:
 	_show(WelcomeScreen.new())
 
 
+func show_achievements() -> void:
+	_show(AchievementsScreen.new())
+
+
+func award(ids: Array) -> void:
+	## A toast for newly unlocked achievements.
+	if ids.is_empty():
+		return
+	var titles := ids.map(func(id): return str(Achievements.info(id).get("title", id)))
+	notify("Achievement unlocked: %s" % ", ".join(titles), 5.0)
+
+
 func show_settings() -> void:
 	_show(SettingsScreen.new())
 
@@ -272,6 +290,9 @@ func _on_imported(song_id: String, summary: String) -> void:
 	_import_panel.visible = importer.busy
 	var song := Songs.load_song(Songs.library_dir().path_join(song_id), "library")
 	notify("Added %s:  %s" % [Songs.title(song) if not song.is_empty() else song_id, summary], 6.0)
+	var unlocked: Array = achievements.on_library(true, Songs.list_songs().filter(func(s): return s["origin"] == "library").size())
+	if not unlocked.is_empty():
+		award(unlocked)
 	if current and current.has_method("on_song_imported"):
 		current.call("on_song_imported", song_id)
 
@@ -514,3 +535,39 @@ func _lesson_screenshots(n: int) -> void:
 	await _frames(4)
 	await _capture("52-library-pads-choice")
 	settings.data["play_as"] = "drums"
+	# Achievements (a few earned), the Wi-Fi windows, and techniques on a bass line.
+	for id in ["FIRST_SONG", "FULL_COMBO", "STREAK_100", "FIRST_LESSON", "TUNED"]:
+		achievements.unlock(id)
+	show_achievements()
+	await _frames(4)
+	await _capture("53-achievements")
+	show_library()
+	await _frames(3)
+	for script in [preload("res://scripts/screens/send_songs.gd"), preload("res://scripts/screens/get_songs.gd")]:
+		var window: AcceptDialog = script.new()
+		window.set("main", self)
+		add_child(window)
+		window.popup_centered()
+		await _frames(6)
+		await _capture("54-send-to-phone" if script.resource_path.ends_with("send_songs.gd") else "55-get-songs")
+		window.queue_free()
+		await _frames(1)
+	var legato := demo.duplicate(true)
+	var bass_notes: Array = legato["chart"]["tracks"]["bass"]["notes"]
+	for i in range(1, bass_notes.size()):
+		var step := int(bass_notes[i]["midi"]) - int(bass_notes[i - 1]["midi"])
+		if step != 0:
+			bass_notes[i]["tech"] = "slide" if absi(step) >= 5 else ("hammer" if step > 0 else "pull")
+	for note in bass_notes:  # one bend in view, a little after the slide
+		if float(note["t"]) > 15.0 and not note.has("tech"):
+			note["tech"] = "bend"
+			note["bend"] = 2.0
+			break
+	show_menu()
+	await _frames(1)
+	settings.data["mode"] = "names"
+	var bp: Control = show_play(legato, "bass")
+	await _frames(2)
+	bp.call("freeze_at", 13.6)
+	await _frames(3)
+	await _capture("56-bass-techniques")

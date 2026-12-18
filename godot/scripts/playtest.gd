@@ -56,6 +56,7 @@ func run(instruments: Array, skills: Array, fail_mode: String, out_path: String)
 	var s: Dictionary = main.settings.data
 	main.settings.persist = false
 	main.scores.persist = false
+	main.achievements.persist = false
 	for k in Instruments.PLAY_AS:
 		s["seen_hint"][k] = true
 	s["difficulty"] = 4
@@ -97,8 +98,11 @@ func _song_for(name: String) -> Dictionary:
 func _play(name: String, skill_name: String) -> void:
 	var skill: Dictionary = SKILLS[skill_name]
 	var key := "%s/%s" % [name, skill_name]
-	var play_as: String = {"drums-keyboard": "drums", "keys-touch": "keys", "pads-melodic": "pads"}.get(name, name)
+	var play_as: String = {"drums-keyboard": "drums", "keys-touch": "keys", "pads-melodic": "pads",
+		"bass-legato": "bass"}.get(name, name)
 	var song := _song_for(name)
+	if name == "bass-legato":
+		song = _with_legato(song)
 	main.input_hub.keyboard_enabled = name == "drums-keyboard"
 	main.settings.data["pads_layout"] = "melodic" if name == "pads-melodic" else "kit"
 	_touch = name == "keys-touch"
@@ -108,7 +112,7 @@ func _play(name: String, skill_name: String) -> void:
 	for i in 3:
 		await get_tree().process_frame
 	# After the screen change: leaving Settings re-applies the input settings (the real microphone).
-	if name in ["guitar", "bass", "vocals"]:
+	if play_as in ["guitar", "bass", "vocals"]:
 		_playback = main.live_audio.start_virtual(BUFFER_SECONDS)
 		main.live_audio.gate = 0.004
 		_voices.clear()
@@ -137,6 +141,9 @@ func _play(name: String, skill_name: String) -> void:
 			if play_as == "vocals":  # sung from its start (give or take) to the note's end
 				part = p.duplicate()
 				part["d"] = maxf(0.08, float(t["d"]) - offset)
+			if str(t.get("tech", "")) in ["hammer", "pull", "slide"]:
+				part = p.duplicate()
+				part["legato"] = true
 			events.append([float(t["t"]) + offset + spread + late, "press", [play_as, part, wrong, t["id"]]])
 			k += 1
 	for i in int(targets.size() * skill["extra"]):
@@ -227,6 +234,18 @@ func _play(name: String, skill_name: String) -> void:
 	result["failed"] = failed_at >= 0.0
 	result["failed_at_%"] = snappedf(100.0 * failed_at / duration, 0.1) if failed_at >= 0.0 else -1.0
 	result["meter_lowest"] = snappedf(meter_min, 0.01) if play.meter else -1.0
+	var legato := {"intended": 0, "hit": 0}  # hammer-ons, pull-offs and slides the bot meant to play
+	for t in targets:
+		if str(t.get("tech", "")) in ["hammer", "pull", "slide"] and intents.get(t["id"], {}).get("intent", "") == "hit" \
+				and (failed_at < 0.0 or float(t["t"]) < failed_at - 0.2):
+			legato["intended"] += 1
+			legato["hit"] += int(t["state"] == "hit")
+			if not legato.has("notes"):
+				legato["notes"] = []
+			legato["notes"].append([t["tech"], int(t["parts"][0]["midi"]), t["state"],
+				snappedf((float(t["hit_time"]) - float(t["t"])) * 1000.0, 1.0) if t["state"] == "hit" else 0.0])
+	if legato["intended"] > 0:
+		result["legato"] = legato
 	report[key] = result
 	print("  %s: done%s" % [key, " (failed at %.0f%%)" % result["failed_at_%"] if result["failed"] else ""])
 	main.live_audio.stop()
@@ -489,6 +508,15 @@ func _press(play_as: String, part: Dictionary, wrong: bool, play: Control) -> vo
 			main.input_hub.inject(Instruments.drum_layout_note(cell), true, "Bot")
 		"guitar", "bass":
 			var midi := int(part["midi"]) + (1 if wrong else 0)
+			if part.get("legato", false) and not _voices.is_empty():
+				# A hammer-on, pull-off or slide: the string stops at the old pitch and goes on at the
+				# new one, about as loud as it was, with no pick attack.
+				var last: Array = _voices[-1]
+				var ringing := maxi(0, _sample - int(last[0]))
+				last.resize(3)
+				last[2] = ringing
+				_voices.append([_sample, _render_legato(midi, 0.18 * exp(-4.0 * ringing / AudioServer.get_mix_rate()))])
+				return
 			if not _plucks.has(midi):
 				_plucks[midi] = _render_pluck(midi)
 			_voices.append([_sample, _plucks[midi]])  # the next sample written: it sounds a buffer later
@@ -535,6 +563,38 @@ func _sung_note(midi: int, attack := 0.03, seconds := 2.2) -> PackedFloat32Array
 			v += gains[h] * sin((h + 1) * phase)
 		out[i] = v * 0.12 * minf(1.0, t / attack)
 	_sung[key] = out
+	return out
+
+
+func _with_legato(song: Dictionary) -> Dictionary:
+	## The demo with its bass line's moves to a new chord played legato: a hammer-on or
+	## pull-off for a move of up to four semitones, a slide for wider ones.
+	var copy := song.duplicate(true)
+	var notes: Array = copy["chart"]["tracks"]["bass"]["notes"]
+	for i in range(1, notes.size()):
+		var a: Dictionary = notes[i - 1]
+		var b: Dictionary = notes[i]
+		var gap := float(b["t"]) - (float(a["t"]) + float(a["d"]))
+		var step := int(b["midi"]) - int(a["midi"])
+		if step != 0 and gap < 0.1:
+			b["tech"] = "slide" if absi(step) >= 5 else ("hammer" if step > 0 else "pull")
+	return copy
+
+
+func _render_legato(midi: int, level: float) -> PackedFloat32Array:
+	## The string going on at a new pitch: no attack, the same decay.
+	var rate := AudioServer.get_mix_rate()
+	var hz := 440.0 * pow(2.0, (midi - 69) / 12.0)
+	var n := int(rate * 0.6)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	var harmonics := mini(6, int(5000.0 / hz))
+	for i in n:
+		var t := i / rate
+		var v := 0.0
+		for h in range(1, harmonics + 1):
+			v += sin(TAU * hz * h * t) / h
+		out[i] = v * level * exp(-t * 4.0) * minf(1.0, t / 0.004)  # 4 ms in: just enough not to click
 	return out
 
 

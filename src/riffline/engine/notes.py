@@ -23,6 +23,8 @@ class Note:
     d: float
     midi: int
     vel: float = 0.8
+    tech: str = ""  # "hammer", "pull", "slide" (played without a new attack) or "bend"
+    bend: float = 0.0  # a bend's size in semitones
 
 
 @functools.lru_cache(maxsize=1)

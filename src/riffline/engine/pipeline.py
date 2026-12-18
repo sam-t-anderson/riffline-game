@@ -22,6 +22,7 @@ from .instruments import KEYS_RANGE, MAX_FRET, TRANSCRIBE_RANGE, TUNINGS
 from .notes import Note, basic_pitch_available, transcribe_basic_pitch, transcribe_pyin, transcribe_vocals
 from . import lyrics as lyrics_mod
 from .structure import structure_sections
+from .techniques import detect as detect_techniques
 from .separate import DEMUCS_MODEL, demucs_available, hpss_split, separate_demucs
 from .models import (beat_this_available, chordia_available, recognise_chords_neural, track_beats_neural,
                      transcribe_piano, transkun_available)
@@ -213,6 +214,8 @@ def analyze(path: str | Path, out_dir: str | Path, options: Options | None = Non
     if bass_notes is None:
         bass_notes = transcribe_pyin(bass_signal, ANALYSIS_SR, TRANSCRIBE_RANGE["bass"], offset_cents)
         sources["bass"] = "pyin"
+    # Hammer-ons, pull-offs, slides and bends, from the pitch line and the attacks.
+    bass_notes = detect_techniques(bass_notes, bass_signal, ANALYSIS_SR, TRANSCRIBE_RANGE["bass"], offset_cents)
 
     # --- Key and chords -----------------------------------------------------------
     report("Detecting key and chords", 0.6)
@@ -285,6 +288,7 @@ def analyze(path: str | Path, out_dir: str | Path, options: Options | None = Non
                                            **BASIC_PITCH_SETTINGS["guitar"])
             sources["guitar"] = "basic-pitch"
         if notes:
+            notes = detect_techniques(notes, source_for("guitar"), ANALYSIS_SR, TRANSCRIBE_RANGE["guitar"], offset_cents)
             tracks["guitar"] = _fretted_track("guitar", notes, chord_segments, beats, flats)
         else:
             # Chords only: the tuning that makes these chords easiest to play.
@@ -561,7 +565,8 @@ def _fretted_track(instrument: str, notes: list[Note], chord_segments: list[Chor
     else:
         guesses = []
     tuning, confidence = (guesses[0].tuning, guesses[0].confidence) if guesses else (TUNINGS[instrument][0], 0.0)
-    result = assign_frets(times, pitches, tuning.strings, MAX_FRET[instrument])
+    legato = [n.tech in ("hammer", "pull", "slide") for n in notes]
+    result = assign_frets(times, pitches, tuning.strings, MAX_FRET[instrument], legato)
 
     alternatives = []
     if guesses:
@@ -571,7 +576,7 @@ def _fretted_track(instrument: str, notes: list[Note], chord_segments: list[Chor
             if standard and standard not in others:
                 others.append(standard)
         for guess in others:
-            alt = assign_frets(times, pitches, guess.tuning.strings, MAX_FRET[instrument])
+            alt = assign_frets(times, pitches, guess.tuning.strings, MAX_FRET[instrument], legato)
             alternatives.append((guess, alt))
 
     levels = difficulty_levels(times, beats)
@@ -581,6 +586,10 @@ def _fretted_track(instrument: str, notes: list[Note], chord_segments: list[Chor
             continue
         note = {"t": round(n.t, 4), "d": round(n.d, 4), "midi": pitch, "vel": round(n.vel, 2),
                 "string": pos[0], "fret": pos[1], "diff": level}
+        if n.tech:
+            note["tech"] = n.tech
+        if n.bend:
+            note["bend"] = n.bend
         alts = {}
         for guess, alt in alternatives:
             if alt.positions[i] is not None:

@@ -65,13 +65,16 @@
 - [x] A Windows build with the full analyser beside the game (scripts/package_game.py);
       the analyser imports real songs with no Python, offline
 - [ ] Hi-hats in dense mixes (BabySlakh), cymbals; chords on solo guitar
-- [ ] Bass-note attacks leak into kick detection without separation
-- [ ] Faster speed changes (real-time time-stretch instead of pre-rendering)
+- [x] Low notes leaking into kick detection without separation: a weak low attack whose sound
+      doesn't drop into a kick's thud is a note (on the demo: 48 kicks found for 32, now 32 for 32)
+- [x] Faster speed changes: the Godot game changes speed live (pitch-kept); the Python prototype
+      still pre-renders
 - [x] Structure detection: Intro / Verse / Pre-chorus / Chorus / Bridge / Outro from repeated
       four-bar blocks (harmony, loudness, tone colour); synthetic-song tests
 - [x] Time signatures: 3/4 from where the accents repeat (any meter from Beat This!'s bars);
       tempo changes followed by the built-in beat tracker; time signatures in MIDI export
-- [ ] Guitar techniques: bends, slides, hammer-ons from pitch contours
+- [x] Techniques from the pitch line and the attacks: hammer-ons, pull-offs, slides (legato notes,
+      judged by pitch without a pick attack) and bends; marked on the highway; bot mode `bass-legato`
 - [x] Left / right hand split for keys (hands follow the music; practise one hand)
 - [x] Store audio devices by name (the Godot game does; the Python prototype still uses indices)
 
@@ -82,7 +85,8 @@
 - [ ] Run `package_game.py` with export templates; sign and notarize on macOS
 - [ ] Offer the full analyser (Demucs + basic-pitch) as an optional download
 - [ ] Bundle ffmpeg; first-run checks for audio/MIDI permissions (macOS)
-- [ ] Steamworks: achievements, cloud saves for settings and scores
+- [x] Achievements (21), shown in the game and set on Steam when GodotSteam is present
+- [ ] Steamworks: cloud saves for settings and scores; the GodotSteam add-on in release builds
 - [x] Chart editor: fix notes and chords, snap, undo, restore; unsure sections marked
 - [x] Controller-friendly menus, fullscreen and display options, UI scale
 
@@ -111,7 +115,9 @@ and Steam. See MOBILE.md.
 - [x] Launchpad lights on phones: the MIDI plugins can send (`send_to`)
 - [x] Touch keys for the keyboard view (multi-touch chords; tested by the bot in CI)
 - [ ] First Android and iOS builds on real devices
-- [ ] Phones import songs analysed on a computer (Wi-Fi transfer or a cloud
+- [x] Songs from a computer to a phone over Wi-Fi ("Send to a phone" / "Get songs from a computer":
+      found by broadcast or typed address, six-digit code)
+- [ ] Phones import songs analysed on a computer (a cloud
       folder) in the first version; an on-device analyser (native DSP + small
       ONNX/Core ML models) later. No server-side analysis of players' music
 - [ ] USB audio interfaces for guitar/bass on phones; low-latency audio on Android via Oboe

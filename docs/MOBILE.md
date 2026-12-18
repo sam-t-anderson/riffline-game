@@ -14,6 +14,13 @@ Python engine, which runs on computers.
 | MIDI keyboard / e-kit / Launchpad over USB | yes (built into Godot) | yes, with the `RifflineMidi` plugin (CoreMIDI) | yes, with the `RifflineMidi` plugin (android.media.midi) |
 | Import any audio file | yes, if the engine is installed (`pip install riffline`) | no, add song folders made on a computer | no, add song folders made on a computer |
 | Add a song folder | folder picker | Files app → Riffline | folder picker |
+| Songs over Wi-Fi | sends ("Send to a phone"), and gets | gets (type the computer's address*) | gets (finds the computer or type its address) |
+
+\* Finding computers by broadcast needs Apple's multicast networking entitlement, which has
+to be requested from Apple; until then the iPhone types the address shown on the computer.
+The preset adds the local-network prompt (`NSLocalNetworkUsageDescription`); Android's adds
+the internet and network-state permissions. On the computer, Windows or macOS asks once to
+let Riffline accept connections on the local network.
 
 ## USB MIDI on phones: the RifflineMidi plugin
 
@@ -69,9 +76,10 @@ devices appear too once paired in the system settings.
 ## Still to do for the stores
 
 1. **Try the MIDI plugin on real phones** (see above).
-2. **Getting songs onto the phone.** Today: copy folders made by
-   `riffline analyze` (Files app on iOS, folder picker on Android). Next: send
-   songs from the desktop game over Wi-Fi, or read them from a cloud folder.
+2. **Getting songs onto the phone.** Today: over Wi-Fi from the desktop game (Songs →
+   "Send to a phone"; on the phone, "Get songs from a computer" and the six-digit code), or
+   copy folders made by `riffline analyze` (Files app on iOS, folder picker on Android).
+   Next: read them from a cloud folder.
    Later: an on-device analyser (native DSP plus small ONNX / Core ML models).
    Players' music is never uploaded to a server.
 3. **Latency on Android.** Godot's audio input is fine for scoring but adds

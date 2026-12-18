@@ -381,6 +381,9 @@ func _draw_highway() -> void:
 			var label := text_of(parts[0]) if parts.size() == 1 else ""
 			if label != "" and gh > 12.0:
 				D.text(self, rect.get_center(), label, maxi(10, int(15 * sc + 4)), Color8(16, 19, 31), "center", "middle", true)
+			if t.has("tech") and parts.size() == 1:  # h, p, / \, b½...: how the note is played
+				D.text(self, Vector2(rect.get_center().x, rect.position.y - 1), str(t.get("mark", "")),
+					maxi(10, int(14 * sc + 5)), D.mix(D.ROAD, Color8(255, 236, 140), fade), "center", "bottom", true)
 			min_x = minf(min_x, rect.position.x)
 		if t["kind"] == "chord" and min_x < INF:
 			D.text(self, Vector2(px(0, z) - 14, y), t["label"], maxi(12, int(16 * sc + 8)), D.mix(D.ROAD, D.TEXT, fade),

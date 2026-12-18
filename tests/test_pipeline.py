@@ -68,6 +68,11 @@ def test_mix_only_fallback(demo, tmp_path):
     check_common(chart, truth)
     assert chart["analysis"]["separation"] == "hpss"
     assert bass_match(chart["tracks"]["bass"]["notes"], truth["bass"]) > 0.5
+    # Without separation, the low guitar chords' attacks used to count as kicks (16 extra).
+    kicks = [n["t"] for n in chart["tracks"]["drums"]["notes"] if n["piece"] == "kick"]
+    truth_kicks = [d["t"] for d in truth["drums"] if d["piece"] == "kick"]
+    real = sum(1 for k in kicks if min(abs(k - t) for t in truth_kicks) < 0.05)
+    assert real / len(kicks) >= 0.95 and real >= 0.95 * len(truth_kicks)
 
 
 def test_waltz_with_verses_and_choruses(tmp_path):

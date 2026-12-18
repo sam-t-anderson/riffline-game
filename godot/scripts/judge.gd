@@ -265,6 +265,22 @@ func audio(frame_time: float, last_onset: float, midi: float, clarity: float, ch
 	return {}
 
 
+func legato(time: float, midi: float, clarity: float) -> Dictionary:
+	## Live guitar/bass: a hammer-on, pull-off or slide has no pick attack of its own, so it
+	## counts when its pitch is heard (time: when that pitch began) at the right moment.
+	if clarity < 0.8 or is_nan(midi):
+		return {}
+	for t in _candidates(time):
+		if not str(t.get("tech", "")) in ["hammer", "pull", "slide"] or t["parts"].size() != 1:
+			continue
+		var diff: float = midi - (t["parts"][0]["midi"] + reference_cents / 100.0)
+		var folded := fposmod(diff + 6.0, 12.0) - 6.0
+		if absf(diff) <= 0.5 or (octave_lenient and absf(folded) <= 0.5):
+			_complete(t, time)
+			return t
+	return {}
+
+
 func autoplay(now: float) -> void:
 	var i := cursor
 	while i < targets.size() and targets[i]["t"] <= now:

@@ -16,6 +16,8 @@ const Lessons := preload("res://scripts/lessons.gd")
 const MelodicPads := preload("res://scripts/melodic_pads.gd")
 const MidiExport := preload("res://scripts/midi_export.gd")
 const MusicXmlExport := preload("res://scripts/musicxml_export.gd")
+const SendSongs := preload("res://scripts/screens/send_songs.gd")
+const GetSongs := preload("res://scripts/screens/get_songs.gd")
 const SongMedia := preload("res://scripts/song_media.gd")
 const Importer := preload("res://scripts/importer.gd")
 const Playfield := preload("res://scripts/playfield.gd")
@@ -101,6 +103,13 @@ func _ready() -> void:
 		left.add_child(UI.button("Import songs…", _import_audio, true))
 	left.add_child(UI.button("Add a song folder…", _add_folder))
 	left.add_child(UI.button("Open a song pack…", _open_pack))
+	var wifi := HBoxContainer.new()
+	wifi.add_child(UI.button("Get songs from a computer…", _share_dialog.bind(GetSongs), false, Vector2(0, 44)))
+	if not OS.get_name() in ["Android", "iOS"]:
+		wifi.add_child(UI.button("Send to a phone…", _share_dialog.bind(SendSongs), false, Vector2(0, 44)))
+	for b in wifi.get_children():
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left.add_child(wifi)
 	_engine = UI.label("", 13, D.MUTED, false, true)
 	left.add_child(_engine)
 	body.add_child(left)
@@ -541,10 +550,20 @@ func _export_midi(song: Dictionary, format := "mid") -> void:
 				path += ext
 			var error: String = MusicXmlExport.save(song["chart"], path, words.button_pressed) if xml else \
 				MidiExport.save(song["chart"], path, words.button_pressed)
+			if error == "":
+				main.award(main.achievements.on_export())
 			main.notify(error if error != "" else "Saved %s" % path.get_file()))
 		save.popup_centered_ratio(0.7))
 	add_child(box)
 	box.popup_centered()
+
+
+func _share_dialog(script: GDScript) -> void:
+	## Songs over Wi-Fi: send from this computer, or get from one (see song_share.gd).
+	var dialog: AcceptDialog = script.new()
+	dialog.set("main", main)
+	add_child(dialog)
+	dialog.popup_centered()
 
 
 func _open_pack() -> void:
