@@ -47,7 +47,7 @@ func _ready() -> void:
 	var root := VBoxContainer.new()
 	root.add_theme_constant_override("separation", 14)
 	var top := HBoxContainer.new()
-	var heading := UI.label("Songs", 30, D.TEXT, true)
+	var heading := UI.heading("Songs", 40)
 	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(heading)
 	top.add_child(UI.button("Back", func(): main.show_menu(), false, Vector2(120, 46)))
@@ -121,7 +121,7 @@ func _ready() -> void:
 	_details = VBoxContainer.new()
 	_details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_details.add_theme_constant_override("separation", 12)
-	scroll.add_child(_details)
+	scroll.add_child(UI.slant_room(_details))
 	panel.add_child(UI.margin(scroll, 18))
 	body.add_child(panel)
 	add_child(UI.margin(root, 20))
@@ -180,7 +180,7 @@ func _fill_list() -> void:
 			continue
 		_shown.append(i)
 		_list.add_item("%s%s  ·  %s%s · %d BPM · %s" % ["★ " if fav else "", Songs.title(song), (who + " · ") if who != "" else "",
-			chart["key"]["name"], roundi(chart["tempo"]["bpm"]), _mmss(Songs.duration(song))])
+			chart["key"]["name"], roundi(chart["tempo"]["bpm"]), _mmss(Songs.duration(song))], cover_tile(str(song["id"])))
 	var own := songs.filter(func(s): return s["origin"] == "library").size()
 	_drop_hint.visible = own == 0 and main.importer.supported()
 	if _shown.is_empty():
@@ -426,6 +426,40 @@ func _stop_preview() -> void:
 			p.stop()
 			p.queue_free()
 	_preview.clear()
+
+
+static var _covers := {}
+
+
+static func cover_tile(id: String) -> ImageTexture:
+	## A small square in each song's own colours, like a record sleeve: a diagonal blend of two
+	## hues picked from the song's id, with a record's grooves and label.
+	if _covers.has(id):
+		return _covers[id]
+	var h := id.hash()
+	var a := Color.from_hsv(float(h & 1023) / 1024.0, 0.75, 0.95)
+	var b := Color.from_hsv(fposmod(float(h & 1023) / 1024.0 + 0.18 + float((h >> 10) & 255) / 1024.0, 1.0), 0.8, 0.55)
+	var size := 44
+	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
+	var centre := Vector2(size * 0.68, size * 0.62)
+	for y in size:
+		for x in size:
+			var p := Vector2(x + 0.5, y + 0.5)
+			var c := a.lerp(b, clampf((p.x + p.y) / (2.0 * size), 0.0, 1.0))
+			var d := p.distance_to(centre)
+			if d < size * 0.42:  # the record
+				c = c.lerp(Color8(12, 10, 20), 0.75)
+				if fmod(d, 3.0) < 0.8:
+					c = c.lerp(Color.WHITE, 0.08)
+				if d < size * 0.13:
+					c = a
+			var corner := Vector2(minf(p.x, size - p.x), minf(p.y, size - p.y))
+			if corner.x < 6.0 and corner.y < 6.0 and corner.distance_to(Vector2(6, 6)) > 6.0:
+				c.a = 0.0  # rounded corners
+			img.set_pixel(x, y, c)
+	var tex := ImageTexture.create_from_image(img)
+	_covers[id] = tex
+	return tex
 
 
 func _tuning_choice(song: Dictionary, play_as: String) -> void:

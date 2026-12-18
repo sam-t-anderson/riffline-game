@@ -1,82 +1,178 @@
-## Title screen.
+## Title screen: the logo and the menu on the left, a highway playing itself on the right,
+## and chips along the bottom for what's connected and how practice is going.
 extends Control
 
 const D := preload("res://scripts/draw.gd")
 const UI := preload("res://scripts/ui.gd")
+const Achievements := preload("res://scripts/achievements.gd")
+
+const LANE_COLORS := [Color8(255, 93, 93), Color8(255, 178, 56), Color8(123, 211, 79), Color8(63, 193, 255),
+	Color8(180, 124, 255)]
 
 var main: Node
-var _status: Label
+var _menu: VBoxContainer
+var _chips := ""  ## the status line, redrawn when it changes
 
 
 func _ready() -> void:
-	var box := VBoxContainer.new()
-	box.alignment = BoxContainer.ALIGNMENT_CENTER
-	box.add_theme_constant_override("separation", 12)
-	box.custom_minimum_size = Vector2(340, 0)
-	var title := UI.label("RIFFLINE", 84, D.TEXT, true)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var sub := UI.label("A rhythm game for your real instruments", 20, D.MUTED)
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(title)
-	box.add_child(sub)
-	var streak: int = main.scores.day_streak()
-	var minutes := roundi(main.scores.week_seconds() / 60.0)
-	if streak > 0 or minutes > 0:
-		var practice := UI.label("%s%d min practised this week" % ["%d day%s in a row  ·  " % [streak, "" if streak == 1 else "s"]
-			if streak > 0 else "", minutes], 16, D.GOOD)
-		practice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		box.add_child(practice)
-	var spacer := Control.new()
-	spacer.custom_minimum_size = Vector2(0, 30)
-	box.add_child(spacer)
-	box.add_child(UI.button("Play", func(): main.show_library(), true))
-	box.add_child(UI.button("Tutorials", func(): main.show_lessons()))
-	box.add_child(UI.button("Set up my instrument", func(): main.show_welcome()))
-	box.add_child(UI.button("Achievements  (%d)" % main.achievements.count(), func(): main.show_achievements()))
-	box.add_child(UI.button("Settings", func(): main.show_settings()))
+	_menu = VBoxContainer.new()
+	_menu.add_theme_constant_override("separation", 12)
+	_menu.custom_minimum_size = Vector2(380, 0)
+	var play := UI.button("Play", func(): main.show_library(), true, Vector2(0, 64))
+	_menu.add_child(play)
+	_menu.add_child(UI.button("Tutorials", func(): main.show_lessons(), false, Vector2(0, 54)))
+	_menu.add_child(UI.button("Set up my instrument", func(): main.show_welcome(), false, Vector2(0, 54)))
+	_menu.add_child(UI.button("Achievements   %d / %d" % [main.achievements.count(), Achievements.LIST.size()],
+		func(): main.show_achievements(), false, Vector2(0, 54)))
+	_menu.add_child(UI.button("Settings", func(): main.show_settings(), false, Vector2(0, 54)))
 	if not OS.get_name() in ["iOS", "Android", "Web"]:  # phones close apps themselves
-		box.add_child(UI.button("Quit", func():
+		_menu.add_child(UI.button("Quit", func():
 			main.settings.save()
-			get_tree().quit()))
-	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	center.add_child(box)
-	add_child(center)
-	_status = UI.label("", 14, D.MUTED)
-	_status.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	_status.position = Vector2(16, -34)
-	_status.autowrap_mode = TextServer.AUTOWRAP_OFF
-	add_child(_status)
+			get_tree().quit(), false, Vector2(0, 54)))
+	for b in _menu.get_children():
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.add_theme_constant_override("h_separation", 14)
+	add_child(_menu)
+	resized.connect(_place)
+	_place()
+	_intro()
+
+
+func _place() -> void:
+	var top := clampf(size.y * 0.40, 230.0, 320.0)
+	_menu.position = Vector2(clampf(size.x * 0.07, 40.0, 110.0), top)
+	_menu.size = Vector2(minf(380.0, size.x * 0.42), 0)
+
+
+func _intro() -> void:
+	## The menu slides in from the left, one button after another.
+	if main.settings.data.get("reduce_motion", false) or not main.screenshot_dir.is_empty():
+		return
+	var k := 0
+	for b in _menu.get_children():
+		b.modulate.a = 0.0
+		var tween := create_tween()
+		tween.tween_interval(0.05 * k)
+		tween.tween_property(b, "modulate:a", 1.0, 0.25)
+		var shift := create_tween()
+		b.position.x -= 40.0
+		shift.tween_interval(0.05 * k)
+		shift.tween_property(b, "position:x", b.position.x + 40.0, 0.35).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		k += 1
 
 
 func _process(_delta: float) -> void:
-	var devices: PackedStringArray = main.input_hub.devices()
-	var midi := "MIDI: " + (", ".join(devices) if not devices.is_empty() else "nothing connected")
-	if not main.input_hub.midi_available():
-		midi = "MIDI: needs the Riffline MIDI plugin on this device"
-	_status.text = midi + "      Audio input: " + ("on" if main.live_audio.active else "off (Settings)")
-	_status.position = Vector2(16, size.y - 34)
 	queue_redraw()
 
 
+func _status_chips() -> Array:
+	## [[text, lit?]]: the instruments connected, the audio input, the practice streak.
+	var chips := []
+	var devices: PackedStringArray = main.input_hub.devices()
+	if not main.input_hub.midi_available():
+		chips.append(["MIDI needs the Riffline plugin here", false])
+	elif devices.is_empty():
+		chips.append(["No MIDI instrument", false])
+	else:
+		for d in devices:
+			chips.append([d, true])
+	chips.append(["Audio input on" if main.live_audio.active else "Audio input off", main.live_audio.active])
+	var streak: int = main.scores.day_streak()
+	var minutes := roundi(main.scores.week_seconds() / 60.0)
+	if streak > 0:
+		chips.append(["%d day%s in a row" % [streak, "" if streak == 1 else "s"], true])
+	if minutes > 0:
+		chips.append(["%d min this week" % minutes, true])
+	return chips
+
+
 func _draw() -> void:
-	# A slow highway behind the title.
-	var t := Time.get_ticks_msec() / 1000.0
 	var w := size.x
-	var h := size.y - 40
-	var cx := w / 2.0
-	var top_w := w * 0.18
-	var bottom_w := w * 0.6
-	draw_colored_polygon(PackedVector2Array([Vector2(cx - top_w / 2, 0), Vector2(cx + top_w / 2, 0),
-		Vector2(cx + bottom_w / 2, h), Vector2(cx - bottom_w / 2, h)]), Color8(20, 24, 40))
-	for i in 14:
-		var z := fmod(i * 0.37 - t * 0.25, 3.0) / 3.0
-		if z < 0:
-			z += 1.0
-		var lane := (i * 5) % 6
-		var y := h * (1.0 - z)
-		var lane_w := lerpf(bottom_w, top_w, z) / 6.0
-		var x := cx - lerpf(bottom_w, top_w, z) / 2.0 + (lane + 0.5) * lane_w
-		var color := D.mix(Color8(20, 24, 40), [Color8(255, 93, 93), Color8(255, 178, 56), Color8(123, 211, 79),
-			Color8(63, 193, 255), Color8(180, 124, 255), Color8(255, 111, 181)][lane], minf(1.0, (1.0 - z) * 2.0) * 0.5)
-		D.box(self, Rect2(x - lane_w * 0.35, y - 9 * (1.2 - z), lane_w * 0.7, 18 * (1.2 - z)), color, 6)
+	var h := size.y
+	var t := 0.0 if main.settings.data.get("reduce_motion", false) or not main.screenshot_dir.is_empty() \
+		else Time.get_ticks_msec() / 1000.0
+	_draw_highway(Rect2(w * 0.5, 0, w * 0.5, h), t)
+	# The logo: RIFFLINE in Barlow Condensed ExtraBold Italic, lit from within, with a
+	# magenta-to-coral stroke under it and the tagline in spaced capitals.
+	var x := _menu.position.x - 6.0
+	var size_px := int(clampf(h * 0.17, 80.0, 132.0))
+	var logo_y := _menu.position.y - size_px * 0.62 - 64.0
+	D.glow_text(self, Vector2(x, logo_y), "RIFFLINE", size_px, D.TEXT, "left", "middle", D.display(), 2.2, D.ACCENT, false)
+	var bar_y := logo_y + size_px * 0.44
+	var bar_w := D.display().get_string_size("RIFFLINE", HORIZONTAL_ALIGNMENT_LEFT, -1, size_px).x * 0.98
+	var bar := PackedVector2Array([Vector2(x + 14, bar_y), Vector2(x + 14 + bar_w, bar_y),
+		Vector2(x + 6 + bar_w, bar_y + 7), Vector2(x + 6, bar_y + 7)])
+	draw_polygon(bar, PackedColorArray([D.ACCENT, D.ACCENT_WARM, D.ACCENT_WARM, D.ACCENT]))
+	draw_polyline(PackedVector2Array([bar[0], bar[1]]), Color(1, 1, 1, 0.5), 1.0, true)
+	var tag_font := D.condensed()
+	D.text(self, Vector2(x + 8, bar_y + 20), "A  RHYTHM  GAME  FOR  YOUR  REAL  INSTRUMENTS", 19, D.MUTED, "left",
+		"top", false, tag_font)
+	# Status chips along the bottom.
+	var cx := x
+	var cy := h - 46.0
+	for chip in _status_chips():
+		var label: String = chip[0]
+		var tw := D.font().get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
+		var r := Rect2(cx, cy, tw + 42.0, 30.0)
+		if r.end.x > w - 20.0:
+			break
+		D.box(self, r, Color(D.SURFACE, 0.85), 15, Color(D.LINE, 0.9), 1)
+		var lit: bool = chip[1]
+		draw_circle(Vector2(cx + 16, cy + 15), 5.0, D.GOOD if lit else Color(D.MUTED, 0.6))
+		if lit:
+			draw_circle(Vector2(cx + 16, cy + 15), 9.0, Color(D.GOOD, 0.18))
+		D.text(self, Vector2(cx + 28, cy + 15), label, 15, D.TEXT if lit else D.MUTED, "left", "middle")
+		cx = r.end.x + 10.0
+
+
+func _draw_highway(area: Rect2, t: float) -> void:
+	## A highway rushing towards the viewer, notes on five lanes, a glowing strike line.
+	var vx := area.position.x + area.size.x * 0.62
+	var top := area.position.y + area.size.y * 0.06
+	var bottom := area.position.y + area.size.y * 0.90
+	var near_w := area.size.x * 0.92
+	var far_w := area.size.x * 0.10
+	var center_near := area.position.x + area.size.x * 0.50
+	var lane_count := 5
+	var proj := func(u: float, z: float) -> Vector2:
+		# z: 0 at the strike line (near), 1 far away; perspective squeezes the far end.
+		var s := 1.0 / (1.0 + 3.2 * z)
+		var y := lerpf(top, bottom, (s - 1.0 / 4.2) / (1.0 - 1.0 / 4.2))
+		var cx := lerpf(vx, center_near, (s - 1.0 / 4.2) / (1.0 - 1.0 / 4.2))
+		var width := lerpf(far_w, near_w, (s - 1.0 / 4.2) / (1.0 - 1.0 / 4.2))
+		return Vector2(cx + (u - 0.5) * width, y)
+	var road := PackedVector2Array([proj.call(0.0, 0.0), proj.call(0.0, 1.0), proj.call(1.0, 1.0), proj.call(1.0, 0.0)])
+	D.gradient_quad(self, road, Color(D.ROAD, 0.92), Color(D.ROAD, 0.0))
+	for i in lane_count:
+		var u0 := float(i) / lane_count
+		var lane := PackedVector2Array([proj.call(u0, 0.0), proj.call(u0, 1.0), proj.call(u0 + 1.0 / lane_count, 1.0),
+			proj.call(u0 + 1.0 / lane_count, 0.0)])
+		D.gradient_quad(self, lane, Color(LANE_COLORS[i], 0.07), Color(LANE_COLORS[i], 0.0))
+	for i in range(lane_count + 1):
+		var u := float(i) / lane_count
+		var edge := 0.5 if i == 0 or i == lane_count else 0.16
+		draw_line(proj.call(u, 0.0), proj.call(u, 0.97), Color(D.ACCENT if i == 0 or i == lane_count else Color.WHITE, edge * 0.6), 1.5, true)
+	# Beat lines rushing in.
+	for k in 8:
+		var z := fposmod(k / 8.0 - t * 0.35, 1.0)
+		var a: Vector2 = proj.call(0.0, z)
+		var b: Vector2 = proj.call(1.0, z)
+		draw_line(a, b, Color(1, 1, 1, 0.10 * (1.0 - z)), 1.0 if k % 4 else 2.0, true)
+	# Notes.
+	for k in 16:
+		var lane := (k * 3 + k / 5) % lane_count
+		var z := fposmod(k * 0.173 - t * 0.35, 1.0)
+		var c: Vector2 = proj.call((lane + 0.5) / lane_count, z)
+		var s := 1.0 / (1.0 + 3.2 * z)
+		var gw := near_w / lane_count * 0.62 * (s - 1.0 / 4.2) / (1.0 - 1.0 / 4.2) + 6.0
+		var gh := maxf(5.0, 24.0 * s)
+		var fade := clampf((1.0 - z) * 2.2, 0.0, 1.0)
+		D.gem(self, Rect2(c - Vector2(gw / 2.0, gh / 2.0), Vector2(gw, gh)), LANE_COLORS[lane], int(5 + 6 * s), fade,
+			clampf(1.0 - z * 3.0, 0.0, 1.0))
+	# The strike line with its receptors, pulsing on the beat.
+	var pulse := 0.75 + 0.25 * pow(1.0 - fposmod(t * 1.4, 1.0), 3.0)
+	D.glow_line(self, proj.call(0.0, 0.0), proj.call(1.0, 0.0), Color(1, 1, 1, 0.9 * pulse), 3.0, 1.2)
+	for i in lane_count:
+		var p: Vector2 = proj.call((i + 0.5) / lane_count, 0.0)
+		draw_arc(p, 15.0, 0, TAU, 40, Color(LANE_COLORS[i], 0.85), 3.0, true)
+		draw_circle(p, 22.0, Color(LANE_COLORS[i], 0.08 * pulse))

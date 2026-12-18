@@ -22,6 +22,7 @@ var data := {
 	"colour_blind": false,  ## Okabe-Ito colours for judgements and lanes
 	"left_handed": false,  ## mirror the guitar/bass neck and the drum kit
 	"previews": true,
+	"reduce_motion": false,  ## a still backdrop and quick screen changes
 	"ui_scale": 1.0,  ## size of menus and text: 0.75 to 1.5
 	"fullscreen": false,
 	"vsync": true,  ## play a snippet of the selected song in the song list

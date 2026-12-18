@@ -53,11 +53,15 @@ func _draw() -> void:
 	for i in strings.size():
 		var s := int(strings[i])
 		var r := Rect2(i * sw + 4, 0, sw - 8, 44)
-		D.box(self, r, D.mix(Color8(38, 44, 70), D.ACCENT, 0.6 if s == target else 0.0), 8)
-		D.text(self, r.get_center(), Instruments.note_with_octave(s, flats), 18, D.TEXT, "center", "middle", true)
+		var on := s == target
+		if on:
+			D.box(self, r.grow(4), Color(D.ACCENT, 0.2), 12)
+		D.box(self, r, D.mix(D.SURFACE_HI, D.ACCENT, 0.45 if on else 0.0), 10, D.ACCENT if on else Color(D.LINE, 0.9),
+			2 if on else 1)
+		D.text(self, r.get_center(), Instruments.note_with_octave(s, flats), 20, D.TEXT, "center", "middle", false, D.condensed())
 	var cy := 120.0
-	draw_line(Vector2(20, cy), Vector2(w - 20, cy), Color8(70, 76, 104), 2)
-	draw_line(Vector2(w / 2.0, cy - 30), Vector2(w / 2.0, cy + 30), D.GOOD, 3)
+	draw_line(Vector2(20, cy), Vector2(w - 20, cy), Color(D.LINE, 0.9), 2)
+	D.glow_line(self, Vector2(w / 2.0, cy - 30), Vector2(w / 2.0, cy + 30), D.GOOD, 3.0, 0.8)
 	for c in [-50, -25, 25, 50]:
 		var x: float = w / 2.0 + c / 50.0 * (w / 2.0 - 30)
 		draw_line(Vector2(x, cy - 8), Vector2(x, cy + 8), Color8(70, 76, 104), 2)

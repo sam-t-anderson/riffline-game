@@ -12,14 +12,14 @@ func _ready() -> void:
 
 func _draw() -> void:
 	var r := Rect2(Vector2.ZERO, size)
-	D.box(self, r, Color8(20, 24, 40), 8)
+	D.box(self, r, Color(D.BG, 0.55), 10, Color(D.LINE, 0.6), 1)
 	if runs.size() < 2:
 		D.text(self, r.get_center(), "Your progress shows here after a couple of plays", 13, D.MUTED, "center", "middle")
 		return
 	var inner := r.grow(-8.0)
 	for level in [0.5, 0.75, 1.0]:
 		var y: float = inner.end.y - inner.size.y * level
-		draw_line(Vector2(inner.position.x, y), Vector2(inner.end.x, y), Color8(36, 42, 66), 1.0)
+		draw_line(Vector2(inner.position.x, y), Vector2(inner.end.x, y), Color(D.LINE, 0.5), 1.0)
 	var points := PackedVector2Array()
 	for i in runs.size():
 		var x: float = inner.position.x + inner.size.x * i / float(runs.size() - 1)

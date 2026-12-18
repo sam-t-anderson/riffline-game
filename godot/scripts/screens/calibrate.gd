@@ -395,15 +395,16 @@ func _draw() -> void:
 		return
 	var now := clock()
 	var name: String = Instruments.PLAY_AS_LABEL[instrument]
-	D.text(self, Vector2(24, 20), "Tune input delay: %s" % name, 22, D.TEXT, "left", "top", true)
+	D.glow_text(self, Vector2(24, 20), ("Tune input delay: %s" % name).to_upper(), 34, D.TEXT, "left", "top", D.display(), 0.5,
+		D.ACCENT)
 	var lane := Rect2(w * 0.5 - 150.0, 70.0, 300.0, h * 0.74 - 70.0)
 	var hit_y := lane.end.y
 	draw_rect(lane, D.ROAD)
 	for b in range(int(floor((now - 0.5) / Calibration.BEAT)), int(ceil((now + LOOKAHEAD) / Calibration.BEAT)) + 1):
 		var y := hit_y - (b * Calibration.BEAT - now) / LOOKAHEAD * (hit_y - lane.position.y)
 		if y >= lane.position.y and y <= hit_y:
-			draw_line(Vector2(lane.position.x, y), Vector2(lane.end.x, y), Color8(44, 50, 78), 1.0)
-	draw_line(Vector2(lane.position.x - 30, hit_y), Vector2(lane.end.x + 30, hit_y), D.TEXT, 3.0)
+			draw_line(Vector2(lane.position.x, y), Vector2(lane.end.x, y), Color(1, 1, 1, 0.12), 1.0)
+	D.glow_line(self, Vector2(lane.position.x - 30, hit_y), Vector2(lane.end.x + 30, hit_y), D.TEXT, 3.0, 1.0)
 	D.text(self, Vector2(lane.end.x + 40, hit_y), "play on the click", 14, D.MUTED, "left", "middle")
 	for n in notes:
 		var dt: float = n["t"] - now

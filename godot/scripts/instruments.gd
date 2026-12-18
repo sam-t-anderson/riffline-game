@@ -31,7 +31,7 @@ const EXTRA_STRING_COLORS := [Color8(46, 211, 183), Color8(205, 205, 215)]
 ## below the standard instrument's lowest.
 const OWN_INSTRUMENTS := {
 	"guitar": {
-		"6": {"label": "6-string guitar", "name": "6-string, E standard", "strings": [40, 45, 50, 55, 59, 64],
+		"6": {"label": "6-string", "name": "6-string, E standard", "strings": [40, 45, 50, 55, 59, 64],
 			"max_fret": 22, "low_extra": 0},
 		"7": {"label": "7-string", "name": "7-string, B standard", "strings": [35, 40, 45, 50, 55, 59, 64],
 			"max_fret": 24, "low_extra": 1},
@@ -41,11 +41,11 @@ const OWN_INSTRUMENTS := {
 			"max_fret": 15, "low_extra": -2, "by_tone": true},
 	},
 	"bass": {
-		"4": {"label": "4-string bass", "name": "4-string, E standard", "strings": [28, 33, 38, 43],
+		"4": {"label": "4-string", "name": "4-string, E standard", "strings": [28, 33, 38, 43],
 			"max_fret": 20, "low_extra": 0},
-		"5": {"label": "5-string bass", "name": "5-string, B standard", "strings": [23, 28, 33, 38, 43],
+		"5": {"label": "5-string", "name": "5-string, B standard", "strings": [23, 28, 33, 38, 43],
 			"max_fret": 24, "low_extra": 1},
-		"6": {"label": "6-string bass", "name": "6-string, B standard", "strings": [23, 28, 33, 38, 43, 48],
+		"6": {"label": "6-string", "name": "6-string, B standard", "strings": [23, 28, 33, 38, 43, 48],
 			"max_fret": 24, "low_extra": 1},
 	},
 }

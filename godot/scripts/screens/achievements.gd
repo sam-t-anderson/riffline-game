@@ -20,7 +20,7 @@ func _ready() -> void:
 	margin.add_child(root)
 	var top := HBoxContainer.new()
 	var got: int = main.achievements.count()
-	var heading := UI.label("Achievements  ·  %d of %d" % [got, Achievements.LIST.size()], 30, D.TEXT, true)
+	var heading := UI.heading("Achievements  ·  %d of %d" % [got, Achievements.LIST.size()], 40)
 	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(heading)
 	top.add_child(UI.button("Back", func(): main.show_menu(), false, Vector2(120, 46)))
@@ -46,8 +46,11 @@ func _card(a: Dictionary) -> Control:
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color8(34, 40, 64) if done else Color8(24, 27, 40)
-	style.border_color = D.GOOD if done else Color8(52, 56, 76)
+	style.bg_color = D.mix(D.SURFACE_HI, D.GOLD, 0.08) if done else Color(D.SURFACE, 0.9)
+	style.border_color = D.GOLD if done else Color(D.LINE, 0.8)
+	if done:
+		style.shadow_color = Color(D.GOLD, 0.15)
+		style.shadow_size = 8
 	style.set_border_width_all(2 if done else 1)
 	style.set_corner_radius_all(10)
 	style.content_margin_left = 16
@@ -58,9 +61,9 @@ func _card(a: Dictionary) -> Control:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 4)
 	panel.add_child(box)
-	box.add_child(UI.label(("✓  " if done else "") + str(a["title"]), 19, D.TEXT if done else D.MUTED, true))
+	box.add_child(UI.label(("★  " if done else "") + str(a["title"]), 20, D.GOLD if done else D.MUTED, true))
 	box.add_child(UI.label(str(a["text"]), 15, Color8(200, 210, 255) if done else D.MUTED, false, true))
 	if done:
 		var when := Time.get_date_string_from_unix_time(int(main.achievements.data["unlocked"][a["id"]]))
-		box.add_child(UI.label("Earned %s" % when, 13, D.GOOD))
+		box.add_child(UI.label("Earned %s" % when, 13, Color(D.GOLD, 0.8)))
 	return panel

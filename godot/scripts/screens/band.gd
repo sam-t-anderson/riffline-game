@@ -98,7 +98,7 @@ func _show_setup() -> void:
 	box.add_theme_constant_override("separation", 12)
 	_setup_box = box
 	var top := HBoxContainer.new()
-	var heading := UI.label("Band: %s" % Songs.title(song), 30, D.TEXT, true)
+	var heading := UI.heading("Band: %s" % Songs.title(song), 40)
 	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(heading)
 	top.add_child(UI.button("Back", func(): main.show_library(song["id"]), false, Vector2(120, 46)))

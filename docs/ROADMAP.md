@@ -86,6 +86,9 @@
 - [ ] Offer the full analyser (Demucs + basic-pitch) as an optional download
 - [ ] Bundle ffmpeg; first-run checks for audio/MIDI permissions (macOS)
 - [x] Achievements (21), shown in the game and set on Steam when GodotSteam is present
+- [x] Visual design: a stage look throughout (Barlow type, slanted glowing buttons, an animated
+      backdrop with spotlight beams, lit highways and glossy notes, a new title screen, grades on
+      the results screen, screen transitions, "Reduce motion")
 - [ ] Steamworks: cloud saves for settings and scores; the GodotSteam add-on in release builds
 - [x] Chart editor: fix notes and chords, snap, undo, restore; unsure sections marked
 - [x] Controller-friendly menus, fullscreen and display options, UI scale

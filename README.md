@@ -79,10 +79,14 @@ you play along on the real thing.
 
 "Riffline" is a working title.
 
-| Names view | Diagram view (lesson) |
+![The title screen](docs/screenshots/menu.png)
+
+| Guitar (Names view) | Drums (each piece at the end of its own lane) |
 |---|---|
-| ![Guitar, Names view](docs/screenshots/guitar-names.png) | ![Guitar, Diagram view in a lesson](docs/screenshots/guitar-diagram-lesson.png) |
-| ![Keys on an 88-key piano](docs/screenshots/keys-88.png) | ![Drums: the highway laid out like the kit](docs/screenshots/drums-kit.png) |
+| ![Guitar, Names view](docs/screenshots/play-guitar.png) | ![Drums, the fan view](docs/screenshots/play-drums.png) |
+| ![Keys on a 61-key keyboard, coloured by hand](docs/screenshots/play-keys.png) | ![The song list](docs/screenshots/songs.png) |
+
+Screenshots from the Godot game, playing its own demo song.
 
 ## Two game clients, one engine
 

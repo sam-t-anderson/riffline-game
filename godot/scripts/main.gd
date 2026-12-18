@@ -28,6 +28,7 @@ const Achievements := preload("res://scripts/achievements.gd")
 const AchievementsScreen := preload("res://scripts/screens/achievements.gd")
 const Mixer := preload("res://scripts/mixer.gd")
 const Instruments := preload("res://scripts/instruments.gd")
+const Backdrop := preload("res://scripts/backdrop.gd")
 
 var settings: Settings
 var scores  ## personal bests and favourites (scores.gd)
@@ -37,6 +38,7 @@ var input_hub: Node
 var live_audio: Node
 var importer: Node
 var current: Control
+var backdrop: Control  ## the stage behind every screen (backdrop.gd)
 var screenshot_dir := ""
 
 # Shown above every screen: notifications and import progress.
@@ -52,6 +54,8 @@ var _import_bar: ProgressBar
 func _ready() -> void:
 	RenderingServer.set_default_clear_color(D.BG)
 	theme = UI.make_theme()
+	backdrop = Backdrop.new()
+	add_child(backdrop)
 	settings = Settings.new()
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--screenshots="):
@@ -115,6 +119,9 @@ func apply_look_and_sound() -> void:
 	Instruments.colour_blind = s["colour_blind"]
 	Instruments.apply_kit_layout(s["kit_layout"])
 	Instruments.own_kind = s["own_instrument"].duplicate()
+	if backdrop:
+		backdrop.still = s["reduce_motion"] or not screenshot_dir.is_empty()
+		backdrop.queue_redraw()
 	Mixer.apply(s["volume"])
 	get_tree().root.content_scale_factor = clampf(float(s["ui_scale"]), 0.75, 1.5)
 	if screenshot_dir.is_empty() and DisplayServer.get_name() != "headless" and not OS.get_name() in ["Android", "iOS"]:
@@ -180,9 +187,18 @@ func _show(screen: Control) -> Control:
 		remove_child(current)
 		current.queue_free()
 	current = screen
+	if backdrop:  # the stage dims behind the highway while playing
+		backdrop.intensity = 0.3 if screen.get_script() in [PlayScreen, BandScreen, EditorScreen] else 1.0
 	screen.set("main", self)
 	add_child(screen)
 	screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	if screenshot_dir.is_empty() and not settings.data.get("reduce_motion", false):
+		# Each screen fades in and settles up into place.
+		screen.modulate.a = 0.0
+		screen.position.y = 14.0
+		var tween := screen.create_tween().set_parallel(true)
+		tween.tween_property(screen, "modulate:a", 1.0, 0.22)
+		tween.tween_property(screen, "position:y", 0.0, 0.3).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	focus_first.call_deferred(screen)
 	return screen
 
@@ -304,6 +320,11 @@ func _on_import_failed(file: String, message: String) -> void:
 
 func notify(text: String, seconds := 4.0) -> void:
 	_toast_label.text = text
+	var gold := text.begins_with("Achievement")  # achievements get a gold frame
+	var frame: StyleBoxFlat = _toast.get_theme_stylebox("panel")
+	frame.border_color = D.GOLD if gold else Color(D.ACCENT, 0.8)
+	frame.shadow_color = Color(D.GOLD, 0.25) if gold else Color(0, 0, 0, 0.5)
+	_toast_label.add_theme_color_override("font_color", D.GOLD if gold else D.TEXT)
 	_toast.visible = true
 	_toast_until = Time.get_ticks_msec() + int(seconds * 1000)
 
@@ -333,7 +354,8 @@ func _build_overlay() -> void:
 	_toast_label = UI.label("", 16, D.TEXT, true, true)
 	_toast.add_child(UI.margin(_toast_label, 14))
 	_toast.visible = false
-	_toast.add_theme_stylebox_override("panel", UI._style(Color8(30, 36, 60), 12, D.ACCENT, 1))
+	_toast.add_theme_stylebox_override("panel", UI._glow(UI._style(Color(D.SURFACE_HI, 0.96), 12, Color(D.ACCENT, 0.8), 1),
+		Color(0, 0, 0, 0.5), 18))
 	bottom.add_child(_toast)
 	_import_panel = PanelContainer.new()
 	var box := VBoxContainer.new()
