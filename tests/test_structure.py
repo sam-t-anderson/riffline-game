@@ -1,7 +1,6 @@
 """Time signatures, tempo changes and verse/chorus names on synthetic songs with known answers."""
 
 import librosa
-import mir_eval
 import numpy as np
 import pytest
 
@@ -13,6 +12,22 @@ POP = [("Intro", 2, "intro", 0.2), ("Verse", 8, "verse", 0.3), ("Chorus", 8, "ch
        ("Verse", 8, "verse", 0.3), ("Chorus", 8, "chorus", 0.9), ("Bridge", 4, "bridge", 0.5),
        ("Chorus", 8, "chorus", 0.9), ("Outro", 4, "intro", 0.2)]
 POP_NAMES = ["Intro", "Verse 1", "Chorus 1", "Verse 2", "Chorus 2", "Bridge", "Chorus 3", "Outro"]
+
+
+def beat_f_measure(truth, found, window=0.07):
+    """F-measure of found beats against true ones (each true beat matched once, within ±70 ms)."""
+    truth, found = np.asarray(truth, dtype=float), np.asarray(found, dtype=float)
+    if not len(truth) or not len(found):
+        return 0.0
+    used = np.zeros(len(found), dtype=bool)
+    hits = 0
+    for t in truth:
+        free = np.flatnonzero(~used & (np.abs(found - t) <= window))
+        if len(free):
+            used[free[np.argmin(np.abs(found[free] - t))]] = True
+            hits += 1
+    precision, recall = hits / len(found), hits / len(truth)
+    return 0.0 if hits == 0 else 2 * precision * recall / (precision + recall)
 
 
 def features(y, beats):
@@ -51,7 +66,7 @@ def starts_match(found, truth, tol=0.1):
 def test_meter_and_sections(per_bar, bpm):
     truth, beats, downbeats, found_per_bar, sections = analyse(POP, per_bar, bpm)
     assert found_per_bar == per_bar
-    assert mir_eval.beat.f_measure(np.asarray(truth["beats"]), beats) > 0.97
+    assert beat_f_measure(np.asarray(truth["beats"]), beats) > 0.97
     # Bars start where the truth's do (the tracker may skip the very first one).
     assert all(np.min(np.abs(np.asarray(truth["downbeats"]) - d)) < 0.06 for d in downbeats)
     assert sections is not None
@@ -78,7 +93,7 @@ def test_tempo_change_is_followed():
     plan = [("A", 12, "verse", 0.4, 96.0), ("B", 12, "chorus", 0.6, 132.0)]
     y, truth = synth.song(plan)
     _, beats = track_beats(y, synth.SR)
-    assert mir_eval.beat.f_measure(np.asarray(truth["beats"]), beats) > 0.95
+    assert beat_f_measure(np.asarray(truth["beats"]), beats) > 0.95
     # A steady song keeps the single-tempo tracker.
     steady, _ = synth.song([("A", 24, "verse", 0.4)])
     env = librosa.onset.onset_strength(y=steady, sr=synth.SR, hop_length=HOP)
