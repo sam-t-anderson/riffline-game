@@ -119,7 +119,7 @@ def main(argv: list[str]) -> int:
     p.add_argument("--transcription", choices=["auto", "basic-pitch", "builtin"], default="auto")
     p.add_argument("--beats", choices=["auto", "neural", "builtin"], default="auto")
     p.add_argument("--chords", choices=["auto", "neural", "builtin"], default="auto")
-    p.add_argument("--drums", choices=["auto", "neural", "builtin"], default="auto")
+    p.add_argument("--drums", choices=["auto", "neural", "builtin", "hybrid"], default="auto")
     p.add_argument("--out", help="write the full report (every recording) as JSON")
     p.add_argument("--compare", help="an earlier report to show the change against")
     args = p.parse_args(argv)

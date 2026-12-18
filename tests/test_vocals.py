@@ -38,6 +38,8 @@ def test_lrc_lines_words_and_offset():
     assert [line.text for line in lines] == ["Hello there", "Bright morning", "La la", "La la"]
     assert lines[0].t == pytest.approx(1.0) and lines[2].t == pytest.approx(5.5) and lines[3].t == pytest.approx(8.5)
     assert lines[1].word_times == [pytest.approx(3.5), pytest.approx(4.1)]
+    again = lyrics.parse("[00:02.00][00:10.00]<00:02.00>La <00:02.50>la")
+    assert again[1].word_times == [pytest.approx(10.0), pytest.approx(10.5)]  # a repeat's words move with it
 
 
 def test_syllables():
@@ -87,3 +89,15 @@ def test_attach_lyrics_to_a_song(tmp_path):
     (tmp_path / "chart.json").write_text(json.dumps({"song": {"durationSec": 5.0}, "tracks": {}}), encoding="utf-8")
     with pytest.raises(ValueError):
         lyrics.attach(tmp_path, "plain words, no notes")
+
+
+def test_double_time_is_halved():
+    from riffline.engine.pipeline import halve_double_time
+
+    beats = np.arange(0, 30, 0.24)  # 250 BPM: eighth notes of a 125 BPM song
+    downbeats = beats[1::8]  # bars start on the odd beats
+    kept, downs = halve_double_time(beats, downbeats)
+    assert 60 / np.median(np.diff(kept)) == pytest.approx(125, rel=0.01)
+    assert np.allclose(kept[:3], beats[1:6:2]) and len(downs) == len(downbeats)
+    normal = np.arange(0, 30, 0.5)
+    assert halve_double_time(normal, normal[::4])[0] is not None and len(halve_double_time(normal, normal[::4])[0]) == len(normal)

@@ -6,6 +6,7 @@ extends Node
 
 const Pitch := preload("res://scripts/pitch.gd")
 const INPUT_BUS := "Input"
+var bus_name := INPUT_BUS  ## band mode gives a second listener its own bus ("Input2")
 const RING := 16384
 const PROFILES := {"bass": [28.0, 450.0, 6000.0], "guitar": [70.0, 1400.0, 12000.0],
 	"vocals": [70.0, 1100.0, 12000.0]}
@@ -40,11 +41,11 @@ func start(device := "Default") -> void:
 		OS.request_permissions()
 	if device in AudioServer.get_input_device_list():
 		AudioServer.input_device = device
-	var bus := AudioServer.get_bus_index(INPUT_BUS)
+	var bus := AudioServer.get_bus_index(bus_name)
 	if bus < 0:
 		AudioServer.add_bus()
 		bus = AudioServer.bus_count - 1
-		AudioServer.set_bus_name(bus, INPUT_BUS)
+		AudioServer.set_bus_name(bus, bus_name)
 		AudioServer.add_bus_effect(bus, AudioEffectCapture.new())
 		var analyzer := AudioEffectSpectrumAnalyzer.new()
 		analyzer.fft_size = AudioEffectSpectrumAnalyzer.FFT_SIZE_4096
@@ -57,7 +58,7 @@ func start(device := "Default") -> void:
 	_ring.fill(0.0)
 	_player = AudioStreamPlayer.new()
 	_player.stream = AudioStreamMicrophone.new()
-	_player.bus = INPUT_BUS
+	_player.bus = bus_name
 	add_child(_player)
 	_player.play()
 	active = true

@@ -39,7 +39,8 @@ ALWAYS_EXCLUDE = [
 MODEL_PACKAGES = ["torch", "torchaudio", "demucs", "basic_pitch", "onnxruntime", "dora", "julius", "openunmix",
                   "beat_this", "lv_chordia", "transkun", "moduleconf", "rotary_embedding_torch", "h5py",
                   "lameenc", "treetable", "einops", "safetensors", "huggingface_hub", "resampy", "mir_eval",
-                  "pretty_midi", "sklearn", "tensorflow", "tflite_runtime", "coremltools"]
+                  "pretty_midi", "sklearn", "tensorflow", "tflite_runtime", "coremltools",
+                  "faster_whisper", "ctranslate2", "av", "tokenizers"]
 
 
 def exe_name() -> str:
@@ -66,6 +67,10 @@ def pyinstaller_args(full: bool, work: Path, dist: Path) -> list[str]:
                  "--collect-submodules", "demucs", "--hidden-import", "pkg_resources",
                  "--collect-all", "beat_this", "--collect-all", "lv_chordia", "--collect-all", "transkun",
                  "--hidden-import", "moduleconf", "--hidden-import", "rotary_embedding_torch", "--hidden-import", "einops",
+                 "--collect-all", "faster_whisper", "--collect-all", "ctranslate2", "--collect-binaries", "av",
+                 # lv-chordia's weights are pip data files under <prefix>/share, not in the package:
+                 # inside the bundle, sys.prefix is _internal, so they go to _internal/share/...
+                 "--add-data", f"{Path(sys.prefix) / 'share' / 'lv-chordia' / 'cache_data'}{os.pathsep}share/lv-chordia/cache_data",
                  "--exclude-module", "tensorflow", "--exclude-module", "tflite_runtime",
                  "--exclude-module", "coremltools"]
     else:
@@ -80,6 +85,8 @@ def copy_models(out: Path) -> None:
 
     cache = Path(constants.HF_HUB_CACHE)
     found = [p for p in cache.glob("models--adefossez--HTDemucs*") if p.is_dir()]
+    # Lyrics heard in the vocals (faster-whisper), when its model has been downloaded once.
+    found += [p for p in cache.glob("models--Systran--faster-whisper-small") if p.is_dir()]
     if not found:
         sys.exit("No Demucs weights in the Hugging Face cache. Analyse one song with Demucs first, "
                  "so they are downloaded, then build again.")
@@ -119,6 +126,8 @@ def smoke_test(out: Path, full: bool) -> None:
     print("info:", caps)
     if full and not (caps["demucs"] and caps["basicPitch"]):
         sys.exit("The full build can't load Demucs or basic-pitch.")
+    if full and not caps.get("lyricsTranscription"):
+        print("note: lyrics transcription (faster-whisper) isn't in this build")
     demo = ROOT / "godot" / "songs" / "demo" / "mix.ogg"
     with tempfile.TemporaryDirectory() as tmp:
         run = subprocess.run([str(exe), "analyze", str(demo), "-o", str(Path(tmp) / "song")],
@@ -127,7 +136,10 @@ def smoke_test(out: Path, full: bool) -> None:
         if run.returncode != 0 or not chart.exists():
             sys.exit(f"Analysing the demo failed:\n{run.stdout[-2000:]}\n{run.stderr[-4000:]}")
         data = json.loads(chart.read_text(encoding="utf-8"))
-        print("demo:", data["key"]["name"], round(data["tempo"]["bpm"]), "BPM,",
+        chords = sum(len(t.get("chords", [])) for t in data["tracks"].values())
+        if full and chords == 0:
+            sys.exit("The full build found no chords in the demo: is the chord model's data bundled?")
+        print("demo:", data["key"]["name"], round(data["tempo"]["bpm"]), "BPM,", chords, "chords,",
               {k: len(t.get("notes", [])) for k, t in data["tracks"].items()}, "notes,",
               "separation:", data["analysis"]["separation"])
         if full and not data["analysis"]["separation"].startswith("demucs"):

@@ -107,7 +107,15 @@ Release builds must include the licence notices of bundled components: pygame-ce
 and SDL (LGPL-2.1 / zlib; ship them as separate libraries, as PyInstaller's
 one-folder build does), PortAudio, RtMidi, numpy, scipy, librosa, libsndfile,
 and ffmpeg (use an LGPL build). The full analyser also bundles PyTorch (BSD),
-Demucs, basic-pitch, Beat This!, lv-chordia and Transkun (MIT or Apache-2.0).
+Demucs, basic-pitch, Beat This!, lv-chordia and Transkun (MIT or Apache-2.0), and for
+lyrics faster-whisper, CTranslate2 (MIT), the Whisper "small" model (MIT) and PyAV
+(BSD; its wheels carry FFmpeg libraries: check their licence before shipping).
+
+The full Windows analyser is about 1.6 GB (the game itself about 110 MB). lv-chordia's
+weights are pip *data files* (`<prefix>/share/lv-chordia/cache_data`), not package
+files: `build_engine.py --full` adds them, and its self-test fails if the demo comes out
+without chords, because without its weights lv-chordia runs on untrained networks
+instead of failing.
 
 The drum model (`src/riffline/engine/drums.pt`, made by `scripts/train_drums.py`)
 was trained on the Groove MIDI Dataset (Gillick et al., Google Magenta) and the

@@ -159,6 +159,22 @@ static func _guitar_lessons() -> Array:
 	out.append(lesson("guitar-four", "Four chords: G D Em C", "guitar", "The progression behind countless songs.",
 		c.song("guitar-four", "G D Em C", "guitar", extra),
 		_two_steps("Skip the strings marked as not played in the diagram.", "Up to full speed: one strum per bar.", 0.7)))
+
+	c = ChartBuilder.new(80)
+	# Down, down-up, (miss the down) up-down-up: the strum every busker knows. 0 is the missed stroke.
+	var pattern := [1.0, 0.5, 0.5, 0.0, 0.5, 0.5, 0.5]
+	for i in 2:
+		for shape in four:
+			for beats in pattern:
+				if beats == 0.0:
+					c.cursor += 0.5
+				else:
+					c.chord(shape[0], _fretted(strings, shape[1]), beats, shape[1])
+	out.append(lesson("guitar-strum", "Strumming: down and up", "guitar",
+		"A strumming pattern over G D Em C: down, down-up, up-down-up, a bar each.",
+		c.song("guitar-strum", "Strumming", "guitar", extra),
+		_two_steps("Keep your hand moving down and up with the beat; strum on the gems.",
+			"The pattern in time, one bar per chord.", 0.6)))
 	return out
 
 
@@ -190,6 +206,15 @@ static func _bass_lessons() -> Array:
 	out.append(lesson("bass-eighths", "Eighth-note groove", "bass", "Two notes per beat, steady as a clock.",
 		c.song("bass-eighths", "Eighth-note groove", "bass", extra),
 		_two_steps("Two notes per click. Keep them even.", "Up to speed, nice and steady.", 0.6)))
+	c = ChartBuilder.new(84)
+	var pairs := [[[28, 0, 0], [35, 1, 2]], [[33, 1, 0], [40, 2, 2]], [[35, 1, 2], [42, 2, 4]], [[28, 0, 0], [35, 1, 2]]]
+	for pair in pairs + pairs:
+		for n in [pair[0], pair[1], pair[0], pair[1]]:
+			c.note(n[0], 1, n[1], n[2])
+	out.append(lesson("bass-fifths", "Roots and fifths", "bass",
+		"Root, then the fifth: one string up, two frets along. Half of all bass lines start here.",
+		c.song("bass-fifths", "Roots and fifths", "bass", extra),
+		_two_steps("Root, fifth, root, fifth. The fifth is always the same shape.", "Bounce between them with the click.", 0.7)))
 	return out
 
 
@@ -216,6 +241,21 @@ static func _keys_lessons() -> Array:
 		"Three-note chords for your right hand. Harder difficulties add a bass note.",
 		c.song("keys-triads", "C F G", "keys"),
 		_two_steps("Press all three keys together.", "Change chords on the first beat of each bar.", 0.7)))
+	c = ChartBuilder.new(80)
+	# Quarters, eighths and rests (a gap in the notes): count "1 and 2 and" as you play. -1 is a rest.
+	var bars := [[[60, 1.0], [60, 1.0], [60, 1.0], [60, 1.0]], [[62, 0.5], [62, 0.5], [62, 1.0], [62, 0.5], [62, 0.5], [62, 1.0]],
+		[[64, 1.0], [-1, 1.0], [64, 1.0], [-1, 1.0]], [[65, 0.5], [64, 0.5], [62, 0.5], [60, 0.5], [60, 2.0]]]
+	for bar in bars + bars:
+		for n in bar:
+			if n[0] < 0:
+				c.cursor += n[1]
+			else:
+				c.note(n[0], n[1])
+	out.append(lesson("keys-rhythm", "Reading rhythms", "keys",
+		"Quarter notes, eighth notes and rests. Count \"1 and 2 and\" out loud as you play.",
+		c.song("keys-rhythm", "Rhythms", "keys"),
+		_two_steps("The song waits for each note; feel where it falls in the count.",
+			"Now in time: rests are as important as notes.", 0.7)))
 	return out
 
 
@@ -269,6 +309,37 @@ static func _drum_lessons(play_as: String) -> Array:
 		"Hi-hat eighths over kick and snare, with a crash to start.",
 		c.song("%s-rock" % play_as, "Rock beat", "drums"),
 		_two_steps("Put the hands and feet together slowly.", "Groove it up to speed.", 0.6)))
+	c = ChartBuilder.new(80)
+	var at := 4.0
+	for r in [[1.0, 4], [0.5, 8], [0.25, 16], [0.5, 8]]:  # quarters, eighths, sixteenths, eighths
+		for i in r[1]:
+			c.drum("snare", 38, at)
+			at += r[0]
+	c.cursor = at
+	out.append(lesson("%s-reading" % play_as, "Reading rhythms: 4, 8, 16", play_as,
+		"One bar each of quarter notes, eighth notes and sixteenth notes on the snare.",
+		c.song("%s-reading" % play_as, "Reading rhythms", "drums"),
+		_two_steps("Alternate hands: right, left, right, left.", "Keep the hands even at speed.", 0.6)))
+	c = ChartBuilder.new(84)
+	for bar in 4:
+		for e in 8:
+			var beat := 4 + bar * 4 + e * 0.5
+			if bar == 3 and e >= 4:  # the fill: snare, snare, tom 1, floor tom
+				c.drum(["snare", "snare", "tom1", "tom3"][e - 4], [38, 38, 48, 43][e - 4], beat)
+				continue
+			var crash := e == 0 and bar == 0
+			c.drum("crash" if crash else "hihat", 49 if crash else 42, beat)
+			if e == 0 or e == 4:
+				c.drum("kick", 36, beat)
+			if e == 2 or e == 6:
+				c.drum("snare", 38, beat)
+	c.drum("crash", 49, 20)
+	c.drum("kick", 36, 20)
+	c.cursor = 21
+	out.append(lesson("%s-fill" % play_as, "Your first fill", play_as,
+		"Three bars of beat, then a fill down the toms and a crash on the one.",
+		c.song("%s-fill" % play_as, "First fill", "drums"),
+		_two_steps("Play the fill slowly; the crash lands with the kick.", "Beat, fill, crash, in time.", 0.6)))
 	return out
 
 

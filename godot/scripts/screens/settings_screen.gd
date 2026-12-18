@@ -105,6 +105,17 @@ func _ready() -> void:
 		main.apply_look_and_sound()))
 	left.add_child(UI.toggle("Left-handed (mirrors neck and kit)", s["left_handed"],
 		func(v): s["left_handed"] = v))
+	left.add_child(UI.label("Display", 18, D.TEXT, true))
+	left.add_child(UI.slider("Menu and text size", s["ui_scale"], 0.75, 1.5, 0.05, func(v): return "%d%%" % roundi(v * 100.0),
+		func(v):
+			s["ui_scale"] = v
+			main.apply_look_and_sound()))
+	left.add_child(UI.toggle("Full screen (F11)", s["fullscreen"], func(v):
+		s["fullscreen"] = v
+		main.apply_look_and_sound()))
+	left.add_child(UI.toggle("V-sync (smooth, saves power; off for the lowest delay)", s["vsync"], func(v):
+		s["vsync"] = v
+		main.apply_look_and_sound()))
 	left.add_child(UI.label("Volume", 18, D.TEXT, true))
 	for v in [["master", "Everything"], ["music", "Music"], ["click", "Metronome and Tune clicks"],
 			["effects", "Pad sounds"]]:

@@ -16,6 +16,7 @@ const Lessons := preload("res://scripts/lessons.gd")
 const SongMedia := preload("res://scripts/song_media.gd")
 const Importer := preload("res://scripts/importer.gd")
 const Playfield := preload("res://scripts/playfield.gd")
+const HistoryChart := preload("res://scripts/history_chart.gd")
 const SORTS := [["title", "Title"], ["artist", "Artist"], ["added", "Recently added"], ["played", "Recently played"],
 	["best", "Best score"]]
 const PREVIEW_SECONDS := 15.0
@@ -257,6 +258,11 @@ func _select(index: int) -> void:
 		s["difficulty"] = v
 		_show_best(best_label, song)))
 	_show_best(best_label, song)
+	var runs: Array = main.scores.history(song["id"], s["play_as"])
+	var progress := HistoryChart.new()
+	progress.runs = runs.slice(-24)
+	_details.add_child(UI.label(_progress_text(runs), 14, D.MUTED))
+	_details.add_child(progress)
 	_details.add_child(UI.label("Show notes as", 14, D.MUTED))
 	_details.add_child(UI.segmented([["names", "Names (G string, G chord)", true],
 		["diagram", "Diagram (neck, keyboard, kit)", true]], s["mode"], func(v): s["mode"] = v))
@@ -278,6 +284,11 @@ func _select(index: int) -> void:
 	buttons.add_child(play)
 	buttons.add_child(learn)
 	_details.add_child(buttons)
+	var band := UI.button("Play as a band…", func():
+		_stop_preview()
+		main.show_band(song), false, Vector2(0, 44))
+	band.tooltip_text = "Two to four players on one computer, each on their own instrument."
+	_details.add_child(band)
 	if song["origin"] == "library":
 		var part: String = "drums" if s["play_as"] == "pads" else s["play_as"]
 		var unsure: int = chart["sections"].filter(func(sec): return part in sec.get("unsure", [])).size()
@@ -312,6 +323,16 @@ func _select(index: int) -> void:
 				14, Color8(255, 211, 107), false, true))
 		_details.add_child(UI.button("Share this song…", _share.bind(song), false, Vector2(0, 44)))
 		_details.add_child(UI.button("Remove from my songs", _confirm_remove.bind(song), false, Vector2(0, 44)))
+
+
+static func _progress_text(runs: Array) -> String:
+	if runs.is_empty():
+		return "Progress: not played yet on this instrument"
+	var best := 0.0
+	for r in runs:
+		best = maxf(best, float(r["acc"]))
+	return "Progress: %d play%s · first %d%% · best %d%% · last %d%%" % [runs.size(), "" if runs.size() == 1 else "s",
+		roundi(float(runs[0]["acc"]) * 100.0), roundi(best * 100.0), roundi(float(runs[-1]["acc"]) * 100.0)]
 
 
 func _show_best(label: Label, song: Dictionary) -> void:

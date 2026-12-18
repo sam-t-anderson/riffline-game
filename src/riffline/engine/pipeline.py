@@ -51,11 +51,45 @@ class Options:
     artist: str | None = None
     beats: str = "auto"  # auto | neural (Beat This!) | builtin
     chords: str = "auto"  # auto | neural (lv-chordia) | builtin
-    drums: str = "auto"  # auto | neural (Riffline's drum model) | builtin (band onsets)
+    drums: str = "auto"  # auto | neural (Riffline's drum model) | builtin (band onsets) | hybrid (model + band hi-hats)
     write_audio: bool = True  # False: write chart.json only (the measurement tool)
     cache_dir: str | None = None  # keep separated stems here, keyed by the audio, for re-runs
     lyrics: str | None = None  # a lyrics file (.lrc or text) to use instead of looking beside the audio
     transcribe_lyrics: bool = True  # hear the lyrics in the vocals when none are found (needs faster-whisper)
+
+
+HAT_PIECES = ("hihat", "hihat-open", "hihat-pedal")
+
+
+def add_missing_hats(model_hits: list, band_hits: list, near: float = 0.04) -> list:
+    """The drum model's hits, plus the band-onset detector's hi-hats where the model has no
+    hi-hat close by (dense mixes, where the model misses quiet hats)."""
+    hats = sorted(h.t for h in model_hits if h.piece in HAT_PIECES)
+    extra = []
+    for h in band_hits:
+        if h.piece in HAT_PIECES:
+            i = int(np.searchsorted(hats, h.t))
+            if not any(0 <= j < len(hats) and abs(hats[j] - h.t) < near for j in (i - 1, i)):
+                extra.append(h)
+    return list(model_hits) + extra
+
+
+DOUBLE_TIME_BPM = 170.0  # faster than this, the beat tracker has almost surely followed eighth notes
+
+
+def halve_double_time(beats: np.ndarray, downbeats: np.ndarray | None) -> tuple[np.ndarray, np.ndarray | None]:
+    """Every other beat when the tempo came out in double time (Clarity: 250 for 125-128),
+    keeping the half that lands on most bar starts."""
+    beats = np.asarray(beats, dtype=float)
+    if len(beats) < 8 or 60.0 / float(np.median(np.diff(beats))) <= DOUBLE_TIME_BPM:
+        return beats, downbeats
+    if downbeats is None or len(downbeats) == 0:
+        return beats[::2], downbeats
+    near = lambda b: np.min(np.abs(np.asarray(downbeats)[:, None] - b[None, :]), axis=0) < 0.07
+    even, odd = beats[0::2], beats[1::2]
+    kept = even if near(even).sum() >= near(odd).sum() else odd
+    downs = np.asarray([d for d in downbeats if np.min(np.abs(kept - d)) < 0.07])
+    return kept, downs if len(downs) else downbeats
 
 
 def vocals_track(vnotes: list[Note], audio_path: Path, tags: dict, options: Options, duration: float,
@@ -155,6 +189,7 @@ def analyze(path: str | Path, out_dir: str | Path, options: Options | None = Non
         nn_beats, nn_downbeats = track_beats_neural(y, ANALYSIS_SR)
         if len(nn_beats) >= 4:
             beats, neural_downbeats, beat_source = nn_beats, nn_downbeats, "beat-this"
+            beats, neural_downbeats = halve_double_time(beats, neural_downbeats)
             bpm = 60.0 / float(np.median(np.diff(beats)))
     elif options.beats == "neural":
         raise RuntimeError("Beat This! is not installed. Install it with: pip install beat-this")
@@ -302,6 +337,8 @@ def analyze(path: str | Path, out_dir: str | Path, options: Options | None = Non
         if options.drums != "builtin" and drum_model.available():
             hits = refine_times([DrumHit(t, piece, vel) for t, piece, vel in drum_model.detect(drums_signal, ANALYSIS_SR)],
                                 drums_signal, ANALYSIS_SR)
+            if options.drums == "hybrid":
+                hits = add_missing_hats(hits, transcribe_drums(drums_signal, ANALYSIS_SR))
             hits = [DrumHit(round(h.t, 4), h.piece, round(h.vel, 2)) for h in sorted(hits, key=lambda h: (h.t, h.piece))]
             drum_source = "drum-model"
         elif options.drums == "neural":

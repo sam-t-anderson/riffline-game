@@ -33,6 +33,30 @@ jobs:
       - run: ./godot-bin --headless --path godot --import
       - run: ./godot-bin --headless --path godot --script res://tests/run_tests.gd
 
+  playtest:
+    name: Test play (${{ matrix.instrument }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        instrument: [keys, drums, drums-keyboard, pads, guitar, bass, vocals]
+    steps:
+      - uses: actions/checkout@v7
+      - name: Download Godot 4.8
+        run: |
+          curl -sSL -o godot.zip https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip
+          unzip -q godot.zip
+          mv Godot_v4.8-stable_linux.x86_64 godot-bin
+      - run: ./godot-bin --headless --path godot --import
+      # A simulated player plays the demo through the real input paths (silent audio driver),
+      # perfectly, mostly well and mostly badly with failing on; the checker fails on misjudging.
+      - run: >-
+          timeout 600 ./godot-bin --headless --audio-driver Dummy --path godot --
+          --playtest=${{ matrix.instrument }} --playtest-skill=perfect,good,bad --playtest-fail=normal
+          --playtest-out=$PWD/playtest.json
+      - run: python3 scripts/check_playtest.py playtest.json ${{ matrix.instrument }} perfect,good,bad
+
   midi-parser:
     name: UMP parser (iOS plugin core)
     runs-on: ubuntu-latest

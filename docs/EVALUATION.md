@@ -84,3 +84,21 @@ Still weak: chords on solo guitar (GuitarSet: the chord model is trained on full
 sevenths dropped 11 points), keys and guitar notes inside full mixes, hi-hats on BabySlakh,
 and downbeats in Brazilian samba (BRID). BabySlakh's exact-octave bass score is 0 because its
 references sit an octave from the sounding bass; the any-octave score is the one to read.
+
+### Tried and not kept
+
+* **Template chords on solo recordings** (GuitarSet, 40): sevenths 28.8 → 37.6 but
+  maj/min 43.4 → 41.8 and roots 45.2 → 42.9. The sevenths gain came only from no longer
+  guessing extensions wrongly (the templates output plain triads); for players the root
+  and triad matter more, so the chord model stays. Adding the templates' sevenths onto
+  the model's triads changed nothing: on solo guitar the templates rarely name a seventh.
+* **Key from chords as well as notes** (each key scored by how its chords fit, weighted by
+  time, with V -> I cadences): exact key unchanged on GuitarSet (52.5) and Tiny AAM (45.0),
+  weighted +1.8 and -1.5. On Wake Me Up (Bm G D A) both still say D major: vi-IV-I-V reads
+  as D major on chords as much as on notes. Not kept.
+* **Double-time beats**, kept: above 170 BPM every other beat is dropped, keeping the half on
+  the bar starts (Zedd's Clarity: 250 -> 125 BPM).
+* **Hybrid hi-hats** (`--drums hybrid`: the drum model plus the band-onset detector's
+  hi-hats where the model has none within 40 ms): STAR real mixes hi-hat 79.1 -> 81.4, Tiny
+  AAM 77.6 -> 74.9, other pieces unchanged. Kept as an option, not the default. Retraining
+  on E-GMD (90 GB) wasn't possible on the disk available.

@@ -19,6 +19,9 @@ var reference_cents := 0.0  ## how far the recording sits from A = 440
 var miss_delay := 0.0
 ## Vocals: how many semitones off still counts as in tune (Instruments.VOCAL_TOLERANCE).
 var pitch_tolerance := 0.5
+## Wait mode: the song is holding at the next note (the play screen sets this), so that note is
+## being sung whatever the clock says (the microphone's delay puts the heard time before it).
+var holding := false
 var cursor := 0
 var _used_onset := -INF  ## the attack that last completed a note: one attack, one note
 
@@ -206,7 +209,7 @@ func sing(time: float, dt: float, midi: float, clarity: float) -> Dictionary:
 		var nxt := next_pending()
 		if not nxt.is_empty() and nxt[0]["kind"] == "sung":
 			near = nxt[0]
-			if float(near["t"]) <= time + 0.05:
+			if holding or float(near["t"]) <= time + 0.05:
 				active = near
 	else:
 		var i := cursor
