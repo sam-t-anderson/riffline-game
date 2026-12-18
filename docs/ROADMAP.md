@@ -67,8 +67,10 @@
 - [ ] Hi-hats in dense mixes (BabySlakh), cymbals; chords on solo guitar
 - [ ] Bass-note attacks leak into kick detection without separation
 - [ ] Faster speed changes (real-time time-stretch instead of pre-rendering)
-- [ ] Structure detection (intro / verse / chorus) for section names
-- [ ] Time signatures other than 4/4; tempo changes
+- [x] Structure detection: Intro / Verse / Pre-chorus / Chorus / Bridge / Outro from repeated
+      four-bar blocks (harmony, loudness, tone colour); synthetic-song tests
+- [x] Time signatures: 3/4 from where the accents repeat (any meter from Beat This!'s bars);
+      tempo changes followed by the built-in beat tracker; time signatures in MIDI export
 - [ ] Guitar techniques: bends, slides, hammer-ons from pitch contours
 - [x] Left / right hand split for keys (hands follow the music; practise one hand)
 - [x] Store audio devices by name (the Godot game does; the Python prototype still uses indices)
@@ -118,7 +120,9 @@ and Steam. See MOBILE.md.
 ## Later
 - [x] Kit layout editor (presets for the Nitro Max, an acoustic 5-piece and a compact
       e-kit; left-handed kits through the mirror option)
-- [ ] More instruments: 5/7-string guitar, 5-string bass, ukulele, vocals
-- [ ] Launchpad melodic (Keys) layout
+- [x] More instruments: 7- and 8-string guitar, ukulele, 5- and 6-string bass (songs re-placed on
+      the player's own instrument); vocals
+- [x] Launchpad melodic layout: the keys part on the grid in fourths, with lights and sounds
 - [x] MIDI export of charts (tempo map, sections, chord names, optional lyrics)
-- [ ] MusicXML / Guitar Pro export
+- [x] MusicXML export (notation, tab for guitar and bass, grand staff for keys, drums, chord
+      symbols, sections); Guitar Pro reads MusicXML

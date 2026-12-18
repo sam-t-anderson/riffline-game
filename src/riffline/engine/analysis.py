@@ -92,7 +92,13 @@ def track_beats(y: np.ndarray, sr: int, drums: np.ndarray | None = None) -> tupl
     onset_env = librosa.onset.onset_strength(y=y, sr=sr, hop_length=HOP)
     tempo, beats = librosa.beat.beat_track(onset_envelope=onset_env, sr=sr, hop_length=HOP, units="time")
     bpm = float(np.atleast_1d(tempo)[0])
+    varying = local_tempo(onset_env, sr, bpm)
+    if varying is not None:
+        _, beats = librosa.beat.beat_track(onset_envelope=onset_env, sr=sr, hop_length=HOP, units="time",
+                                           bpm=varying)
     beats = np.asarray(beats, dtype=float)
+    if varying is not None and len(beats) > 2:
+        bpm = 60.0 / float(np.median(np.diff(beats)))
     if drums is not None:
         beats = fix_half_beat_slips(beats, drums, sr)
     onsets = librosa.onset.onset_detect(y=y, sr=sr, hop_length=128, units="time", backtrack=True)
@@ -101,6 +107,36 @@ def track_beats(y: np.ndarray, sr: int, drums: np.ndarray | None = None) -> tupl
         nearest = nearest[np.arange(len(beats)), np.argmin(np.abs(nearest - beats[:, None]), axis=1)]
         beats = np.where(np.abs(nearest - beats) < 0.07, nearest, beats)
     return bpm, beats
+
+
+def local_tempo(onset_env: np.ndarray, sr: int, bpm: float, min_seconds: float = 12.0,
+                min_change: float = 0.06) -> np.ndarray | None:
+    """The tempo at every frame, for songs that clearly change tempo; None for the rest.
+
+    The beat tracker assumes one tempo for the whole song, so after a tempo change
+    it drifts off the beat. The local tempo is folded onto the song's tempo octave
+    (local estimates jump to half or double time), smoothed over 8 s, and only used
+    when it stays at least `min_change` away from the song's tempo for
+    `min_seconds` in a row: slow drift and brief fills keep the single tempo."""
+    import librosa
+    from scipy.ndimage import median_filter
+
+    if bpm <= 0 or len(onset_env) * HOP / sr < 2 * min_seconds:
+        return None
+    local = np.asarray(librosa.feature.tempo(onset_envelope=onset_env, sr=sr, hop_length=HOP, aggregate=None),
+                       dtype=float).reshape(-1)
+    if len(local) != len(onset_env) or not np.all(np.isfinite(local)):
+        return None
+    local = np.where(local / bpm > 1.45, local / 2, np.where(local / bpm < 0.69, local * 2, local))
+    smooth = median_filter(local, size=int(8.0 * sr / HOP) | 1, mode="nearest")
+    away = np.abs(smooth / bpm - 1.0) > min_change
+    longest = run = 0
+    for flag in away:
+        run = run + 1 if flag else 0
+        longest = max(longest, run)
+    if longest * HOP / sr < min_seconds:
+        return None
+    return smooth
 
 
 def fix_half_beat_slips(beats: np.ndarray, drums: np.ndarray, sr: int, min_beats: int = 8,
@@ -185,14 +221,11 @@ def _regularise(beats: np.ndarray) -> np.ndarray:
     return np.asarray(out)
 
 
-def find_downbeats(beats: np.ndarray, y: np.ndarray, sr: int, beats_per_bar: int = 4,
-                   harmonic_change: np.ndarray | None = None) -> np.ndarray:
-    """Pick the bar phase whose beats carry the most low-frequency (kick/bass)
-    attacks and, more importantly, the most chord changes."""
+def _beat_strength(beats: np.ndarray, y: np.ndarray, sr: int, harmonic_change: np.ndarray | None) -> np.ndarray:
+    """How strongly each beat sounds like the start of a bar: low-frequency
+    (kick/bass) attacks and, weighted more, chord changes."""
     import librosa
 
-    if len(beats) < beats_per_bar * 2:
-        return beats[:1]
     spec = np.abs(librosa.stft(y, n_fft=2048, hop_length=HOP))
     freqs = librosa.fft_frequencies(sr=sr, n_fft=2048)
     low = np.log1p(spec[freqs < 150].sum(axis=0))
@@ -201,8 +234,60 @@ def find_downbeats(beats: np.ndarray, y: np.ndarray, sr: int, beats_per_bar: int
     strength = flux[frames] / (flux[frames].mean() + 1e-9)
     if harmonic_change is not None and len(harmonic_change) == len(beats):
         strength = strength + 2.0 * harmonic_change / (harmonic_change.mean() + 1e-9)
+    return strength
+
+
+def detect_meter(strength: np.ndarray, min_bars: int = 6) -> int:
+    """3 or 4 beats to the bar. In 4/4 the bar-start accents repeat every four
+    beats and smear out when counted in threes; in 3/4 the other way round.
+    Three is only chosen when its accent pattern is clearly the stronger one."""
+    if len(strength) < 4 * min_bars:
+        return 4
+
+    def contrast(m: int) -> float:
+        means = np.array([strength[p::m].mean() for p in range(m)])
+        top = int(np.argmax(means))
+        return float(means[top] - np.delete(means, top).mean())
+
+    three, four = contrast(3), contrast(4)
+    return 3 if three > 0.5 and three > 1.5 * max(four, 0.0) else 4
+
+
+def find_bars(beats: np.ndarray, y: np.ndarray, sr: int,
+              harmonic_change: np.ndarray | None = None) -> tuple[np.ndarray, int]:
+    """Downbeats and the number of beats to the bar (3 or 4)."""
+    if len(beats) < 8:
+        return beats[:1], 4
+    strength = _beat_strength(beats, y, sr, harmonic_change)
+    per_bar = detect_meter(strength)
+    phase = int(np.argmax([strength[p::per_bar].mean() for p in range(per_bar)]))
+    return beats[phase::per_bar], per_bar
+
+
+def find_downbeats(beats: np.ndarray, y: np.ndarray, sr: int, beats_per_bar: int = 4,
+                   harmonic_change: np.ndarray | None = None) -> np.ndarray:
+    """Pick the bar phase whose beats carry the most low-frequency (kick/bass)
+    attacks and, more importantly, the most chord changes."""
+    if len(beats) < beats_per_bar * 2:
+        return beats[:1]
+    strength = _beat_strength(beats, y, sr, harmonic_change)
     phase = int(np.argmax([strength[p::beats_per_bar].mean() for p in range(beats_per_bar)]))
     return beats[phase::beats_per_bar]
+
+
+def meter_from_downbeats(beats: np.ndarray, downbeats: np.ndarray) -> int:
+    """The most common number of beats between downbeats (2-7), e.g. from a
+    tracker that finds bars itself; 4 when there are too few bars to tell."""
+    beats, downbeats = np.asarray(beats, dtype=float), np.asarray(downbeats, dtype=float)
+    if len(downbeats) < 3 or len(beats) < 4:
+        return 4
+    index = np.searchsorted(beats, downbeats - 0.05)
+    counts = np.diff(index)
+    counts = counts[(counts >= 2) & (counts <= 7)]
+    if not len(counts):
+        return 4
+    values, n = np.unique(counts, return_counts=True)
+    return int(values[np.argmax(n)])
 
 
 def make_sections(downbeats: np.ndarray, end: float, bars_per_section: int = 4) -> list[dict]:
@@ -220,6 +305,7 @@ def make_sections(downbeats: np.ndarray, end: float, bars_per_section: int = 4) 
             "name": f"Bars {first_bar}–{last_bar}",
             "start": round(float(start), 3),
             "end": round(float(stop), 3),
+            "bars": [first_bar, last_bar],
         })
     return sections
 

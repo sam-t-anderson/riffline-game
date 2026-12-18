@@ -13,7 +13,9 @@ const Songs := preload("res://scripts/songs.gd")
 const Instruments := preload("res://scripts/instruments.gd")
 const Targets := preload("res://scripts/targets.gd")
 const Lessons := preload("res://scripts/lessons.gd")
+const MelodicPads := preload("res://scripts/melodic_pads.gd")
 const MidiExport := preload("res://scripts/midi_export.gd")
+const MusicXmlExport := preload("res://scripts/musicxml_export.gd")
 const SongMedia := preload("res://scripts/song_media.gd")
 const Importer := preload("res://scripts/importer.gd")
 const Playfield := preload("res://scripts/playfield.gd")
@@ -214,6 +216,9 @@ func _select(index: int) -> void:
 	var s: Dictionary = main.settings.data
 	_details.add_child(UI.label(Songs.title(song), 28, D.TEXT, true))
 	var facts := ["Key %s" % chart["key"]["name"], "%d BPM" % roundi(chart["tempo"]["bpm"]), _mmss(Songs.duration(song))]
+	var per_bar := int(chart["tempo"].get("beatsPerBar", 4))
+	if per_bar != 4:
+		facts.insert(2, "%d/4 time" % per_bar)
 	if absf(chart["reference"].get("offsetCents", 0.0)) >= 10.0:
 		facts.append("tuned to A = %s Hz" % chart["reference"]["a4Hz"])
 	if chart.get("song", {}).get("artist", "") != "":
@@ -247,6 +252,11 @@ func _select(index: int) -> void:
 		s["play_as"] = v
 		_select(index)))
 	_tuning_choice(song, s["play_as"])
+	if s["play_as"] == "pads" and MelodicPads.available(song):
+		_details.add_child(UI.label("The pads play", 14, D.MUTED))
+		var kit_label := "The song's pad kit" if song["chart"].has("pads") else "The drums"
+		_details.add_child(UI.segmented([["kit", kit_label, true], ["melodic", "The keys part (in fourths)", true]],
+			s["pads_layout"], func(v): s["pads_layout"] = v))
 	if s["play_as"] == "keys":
 		var kb: Vector2i = main.settings.keyboard()
 		_details.add_child(UI.label("Your keyboard: %d keys, %s-%s (change in Settings)" % [s["keyboard_size"],
@@ -327,7 +337,11 @@ func _select(index: int) -> void:
 			_details.add_child(UI.label("Singing needs the song's vocals separated (stem separation on when it was imported).",
 				14, Color8(255, 211, 107), false, true))
 		_details.add_child(UI.button("Share this song…", _share.bind(song), false, Vector2(0, 44)))
-		_details.add_child(UI.button("Export as MIDI…", _export_midi.bind(song), false, Vector2(0, 44)))
+		var exports := HBoxContainer.new()
+		exports.add_child(UI.button("Export as MIDI…", _export_midi.bind(song, "mid"), false, Vector2(0, 44)))
+		exports.add_child(UI.button("Export as sheet music (MusicXML)…", _export_midi.bind(song, "musicxml"), false,
+			Vector2(0, 44)))
+		_details.add_child(exports)
 		_details.add_child(UI.button("Remove from my songs", _confirm_remove.bind(song), false, Vector2(0, 44)))
 
 
@@ -406,23 +420,28 @@ func _stop_preview() -> void:
 
 
 func _tuning_choice(song: Dictionary, play_as: String) -> void:
-	## Guitar and bass: the recording's tuning, or an alternative the player prefers.
+	## Guitar and bass: the recording's tuning, an alternative the player prefers, or
+	## the part re-placed on the player's own 7-string, ukulele, 5-string bass...
 	var track := Songs.track(song, play_as)
-	if not track.has("tuning") or track["tuning"].get("alternatives", []).is_empty():
-		if track.has("tuning"):
-			_details.add_child(UI.label("Tuning: %s" % track["tuning"]["name"], 15, Color8(200, 210, 255)))
+	if not track.has("tuning"):
+		return
+	var own := Instruments.player_tuning(play_as) if not Instruments.owns_standard(play_as) else {}
+	if track["tuning"].get("alternatives", []).is_empty() and own.is_empty():
+		_details.add_child(UI.label("Tuning: %s" % track["tuning"]["name"], 15, Color8(200, 210, 255)))
 		return
 	var key := "%s:%s" % [song["id"], play_as]
 	var choices: Dictionary = main.settings.data["tuning_choice"]
 	var options := [[track["tuning"]["id"], "%s (as recorded)" % track["tuning"]["name"], true]]
-	for alt in track["tuning"]["alternatives"]:
+	for alt in track["tuning"].get("alternatives", []):
 		var label: String = alt["name"]
 		if int(alt.get("octaveShifted", 0)) > 0:
 			label += " (%d notes moved an octave)" % int(alt["octaveShifted"])
 		options.append([alt["id"], label, true])
+	if not own.is_empty():
+		options.append(["own", "Your %s" % own["name"], true])
 	_details.add_child(UI.label("Tuning", 14, D.MUTED))
-	_details.add_child(UI.segmented(options, choices.get(key, track["tuning"]["id"]), func(v):
-		if v == track["tuning"]["id"]:
+	_details.add_child(UI.segmented(options, main.settings.tuning_for(song["id"], play_as), func(v):
+		if v == track["tuning"]["id"] and own.is_empty():
 			choices.erase(key)
 		else:
 			choices[key] = v))
@@ -436,10 +455,10 @@ func _play(song: Dictionary) -> void:
 
 func _learn(song: Dictionary) -> void:
 	var s: Dictionary = main.settings.data
-	var tuning_id: String = s["tuning_choice"].get("%s:%s" % [song["id"], s["play_as"]], "")
-	var probe: Array = Targets.build(song, s["play_as"], s["difficulty"], main.settings.keyboard(), tuning_id)["targets"]
+	var tuning_id: String = main.settings.tuning_for(song["id"], s["play_as"])
+	var probe := Targets.build(song, s["play_as"], s["difficulty"], main.settings.keyboard(), tuning_id)
 	main.settings.save()
-	main.show_play(song, s["play_as"], Lessons.learn_song(song, s["play_as"], probe))
+	main.show_play(song, s["play_as"], Lessons.learn_song(song, s["play_as"], probe["targets"], probe["tuning"]))
 
 
 # ---- backgrounds and song packs -----------------------------------------------------------------
@@ -491,16 +510,22 @@ func _share(song: Dictionary) -> void:
 	box.popup_centered()
 
 
-func _export_midi(song: Dictionary) -> void:
-	## The chart as a MIDI file for a DAW or notation program: every part on its own track,
-	## with the song's tempo map, sections and chord names. Lyrics only when ticked.
+func _export_midi(song: Dictionary, format := "mid") -> void:
+	## The chart as a MIDI file for a DAW, or as MusicXML sheet music (with tab) for a notation
+	## program: every part, the song's tempo, sections and chord names. Lyrics only when ticked.
+	var xml := format == "musicxml"
 	var box := ConfirmationDialog.new()
-	box.title = "Export as MIDI"
+	box.title = "Export as sheet music" if xml else "Export as MIDI"
 	box.ok_button_text = "Save…"
 	var v := VBoxContainer.new()
-	v.add_child(UI.label("Saves a .mid file with every part on its own track (with your chart fixes), the song's "
-		+ "tempo map, its sections and the chord names. Line it up with the recording at the very start.",
-		14, D.TEXT, false, true))
+	if xml:
+		v.add_child(UI.label("Saves a .musicxml score for MuseScore, Guitar Pro, Sibelius or Dorico: every part on "
+			+ "its own staff (guitar and bass with tab, keys split between the hands), chord symbols, sections, "
+			+ "and the song's tempo, key and time signatures. Notes are rounded to sixteenths.", 14, D.TEXT, false, true))
+	else:
+		v.add_child(UI.label("Saves a .mid file with every part on its own track (with your chart fixes), the song's "
+			+ "tempo map, its sections and the chord names. Line it up with the recording at the very start.",
+			14, D.TEXT, false, true))
 	var words := CheckBox.new()
 	words.text = "Include the lyrics (only if you have the right to share them)"
 	if not song["chart"]["tracks"].get("vocals", {}).get("lyrics", []).is_empty():
@@ -508,12 +533,14 @@ func _export_midi(song: Dictionary) -> void:
 	v.custom_minimum_size = Vector2(520, 0)
 	box.add_child(v)
 	box.confirmed.connect(func():
-		var save := _dialog(FileDialog.FILE_MODE_SAVE_FILE, ["*.mid ; MIDI files"])
-		save.current_file = Importer.slug(Songs.title(song)) + ".mid"
+		var ext := ".musicxml" if xml else ".mid"
+		var save := _dialog(FileDialog.FILE_MODE_SAVE_FILE, ["*.musicxml ; MusicXML scores"] if xml else ["*.mid ; MIDI files"])
+		save.current_file = Importer.slug(Songs.title(song)) + ext
 		save.file_selected.connect(func(path: String):
-			if not path.to_lower().ends_with(".mid"):
-				path += ".mid"
-			var error: String = MidiExport.save(song["chart"], path, words.button_pressed)
+			if not path.to_lower().ends_with(ext):
+				path += ext
+			var error: String = MusicXmlExport.save(song["chart"], path, words.button_pressed) if xml else \
+				MidiExport.save(song["chart"], path, words.button_pressed)
 			main.notify(error if error != "" else "Saved %s" % path.get_file()))
 		save.popup_centered_ratio(0.7))
 	add_child(box)

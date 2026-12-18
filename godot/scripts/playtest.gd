@@ -97,9 +97,10 @@ func _song_for(name: String) -> Dictionary:
 func _play(name: String, skill_name: String) -> void:
 	var skill: Dictionary = SKILLS[skill_name]
 	var key := "%s/%s" % [name, skill_name]
-	var play_as: String = {"drums-keyboard": "drums", "keys-touch": "keys"}.get(name, name)
+	var play_as: String = {"drums-keyboard": "drums", "keys-touch": "keys", "pads-melodic": "pads"}.get(name, name)
 	var song := _song_for(name)
 	main.input_hub.keyboard_enabled = name == "drums-keyboard"
+	main.settings.data["pads_layout"] = "melodic" if name == "pads-melodic" else "kit"
 	_touch = name == "keys-touch"
 	if _touch:
 		main.settings.data["mode"] = "diagram"  # the keyboard is drawn (and tappable) in Diagram view
@@ -260,7 +261,7 @@ func _attack_report(plucks: Array, onsets: Array, failed_at: float) -> Dictionar
 func _piece(play_as: String, part: Dictionary, play: Control) -> String:
 	## The input id of a part, as Tune names it (for EXTRA_DELAY).
 	if play_as == "pads" and play.playfield.layout.has("cells"):  # a song with its own pad kit
-		var cell: Vector2i = play.playfield.layout["cells"].get(part["lane"], Vector2i(-1, -1))
+		var cell: Vector2i = part.get("cell", play.playfield.layout["cells"].get(part["lane"], Vector2i(-1, -1)))
 		return "%d,%d" % [cell.x, cell.y]
 	return part.get("lane", "")
 
@@ -482,9 +483,9 @@ func _press(play_as: String, part: Dictionary, wrong: bool, play: Control) -> vo
 					lane = "snare" if lane != "snare" else "kick"
 				main.input_hub.inject(int(main.settings.data["drum_map"][lane][0]), true, "Bot")
 				return
-			var cell: Vector2i = play.playfield.layout["cells"].get(part["lane"], Vector2i(-1, -1))
-			if wrong:
-				cell = Vector2i((cell.x + 1) % 8, cell.y)
+			var cell: Vector2i = part.get("cell", play.playfield.layout["cells"].get(part["lane"], Vector2i(-1, -1)))
+			if wrong:  # the pad beside it (on the melodic layout, a semitone off)
+				cell = Vector2i(cell.x + 1 if cell.x < 7 else cell.x - 1, cell.y)
 			main.input_hub.inject(Instruments.drum_layout_note(cell), true, "Bot")
 		"guitar", "bass":
 			var midi := int(part["midi"]) + (1 if wrong else 0)

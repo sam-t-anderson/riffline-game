@@ -52,6 +52,17 @@ func _ready() -> void:
 	left.add_child(UI.toggle("Show note names on the keys", s["key_labels"], func(v): s["key_labels"] = v))
 	_update_keyboard_label()
 
+	left.add_child(UI.label("Your guitar and bass", 18, D.TEXT, true))
+	left.add_child(UI.label("Songs are re-placed on your instrument: extra low strings, or a ukulele's four.",
+		14, D.MUTED))
+	for instrument in ["guitar", "bass"]:
+		var kinds := []
+		for kind in Instruments.OWN_INSTRUMENTS[instrument]:
+			kinds.append([kind, Instruments.OWN_INSTRUMENTS[instrument][kind]["label"], true])
+		left.add_child(UI.segmented(kinds, s["own_instrument"][instrument], func(v):
+			s["own_instrument"][instrument] = v
+			Instruments.own_kind = s["own_instrument"].duplicate()))
+
 	left.add_child(UI.label("Guitar / bass (audio interface)", 18, D.TEXT, true))
 	left.add_child(UI.toggle("Listen to my audio interface", s["audio_input"], func(v):
 		s["audio_input"] = v

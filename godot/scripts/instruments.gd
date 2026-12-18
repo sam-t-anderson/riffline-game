@@ -22,6 +22,51 @@ const DEFAULT_TUNINGS := {
 
 const STRING_COLORS := [Color8(255, 93, 93), Color8(255, 178, 56), Color8(123, 211, 79),
 	Color8(63, 193, 255), Color8(180, 124, 255), Color8(255, 111, 181)]
+## Extra low strings (7-string B, 8-string F#, 5-string bass B) get their own colours,
+## so the strings a standard instrument has keep theirs.
+const EXTRA_STRING_COLORS := [Color8(46, 211, 183), Color8(205, 205, 215)]
+
+## The instrument the player owns: guitar parts and bass parts are re-placed on it
+## (Fretting) when it isn't the standard 6-string or 4-string. "low_extra": strings
+## below the standard instrument's lowest.
+const OWN_INSTRUMENTS := {
+	"guitar": {
+		"6": {"label": "6-string guitar", "name": "6-string, E standard", "strings": [40, 45, 50, 55, 59, 64],
+			"max_fret": 22, "low_extra": 0},
+		"7": {"label": "7-string", "name": "7-string, B standard", "strings": [35, 40, 45, 50, 55, 59, 64],
+			"max_fret": 24, "low_extra": 1},
+		"8": {"label": "8-string", "name": "8-string, F♯ standard", "strings": [30, 35, 40, 45, 50, 55, 59, 64],
+			"max_fret": 24, "low_extra": 2},
+		"ukulele": {"label": "Ukulele", "name": "Ukulele, G C E A", "strings": [67, 60, 64, 69],
+			"max_fret": 15, "low_extra": -2, "by_tone": true},
+	},
+	"bass": {
+		"4": {"label": "4-string bass", "name": "4-string, E standard", "strings": [28, 33, 38, 43],
+			"max_fret": 20, "low_extra": 0},
+		"5": {"label": "5-string bass", "name": "5-string, B standard", "strings": [23, 28, 33, 38, 43],
+			"max_fret": 24, "low_extra": 1},
+		"6": {"label": "6-string bass", "name": "6-string, B standard", "strings": [23, 28, 33, 38, 43, 48],
+			"max_fret": 24, "low_extra": 1},
+	},
+}
+const OWN_DEFAULT := {"guitar": "6", "bass": "4"}
+static var own_kind: Dictionary = OWN_DEFAULT.duplicate()
+
+
+static func player_tuning(instrument: String) -> Dictionary:
+	## The player's own guitar or bass as a tuning ({id: "own", name, strings, max_fret...}).
+	var kinds: Dictionary = OWN_INSTRUMENTS.get(instrument, {})
+	if kinds.is_empty():
+		return {}
+	var kind: String = own_kind.get(instrument, OWN_DEFAULT[instrument])
+	var out: Dictionary = kinds.get(kind, kinds[OWN_DEFAULT[instrument]]).duplicate(true)
+	out["id"] = "own"
+	out["kind"] = kind
+	return out
+
+
+static func owns_standard(instrument: String) -> bool:
+	return own_kind.get(instrument, OWN_DEFAULT.get(instrument, "")) == OWN_DEFAULT.get(instrument, "")
 
 ## Left to right as a right-handed drummer sees the kit.
 const DRUM_LANES := [
@@ -113,15 +158,22 @@ static func note_with_octave(midi: int, flats := false) -> String:
 ## Colour-blind friendly lane colours (Okabe-Ito), used when Settings asks for them.
 const STRING_COLORS_SAFE := [Color8(213, 94, 0), Color8(230, 159, 0), Color8(240, 228, 66),
 	Color8(0, 158, 115), Color8(86, 180, 233), Color8(204, 121, 167)]
+const EXTRA_STRING_COLORS_SAFE := [Color8(0, 114, 178), Color8(200, 200, 200)]
 const DRUM_COLORS_SAFE := {"hihat": Color8(240, 228, 66), "crash": Color8(0, 158, 115), "snare": Color8(213, 94, 0),
 	"tom1": Color8(86, 180, 233), "kick": Color8(230, 159, 0), "tom2": Color8(0, 114, 178),
 	"tom3": Color8(204, 121, 167), "ride": Color8(220, 220, 220)}
 static var colour_blind := false
 
 
-static func string_color(index: int) -> Color:
+static func string_color(index: int, low_extra := 0) -> Color:
+	## Colour of string `index` (0 = lowest). With extra low strings the standard
+	## strings keep their colours and the extra ones get their own.
 	var colours: Array = STRING_COLORS_SAFE if colour_blind else STRING_COLORS
-	return colours[posmod(index, colours.size())]
+	var i := index - low_extra
+	if i < 0:
+		var extra: Array = EXTRA_STRING_COLORS_SAFE if colour_blind else EXTRA_STRING_COLORS
+		return extra[mini(-i - 1, extra.size() - 1)]
+	return colours[posmod(i, colours.size())]
 
 
 static func drum_lane(id: String) -> Dictionary:

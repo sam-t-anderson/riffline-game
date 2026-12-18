@@ -439,7 +439,8 @@ func _add_item() -> void:
 func _add_chord() -> void:
 	_remember()
 	var track := _track()
-	var c := {"t": _snap(playhead), "d": _beat_length() * 4.0, "diff": 1}
+	var per_bar := int(song["chart"]["tempo"].get("beatsPerBar", 4))
+	var c := {"t": _snap(playhead), "d": _beat_length() * per_bar, "diff": 1}  # a bar long
 	_set_chord(c, 0, "")
 	track["chords"].append(c)
 	track["chords"].sort_custom(func(a, b): return a["t"] < b["t"])

@@ -18,6 +18,7 @@ const PadSampler := preload("res://scripts/pad_sampler.gd")
 const LedOut := preload("res://scripts/led_out.gd")
 const SongMedia := preload("res://scripts/song_media.gd")
 const FailMeter := preload("res://scripts/fail_meter.gd")
+const MelodicPads := preload("res://scripts/melodic_pads.gd")
 const Calibration := preload("res://scripts/calibration.gd")
 const TimingChart := preload("res://scripts/timing_chart.gd")
 
@@ -61,6 +62,7 @@ var _lesson_panel: PanelContainer
 var _lesson_status: Label
 var _flags: Label
 var pad_kit: Dictionary = {}  ## the song's own pad kit (finger drumming), when it has one
+var melodic := false  ## pads play the keys part, laid out in fourths (Settings: what the pads play)
 var lights: PadLights
 var sampler: Node
 var led: Node
@@ -113,6 +115,7 @@ func _ready() -> void:
 	add_child(_flags)
 	if not lesson.is_empty() and song["origin"] == "lesson":
 		difficulty = 4  # lessons are written note for note
+	melodic = play_as == "pads" and s.get("pads_layout", "kit") == "melodic" and MelodicPads.available(song)
 	_setup_pads()
 	if s["fail_mode"] != "off" and lesson.is_empty():
 		meter = FailMeter.new(s["fail_mode"])
@@ -123,7 +126,7 @@ func _ready() -> void:
 		var tempo: Dictionary = song["chart"]["tempo"]
 		transport.load_click(tempo["beats"], tempo["downbeats"], Songs.duration(song))
 	else:
-		transport.load_song(files, Songs.duration(song), STEM_FOR[play_as])
+		transport.load_song(files, Songs.duration(song), "keys" if melodic else STEM_FOR[play_as])
 	transport.part_volume = s["part_volume"]
 	transport.apply_volumes()
 	transport.ended.connect(_on_ended)
@@ -161,9 +164,10 @@ func _exit_tree() -> void:
 func rebuild() -> void:
 	var s: Dictionary = main.settings.data
 	var keyboard: Vector2i = main.settings.keyboard()
-	var tuning_id: String = s["tuning_choice"].get("%s:%s" % [song["id"], play_as], "")
+	var tuning_id: String = main.settings.tuning_for(song["id"], play_as)
 	var hand: String = {"left": "L", "right": "R"}.get(s.get("keys_hand", "both"), "") if play_as == "keys" else ""
-	var result := Targets.build(song, play_as, difficulty, keyboard, tuning_id, hand)
+	var result := MelodicPads.build(song, difficulty) if melodic else \
+		Targets.build(song, play_as, difficulty, keyboard, tuning_id, hand)
 	targets = result["targets"]
 	tuning = result["tuning"]
 	flats = result["flats"]
@@ -182,7 +186,7 @@ func _relayout() -> void:
 	if not pad_kit.is_empty():
 		playfield.layout = Playfield.make_pad_layout(pad_kit, mode, flats)
 		# The parts you play are turned down in the backing: drums, then bass (Hard), then harmony (Expert).
-		main.transport.extra_parts = (["bass"] if difficulty >= 3 else []) + \
+		main.transport.extra_parts = [] if melodic else (["bass"] if difficulty >= 3 else []) + \
 			(["guitar", "keys", "other"] if difficulty >= 4 else [])
 		main.transport.apply_volumes()
 		return
@@ -193,12 +197,18 @@ func _relayout() -> void:
 func _setup_pads() -> void:
 	## The song's pad kit: its sounds, the light picture, and the Launchpad's LEDs.
 	var s: Dictionary = main.settings.data
-	if play_as != "pads" or not song["chart"].has("pads") or not song.get("folder"):
+	if melodic:
+		pad_kit = MelodicPads.kit(song, Songs.uses_flats(song))
+		sampler = PadSampler.new()
+		add_child(sampler)
+		sampler.load_tones(pad_kit)
+	elif play_as != "pads" or not song["chart"].has("pads") or not song.get("folder"):
 		return
-	pad_kit = song["chart"]["pads"]
-	sampler = PadSampler.new()
-	add_child(sampler)
-	sampler.load_kit(song["folder"], pad_kit)
+	else:
+		pad_kit = song["chart"]["pads"]
+		sampler = PadSampler.new()
+		add_child(sampler)
+		sampler.load_kit(song["folder"], pad_kit)
 	lights = PadLights.new()
 	for key in s["pad_colors"]:
 		lights.colors[key] = Color(s["pad_colors"][key])
@@ -206,6 +216,9 @@ func _setup_pads() -> void:
 	lights.effect_set = s["pad_effect_set"]
 	for sound in pad_kit["sounds"]:
 		lights.base[Targets.pad_cell(sound)] = Color(sound["color"])
+	for key in pad_kit.get("by_cell", {}):  # melodic: every pad has a note, each lit softly
+		var cell := Vector2i(int(key.get_slice(",", 0)), int(key.get_slice(",", 1)))
+		lights.base[cell] = Color(MelodicPads.color_for(int(str(pad_kit["by_cell"][key]).substr(1))))
 	if s["pad_lights"] and main.screenshot_dir.is_empty():
 		led = LedOut.new()
 		add_child(led)
@@ -360,7 +373,7 @@ func _pad_picture(now: float, speed: float) -> Array:
 		if dt > PadLights.LOOKAHEAD:
 			break
 		for p in t["parts"]:
-			upcoming.append([playfield.layout["cells"].get(p["lane"], Vector2i(-1, -1)), dt])
+			upcoming.append([p.get("cell", playfield.layout["cells"].get(p["lane"], Vector2i(-1, -1))), dt])
 	var grid := lights.frame(Time.get_ticks_msec() / 1000.0, upcoming)
 	if led and led.active():
 		led.show(grid)
@@ -375,7 +388,7 @@ func _on_judged(target: Dictionary, judgement: String, time: float) -> void:
 	if lights:
 		var real := Time.get_ticks_msec() / 1000.0
 		for p in target["parts"]:
-			var cell: Vector2i = playfield.layout["cells"].get(p["lane"], Vector2i(-1, -1))
+			var cell: Vector2i = p.get("cell", playfield.layout["cells"].get(p["lane"], Vector2i(-1, -1)))
 			if judgement == "miss":
 				lights.miss(cell, real)
 			else:
@@ -1114,7 +1127,7 @@ func _show_step_card() -> void:
 		tuner.name = "Tuner"
 		tuner.live_audio = main.live_audio
 		var track := Songs.track(song, play_as)
-		tuner.tuning = track.get("tuning", tuning)
+		tuner.tuning = tuning if not tuning.is_empty() else track.get("tuning", {})  # what you play on
 		tuner.a4 = song["chart"]["reference"].get("a4Hz", 440.0)
 		tuner.flats = flats
 		tuner.size_flags_horizontal = Control.SIZE_EXPAND_FILL

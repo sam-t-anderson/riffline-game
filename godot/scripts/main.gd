@@ -108,6 +108,7 @@ func apply_look_and_sound() -> void:
 	D.colour_blind = s["colour_blind"]
 	Instruments.colour_blind = s["colour_blind"]
 	Instruments.apply_kit_layout(s["kit_layout"])
+	Instruments.own_kind = s["own_instrument"].duplicate()
 	Mixer.apply(s["volume"])
 	get_tree().root.content_scale_factor = clampf(float(s["ui_scale"]), 0.75, 1.5)
 	if screenshot_dir.is_empty() and DisplayServer.get_name() != "headless" and not OS.get_name() in ["Android", "iOS"]:
@@ -483,3 +484,33 @@ func _lesson_screenshots(n: int) -> void:
 			pp.call("freeze_at", 12.35)
 			await _frames(3)
 			await _capture("%02d-pads-level%d" % [n + 8 + level / 2, level])
+	# The keys part on the pads, and parts on the player's own instruments.
+	settings.data["difficulty"] = 3
+	settings.data["pads_layout"] = "melodic"
+	settings.data["mode"] = "diagram"
+	var mp: Control = show_play(demo, "pads")
+	await _frames(2)
+	mp.call("freeze_at", 12.3)
+	await _frames(3)
+	await _capture("50-pads-melodic")
+	settings.data["pads_layout"] = "kit"
+	for own in [["guitar", "7"], ["guitar", "ukulele"], ["bass", "5"]]:
+		show_menu()
+		await _frames(1)
+		settings.data["mode"] = "diagram"
+		settings.data["own_instrument"][own[0]] = own[1]
+		Instruments.own_kind = settings.data["own_instrument"].duplicate()
+		var op: Control = show_play(demo, own[0])
+		await _frames(2)
+		op.call("freeze_at", 12.3)
+		await _frames(3)
+		await _capture("51-own-%s-%s" % own)
+		settings.data["own_instrument"][own[0]] = Instruments.OWN_DEFAULT[own[0]]
+	Instruments.own_kind = Instruments.OWN_DEFAULT.duplicate()
+	show_menu()
+	await _frames(1)
+	settings.data["play_as"] = "pads"
+	show_library()
+	await _frames(4)
+	await _capture("52-library-pads-choice")
+	settings.data["play_as"] = "drums"
