@@ -38,6 +38,9 @@ you play along on the real thing.
 * **Save what you played:** as a sound file (WAV, or MP3 on a computer), just you or with
   the song behind you, or as MIDI on the song's own tempo. Every file starts where the
   song starts, so it lines up with the recording in a music program.
+* **Levels hands can play:** Easy is one string, or one finger a hand, on the beat; each
+  level adds notes, and none asks for more than two hands and a foot can do. Don't agree
+  with a note? Choose its level in the chart editor.
 * **Follow me:** let the difficulty go with how you play. Good bars bring more notes, a
   rough patch fewer, and it tells you which level suited you.
 * **Race your best:** see while you play how far ahead of your best run you are.
@@ -243,6 +246,7 @@ reports how the game judged it, input delay, frame times and clock drift (sound 
 ```bash
 godot --path godot -- --playtest=keys,drums,drums-keyboard,pads,guitar,bass \
     --playtest-skill=perfect,good,half,poor,bad --playtest-fail=normal --playtest-out=report.json
+    # any song at any level: --playtest-song=FOLDER --playtest-level=1..4
 ```
 
 `keys`, `drums` and `pads` send MIDI the way a controller does; `keys-touch` taps the on-screen

@@ -182,6 +182,12 @@ static func build(song: Dictionary, play_as: String, difficulty: int, keyboard :
 					out.append(_target(n["t"], n["d"], "note", [_part(int(n["midi"]))], name,
 						Instruments.note_with_octave(int(n["midi"]), flats)))
 				continue
+			if alt_id != "":  # chosen for the recording's tuning: in another one, two notes can land on a string
+				var strings := {}
+				group = group.filter(func(n):
+					var free: bool = not strings.has(n["string"])
+					strings[n["string"]] = true
+					return free)
 			var parts := []
 			for n in group:
 				parts.append(_part(int(n["midi"]), int(n.get("string", -1)), int(n.get("fret", -1))))

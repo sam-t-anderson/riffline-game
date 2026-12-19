@@ -4,7 +4,7 @@
 ## hangs on it: sections start on bars again and the difficulty levels follow the new beat.
 extends RefCounted
 
-const CYMBALS := ["hihat", "hihat-open", "hihat-pedal", "ride"]  # at least Medium, as the engine has it (pipeline.py)
+const Levels := preload("res://scripts/levels.gd")
 const FEWEST_TAPS := 8
 
 
@@ -195,28 +195,7 @@ static func _follow(start: float, step: float, played: Array, duration: float) -
 static func apply(chart: Dictionary, tempo: Dictionary) -> void:
 	chart["tempo"] = tempo
 	chart["sections"] = sections(chart.get("sections", []), tempo["downbeats"], float(chart["song"]["durationSec"]))
-	for p in chart["tracks"]:
-		if p == "vocals":  # every sung note is in every difficulty
-			continue
-		for kind in ["notes", "chords"]:
-			var list: Array = chart["tracks"][p].get(kind, []).duplicate()
-			list.sort_custom(func(a, b): return float(a["t"]) < float(b["t"]))
-			var found := levels(list.map(func(n): return float(n["t"])), tempo["beats"])
-			for i in list.size():
-				list[i]["diff"] = maxi(2, found[i]) if list[i].get("piece", "") in CYMBALS else found[i]
-	if chart.has("pads"):
-		var by_hit := {}
-		for n in chart["tracks"].get("drums", {}).get("notes", []):
-			by_hit["%.4f|%s" % [float(n["t"]), n["piece"]]] = n["diff"]
-		var piece_of := {}
-		for s in chart["pads"]["sounds"]:
-			if s.get("group", "") == "drums":
-				piece_of[s["id"]] = s["key"]
-		for n in chart["pads"]["notes"]:
-			var piece: String = piece_of.get(n["pad"], "")
-			var hit := "%.4f|%s" % [float(n["t"]), piece]
-			if by_hit.has(hit):
-				n["diff"] = maxi(1 if piece in ["kick", "snare"] else 2, int(by_hit[hit]))
+	Levels.apply(chart, true)
 
 
 static func sections(old: Array, downbeats: Array, duration: float) -> Array:
@@ -256,48 +235,4 @@ static func sections(old: Array, downbeats: Array, duration: float) -> Array:
 			out[i]["bars"] = [first + 1, last]
 		else:
 			out[i].erase("bars")
-	return out
-
-
-static func levels(times: Array, beats: Array) -> Array:
-	## The lowest difficulty (1-4) with a note at each time: on the beat, eighths, sixteenths, the
-	## rest. The same as difficulty_levels in the engine's analysis.py.
-	if beats.size() < 2:
-		return times.map(func(_t): return 1)
-	var gaps := []
-	for i in range(1, beats.size()):
-		gaps.append(float(beats[i]) - float(beats[i - 1]))
-	gaps.sort()
-	var usual: float = (gaps[(gaps.size() - 1) / 2] + gaps[gaps.size() / 2]) / 2.0
-	var first := float(beats[0])
-	var last := float(beats[-1])
-	var out := []
-	var taken_beat := -1
-	var taken_at := -1.0
-	for t: float in times:
-		var i := beats.bsearch(t, false) - 1
-		var base: float
-		var length := usual
-		if i < 0:
-			base = first - usual * ceilf((first - t) / usual)
-		elif i >= beats.size() - 1:
-			base = last + usual * floorf((t - last) / usual)
-		else:
-			base = float(beats[i])
-			length = float(beats[i + 1]) - base
-		var frac := (t - base) / length
-		var slack := minf(0.1, 0.06 / length)
-		var beat := roundi((base - first) / usual) + (1 if frac > 0.5 else 0)
-		var level := 4
-		if minf(frac, 1.0 - frac) <= slack:
-			var together := absf(t - taken_at) <= 0.035
-			level = 1 if beat != taken_beat or together else 2
-			if level == 1:
-				taken_beat = beat
-				taken_at = taken_at if together else t
-		elif absf(frac - 0.5) <= slack:
-			level = 2
-		elif minf(absf(frac - 0.25), absf(frac - 0.75)) <= slack:
-			level = 3
-		out.append(level)
 	return out

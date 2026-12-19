@@ -2156,6 +2156,15 @@ msgid "Delete"
 msgstr "Eliminar"
 
 #: screens/editor.gd
+#, c-format
+msgid "From %s"
+msgstr "Desde %s"
+
+#: screens/editor.gd
+msgid "Not played"
+msgstr "No se toca"
+
+#: screens/editor.gd
 msgid "Make it sung"
 msgstr "Convertir en canto"
 

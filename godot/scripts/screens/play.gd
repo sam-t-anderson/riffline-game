@@ -8,6 +8,7 @@ const UI := preload("res://scripts/ui.gd")
 const Songs := preload("res://scripts/songs.gd")
 const Instruments := preload("res://scripts/instruments.gd")
 const Targets := preload("res://scripts/targets.gd")
+const Levels := preload("res://scripts/levels.gd")
 const Judge := preload("res://scripts/judge.gd")
 const Playfield := preload("res://scripts/playfield.gd")
 const KitGeometry := preload("res://scripts/kit_geometry.gd")
@@ -86,6 +87,7 @@ var led: Node
 var _banner := ""
 var _banner_until := 0
 var meter: FailMeter  ## null unless failing songs is on (never in lessons)
+var _in_song := {}  ## everything the song has for this part, whatever the difficulty (Levels.times_of)
 var _onset_usec := -1  ## the latest attack heard (guitar/bass)...
 var _onset_t := NAN  ## ...and its song time, fixed once its pitch is known
 var _legato_pitch := -1  ## the pitch heard now (rounded), for notes played without an attack...
@@ -160,6 +162,7 @@ func _ready() -> void:
 		add_child(taps)
 	if s["fail_mode"] != "off" and lesson.is_empty():
 		meter = FailMeter.new(s["fail_mode"])
+		_in_song = Levels.times_of(song["chart"], "keys" if melodic else play_as)
 	rebuild()
 	var transport: Node = main.transport
 	var files := Songs.audio_files(song)
@@ -293,7 +296,7 @@ func _press_pad(cell: Vector2i, velocity: float, t: float) -> void:
 	listening.keep_note(sound["id"], velocity, t)
 	pressed_lanes[sound["id"]] = Time.get_ticks_usec()
 	if judge.pad(sound["id"], t).is_empty():
-		_stray(t)
+		_stray(t, posmod(int(str(sound["id"]).substr(1)), 12) if pad_kit.has("by_cell") else sound["id"])
 
 
 func restart_from(t: float) -> void:
@@ -381,7 +384,7 @@ func _on_note(midi: int, _velocity: float, on: bool, time_usec: int, source: Str
 			listening.keep_note(piece, _velocity, t)
 			pressed_lanes[lane] = Time.get_ticks_usec()
 			if judge.drum(lane, t).is_empty():
-				_stray(t)
+				_stray(t, lane)
 	else:
 		t -= _delay(str(midi))
 		if taps:
@@ -389,7 +392,7 @@ func _on_note(midi: int, _velocity: float, on: bool, time_usec: int, source: Str
 		listening.keep_note(midi, _velocity, t)
 		pressed[midi] = Time.get_ticks_usec()
 		if judge.note(midi, t).is_empty():
-			_stray(t)
+			_stray(t, posmod(midi, 12))
 
 
 func _on_pedal(down: bool, time_usec: int) -> void:
@@ -471,10 +474,10 @@ func _meter_live() -> bool:
 	return meter != null and not meter.failed and loop == Vector2.ZERO and not judge.wait_mode and not autoplay
 
 
-func _stray(t: float) -> void:
-	## A note nothing asked for. Only on Hard and Expert, where the chart is (nearly) every note:
-	## easier charts leave notes out, so playing them shouldn't count against you.
-	if _meter_live() and difficulty >= 3 and main.transport.playing and t >= 0.0:
+func _stray(t: float, what: Variant) -> void:
+	## A note nothing asked for: `what` is the drum, the pad or the note's name (0-11). It only counts against you
+	## on Hard and Expert, and not when the song has it there (a whole chord where the chart asks for part of it).
+	if _meter_live() and difficulty >= 3 and main.transport.playing and t >= 0.0 and not Levels.has_near(_in_song, what, t):
 		meter.stray(t)
 
 

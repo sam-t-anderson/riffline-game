@@ -127,6 +127,8 @@ func _ready() -> void:
 		var bot := PlaytestScript.new()
 		bot.main = self
 		bot.delay = float(playtest.get("playtest-delay", "0")) / 1000.0
+		bot.song_folder = playtest.get("playtest-song", "")
+		bot.level = clampi(int(playtest.get("playtest-level", "4")), 1, 4)
 		add_child(bot)
 		bot.run.call_deferred(Array(playtest["playtest"].split(",")),
 			Array(playtest.get("playtest-skill", "good").split(",")), playtest.get("playtest-fail", "off"),
