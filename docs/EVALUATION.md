@@ -146,8 +146,17 @@ or vocals: 89 to 100%), except where the notes exported were mostly wrong to beg
 **Telling a wrong file.** Match (0 to 1, at least 0.5 to be used): right scores 0.82 to 1.00, single parts 0.69 to
 1.00, other songs' scores 0.00 to 0.24. Drums alone can't be told from another song's drums.
 
-Not measured: scores somebody else wrote, which differ from the recording in ways these don't. The steps above
-are guesses at those.
+**Reading files other programs wrote.** 454 test files of the alphaTab project (MPL-2.0; used to check, not
+included here): 235 Guitar Pro tabs of versions 3 to 8 and 219 MusicXML scores. All open, or say there are no
+notes in them, which is true. Where the same tab is there in several versions, 68 of 82 pairs come out
+identical and 3 differ only in how loud notes are. In 2, version 3 can't say something the others do (whether a
+slide is picked again, tremolo picking), and 9 are different music under the same name. All 3,797
+pitches that Guitar Pro 7 and 8 write beside their strings and frets agree. The bars of all 58 cases of
+repeats, endings and jumps that alphaTab documents come in the right order. Of about 50,000 damaged copies, none
+crashed the reader.
+
+Not measured: lining up scores somebody else wrote with a recording of the same song. Those differ from the
+recording in ways the ones above don't; the steps above are guesses at those.
 
 ### Tried and not kept
 

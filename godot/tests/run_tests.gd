@@ -75,6 +75,7 @@ func _initialize() -> void:
 	test_midi_plugin_contract()
 	test_importer()
 	test_alternative_tuning()
+	test_natural_harmonic()
 	test_lessons()
 	test_learn_song()
 	test_step_passing()
@@ -340,7 +341,7 @@ func test_importer() -> void:
 		check(not imp.is_audio(f), "%s is not audio" % f)
 	check(imp._title_from_name("The Band - My Song") == ["The Band", "My Song"], "artist and title from file name")
 	check(imp._title_from_name("my riff") == ["", ""], "no artist in a plain file name")
-	check(Importer.is_notes("a/b.MID") and Importer.is_notes("x.musicxml") and not Importer.is_notes("x.mp3"), "MIDI files and scores count as notes")
+	check(Importer.is_notes("a/b.MID") and Importer.is_notes("x.musicxml") and Importer.is_notes("x.gp5") and not Importer.is_notes("x.mp3"), "MIDI files and scores count as notes")
 	check(imp.add_files(PackedStringArray(["a/one.mp3", "a/one.mid", "a/two.mid", "b/one.mxl", "a/list.txt"])) == 3
 		and imp._queue == ["a/one.mp3", "a/two.mid", "b/one.mxl"], "a score beside its recording isn't a song of its own (%s)" % [imp._queue])
 	imp.add_notes("C:/songs/x", "a/two.mid", {"guitar": [2], "keys": [0, 1]})
@@ -354,6 +355,21 @@ func test_importer() -> void:
 	var demo := Songs.load_song("res://songs/demo", "builtin")
 	var summary := Importer.summarize(demo)
 	check(demo["chart"]["key"]["name"] in summary and "BPM" in summary, "import summary names key and tempo: " + summary)
+
+
+func test_natural_harmonic() -> void:
+	## Touched at the seventh fret it sounds an octave above the fretted note; on other strings it's fretted.
+	var song := {"id": "t", "origin": "builtin", "folder": "", "chart": {"song": {"title": "T", "durationSec": 10.0},
+		"key": {"name": "E minor", "tonic": "E", "mode": "minor"}, "tempo": {"bpm": 120.0, "beats": [], "downbeats": [], "beatsPerBar": 4},
+		"sections": [], "audio": {"mix": "mix.ogg", "stems": {}}, "reference": {"a4Hz": 440.0}, "levels": 2,
+		"tracks": {"guitar": {"instrument": "guitar", "chords": [], "tuning": {"id": "d-standard", "name": "D Standard", "strings": [38, 43, 48, 53, 57, 62],
+			"alternatives": [{"id": "e-standard", "name": "E Standard", "strings": [40, 45, 50, 55, 59, 64], "octaveShifted": 0}]},
+			"notes": [{"t": 1.0, "d": 0.5, "midi": 62, "string": 1, "fret": 7, "diff": 1, "tech": "harmonic", "alt": {"e-standard": [4, 3, 62]}}]}}}}
+	var t: Dictionary = Targets.build(song, "guitar", 4)["targets"][0]
+	check(t["parts"][0]["midi"] == 62 and t["parts"][0]["fret"] == 7 and "harmonic" in t["detail"] and Targets.tech_mark(t) == "harm.",
+		"a natural harmonic: where to touch, what sounds and how (%s)" % t["detail"])
+	t = Targets.build(song, "guitar", 4, Vector2i(-1, -1), "e-standard")["targets"][0]
+	check(t["parts"][0]["midi"] == 62 and t["parts"][0]["fret"] == 3 and not t.has("tech"), "in another tuning it's fretted (%s)" % t["detail"])
 
 
 func _test_notes_dialog() -> void:

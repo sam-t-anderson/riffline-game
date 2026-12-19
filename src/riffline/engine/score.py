@@ -1,4 +1,4 @@
-"""Written music: MIDI files and MusicXML scores, read into one shape (Score).
+"""Written music: MIDI files, MusicXML scores and Guitar Pro tabs, read into one shape (Score).
 
 A MIDI file or a score says exactly which notes a part has; align.py finds out when each is
 played in a recording. Positions here are in quarter notes from the start, as the music is
@@ -21,18 +21,30 @@ from bisect import bisect_right
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .order import MOST as LONGEST, Signs, play_order
 from .theory import ChordName
 
 MIDI_EXTENSIONS = (".mid", ".midi", ".kar")
 XML_EXTENSIONS = (".musicxml", ".xml", ".mxl")
-EXTENSIONS = MIDI_EXTENSIONS + XML_EXTENSIONS
+TAB_EXTENSIONS = (".gp", ".gpx", ".gp5", ".gp4", ".gp3")  # Guitar Pro: guitarpro.py
+EXTENSIONS = MIDI_EXTENSIONS + XML_EXTENSIONS + TAB_EXTENSIONS
 LARGEST = 64 * 1024 * 1024  # bytes: a score is never near this
-LONGEST = 20_000  # bars once repeats are written out
 
 # General MIDI percussion -> the pieces of a kit. Cowbells, shakers and the like have none.
 GM_DRUMS = {35: "kick", 36: "kick", 37: "snare", 38: "snare", 39: "snare", 40: "snare", 41: "tom3", 43: "tom3",
             42: "hihat", 22: "hihat", 44: "hihat-pedal", 46: "hihat-open", 26: "hihat-open", 45: "tom2", 47: "tom2",
             48: "tom1", 50: "tom1", 49: "crash", 52: "crash", 55: "crash", 57: "crash", 51: "ride", 53: "ride", 59: "ride"}
+
+
+# Where a string sounds when it's only touched, by fret: semitones above the open string.
+HARMONIC = {12.0: 12, 7.0: 19, 19.0: 19, 5.0: 24, 24.0: 24, 4.0: 28, 9.0: 28, 16.0: 28, 3.2: 31, 2.7: 34, 2.4: 36}
+
+
+def harmonic(fret: float) -> int | None:
+    """How far above the open string a natural harmonic sounds, or None where there isn't one. Whole frets do:
+    2 is 2.4 and 3 is 3.2, with nothing in between."""
+    touched = min(HARMONIC, key=lambda f: abs(f - fret))
+    return HARMONIC[touched] if abs(touched - fret) < 0.45 else None
 
 
 class ScoreError(ValueError):
@@ -47,7 +59,7 @@ class ScoreNote:
     vel: float = 0.8
     string: int | None = None  # 0 = the lowest string, as in charts
     fret: int | None = None
-    tech: str = ""  # "hammer", "pull", "slide" or "bend"
+    tech: str = ""  # "hammer", "pull", "slide", "bend" or "harmonic" (then midi is where it sounds)
     bend: float = 0.0  # semitones
     lyric: str = ""  # the syllable sung on it; ends in "-" when the word goes on
 
@@ -58,7 +70,8 @@ class Part:
     notes: list[ScoreNote] = field(default_factory=list)
     drums: bool = False
     program: int | None = None  # General MIDI sound, 0-127
-    strings: tuple[int, ...] | None = None  # tablature: each open string's pitch, lowest first
+    strings: tuple[int, ...] | None = None  # tablature: each open string's pitch, lowest first (with the capo)
+    capo: int = 0
     lines: set[float] = field(default_factory=set)  # where a new line of the lyrics starts
 
     @property
@@ -70,11 +83,12 @@ class Part:
 @dataclass
 class Score:
     title: str = ""
+    artist: str = ""
     parts: list[Part] = field(default_factory=list)
     tempos: list[tuple[float, float]] = field(default_factory=list)  # (quarter, quarters a minute)
     meters: list[tuple[float, int, int]] = field(default_factory=list)  # (quarter, beats, beat type)
     chords: list[tuple[float, float, ChordName]] = field(default_factory=list)  # (quarter, length, chord)
-    kind: str = "midi"  # or "score"
+    kind: str = "midi"  # or "score" or "tab"
     tempo_given: bool = False  # the file says how fast it goes (else 120 is made up)
 
     @property
@@ -122,15 +136,19 @@ def read(path: str | Path) -> Score:
     except OSError as e:
         raise ScoreError(f"Couldn't open {path.name}: {e.strerror or e}") from e
     try:
-        score = read_midi(data) if data[:4] == b"MThd" or data[:4] == b"RIFF" else read_musicxml(data)
+        from .guitarpro import is_tab, read_tab
+
+        score = read_midi(data) if data[:4] in (b"MThd", b"RIFF") else read_tab(data) if is_tab(data) else read_musicxml(data)
     except ScoreError:
         raise
     except (ValueError, LookupError, ArithmeticError, TypeError, struct.error, ET.ParseError, zipfile.BadZipFile, EOFError,
             NotImplementedError, RuntimeError) as e:  # (the last two: a zip with a password, or packed some other way)
-        raise ScoreError(f"{path.name} isn't a MIDI file or MusicXML score Riffline can read") from e
-    score.parts = [p for p in score.parts if p.notes]
+        raise ScoreError(f"{path.name} isn't a MIDI file, Guitar Pro tab or MusicXML score Riffline can read") from e
     for part in score.parts:
-        part.notes.sort(key=lambda n: (n.q, n.midi))
+        part.notes = sorted((n for n in part.notes if 0 <= n.midi <= 127 and n.d > 0 and n.q >= -0.01), key=lambda n: (n.q, n.midi))
+    score.parts = [p for p in score.parts if p.notes]
+    if score.end > LONGEST:
+        raise ScoreError(f"{path.name} is too long")
     if not score.parts:
         raise ScoreError(f"There are no notes in {path.name}")
     score.title = score.title.strip() or path.stem
@@ -199,6 +217,8 @@ def suggest(score: Score) -> dict[str, list[int]]:
         else:  # the busiest one: the main guitar rather than three notes of a second
             out[role] = [max(found, key=lambda i: (bool(role == "vocals" and any(n.lyric for n in score.parts[i].notes)),
                                                    len({round(n.q, 3) for n in score.parts[i].notes})))]
+    if not out and score.parts:  # a string quartet, a flute: the keys can play anything
+        out["keys"] = [max(range(len(score.parts)), key=lambda i: len(score.parts[i].notes))]
     return {role: out[role] for role in ("guitar", "bass", "keys", "drums", "vocals") if role in out}
 
 
@@ -411,7 +431,12 @@ def _open_xml(data: bytes) -> ET.Element:
             data = _unpack(z, inside)
     if b"<!ENTITY" in data[:4096]:
         raise ScoreError("This file isn't a plain MusicXML score")
-    return ET.fromstring(data)
+    try:
+        return ET.fromstring(data)
+    except ET.ParseError:  # some say they're in another encoding than they are
+        encoding = "utf-16" if data[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8-sig"
+        text = data.decode(encoding, errors="replace")
+        return ET.fromstring(re.sub(r"^(\s*<\?xml[^>]*?)\s+encoding\s*=\s*([\"'])[^\"']*\2", r"\1", text, count=1))
 
 
 def _unpack(z: zipfile.ZipFile, name: str) -> bytes:
@@ -456,7 +481,7 @@ def read_musicxml(data: bytes) -> Score:
     bars_of = [p.findall("measure") for p in written]
     n_bars = max(len(b) for b in bars_of)
     lengths = _bar_lengths(bars_of, n_bars)
-    order = play_order(bars_of, n_bars)
+    order = play_order(n_bars, _signs(bars_of))
     if len(order) > LONGEST:
         raise ScoreError("This score repeats without end")
     starts, at = [], 0.0
@@ -505,13 +530,10 @@ def _bar_lengths(bars_of: list, n_bars: int) -> list[float]:
     return [a if a > 0.01 else m for a, m in zip(longest, meter)]
 
 
-def play_order(bars_of: list, n_bars: int) -> list[tuple[int, int]]:
-    """(bar, which time through it: 1, 2...) in the order they're played: repeats, endings, D.C., D.S.,
-    codas and Fine written out."""
-    forward, backward = set(), {}
-    endings: dict[int, set[int]] = {}
-    jumps: dict[int, dict[str, str]] = {}
+def _signs(bars_of: list) -> Signs:
+    """Repeats, endings and jumps. Every part of a score has the same ones, so the first that has any will do."""
     for bars in bars_of:
+        signs = Signs()
         inside: set[int] | None = None
         for i, bar in enumerate(bars):
             closes = False
@@ -524,55 +546,26 @@ def play_order(bars_of: list, n_bars: int) -> list[tuple[int, int]]:
                         closes = True
                 if repeat is not None:
                     if repeat.get("direction") == "forward":
-                        forward.add(i)
+                        signs.starts.add(i)
                     else:
-                        backward[i] = max(2, int(repeat.get("times") or 2))
+                        signs.ends[i] = max(2, int(repeat.get("times") or 2))
             if inside:
-                endings.setdefault(i, set()).update(inside)
+                signs.endings.setdefault(i, set()).update(inside)
             if closes:
                 inside = None
             for sound in bar.iter("sound"):
                 for mark in ("segno", "coda", "dacapo", "dalsegno", "tocoda", "fine"):
-                    if sound.get(mark) not in (None, "no"):
-                        jumps.setdefault(i, {})[mark] = sound.get(mark)
-        if forward or backward or endings or jumps:
-            break  # the other parts say the same
-    segno = next((i for i, j in jumps.items() if "segno" in j), 0)
-    coda = next((i for i, j in jumps.items() if "coda" in j), None)
-
-    order: list[tuple[int, int]] = []
-    i, start, through, jumped = 0, 0, 1, False
-    while i < n_bars and len(order) <= LONGEST:
-        if i in forward and i != start:
-            start, through = i, 1
-        if i in endings and through not in endings[i] and not (jumped and i not in backward and through == 1):
-            i += 1  # another time's ending
-            continue
-        order.append((i, through))
-        here = jumps.get(i, {})
-        if jumped and "fine" in here:
-            break
-        if jumped and "tocoda" in here and coda is not None and coda > i:
-            i, start, through = coda, coda, 1
-            continue
-        if i in backward and not jumped and through < max(backward[i], max(endings.get(i, {1}))):
-            through += 1
-            i = start
-            continue
-        if i in backward:
-            start, through = i + 1, 1
-        elif i in endings and i + 1 not in endings:
-            start, through = i + 1, 1
-        if not jumped and ("dacapo" in here or "dalsegno" in here):
-            jumped = True
-            i = 0 if "dacapo" in here else segno
-            start, through = i, 1
-            # Repeats aren't taken again: the last ending is the one played.
-            last = [max(v) for v in endings.values()]
-            through = max(last) if last else 1
-            continue
-        i += 1
-    return order
+                    if sound.get(mark) in (None, "no"):
+                        continue
+                    if mark in ("segno", "coda"):
+                        signs.places.setdefault(mark, []).append(i)
+                    elif mark in ("tocoda", "fine"):
+                        signs.leave.setdefault(i, set()).add("coda" if mark == "tocoda" else "fine")
+                    else:  # (MusicXML doesn't say "al Coda" or "al Fine": whichever comes)
+                        signs.jumps.setdefault(i, []).append(("start" if mark == "dacapo" else "segno", {"coda", "fine"}))
+        if signs != Signs():
+            return signs
+    return Signs()
 
 
 def _read_part(score: Score, about: ET.Element, bars: list, order: list, starts: list, lengths: list, first: bool) -> None:
@@ -745,6 +738,7 @@ def _attributes(e: ET.Element, state: _State, part: Part) -> None:
             tuned[int(s.get("line", "1"))] = _pitch(s, "tuning-step", "tuning-alter", "tuning-octave")
         if len(tuned) >= 4 and part.strings is None:
             capo = int(_number(details.find("capo")))
+            part.capo = capo
             strings = [tuned[line] + capo for line in sorted(tuned)]
             part.strings = tuple(strings if strings[0] <= strings[-1] else strings[::-1])
 
@@ -769,6 +763,8 @@ def _note(e: ET.Element, at: float, d: float, state: _State, part: Part, kit: di
         if instrument is not None and instrument.get("id") in kit:
             midi = kit[instrument.get("id")]
         return _Written(at, d, midi, e.findtext("voice") or "1", False, vel)
+    if (e.findtext("notehead") or "").strip() in ("x", "cross"):
+        return None  # a dead note, or one only spoken: there is no pitch to play
     midi += state.transpose.get(staff, state.transpose.get("", 0))
     note = _Written(at, d, midi, e.findtext("voice") or "1", tab, vel)
     ties = {t.get("type") for t in e.findall("tie")} | {t.get("type") for t in e.findall("notations/tied")}
@@ -780,12 +776,14 @@ def _note(e: ET.Element, at: float, d: float, state: _State, part: Part, kit: di
             if 0 <= string < len(part.strings):
                 note.string, note.fret = string, int(_number(technical.find("fret")))
                 note.midi = part.strings[string] + note.fret
+                if technical.find("harmonic/natural") is not None and harmonic(note.fret) is not None:
+                    note.tech, note.midi = "harmonic", part.strings[string] + harmonic(note.fret)
         for mark, tech in (("hammer-on", "hammer"), ("pull-off", "pull")):
             if any(m.get("type") == "stop" for m in technical.findall(mark)):
                 note.tech = tech
-        bend = technical.find("bend")
-        if bend is not None and _number(bend.find("bend-alter")) > 0:
-            note.tech, note.bend = "bend", min(3.0, _number(bend.find("bend-alter")))
+        bend = max((_number(b.find("bend-alter")) for b in technical.findall("bend")), default=0.0)
+        if bend > 0:
+            note.tech, note.bend = "bend", min(3.0, bend)
     for mark in ("slide", "glissando"):
         if any(m.get("type") == "stop" for m in e.findall(f"notations/{mark}")):
             note.tech = "slide"

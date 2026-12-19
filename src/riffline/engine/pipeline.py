@@ -629,7 +629,7 @@ def _fretted_track(instrument: str, notes: list[Note], chord_segments: list[Chor
     result = assign_frets(times, pitches, tuning.strings, MAX_FRET[instrument], legato)
     for i, place in enumerate(places):
         if place is not None:
-            result.positions[i], result.pitches[i] = place, tuning.strings[place[0]] + place[1]
+            result.positions[i], result.pitches[i] = place, pitches[i]  # (a harmonic sounds above its fret)
 
     alternatives = []
     if guesses:

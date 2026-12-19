@@ -1424,8 +1424,8 @@ msgid "Importing audio works on computers. On this device, add song folders made
 msgstr "Importar audio funciona en ordenadores. En este dispositivo, añade carpetas de canciones hechas en un ordenador."
 
 #: main.gd
-msgid "Riffline can't import those. It takes audio, MIDI files and MusicXML scores."
-msgstr "Riffline no puede importar eso. Admite audio, archivos MIDI y partituras MusicXML."
+msgid "Riffline can't import those. It takes audio, MIDI files, Guitar Pro tabs and MusicXML scores."
+msgstr "Riffline no puede importar eso. Admite audio, archivos MIDI, tablaturas de Guitar Pro y partituras MusicXML."
 
 #: main.gd
 msgid "Riffline's song analyser isn't set up on this computer yet. See \"Importing songs\" in the README, or set its command in Settings."
@@ -2440,16 +2440,16 @@ msgid "Hardest first"
 msgstr "Primero las difíciles"
 
 #: screens/library.gd
-msgid "MIDI files and scores"
-msgstr "Archivos MIDI y partituras"
+msgid "MIDI files, tabs and scores"
+msgstr "Archivos MIDI, tablaturas y partituras"
 
 #: screens/library.gd
 msgid "All files"
 msgstr "Todos los archivos"
 
 #: screens/library.gd
-msgid "Audio, MIDI files and scores"
-msgstr "Audio, archivos MIDI y partituras"
+msgid "Audio, MIDI files, tabs and scores"
+msgstr "Audio, archivos MIDI, tablaturas y partituras"
 
 #: screens/library.gd
 msgid "Audio files"
@@ -2479,8 +2479,8 @@ msgid "Only favourites"
 msgstr "Solo favoritas"
 
 #: screens/library.gd
-msgid "Drop audio files, MIDI files or scores anywhere on this window to add them."
-msgstr "Suelta archivos de audio, archivos MIDI o partituras en cualquier parte de esta ventana para añadirlos."
+msgid "Drop audio files, MIDI files, tabs or scores anywhere on this window to add them."
+msgstr "Suelta archivos de audio, archivos MIDI, tablaturas o partituras en cualquier parte de esta ventana para añadirlos."
 
 #: screens/library.gd
 msgid "Import songs…"
@@ -2972,8 +2972,8 @@ msgid "Use a file…"
 msgstr "Usar un archivo…"
 
 #: screens/library.gd
-msgid "The exact notes, from a MIDI file or a score (MusicXML) of this song. Riffline lines them up with your recording."
-msgstr "Las notas exactas, de un archivo MIDI o una partitura (MusicXML) de esta canción. Riffline las ajusta a tu grabación."
+msgid "The exact notes, from a MIDI file, a Guitar Pro tab or a score (MusicXML) of this song. Riffline lines them up with your recording."
+msgstr "Las notas exactas, de un archivo MIDI, una tablatura de Guitar Pro o una partitura (MusicXML) de esta canción. Riffline las ajusta a tu grabación."
 
 #: screens/library.gd
 msgid "Put back"
@@ -4607,6 +4607,26 @@ msgid "Couldn't make the MP3. A WAV file will work."
 msgstr "No se pudo crear el MP3. Un archivo WAV funcionará."
 
 #: targets.gd
+msgid "hammer-on"
+msgstr "hammer-on"
+
+#: targets.gd
+msgid "pull-off"
+msgstr "pull-off"
+
+#: targets.gd
+msgid "slide"
+msgstr "slide"
+
+#: targets.gd
+msgid "bend"
+msgstr "bend"
+
+#: targets.gd
+msgid "natural harmonic: only touch the string"
+msgstr "armónico natural: solo roza la cuerda"
+
+#: targets.gd
 msgid "Open hi-hat"
 msgstr "Hi-hat abierto"
 
@@ -4873,6 +4893,10 @@ msgstr "archivo MIDI"
 #: the_song_analyser
 msgid "sheet music"
 msgstr "partitura"
+
+#: screens/settings_screen.gd
+msgid "Guitar Pro tab"
+msgstr "tablatura de Guitar Pro"
 
 #: screens/settings_screen.gd
 msgid "Hi Hat"

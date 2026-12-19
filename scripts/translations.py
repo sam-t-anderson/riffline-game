@@ -38,6 +38,7 @@ TABLES = {
     ("instruments.gd", "OWN_INSTRUMENTS"): {"label"}, ("instruments.gd", "DRUM_LANES"): {"label"}, ("instruments.gd", "KIT_PRESETS"): {"label"},
     ("lessons.gd", "TUNE_TEXT"): None,
     ("practice_calendar.gd", "MONTHS"): None,
+    ("targets.gd", "TECH_WORD"): None,
     ("screens/get_songs.gd", "LOOKING"): None,
     ("screens/lessons.gd", "HOW_TO_CONNECT"): None,
     ("screens/library.gd", "SORTS"): (1,),
@@ -50,7 +51,7 @@ LESSON_CALLS = {"lesson": (1, 3), "step": (0, 1), "_two_steps": (0, 1), "song": 
 # Said by the analyser (its steps, where lyrics came from) or made from an id.
 ANALYSER_STEPS = [ROOT / "src" / "riffline" / "engine" / name for name in ("pipeline.py", "written.py")]
 OTHERS = ["provided", "lrc file", "text file", "the file's tags", "heard in the vocals", "written for the demo",
-          "MIDI file", "sheet music",
+          "MIDI file", "sheet music", "Guitar Pro tab",
           "Hi Hat", "Hi Hat Open", "Hi Hat Pedal",
           "Burst", "Ripple", "Spiral", "Drip", "Sparkle"]
 

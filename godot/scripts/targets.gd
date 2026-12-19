@@ -17,7 +17,8 @@ const Words := preload("res://scripts/words.gd")
 const GROUP_WINDOW := 0.035
 ## Notes played with the fretting hand (no new pick attack) and bends.
 const LEGATO := ["hammer", "pull", "slide"]
-const TECH_WORD := {"hammer": "hammer-on", "pull": "pull-off", "slide": "slide", "bend": "bend"}
+const TECH_WORD := {"hammer": "hammer-on", "pull": "pull-off", "slide": "slide", "bend": "bend",
+	"harmonic": "natural harmonic: only touch the string"}
 
 
 static func bend_size(semitones: float) -> String:
@@ -44,6 +45,8 @@ static func tech_mark(target: Dictionary, previous_midi := -1) -> String:
 		"bend":
 			var size := bend_size(float(target.get("bend", 0.0)))
 			return "b" + ("1" if size == "full" else size)
+		"harmonic":
+			return "harm."
 	return ""
 
 
@@ -159,6 +162,9 @@ static func build(song: Dictionary, play_as: String, difficulty: int, keyboard :
 	for n in track.get("notes", []):
 		if int(n.get("diff", 1)) > difficulty:
 			continue
+		if n.get("tech", "") == "harmonic" and (alt_id != "" or not own.is_empty()):  # on other strings: a note like any other
+			n = n.duplicate()
+			n.erase("tech")
 		if alt_id != "":
 			var pos = n.get("alt", {}).get(alt_id)
 			if pos == null:
@@ -200,7 +206,7 @@ static func build(song: Dictionary, play_as: String, difficulty: int, keyboard :
 				if first.has("tech"):
 					single["tech"] = str(first["tech"])
 					single["bend"] = float(first.get("bend", 0.0))
-					var how: String = TECH_WORD.get(single["tech"], single["tech"])
+					var how: String = Words.t(TECH_WORD.get(single["tech"], single["tech"]))
 					if single["tech"] == "bend":
 						how += " " + bend_size(single["bend"])
 					single["detail"] += " (%s)" % how

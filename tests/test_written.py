@@ -137,6 +137,44 @@ def test_notes_from_a_file_in_another_key_and_tempo(song, tmp_path):
     assert not (home / "chart.new").exists()
 
 
+def test_a_tab_keeps_its_strings_and_frets(song, tmp_path):
+    """The bass line as a Guitar Pro tab, half a step up and all on one string, with the bass tuned for it."""
+    from test_guitarpro import beat, binary
+    from test_guitarpro import note as tab_note
+
+    _, chart, s = song
+    home = fresh(song, tmp_path)
+    bars = []
+    for b in range(32):
+        inside = {n.q - 4 * b: n for n in s.parts[2].notes if 4 * b <= n.q < 4 * b + 4}
+        bars.append([[beat(1, {3: tab_note(inside[q].midi + 1 - 23)} if q in inside else {}, rest=q not in inside) for q in np.arange(0, 4, 0.5)]])
+    (tmp_path / "tab.gp5").write_bytes(binary(510, [{"time": (4, 4)}] + [{}] * 31, [{"name": "Bass", "program": 33, "strings": (43, 38, 33, 23)}], bars, 112))
+    result = written.attach(home, tmp_path / "tab.gp5", {"bass": [0]})
+    assert result["shift"] == -1 and result["match"] >= 0.5
+    track = json.loads((home / "chart.json").read_text(encoding="utf-8"))["tracks"]["bass"]
+    old = chart["tracks"]["bass"]["notes"]
+    assert track["source"] == "Guitar Pro tab" and track["tuning"]["name"] == "A# G# C# F#" and {n["string"] for n in track["notes"]} == {0}
+    right = [any(abs(n["t"] - m["t"]) < 0.04 and n["midi"] == m["midi"] for m in old) for n in track["notes"]]
+    assert np.mean(right) > 0.95 and len(track["notes"]) > 0.9 * len(old)
+
+
+def test_a_capo_is_in_the_tunings_name():
+    e = (40, 45, 50, 55, 59, 64)
+    up = tuple(m + 3 for m in e)
+    with_capo = written.tuning_of("guitar", up, 0, 3)
+    assert (with_capo.id, with_capo.name, with_capo.strings) == ("file", "E Standard, capo 3", up)
+    about = with_capo.as_dict(1.0)
+    assert about["capo"] == 3 and about["named"] == list(e) and "capo" not in written.tuning_of("guitar", e).as_dict()
+    assert written.tuning_of("guitar", up, -1, 3).name == "E♭ Standard (half step down), capo 3"
+
+
+def test_a_harmonic_sounds_above_its_fret():
+    part = Part("Guitar", [ScoreNote(0, 1, 69, string=2, fret=7, tech="harmonic"), ScoreNote(1, 1, 100, string=5, fret=2, tech="harmonic"),
+                           ScoreNote(2, 1, 50, string=2, fret=0)], strings=(40, 45, 50, 55, 59, 64))
+    notes = written.fretted("guitar", [part], clock([([0, 8], [0, 4])]), 0, [], np.arange(0, 5, 0.5), False)["notes"]
+    assert [(n["midi"], n["string"], n["fret"], n.get("tech")) for n in notes] == [(69, 2, 7, "harmonic"), (50, 2, 0, None)]  # one is too high to hear
+
+
 def test_a_score_with_a_part_more_than_the_recording(song, tmp_path):
     """The web's version has a verse the recording leaves out, and none of its last part."""
     _, chart, s = song

@@ -1391,7 +1391,7 @@ msgid "Importing audio works on computers. On this device, add song folders made
 msgstr ""
 
 #: main.gd
-msgid "Riffline can't import those. It takes audio, MIDI files and MusicXML scores."
+msgid "Riffline can't import those. It takes audio, MIDI files, Guitar Pro tabs and MusicXML scores."
 msgstr ""
 
 #: main.gd
@@ -2403,7 +2403,7 @@ msgid "Hardest first"
 msgstr ""
 
 #: screens/library.gd
-msgid "MIDI files and scores"
+msgid "MIDI files, tabs and scores"
 msgstr ""
 
 #: screens/library.gd
@@ -2411,7 +2411,7 @@ msgid "All files"
 msgstr ""
 
 #: screens/library.gd
-msgid "Audio, MIDI files and scores"
+msgid "Audio, MIDI files, tabs and scores"
 msgstr ""
 
 #: screens/library.gd
@@ -2442,7 +2442,7 @@ msgid "Only favourites"
 msgstr ""
 
 #: screens/library.gd
-msgid "Drop audio files, MIDI files or scores anywhere on this window to add them."
+msgid "Drop audio files, MIDI files, tabs or scores anywhere on this window to add them."
 msgstr ""
 
 #: screens/library.gd
@@ -2935,7 +2935,7 @@ msgid "Use a file…"
 msgstr ""
 
 #: screens/library.gd
-msgid "The exact notes, from a MIDI file or a score (MusicXML) of this song. Riffline lines them up with your recording."
+msgid "The exact notes, from a MIDI file, a Guitar Pro tab or a score (MusicXML) of this song. Riffline lines them up with your recording."
 msgstr ""
 
 #: screens/library.gd
@@ -4566,6 +4566,26 @@ msgid "Couldn't make the MP3. A WAV file will work."
 msgstr ""
 
 #: targets.gd
+msgid "hammer-on"
+msgstr ""
+
+#: targets.gd
+msgid "pull-off"
+msgstr ""
+
+#: targets.gd
+msgid "slide"
+msgstr ""
+
+#: targets.gd
+msgid "bend"
+msgstr ""
+
+#: targets.gd
+msgid "natural harmonic: only touch the string"
+msgstr ""
+
+#: targets.gd
 msgid "Open hi-hat"
 msgstr ""
 
@@ -4831,6 +4851,10 @@ msgstr ""
 
 #: the_song_analyser
 msgid "sheet music"
+msgstr ""
+
+#: screens/settings_screen.gd
+msgid "Guitar Pro tab"
 msgstr ""
 
 #: screens/settings_screen.gd
