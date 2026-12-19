@@ -2,6 +2,9 @@
 ## the player), or a generated sleeve in colours picked from the song's id.
 extends RefCounted
 
+const D := preload("res://scripts/draw.gd")
+const RatingDots := preload("res://scripts/rating_dots.gd")
+
 const FILES := ["cover.jpg", "cover.png", "cover.webp"]
 
 static var _made := {}
@@ -34,6 +37,31 @@ static func of(song: Dictionary, size := 44) -> Texture2D:
 	if _made.size() > 400:
 		_made.clear()
 	_made[key] = ImageTexture.create_from_image(img)
+	return _made[key]
+
+
+static func with_rating(song: Dictionary, filled: int, size := 44) -> Texture2D:
+	## The cover with the part's rating under it as five dots, for lists.
+	if filled <= 0:
+		return of(song, size)
+	var cover := of(song, size)
+	var key := "%d|%d" % [cover.get_instance_id(), filled]
+	if not _made.has(key):
+		var img := Image.create(size, size + 12, false, Image.FORMAT_RGBA8)
+		img.blit_rect(cover.get_image(), Rect2i(0, 0, size, size), Vector2i.ZERO)
+		var step := size / 5.0
+		for i in 5:
+			var centre := Vector2(step * (i + 0.5), size + 7.5)
+			var tint := D.mix(RatingDots.color_of(filled), D.BG, 0.06) if i < filled else Color(D.LINE, 0.8)
+			for y in range(size + 3, size + 12):
+				for x in range(int(centre.x - 4), mini(size, int(centre.x + 5))):
+					var away := Vector2(x + 0.5, y + 0.5).distance_to(centre)
+					var a := clampf(3.3 - away + 0.5, 0.0, 1.0)
+					if i >= filled:  # an empty ring
+						a *= clampf(away - 1.9 + 0.5, 0.0, 1.0)
+					if a > 0.0:
+						img.set_pixel(x, y, Color(tint, a * tint.a))
+		_made[key] = ImageTexture.create_from_image(img)
 	return _made[key]
 
 

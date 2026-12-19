@@ -5,6 +5,7 @@
 ##       [--playtest-skill=perfect,good,half,poor,bad] [--playtest-fail=off|forgiving|normal|strict]
 ##       [--playtest-delay=MS] [--playtest-out=FILE]
 ##   vocals: a synthesized voice (with vibrato) sings into the audio input.
+##   guitar-capo: the guitar with a capo on the fifth fret, in open shapes.
 ##   vocals-rap: the same, with a rapped verse in the middle (syllables in time, any pitch).
 ##   tune-keys, tune-drums, tune-pads, tune-guitar, tune-bass, tune-vocals: run Tune and save it.
 ##
@@ -102,12 +103,13 @@ func _play(name: String, skill_name: String) -> void:
 	var skill: Dictionary = SKILLS[skill_name]
 	var key := "%s/%s" % [name, skill_name]
 	var play_as: String = {"drums-keyboard": "drums", "keys-touch": "keys", "pads-melodic": "pads",
-		"bass-legato": "bass", "vocals-rap": "vocals"}.get(name, name)
+		"bass-legato": "bass", "vocals-rap": "vocals", "guitar-capo": "guitar"}.get(name, name)
 	var song := _song_for(name)
 	if name == "bass-legato":
 		song = _with_legato(song)
 	elif name == "vocals-rap":
 		song = _with_rap(song)
+	main.settings.data["tuning_choice"] = {"%s:guitar" % song["id"]: "capo:5"} if name == "guitar-capo" else {}
 	main.input_hub.keyboard_enabled = name == "drums-keyboard"
 	main.settings.data["pads_layout"] = "melodic" if name == "pads-melodic" else "kit"
 	_touch = name == "keys-touch"

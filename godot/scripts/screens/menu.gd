@@ -4,7 +4,6 @@ extends Control
 
 const D := preload("res://scripts/draw.gd")
 const UI := preload("res://scripts/ui.gd")
-const Achievements := preload("res://scripts/achievements.gd")
 
 const LANE_COLORS := [Color8(255, 93, 93), Color8(255, 178, 56), Color8(123, 211, 79), Color8(63, 193, 255),
 	Color8(180, 124, 255)]
@@ -27,7 +26,7 @@ func _ready() -> void:
 	_menu.add_child(_buttons[0])
 	_menu.add_child(rest)
 	var more := [["Tutorials", func(): main.show_lessons()], ["Set up my instrument", func(): main.show_welcome()],
-		["Achievements   %d / %d" % [main.achievements.count(), Achievements.LIST.size()], func(): main.show_achievements()],
+		["Progress", func(): main.show_progress()],
 		["Settings", func(): main.show_settings()]]
 	if not main.handheld() and OS.get_name() != "Web":  # phones close apps themselves
 		more.append(["Quit", func():

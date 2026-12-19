@@ -3,6 +3,10 @@ extends Node
 
 var notes: Array = []
 var current: Control = null
+var scores
+var achievements
+var setlists
+var settings
 
 
 func notify(text: String, _seconds := 4.0) -> void:

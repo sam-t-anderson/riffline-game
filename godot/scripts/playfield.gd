@@ -108,7 +108,7 @@ static func _layout(play_as: String, mode: String, targets: Array, tuning: Dicti
 		l["kind"] = "strings"
 		for i in strings.size():
 			l["lanes"].append({"x": float(i) / strings.size(), "w": 1.0 / strings.size(),
-				"label": "%s string" % Instruments.pc_name(int(strings[i]), flats),
+				"label": "%s string" % Instruments.string_name(tuning, i, flats),
 				"color": Instruments.string_color(i, int(tuning.get("low_extra", 0)))})
 		return l
 	var highest := 12
@@ -658,11 +658,15 @@ func _neck(rect: Rect2) -> void:
 		var thick := maxf(1.2, 1.0 + (n - i) * 0.45)
 		draw_line(Vector2(x0, sy + 1.5), Vector2(x1, sy + 1.5), Color(0, 0, 0, 0.35), thick)  # its shadow
 		draw_line(Vector2(x0, sy), Vector2(x1, sy), D.mix(Color8(200, 200, 210), sc, 0.55), thick, true)
-		D.text(self, Vector2(x0 - 12, sy), Instruments.pc_name(int(strings[i]), layout["flats"]), 16, sc, "right",
+		D.text(self, Vector2(x0 - 12, sy), Instruments.string_name(tuning, i, layout["flats"]), 16, sc, "right",
 			"middle", false, D.condensed())
 	for i in lanes.size():
 		D.text(self, Vector2(lane_cx.call(i), bottom + 6), lanes[i]["label"], 14, D.MUTED, "center", "top", false,
 			D.condensed())
+	if tuning.has("capo"):  # a capo clamped over the nut: everything counts from here
+		var bar := Rect2(lane_x.call(1) - 11, top - 7, 17, bottom - top + 14)
+		D.box(self, bar, Color8(58, 54, 74), 7, Color8(150, 144, 176), 2)
+		D.text(self, Vector2(x0 - 8, bottom + 6), "CAPO %d" % int(tuning["capo"]), 16, D.GOLD, "right", "top", false, D.condensed())
 	for entry in _upcoming():
 		var target: Dictionary = entry[0]
 		for p in target["parts"]:
@@ -678,7 +682,6 @@ func _neck(rect: Rect2) -> void:
 				draw_arc(c, radius, 0, TAU, 32, Color(sc, lit), 3.0, true)
 			else:
 				draw_circle(c, radius, D.mix(Color8(28, 18, 16), sc, lit), true, -1.0, true)
-				draw_circle(c - Vector2(0, radius * 0.35), radius * 0.45, Color(1, 1, 1, 0.22 * lit), true, -1.0, true)
 				D.text(self, c, str(p["fret"]), 14, Color8(16, 12, 24), "center", "middle", false, D.display())
 			if entry[2]:
 				draw_arc(c, radius + 3.5, 0, TAU, 32, Color(1, 1, 1, 0.9), 2.0, true)

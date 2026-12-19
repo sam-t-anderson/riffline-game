@@ -106,6 +106,13 @@ func _every_screen(size_name: String) -> void:
 	await _look("settings " + size_name)
 	main.show_achievements()
 	await _look("achievements " + size_name)
+	main.show_progress()
+	await _look("no progress yet " + size_name)
+	var fresh: Dictionary = main.scores.data
+	main.scores.data = _practised()
+	main.show_progress()
+	await _look("progress " + size_name)
+	main.scores.data = fresh
 	main.show_kit_editor()
 	await _look("kit layout " + size_name)
 	main.setlists.lists = []
@@ -153,6 +160,20 @@ func _every_screen(size_name: String) -> void:
 			p["judge"].autoplay(60.0)
 		main.current.call("_show_results")
 		await _look("band results for %d %s" % [count, size_name])
+
+
+func _practised() -> Dictionary:
+	## Scores as they are after a few months: long names, close calls, a busy calendar.
+	var data: Dictionary = load("res://scripts/scores.gd").new().data
+	var now := int(Time.get_unix_time_from_system())
+	for i in 150:
+		if i % 7 != 3:
+			data["days"][Time.get_date_string_from_unix_time(now - i * 86400)] = 300.0 + (i * 613) % 3400
+	for p in ["guitar", "drums", "keys"]:
+		for id in ["own-song", "other-1", "other-2", "other-3", "other-4", "demo"]:
+			data["bests"]["%s|%s|3" % [id, p]] = {"score": 123456, "accuracy": 0.88, "best_streak": 200, "full_combo": false, "plays": 12}
+			data["history"]["%s|%s" % [id, p]] = range(12).map(func(i): return {"when": now - i * 500000, "acc": 0.9 - i * 0.02, "score": 1000, "speed": 1.0, "diff": 3, "done": true})
+	return data
 
 
 func _play(instrument: String, place: String) -> void:

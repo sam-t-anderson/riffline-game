@@ -25,6 +25,10 @@ const Setlists := preload("res://scripts/setlists.gd")
 const CountIn := preload("res://scripts/count_in.gd")
 const BarStrip := preload("res://scripts/bar_strip.gd")
 const Covers := preload("res://scripts/covers.gd")
+const ChordShapes := preload("res://scripts/chord_shapes.gd")
+const Ratings := preload("res://scripts/ratings.gd")
+const Progress := preload("res://scripts/progress.gd")
+const Backup := preload("res://scripts/backup.gd")
 const SetlistsScreen := preload("res://scripts/screens/setlists_screen.gd")
 const GradeBadge := preload("res://scripts/grade_badge.gd")
 const Fretting := preload("res://scripts/fretting.gd")
@@ -67,6 +71,10 @@ func _initialize() -> void:
 	test_count_in()
 	test_bar_strip()
 	test_covers()
+	test_capo()
+	test_ratings()
+	test_progress()
+	test_backup()
 	test_setlists()
 	test_rap_editing()
 	test_stage_fx()
@@ -437,6 +445,163 @@ func test_visible_notes() -> void:
 	field.scene["targets"] = [{"t": 0.0, "d": 30.0}]
 	check(field._visible(29.0, 31.0).size() == 1, "a new list of notes is measured again")
 	field.free()
+
+
+func test_progress() -> void:
+	## The practice calendar, weekly accuracy, and songs close to a better grade.
+	var cal := Progress.calendar({"2026-12-16": 1200.0, "2026-12-14": 60.0, "2026-12-06": 600.0}, "2026-12-16", 3)  # a Wednesday
+	check(cal.size() == 3 and cal.all(func(w): return w.size() == 7), "three weeks of seven days")
+	check(cal[2][0]["day"] == "2026-12-14" and cal[2][2]["day"] == "2026-12-16" and cal[2][3].is_empty(), "weeks start on Monday; tomorrow is blank")
+	check(cal[2][2]["minutes"] == 20.0 and cal[0][6]["day"] == "2026-12-06" and cal[0][6]["minutes"] == 10.0, "minutes land on their days")
+	var now := Progress.noon("2026-12-16")
+	var run := func(days_ago: int, acc: float, done := true) -> Dictionary: return {"when": now - days_ago * 86400, "acc": acc, "done": done}
+	var history := {"a|drums": [run.call(9, 0.6), run.call(1, 0.8)], "b|drums": [run.call(2, 0.9), run.call(0, 0.2, false)], "a|keys": [run.call(1, 0.5)]}
+	var runs := Progress.runs_of(history, "drums")
+	check(runs.map(func(r): return r["song"]) == ["a", "b", "a"], "finished runs on the instrument only")
+	var weeks := Progress.weekly(runs, "2026-12-16", 4)
+	check(is_equal_approx(weeks[3], 0.85) and is_equal_approx(weeks[2], 0.6) and weeks[0] == -1.0, "averages per week: %s" % [weeks])
+	check(Progress.next_grade(0.88)[0] == "A" and Progress.next_grade(0.96).is_empty() and Progress.next_grade(0.1)[0] == "C", "the next grade up")
+	var song := func(id: String) -> Dictionary: return {"id": id, "chart": {"tracks": {"drums": {"instrument": "drums", "notes": [{"t": 0.0}]}}}}
+	var bests := {"a|drums|2": {"accuracy": 0.85}, "a|drums|3": {"accuracy": 0.89}, "b|drums|2": {"accuracy": 0.79}, "c|drums|2": {"accuracy": 0.4},
+		"gone|drums|2": {"accuracy": 0.89}, "a|keys|2": {"accuracy": 0.899}}
+	var close := Progress.within_reach(bests, [song.call("a"), song.call("b"), song.call("c")])
+	check(close.map(func(o): return [o["song"]["id"], o["difficulty"], o["grade"]]) in [[["a", 3, "A"], ["b", 2, "B"]], [["b", 2, "B"], ["a", 3, "A"]]], "a nudge from the next grade, each song once: %s" % [close.map(func(o): return o["song"]["id"])])
+
+
+func test_backup() -> void:
+	## A backup merges in: the best of both, nothing lost, nothing twice, and this device's own settings kept.
+	var Settings := load("res://scripts/settings.gd")
+	var person := func() -> Node:
+		var m: Node = load("res://tests/fake_main.gd").new()
+		m.scores = load("res://scripts/scores.gd").new()
+		m.scores.persist = false
+		m.achievements = load("res://scripts/achievements.gd").new()
+		m.achievements.persist = false
+		m.setlists = Setlists.new()
+		m.setlists.persist = false
+		m.settings = Settings.new()
+		m.settings.persist = false
+		return m
+	var old: Node = person.call()
+	old.scores.data["bests"] = {"a|drums|2": {"score": 900, "accuracy": 0.9, "plays": 5, "full_combo": true}, "b|keys|1": {"score": 50, "accuracy": 0.5, "plays": 1}}
+	old.scores.data["days"] = {"2026-12-01": 600.0, "2026-12-02": 60.0}
+	old.scores.data["history"] = {"a|drums": [{"when": 100, "acc": 0.5, "score": 1}, {"when": 300, "acc": 0.9, "score": 3}]}
+	old.scores.set_favourite("a", true)
+	old.achievements.data["unlocked"] = {"FIRST_SONG": 100, "NOT_A_REAL_ONE": 5}
+	old.setlists.lists = [{"name": "Gig", "songs": ["a", "b"]}]
+	old.settings.data["difficulty"] = 4
+	old.settings.data["ui_scale"] = 1.4
+	old.settings.data["input_delay"]["drums"] = 80.0
+	var new: Node = person.call()
+	new.scores.data["bests"] = {"a|drums|2": {"score": 1000, "accuracy": 0.95, "plays": 2, "full_combo": false}}
+	new.scores.data["days"] = {"2026-12-02": 900.0}
+	new.scores.data["history"] = {"a|drums": [{"when": 200, "acc": 0.7, "score": 2}]}
+	new.achievements.data["unlocked"] = {"FIRST_SONG": 500}
+	new.setlists.lists = [{"name": "Gig", "songs": ["z"]}]
+	var backup := Backup.read(JSON.stringify(Backup.make(old)))
+	check(not backup.is_empty() and not backup["settings"].has("ui_scale"), "a backup reads back, without this device's own settings")
+	for time in 2:  # twice: the second changes nothing
+		Backup.bring_in(new, backup, true)
+	var best: Dictionary = new.scores.data["bests"]["a|drums|2"]
+	check(best["score"] == 1000 and best["plays"] == 5 and best["full_combo"], "the better score stays; plays and full combos count from both")
+	check(new.scores.data["bests"].has("b|keys|1") and new.scores.is_favourite("a"), "scores and favourites from the other device arrive")
+	check(new.scores.data["days"] == {"2026-12-02": 900.0, "2026-12-01": 600.0}, "each day keeps its longer practice")
+	check(new.scores.data["history"]["a|drums"].map(func(r): return int(r["when"])) == [100, 200, 300], "runs from both, in order, none twice")
+	check(new.achievements.data["unlocked"] == {"FIRST_SONG": 100}, "the earlier unlock counts; unknown ones are ignored")
+	check(new.setlists.lists.map(func(l): return l["name"]) == ["Gig", "Gig 2"], "its setlists join yours, once")
+	check(new.settings.data["difficulty"] == 4 and typeof(new.settings.data["difficulty"]) == TYPE_INT and new.settings.data["ui_scale"] == 1.0
+		and new.settings.data["input_delay"]["drums"] == 0.0, "preferences come along, this device's sound and screen don't change")
+	for bad in ["", "[]", "{}", "{\"format\": \"riffline-backup\", \"version\": 2}"]:
+		check(Backup.read(bad).is_empty(), "not a backup: %s" % bad)
+	var odd := Backup.read('{"format": "riffline-backup", "version": 1, "scores": {"bests": {"x": 5}, "days": [], "history": {"q": 1}}, "setlists": [3]}')
+	Backup.bring_in(new, odd, true)
+	check(new.scores.data["bests"].size() == 2, "a damaged backup does no harm")
+	old.free()
+	new.free()
+
+
+func test_ratings() -> void:
+	var Library := load("res://scripts/screens/library.gd")
+	## Faster, busier, wider parts rate harder; the scale covers beginners to experts.
+	var song := func(tracks: Dictionary) -> Dictionary:
+		return {"id": "r", "chart": {"tempo": {"beats": range(121).map(func(i): return i * 0.5)}, "tracks": tracks}}
+	var drums := func(step: float, pieces: Array) -> Dictionary:
+		var notes := []
+		for i in int(60.0 / step):
+			notes.append({"t": i * step, "piece": pieces[i % pieces.size()], "diff": 1})
+		return song.call({"drums": {"instrument": "drums", "notes": notes}})
+	var slow: float = Ratings.of(drums.call(1.0, ["kick", "snare"]), "drums", 1)
+	var rock: float = Ratings.of(drums.call(0.25, ["hihat"]), "drums", 1)
+	var blast: float = Ratings.of(drums.call(0.0625, ["hihat", "snare", "tom1", "kick"]), "drums", 1)
+	check(slow == 1.0 and rock > 2.0 and rock < 3.5 and blast == 5.0, "drums: %.1f, %.1f, %.1f" % [slow, rock, blast])
+	var once := drums.call(1.0, ["hihat"]) as Dictionary
+	for i in 32:  # two seconds of madness in a minute of calm
+		once["chart"]["tracks"]["drums"]["notes"].append({"t": 30.0 + i * 0.0625, "piece": "snare", "diff": 3})
+	check(Ratings.of(once, "drums", 1) == 1.0, "harder notes only count where they're played")
+	check(Ratings.of(once, "drums", 4) >= 3.0, "one busy passage makes a song hard")
+	var strum := func(root: String) -> float:
+		var chords := range(15).map(func(i): return {"t": i * 4.0, "d": 4.0, "name": root, "root": root, "quality": "maj", "diff": 1})
+		return Ratings.of(song.call({"guitar": {"instrument": "guitar", "chords": chords}}), "guitar", 1)
+	check(strum.call("G") < strum.call("F#"), "barre chords are harder than open ones (%.2f, %.2f)" % [strum.call("G"), strum.call("F#")])
+	var sing := func(range_: int) -> float:
+		var notes := range(30).map(func(i): return {"t": i * 1.0, "d": 0.9, "midi": 60 + (i * 5) % (range_ + 1)})
+		return Ratings.of(song.call({"vocals": {"instrument": "vocals", "notes": notes}}), "vocals", 1)
+	check(sing.call(24) > sing.call(7) + 0.5, "a wide range is harder to sing")
+	check(Ratings.of(song.call({}), "keys", 2) == 0.0 and Ratings.dots(0.0) == 0 and Ratings.dots(3.4) == 3, "no part: no rating")
+	var demo := Songs.load_song("res://songs/demo", "builtin")
+	for p in Instruments.PLAY_AS:
+		var by_level := range(1, 5).map(func(level): return Ratings.of(demo, p, level))
+		check(by_level[0] >= 1.0 and by_level[0] <= by_level[3] + 0.01, "the demo on %s, Easy to Expert: %s" % [p, by_level.map(func(x): return snappedf(x, 0.1))])
+	var list := [{"id": "a", "chart": {"song": {"title": "A"}}}, {"id": "b", "chart": {"song": {"title": "B"}}}, {"id": "c", "chart": {"song": {"title": "C"}}}]
+	var rate := func(s: Dictionary) -> float: return {"a": 4.0, "b": 0.0, "c": 2.0}[s["id"]]
+	check(Library.sort_songs(list, "easiest", null, {}, rate) == [2, 0, 1] and Library.sort_songs(list, "hardest", null, {}, rate) == [0, 2, 1],
+		"easiest and hardest first; songs without the part last")
+
+
+func test_capo() -> void:
+	## Every open shape is the chord it says it is; a capo re-voices a song without changing what sounds.
+	var wrong := []
+	for suffix in ChordShapes.OPEN:
+		var intervals: Array = ChordShapes.QUALITIES.filter(func(q): return q[0] == suffix)[0][2]
+		for root in ChordShapes.OPEN[suffix]:
+			var sounding := {}
+			var frets: Array = ChordShapes.OPEN[suffix][root]
+			for s in 6:
+				if frets[s] != null:
+					sounding[(ChordShapes.STANDARD[s] + int(frets[s])) % 12] = true
+			var wanted := {}
+			for i in intervals:
+				wanted[(root + i) % 12] = true
+			var lowest: int = range(6).filter(func(s): return frets[s] != null)[0]
+			if intervals.size() > 3 and not sounding.has((root + 7) % 12):
+				wanted.erase((root + 7) % 12)  # four-note chords are often played without the fifth (C7)
+			if sounding.keys().any(func(pc): return not wanted.has(pc)) or sounding.size() < wanted.size() \
+					or (ChordShapes.STANDARD[lowest] + int(frets[lowest])) % 12 != root:
+				wrong.append("%s%s" % [Instruments.pc_name(root, false), suffix])
+	check(wrong.is_empty(), "every open shape has the chord's notes, its root lowest (wrong: %s)" % [wrong])
+	var chord := func(t: float, root: String, quality: String) -> Dictionary:
+		return {"t": t, "d": 2.0, "name": root + {"maj": "", "min": "m"}.get(quality, quality), "root": root, "quality": quality, "diff": 1, "midi": [40, 47]}
+	var eb := [chord.call(0.0, "Eb", "maj"), chord.call(2.0, "Bb", "maj"), chord.call(4.0, "C", "min"), chord.call(6.0, "Ab", "maj")]
+	check(ChordShapes.open_share(eb, 0) == 0.0 and is_equal_approx(ChordShapes.open_share(eb, 1), 0.75) and ChordShapes.best_capo(eb) == 1,
+		"E♭ B♭ Cm A♭ has no open chords; with a capo on 1 it's D A Bm G")
+	check(ChordShapes.best_capo([chord.call(0.0, "G", "maj"), chord.call(2.0, "D", "maj"), chord.call(4.0, "E", "min")]) == 0,
+		"a song that's open chords already needs none")
+	var song := {"id": "x", "chart": {"song": {"durationSec": 8.0}, "key": {"tonic": "Eb", "mode": "major"}, "tempo": {"beats": range(17).map(func(i): return i * 0.5)},
+		"tracks": {"guitar": {"instrument": "guitar", "tuning": {"id": "standard", "name": "E Standard", "strings": ChordShapes.STANDARD}, "chords": eb}}}}
+	var plain: Array = Targets.build(song, "guitar", 1)["targets"]
+	var built: Dictionary = Targets.build(song, "guitar", 1, Vector2i(-1, -1), "capo:3")
+	var first: Dictionary = built["targets"][0]
+	check(first["label"] == "C" and first["detail"] == "C shape (sounds Eb)", "E♭ is a C shape with the capo on 3: %s, %s" % [first["label"], first["detail"]])
+	check(first["parts"].map(func(p): return p["fret"]) == [3, 2, 0, 1, 0], "...in the open C shape")
+	check(first["parts"].all(func(p): return int(p["midi"]) % 12 in [3, 7, 10]), "...and what sounds is still E♭")
+	check(built["targets"].size() == plain.size() and built["tuning"]["strings"][0] == 43, "the same strums, on strings three frets up")
+	check(Instruments.string_name(built["tuning"], 0, false) == "E", "the strings keep their names")
+	var riff: Dictionary = song.duplicate(true)
+	riff["chart"]["tracks"]["guitar"]["notes"] = [{"t": 0.0, "d": 0.4, "midi": 46, "string": 1, "fret": 1, "diff": 1},
+		{"t": 0.5, "d": 0.4, "midi": 41, "string": 0, "fret": 1, "diff": 1}]
+	var line: Array = Targets.build(riff, "guitar", 4, Vector2i(-1, -1), "capo:3")["targets"]
+	check(line[0]["parts"][0]["fret"] >= 0 and line[0]["parts"][0]["midi"] % 12 == 10 and line[1]["parts"][0]["midi"] % 12 == 5,
+		"a riff is re-fretted above the capo, low notes moving up an octave")
 
 
 func test_covers() -> void:

@@ -10,6 +10,7 @@ const Instruments := preload("res://scripts/instruments.gd")
 const Songs := preload("res://scripts/songs.gd")
 const Hands := preload("res://scripts/hands.gd")
 const Fretting := preload("res://scripts/fretting.gd")
+const ChordShapes := preload("res://scripts/chord_shapes.gd")
 
 const GROUP_WINDOW := 0.035
 ## Notes played with the fretting hand (no new pick attack) and bends.
@@ -53,8 +54,12 @@ static func _target(t: float, d: float, kind: String, parts: Array, label: Strin
 		"state": "pending", "judgement": "", "hit_time": 0.0, "pressed": {}}
 
 
+static func _shape_name(chord: Dictionary, capo: int, flats: bool) -> String:
+	return Instruments.pc_name(posmod(ChordShapes.root_of(chord) - capo, 12), flats) + ChordShapes.suffix_of(chord)
+
+
 static func _string_word(tuning: Dictionary, s: int, flats: bool) -> String:
-	return "%s string" % Instruments.pc_name(int(tuning["strings"][s]), flats)
+	return "%s string" % Instruments.string_name(tuning, s, flats)
 
 
 static func _strum_times(chord: Dictionary, beats: Array, difficulty: int) -> Array:
@@ -85,6 +90,7 @@ static func build(song: Dictionary, play_as: String, difficulty: int, keyboard :
 	## Returns {targets: Array, tuning: Dictionary, pitches: Array, flats: bool}.
 	## tuning_id: one of the track's alternative tunings to play in instead of the
 	## recorded one; notes and chord shapes come from the chart's "alt" entries.
+	## tuning_id "capo:3": standard tuning with a capo there, in open shapes where there are any.
 	## tuning_id "own": the part re-placed on the player's own guitar or bass (a 7-string,
 	## a ukulele, a 5-string bass...; Instruments.player_tuning).
 	## Keys: every part gets a "hand" ("L"/"R"); hand "L" or "R" keeps that hand's notes only.
@@ -125,6 +131,12 @@ static func build(song: Dictionary, play_as: String, difficulty: int, keyboard :
 	var tuning: Dictionary = {}
 	if fretted:
 		tuning = track.get("tuning", Instruments.DEFAULT_TUNINGS[instrument])
+	var capo := ChordShapes.capo_of(tuning_id) if instrument == "guitar" else 0
+	if capo > 0:
+		tuning = ChordShapes.capo_tuning(capo)
+		tuning_id = ""
+		if not track.get("notes", []).is_empty():  # a written-out part is re-fretted above the capo
+			own = tuning
 	var alt_id := ""
 	if fretted and tuning_id != "" and tuning_id != tuning.get("id", ""):
 		for alt in tuning.get("alternatives", []):
@@ -181,7 +193,7 @@ static func build(song: Dictionary, play_as: String, difficulty: int, keyboard :
 				var chord_name := ""
 				for c in chords:
 					if c["t"] <= first["t"] + 0.05 and first["t"] + 0.05 < c["t"] + c["d"]:
-						chord_name = c["name"]
+						chord_name = c["name"] if capo == 0 else _shape_name(c, capo, flats)
 						break
 				if chord_name.is_empty():
 					var names := []
@@ -201,6 +213,8 @@ static func build(song: Dictionary, play_as: String, difficulty: int, keyboard :
 			var frets = chord.get("frets")
 			if alt_id != "":
 				frets = chord.get("alt", {}).get(alt_id, {}).get("frets")
+			if capo > 0:
+				frets = ChordShapes.shape(ChordShapes.root_of(chord) - capo, ChordShapes.suffix_of(chord))
 			if instrument == "guitar" and frets:
 				for s in frets.size():
 					var f = frets[s]
@@ -217,9 +231,13 @@ static func build(song: Dictionary, play_as: String, difficulty: int, keyboard :
 			if parts.is_empty():
 				continue
 			var name: String = chord["name"]
+			var about := "%s chord" % name
+			if capo > 0:  # players think in the shape their fingers make
+				name = _shape_name(chord, capo, flats)
+				about = "%s shape (sounds %s)" % [name, chord["name"]]
 			for t in _strum_times(chord, beats, difficulty):
 				if parts.size() > 1:
-					out.append(_target(t, minf(chord["d"], 0.5), "chord", parts.duplicate(true), name, "%s chord" % name))
+					out.append(_target(t, minf(chord["d"], 0.5), "chord", parts.duplicate(true), name, about))
 				else:
 					var p: Dictionary = parts[0]
 					var detail := name

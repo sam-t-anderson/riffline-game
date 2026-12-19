@@ -27,6 +27,7 @@ const Scores := preload("res://scripts/scores.gd")
 const Achievements := preload("res://scripts/achievements.gd")
 const Setlists := preload("res://scripts/setlists.gd")
 const SetlistsScreen := preload("res://scripts/screens/setlists_screen.gd")
+const ProgressScreen := preload("res://scripts/screens/progress_screen.gd")
 const SetlistResults := preload("res://scripts/screens/setlist_results.gd")
 const AchievementsScreen := preload("res://scripts/screens/achievements.gd")
 const Mixer := preload("res://scripts/mixer.gd")
@@ -307,6 +308,10 @@ func show_calibration(instrument: String) -> Control:
 	var screen := CalibrateScreen.new()
 	screen.set("instrument", instrument)
 	return _show(screen)
+
+
+func show_progress() -> void:
+	_show(ProgressScreen.new())
 
 
 func show_setlists() -> void:
