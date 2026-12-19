@@ -6,6 +6,7 @@ extends RefCounted
 
 const Scores := preload("res://scripts/scores.gd")
 const Achievements := preload("res://scripts/achievements.gd")
+const Words := preload("res://scripts/words.gd")
 
 const FORMAT := "riffline-backup"
 ## Settings that belong to this device rather than to the player.
@@ -26,7 +27,7 @@ static func save(main: Node, path: String) -> String:
 	## "" on success, else why not.
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f == null:
-		return "Couldn't write %s." % path.get_file()
+		return Words.t("Couldn't write %s.") % path.get_file()
 	f.store_string(JSON.stringify(make(main), " "))
 	f.close()
 	return ""

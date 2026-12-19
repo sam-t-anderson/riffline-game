@@ -16,23 +16,23 @@ func _ready() -> void:
 	var root := VBoxContainer.new()
 	root.add_theme_constant_override("separation", 8 if small else 14)
 	var top := HBoxContainer.new()
-	var heading := UI.heading("Today's practice", 40)
+	var heading := UI.heading(tr("Today's practice"), 40)
 	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(heading)
-	top.add_child(UI.button("Back", func(): main.show_menu(), false, Vector2(120, 46)))
+	top.add_child(UI.button(tr("Back"), func(): main.show_menu(), false, Vector2(120, 46)))
 	root.add_child(top)
 	var none: bool = not true in made["done"]
 	if none:  # not started: any instrument
-		root.add_child(UI.segmented(Instruments.PLAY_AS.map(func(p): return [p, Instruments.PLAY_AS_LABEL[p], true]), made["play_as"], func(v):
+		root.add_child(UI.segmented(Instruments.PLAY_AS.map(func(p): return [p, Instruments.name_of(p), true]), made["play_as"], func(v):
 			main.settings.data["play_as"] = v
 			main.show_daily()))
 	var next := Daily.next_step(made)
 	var streak: int = main.scores.day_streak()
-	var words := "About ten minutes on %s." % Instruments.PLAY_AS_LABEL[made["play_as"]].to_lower()
+	var words := tr("About ten minutes on %s.") % Instruments.name_of(made["play_as"]).to_lower()
 	if made["steps"].is_empty():
-		words = "Nothing to suggest for %s yet: add a song with that part." % Instruments.PLAY_AS_LABEL[made["play_as"]].to_lower()
+		words = tr("Nothing to suggest for %s yet: add a song with that part.") % Instruments.name_of(made["play_as"]).to_lower()
 	elif next < 0:
-		words = "That's today done. %s" % ("%d days in a row!" % streak if streak > 1 else "See you tomorrow.")
+		words = (tr("That's today done. %d days in a row!") % streak) if streak > 1 else tr("That's today done. See you tomorrow.")
 	root.add_child(UI.label(words, 16 if small else 19, D.GOOD if next < 0 and not made["steps"].is_empty() else D.MUTED, true, true))
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -45,9 +45,9 @@ func _ready() -> void:
 	scroll.add_child(UI.slant_room(list))
 	root.add_child(scroll)
 	if next >= 0:
-		root.add_child(UI.button("Start" if none else "Next step", main.start_daily_step.bind(next), true, Vector2(0, 50 if small else 60)))
+		root.add_child(UI.button(tr("Start") if none else tr("Next step"), main.start_daily_step.bind(next), true, Vector2(0, 50 if small else 60)))
 	else:
-		root.add_child(UI.button("Choose a song", func(): main.show_library(), true, Vector2(0, 50 if small else 60)))
+		root.add_child(UI.button(tr("Choose a song"), func(): main.show_library(), true, Vector2(0, 50 if small else 60)))
 	add_child(UI.margin(root, 14 if small else 24))
 
 
@@ -58,7 +58,7 @@ func _card(i: int, step: Dictionary, done: bool, next: bool) -> PanelContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 18)
 	var small := UI.compact()  # phones: all three steps fit without scrolling
-	var number := UI.heading("Done" if done else str(i + 1), 20 if done else 34, tint if tint != D.LINE else D.MUTED)
+	var number := UI.heading(tr("Done") if done else str(i + 1), 20 if done else 34, tint if tint != D.LINE else D.MUTED)
 	number.custom_minimum_size = Vector2(62, 0)
 	number.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	number.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -68,7 +68,7 @@ func _card(i: int, step: Dictionary, done: bool, next: bool) -> PanelContainer:
 	if small:
 		words.add_theme_constant_override("separation", 0)
 	else:
-		words.add_child(UI.label({"lesson": "Warm-up", "bars": "The hard part", "song": "Play a song"}[step["kind"]], 14, D.MUTED, true))
+		words.add_child(UI.label({"lesson": tr("Warm-up"), "bars": tr("The hard part"), "song": tr("Play a song")}[step["kind"]], 14, D.MUTED, true))
 	var title := UI.label(step["title"], 19 if small else 22, D.TEXT, true)
 	title.clip_text = true
 	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -76,7 +76,7 @@ func _card(i: int, step: Dictionary, done: bool, next: bool) -> PanelContainer:
 	words.add_child(UI.label(step["why"], 15, D.MUTED, false, true))
 	row.add_child(words)
 	if not next:
-		var b := UI.button("Again" if done else "Start", main.start_daily_step.bind(i), false, Vector2(110, 42 if small else 46))
+		var b := UI.button(tr("Again") if done else tr("Start"), main.start_daily_step.bind(i), false, Vector2(110, 42 if small else 46))
 		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(b)
 	card.add_child(UI.margin(row, 8 if small else 18))

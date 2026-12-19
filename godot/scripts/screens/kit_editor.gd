@@ -25,28 +25,28 @@ func _ready() -> void:
 	var root := VBoxContainer.new()
 	root.add_theme_constant_override("separation", 12)
 	var top := HBoxContainer.new()
-	var heading := UI.heading("Kit layout", 40)
+	var heading := UI.heading(tr("Kit layout"), 40)
 	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(heading)
-	top.add_child(UI.button("Save", _save, true, Vector2(120, 46)))
-	top.add_child(UI.button("Back", _back, false, Vector2(120, 46)))
+	top.add_child(UI.button(tr("Save"), _save, true, Vector2(120, 46)))
+	top.add_child(UI.button(tr("Back"), _back, false, Vector2(120, 46)))
 	root.add_child(top)
-	root.add_child(UI.label("Drag each drum and cymbal to where it sits on your kit, seen from the throne (the "
-		+ "front is at the bottom). Click one, then make it bigger or smaller. The kit and fan views follow it.",
+	root.add_child(UI.label(tr("Drag each drum and cymbal to where it sits on your kit, seen from the throne (the "
+		+ "front is at the bottom). Click one, then make it bigger or smaller. The kit and fan views follow it."),
 		15, D.MUTED, false, true))
 	var presets := HBoxContainer.new()
 	presets.add_theme_constant_override("separation", 8)
-	presets.add_child(UI.label("Start from:", 15, D.MUTED))
+	presets.add_child(UI.label(tr("Start from:"), 15, D.MUTED))
 	for id in Instruments.KIT_PRESETS:
-		presets.add_child(UI.button(Instruments.KIT_PRESETS[id]["label"], _use_preset.bind(id), false, Vector2(0, 40)))
+		presets.add_child(UI.button(tr(Instruments.KIT_PRESETS[id]["label"]), _use_preset.bind(id), false, Vector2(0, 40)))
 	root.add_child(presets)
 	var size_row := HBoxContainer.new()
 	size_row.add_theme_constant_override("separation", 8)
 	_hint = UI.label("", 15, D.TEXT, true)
 	_hint.custom_minimum_size = Vector2(220, 0)
 	size_row.add_child(_hint)
-	size_row.add_child(UI.button("Smaller", _resize.bind(0.9), false, Vector2(110, 40)))
-	size_row.add_child(UI.button("Bigger", _resize.bind(1.1), false, Vector2(110, 40)))
+	size_row.add_child(UI.button(tr("Smaller"), _resize.bind(0.9), false, Vector2(110, 40)))
+	size_row.add_child(UI.button(tr("Bigger"), _resize.bind(1.1), false, Vector2(110, 40)))
 	root.add_child(size_row)
 	var panes := HBoxContainer.new()
 	panes.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -162,7 +162,7 @@ func _update() -> void:
 	## Live: the kit views read Instruments.kit_map, so the preview shows the layout being edited.
 	Instruments.kit_map = working.duplicate(true)
 	var lane := Instruments.drum_lane(selected)
-	_hint.text = "Selected: %s" % lane["label"]
+	_hint.text = tr("Selected: %s") % tr(lane["label"])
 	_hint.add_theme_color_override("font_color", lane["color"])
 	_plan.queue_redraw()
 	_preview.queue_redraw()
@@ -171,8 +171,8 @@ func _update() -> void:
 func _draw_plan() -> void:
 	var a := _area()
 	D.box(_plan, a, Color(D.SURFACE, 0.92), 14, Color(D.LINE, 0.9), 1)
-	D.text(_plan, Vector2(a.get_center().x, a.end.y - 8), "you sit here", 13, D.MUTED, "center", "bottom")
-	D.text(_plan, Vector2(a.get_center().x, a.position.y + 8), "back", 13, D.MUTED, "center", "top")
+	D.text(_plan, Vector2(a.get_center().x, a.end.y - 8), tr("you sit here"), 13, D.MUTED, "center", "bottom")
+	D.text(_plan, Vector2(a.get_center().x, a.position.y + 8), tr("back of the kit"), 13, D.MUTED, "center", "top")
 	var order: Array = working.keys()
 	order.sort_custom(func(x, y): return float(working[x][2]) > float(working[y][2]))  # big ones underneath
 	for piece in order:
@@ -192,7 +192,7 @@ func _draw_plan() -> void:
 			_plan.draw_arc(c, r, 0, TAU, 48, color.lightened(0.3), 3.0, true)
 		if piece == selected:
 			_plan.draw_arc(c, r + 6, 0, TAU, 48, Color.WHITE, 2.0, true)
-		D.text(_plan, c, lane["label"], 14, D.TEXT, "center", "middle", true)
+		D.text(_plan, c, tr(lane["label"]), 14, D.TEXT, "center", "middle", true)
 
 
 func _save() -> void:
@@ -203,7 +203,7 @@ func _save() -> void:
 	main.settings.data["kit_layout"] = out
 	main.settings.save()
 	Instruments.apply_kit_layout(out)
-	main.notify("Saved your kit layout.")
+	main.notify(tr("Saved your kit layout."))
 	main.show_settings()
 
 

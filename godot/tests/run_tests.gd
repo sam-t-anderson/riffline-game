@@ -37,6 +37,7 @@ const Credits := preload("res://scripts/credits.gd")
 const Follow := preload("res://scripts/follow.gd")
 const Take := preload("res://scripts/take.gd")
 const TakeFile := preload("res://scripts/take_file.gd")
+const Words := preload("res://scripts/words.gd")
 const Race := preload("res://scripts/race.gd")
 const BeatFix := preload("res://scripts/beat_fix.gd")
 const UISounds := preload("res://scripts/ui_sounds.gd")
@@ -96,6 +97,7 @@ func _initialize() -> void:
 	test_take()
 	test_saved_sound()
 	test_saved_notes()
+	test_languages()
 	test_follow()
 	test_kit_sounds()
 	test_credits()
@@ -921,6 +923,43 @@ func test_saved_notes() -> void:
 	check(TakeFile.notes_of(job.merged({"take": take, "play_as": "vocals"}, true)).is_empty(), "nothing sung, no notes")
 
 
+func test_languages() -> void:
+	## Translation files are read by the game itself.
+	var po := "msgid \"\"\nmsgstr \"\"\n\"Language: es\\n\"\n\"X-Status: draft\\n\"\n\n" \
+		+ "#: a.gd\n#, c-format\nmsgid \"Score %d\"\nmsgstr \"Puntos %d\"\n\n" \
+		+ "msgid \"\"\n\"Two\\n\"\n\"lines \\\"quoted\\\"\"\nmsgstr \"\"\n\"Dos\\n\"\n\"líneas\"\n\n" \
+		+ "msgid \"%d song\"\nmsgid_plural \"%d songs\"\nmsgstr[0] \"%d canción\"\nmsgstr[1] \"%d canciones\"\n\n" \
+		+ "msgid \"Not yet\"\nmsgstr \"\"\n\n#, fuzzy\nmsgid \"Doubtful\"\nmsgstr \"Dudoso\"\n"
+	var read := Words.entries(po)
+	check(read.size() == 6 and read[0]["id"] == "" and read[2]["id"] == "Two\nlines \"quoted\"" and read[3]["texts"].size() == 2, "a translation file is read: %d texts" % read.size())
+	var es := Words.read(po, "es")
+	check(es.get_message("Score %d") == "Puntos %d" and es.get_message("Two\nlines \"quoted\"") == "Dos\nlíneas", "its texts, over several lines too")
+	check(es.get_message("Not yet") == "" and es.get_message("Doubtful") == "", "what isn't translated, or is in doubt, stays in English")
+
+	var known := Words.available()
+	check(known[0] == ["en", "English", true] and known.any(func(l): return l[0] == "es" and l[1] == "Español"), "English first, then the files there are: %s" % [known])
+	check(known.filter(func(l): return l[0] == "es")[0][2] == (Words.read_header("res://i18n/es.po").get("X-Status", "") != "draft"), "and whether each is finished")
+	check(Words.choose("es") == "es" and Words.choose("tlh") == "en" and Words.choose("en") == "en", "a language that isn't there is English")
+	Words.use("es")
+	check(tr("Settings") == "Ajustes" and Words.t("Settings") == "Ajustes" and tr("Nobody wrote this") == "Nobody wrote this", "in Spanish")
+	check(tr_n("%d song played.", "%d songs played.", 1) % 1 == "1 canción tocada." and tr_n("%d song played.", "%d songs played.", 3) % 3 == "3 canciones tocadas.", "one and many")
+	check(Words.section("Pre-chorus 2 (part 1)") == "Preestribillo 2 (parte 1)" and Words.section("Bars 5–8") == "Compases 5–8" and Words.section("bar 12") == "compás 12"
+		and Words.section("My own bit") == "My own bit", "parts of a song")
+	check(Words.key("F# minor") == "F# menor" and Words.key("?") == "?", "keys")
+	check(Instruments.name_of("drums") == "Batería" and Instruments.drum_name("snare") == "Caja" and Instruments.level_name(2) == "Difícil", "names kept in tables")
+	var lesson := Lessons.find("guitar-capo")
+	check(Songs.title(lesson["song"]) == "Cejilla 2" and Songs.title({"origin": "library", "chart": {"song": {"title": "Drums"}}}) == "Drums",
+		"a lesson has a Spanish title; a song called \"Drums\" keeps its own")
+	var made := {"day": "2026-12-19", "play_as": "drums", "steps": [], "done": [false], "language": "en"}
+	check(Daily.today({"daily": made, "play_as": "drums"}, "2026-12-19").is_empty() and not Daily.today({"daily": made.merged({"done": [true]}, true), "play_as": "drums"}, "2026-12-19").is_empty(),
+		"today's practice is made again in a new language, unless it's under way")
+	Words.use("xx")
+	check(tr("Settings") == "Séttíñgs~~~" and (tr("%d of %d notes") % [3, 4]).begins_with("3 óf 4 ñótés~"), "the tryout: accents, a third longer, numbers in their places: %s" % (tr("%d of %d notes") % [3, 4]))
+	Words.use("en")
+	check(tr("Settings") == "Settings" and TranslationServer.get_locale().begins_with("en"), "and back")
+	check(load("res://scripts/ui_sounds.gd").sound_for(load("res://scripts/ui.gd").button("Back", func(): pass)) == "back", "Back sounds like back")
+
+
 func test_open_hats() -> void:
 	var song := {"chart": {"song": {"title": "X", "durationSec": 4.0}, "key": {"tonic": "C", "mode": "major", "name": "C major"}, "tempo": {"beats": []},
 		"tracks": {"drums": {"instrument": "drums", "notes": [{"t": 1.0, "piece": "hihat", "midi": 42, "diff": 1},
@@ -1049,7 +1088,7 @@ func test_daily() -> void:
 	plan = Daily.plan(scores, {"d1": true}, tutorials, songs, "drums", 2)
 	check(plan.map(func(p): return p["kind"]) == ["lesson", "bars", "song"] and plan[0]["title"] == "Second", "then all three, with the next lesson")
 	check(plan[1]["song"] == "b" and plan[1]["name"] == "bar 2", "the bars that went wrong most recently, on this instrument")
-	check(plan[2]["song"] == "a" and "an A" in plan[2]["why"], "and another song that's nearly an A: %s" % plan[2]["why"])
+	check(plan[2]["song"] == "a" and "grade A" in plan[2]["why"], "and another song that's nearly an A: %s" % plan[2]["why"])
 	scores["bests"] = {}
 	scores["played"] = {"a": 5, "b": 9, "c": 7}
 	check(Daily.plan(scores, {"d1": true, "d2": true}, tutorials, songs, "drums", 2)[-1]["song"] == "a", "otherwise the one left longest")

@@ -8,6 +8,8 @@
 ## the chord's name. Lyrics go in only when asked for, as for a song pack.
 extends RefCounted
 
+const Words := preload("res://scripts/words.gd")
+
 const PPQ := 480
 const PARTS := ["bass", "guitar", "keys", "drums", "vocals"]
 const CHANNEL := {"bass": 0, "guitar": 1, "keys": 2, "vocals": 3, "drums": 9}
@@ -23,7 +25,7 @@ static func save(chart: Dictionary, path: String, include_lyrics := false) -> St
 	## Writes the file; returns "" or what went wrong.
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f == null:
-		return "Couldn't write %s (%s)." % [path.get_file(), error_string(FileAccess.get_open_error())]
+		return Words.t("Couldn't write %s (%s).") % [path.get_file(), error_string(FileAccess.get_open_error())]
 	f.store_buffer(build(chart, include_lyrics))
 	f.close()
 	return ""

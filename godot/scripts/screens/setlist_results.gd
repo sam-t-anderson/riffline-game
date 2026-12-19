@@ -33,8 +33,8 @@ func _ready() -> void:
 	row.add_child(UI.heading("%d%%" % roundi(total["accuracy"] * 100.0), 84 if not small else 64, D.GOOD))
 	var facts := VBoxContainer.new()
 	facts.alignment = BoxContainer.ALIGNMENT_CENTER
-	facts.add_child(UI.label("Score %s" % Playfield._thousands(total["score"]), 26, D.TEXT, true))
-	facts.add_child(UI.label("%d of %d songs  ·  %s" % [total["songs"], run.songs.size(), Instruments.PLAY_AS_LABEL[run.play_as]], 17, D.MUTED))
+	facts.add_child(UI.label(tr("Score %s") % Playfield._thousands(total["score"]), 26, D.TEXT, true))
+	facts.add_child(UI.label(tr("%d of %d songs  ·  %s") % [total["songs"], run.songs.size(), Instruments.name_of(run.play_as)], 17, D.MUTED))
 	row.add_child(facts)
 	box.add_child(row)
 	var panel := PanelContainer.new()
@@ -51,8 +51,8 @@ func _ready() -> void:
 	box.add_child(panel)
 	var buttons := HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 14)
-	for spec in [["Play the set again", func(): main.start_setlist(run.again()), true], ["Setlists", main.show_setlists, false],
-			["Songs", main.show_library, false]]:
+	for spec in [[tr("Play the set again"), func(): main.start_setlist(run.again()), true], [tr("Setlists"), main.show_setlists, false],
+			[tr("Songs"), main.show_library, false]]:
 		var b := UI.button(spec[0], spec[1], spec[2], Vector2(0, 54))
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		buttons.add_child(b)
@@ -76,10 +76,10 @@ func _line(i: int) -> HBoxContainer:
 	name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	line.add_child(name)
 	if not run.results.has(i):
-		line.add_child(UI.label("not played", 16, D.MUTED))
+		line.add_child(UI.label(tr("not played"), 16, D.MUTED))
 		return line
 	var r: Dictionary = run.results[i]
-	line.add_child(UI.label("stopped early" if r.get("failed", false) else ("full combo" if int(r["miss"]) == 0 else "%d missed" % int(r["miss"])),
+	line.add_child(UI.label(tr("stopped early") if r.get("failed", false) else (tr("full combo") if int(r["miss"]) == 0 else tr("%d missed") % int(r["miss"])),
 		16, D.GOLD if int(r["miss"]) == 0 and not r.get("failed", false) else D.MUTED))
 	var score := UI.label(Playfield._thousands(int(r["score"])), 18, D.TEXT)
 	score.custom_minimum_size = Vector2(90, 0)

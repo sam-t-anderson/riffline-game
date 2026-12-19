@@ -12,6 +12,7 @@ const Playfield := preload("res://scripts/playfield.gd")
 const Songs := preload("res://scripts/songs.gd")
 const TimingChart := preload("res://scripts/timing_chart.gd")
 const UI := preload("res://scripts/ui.gd")
+const Words := preload("res://scripts/words.gd")
 
 const SETLIST_BREAK := 12  ## seconds between the songs of a setlist
 
@@ -72,49 +73,49 @@ func show() -> void:
 		var gap := Control.new()
 		gap.custom_minimum_size = Vector2(0, 14)
 		left.add_child(gap)
-	for item in [["Score %s" % Playfield._thousands(stats["score"]), 22, D.TEXT],
-			["Best streak %d" % stats["best_streak"], 17, D.TEXT],
-			["Perfect %d   Great %d   Good %d   Missed %d" % [stats["perfect"], stats["great"], stats["good"], stats["miss"]], 15, D.MUTED]]:
+	for item in [[tr("Score %s") % Playfield._thousands(stats["score"]), 22, D.TEXT],
+			[tr("Best streak %d") % stats["best_streak"], 17, D.TEXT],
+			[tr("Perfect %d   Great %d   Good %d   Missed %d") % [stats["perfect"], stats["great"], stats["good"], stats["miss"]], 15, D.MUTED]]:
 		left.add_child(UI.label(item[0], item[1], item[2], item[1] > 18))
 	var best_text := ""
 	var best_color := D.MUTED
 	if counted and record.get("new_best", false):
 		var was: Dictionary = record["previous"]
-		best_text = "New personal best! (was %d%%, %s)" % [roundi(float(was["accuracy"]) * 100.0), Playfield._thousands(int(was["score"]))]
+		best_text = tr("New personal best! (was %d%%, %s)") % [roundi(float(was["accuracy"]) * 100.0), Playfield._thousands(int(was["score"]))]
 		best_color = D.GOOD
 	elif counted and record.get("first", false):
-		best_text = "Your first score on %s: the one to beat" % Instruments.DIFFICULTIES[play.difficulty - 1]
+		best_text = tr("Your first score on %s: the one to beat") % Instruments.level_name(play.difficulty - 1)
 	elif counted:
 		var b: Dictionary = record["previous"]
-		best_text = "Your best: %d%%, %s" % [roundi(float(b["accuracy"]) * 100.0), Playfield._thousands(int(b["score"]))]
+		best_text = tr("Your best: %d%%, %s") % [roundi(float(b["accuracy"]) * 100.0), Playfield._thousands(int(b["score"]))]
 	elif play.voice != "tune":
-		best_text = "Sung in harmony, so it isn't counted for your best on the tune."
+		best_text = tr("Sung in harmony, so it isn't counted for your best on the tune.")
 	elif play.follow:
-		best_text = "Mostly on %s. It followed how you played, so it isn't counted for your best." % Instruments.DIFFICULTIES[play._level() - 1]
+		best_text = tr("Mostly on %s. It followed how you played, so it isn't counted for your best.") % Instruments.level_name(play._level() - 1)
 	else:
-		best_text = "Practice run: not counted for your best (slower, looped, wait mode or autoplay)"
+		best_text = tr("Practice run: not counted for your best (slower, looped, wait mode or autoplay)")
 	if stats["miss"] == 0 and stats["perfect"] + stats["great"] + stats["good"] > 0:
-		best_text += "\nFull combo: nothing missed!"
+		best_text += tr("\nFull combo: nothing missed!")
 	left.add_child(UI.label(best_text, 15, best_color, true, true))
 	if play.listening.take.heard() and play.lesson.is_empty():
-		var listen := UI.button("Listen back", play.listening.ask, false, Vector2(0, 44))
-		listen.tooltip_text = "Hear and watch what you played, with your part in the song turned down"
+		var listen := UI.button(tr("Listen back"), play.listening.ask, false, Vector2(0, 44))
+		listen.tooltip_text = tr("Hear and watch what you played, with your part in the song turned down")
 		var again := HBoxContainer.new()
 		again.add_theme_constant_override("separation", 12)
-		var keep := UI.button("Save it…", play.saving.open, false, Vector2(0, 44))
-		keep.tooltip_text = "Keep what you played as a sound file or as MIDI"
+		var keep := UI.button(tr("Save it…"), play.saving.open, false, Vector2(0, 44))
+		keep.tooltip_text = tr("Keep what you played as a sound file or as MIDI")
 		for b in [listen, keep]:
 			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			again.add_child(b)
 		left.add_child(again)
 	if play.follow and play.follow.steps.size() > 1 and play._level() != play.follow.steps[0][1]:
 		var level: int = play._level()
-		left.add_child(UI.button("Play it on %s" % Instruments.DIFFICULTIES[level - 1], func():
+		left.add_child(UI.button(tr("Play it on %s") % Instruments.level_name(level - 1), func():
 			play.main.settings.data["difficulty"] = level
 			play.main.settings.data["follow_me"] = false
 			play.main.show_play(play.song, play.play_as), false, Vector2(0, 44)))
 	if play.meter and not play.meter.failed:
-		left.add_child(UI.label("Made it through on %s" % FailMeter.LEVELS[play.meter.level]["label"], 15, D.GOOD))
+		left.add_child(UI.label(tr("Made it through on %s") % tr(FailMeter.LEVELS[play.meter.level]["label"]), 15, D.GOOD))
 	row.add_child(left)
 
 	# Right: when you played (early or late), and how each section went.
@@ -123,15 +124,15 @@ func show() -> void:
 	right.add_theme_constant_override("separation", 6)
 	var timing: Dictionary = TimingChart.summary(play.offsets)
 	if not play.offsets.is_empty():  # (vocals are judged on pitch: no timing chart)
-		right.add_child(UI.label("Timing", 15, D.MUTED, true))
+		right.add_child(UI.label(tr("Timing"), 15, D.MUTED, true))
 		var chart := TimingChart.new()
 		chart.offsets = play.offsets
 		right.add_child(chart)
-		var feel := "Right on time on average" if timing["tendency"] == "on time" else \
-			"On average %d ms %s" % [roundi(absf(timing["mean_ms"])), timing["tendency"]]
-		right.add_child(UI.label("%s, give or take %d ms." % [feel, roundi(timing["spread_ms"])], 14, D.MUTED, false, true))
+		var feel := tr("Right on time on average") if timing["tendency"] == "on time" else \
+			(tr("On average %d ms early") if timing["tendency"] == "early" else tr("On average %d ms late")) % roundi(absf(timing["mean_ms"]))
+		right.add_child(UI.label(tr("%s, give or take %d ms.") % [feel, roundi(timing["spread_ms"])], 14, D.MUTED, false, true))
 	if timing["tendency"] != "on time" and play.offsets.size() >= 20 and absf(timing["mean_ms"]) >= 20.0:
-		right.add_child(UI.button("Always %s? Tune your input delay" % timing["tendency"],
+		right.add_child(UI.button(tr("Always early? Tune your input delay") if timing["tendency"] == "early" else tr("Always late? Tune your input delay"),
 			play.main.show_calibration.bind(play.play_as), false, Vector2(0, 40)))
 	var weakest := {}
 	var weakest_acc := 2.0
@@ -145,7 +146,7 @@ func show() -> void:
 			weakest_acc = a
 			weakest = sec
 		var line := HBoxContainer.new()
-		var name := UI.label(sec["name"], 15, D.TEXT)
+		var name := UI.label(Words.section(sec["name"]), 15, D.TEXT)
 		name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		line.add_child(name)
 		var bar := ProgressBar.new()
@@ -166,7 +167,7 @@ func show() -> void:
 		weakest = play._bars_as_section(bars, spot.x, spot.y)
 		weakest_acc = 0.0
 	if not bars.is_empty():
-		right.add_child(UI.label("Bar by bar: click one to practise it" if play.lesson.is_empty() else "Bar by bar", 15, D.MUTED, true))
+		right.add_child(UI.label(tr("Bar by bar: click one to practise it") if play.lesson.is_empty() else tr("Bar by bar"), 15, D.MUTED, true))
 		var strip := BarStrip.new()
 		strip.bars = bars
 		if spot.x >= 0:
@@ -175,7 +176,7 @@ func show() -> void:
 		strip.picked.connect(func(a, b): play._practise(play._bars_as_section(bars, a, b)))
 		right.add_child(strip)
 	if sections.get_child_count() > 0:
-		right.add_child(UI.label("Sections (notes hit)", 15, D.MUTED, true))
+		right.add_child(UI.label(tr("Sections (notes hit)"), 15, D.MUTED, true))
 		right.add_child(sections)
 	row.add_child(right)
 
@@ -186,15 +187,15 @@ func show() -> void:
 		_record_in_set(false)
 		play._open_overlay(box, true, _setlist_buttons(run))
 		return
-	var choices := [["Play again", play.quick_restart]]
+	var choices := [[tr("Play again"), play.quick_restart]]
 	if play.main.daily_step >= 0:
-		choices.push_front(["Back to today's practice", play.main.show_daily])
+		choices.push_front([tr("Back to today's practice"), play.main.show_daily])
 	if not weakest.is_empty() and weakest_acc < 0.9:
-		choices.append(["Practise %s" % weakest["name"], play._practise.bind(weakest)])
+		choices.append([tr("Practise %s") % Words.section(weakest["name"]), play._practise.bind(weakest)])
 	if play.main.daily_step < 0:
-		choices.append(["Songs", func(): play.main.show_library(play.song["id"])])
+		choices.append([tr("Songs"), func(): play.main.show_library(play.song["id"])])
 	for c in choices:
-		var b := UI.button(c[0] + ("  (Backspace)" if c[0] == "Play again" else ""), c[1], c == choices[0], Vector2(0, 52))
+		var b := UI.button(c[0] + (tr("  (Backspace)") if c[0] == "Play again" else ""), c[1], c == choices[0], Vector2(0, 52))
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		buttons.add_child(b)
 	play._open_overlay(box, true, with_hands_free(buttons, choices))
@@ -229,14 +230,14 @@ func _setlist_buttons(run) -> VBoxContainer:
 	next.size_flags_stretch_ratio = 2.0
 	next.clip_text = true
 	next.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	next.text = "Setlist results" if upcoming.is_empty() else "Next: %s" % Songs.title(upcoming)
+	next.text = tr("Setlist results") if upcoming.is_empty() else tr("Next: %s") % Songs.title(upcoming)
 	buttons.add_child(next)
-	var where := "%s  ·  song %d of %d" % [run.name, run.index + 1, run.songs.size()]
+	var where := tr("%s  ·  song %d of %d") % [run.name, run.index + 1, run.songs.size()]
 	var status := UI.label(where, 16, D.MUTED)
 	if not upcoming.is_empty():
 		var countdown := Timer.new()
 		var left := [SETLIST_BREAK]
-		status.text = "%s  ·  the next one starts in %d" % [where, left[0]]
+		status.text = tr("%s  ·  the next one starts in %d") % [where, left[0]]
 		countdown.wait_time = 1.0
 		countdown.autostart = true
 		countdown.timeout.connect(func():
@@ -246,17 +247,17 @@ func _setlist_buttons(run) -> VBoxContainer:
 				countdown.stop()
 				play.main.next_in_setlist.call_deferred())
 		column.add_child(countdown)
-		var stay := UI.button("Take a break", func():
+		var stay := UI.button(tr("Take a break"), func():
 			countdown.stop()
 			status.text = where, false, Vector2(0, 56))
 		stay.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		buttons.add_child(stay)
-	for spec in [["Play it again", play.quick_restart], ["End the set", play.main.end_setlist]]:
+	for spec in [[tr("Play it again"), play.quick_restart], [tr("End the set"), play.main.end_setlist]]:
 		var b := UI.button(spec[0], spec[1], false, Vector2(0, 56))
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		buttons.add_child(b)
 	column.add_child(status)
-	column.add_child(with_hands_free(buttons, [[next.text, play.main.next_in_setlist], ["Play it again", play.quick_restart], ["End the set", play.main.end_setlist]]))
+	column.add_child(with_hands_free(buttons, [[next.text, play.main.next_in_setlist], [tr("Play it again"), play.quick_restart], [tr("End the set"), play.main.end_setlist]]))
 	return column
 
 
@@ -270,9 +271,9 @@ func failed() -> void:
 	var box := VBoxContainer.new()
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
 	box.add_theme_constant_override("separation", 12)
-	for item in [[Songs.title(play.song), 24, D.TEXT], ["Song failed", 60, D.JUDGEMENT["miss"][1]],
-			["You made it %s into %s (%d%%)" % [play._mmss(at), play._mmss(duration), roundi(100.0 * at / maxf(duration, 0.01))], 20, D.TEXT],
-			["Perfect %d   Great %d   Good %d   Missed %d" % [stats["perfect"], stats["great"], stats["good"], stats["miss"]], 18, D.MUTED]]:
+	for item in [[Songs.title(play.song), 24, D.TEXT], [tr("Song failed"), 60, D.JUDGEMENT["miss"][1]],
+			[tr("You made it %s into %s (%d%%)") % [play._mmss(at), play._mmss(duration), roundi(100.0 * at / maxf(duration, 0.01))], 20, D.TEXT],
+			[tr("Perfect %d   Great %d   Good %d   Missed %d") % [stats["perfect"], stats["great"], stats["good"], stats["miss"]], 18, D.MUTED]]:
 		var l := UI.label(item[0], item[1], item[2], item[1] > 20)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		box.add_child(l)
@@ -284,10 +285,10 @@ func failed() -> void:
 		play.paused = false
 		play._close_overlay()
 		play.restart_from(0.0)
-	box.add_child(UI.button("Try again", try_again, true, Vector2(0, 56)))
+	box.add_child(UI.button(tr("Try again"), try_again, true, Vector2(0, 56)))
 	if not section.is_empty():
-		box.add_child(UI.button("Practise %s slower" % section["name"], play._practise.bind(section), false, Vector2(0, 50)))
-	box.add_child(UI.button("Keep going without failing", func():
+		box.add_child(UI.button(tr("Practise %s slower") % Words.section(section["name"]), play._practise.bind(section), false, Vector2(0, 50)))
+	box.add_child(UI.button(tr("Keep going without failing"), func():
 		play.meter = null
 		play.paused = false
 		play._close_overlay()
@@ -295,8 +296,8 @@ func failed() -> void:
 	if play.main.setlist_run != null and play.lesson.is_empty():
 		_record_in_set(true)
 		var upcoming: Dictionary = play.main.setlist_run.upcoming()
-		box.add_child(UI.button("Setlist results" if upcoming.is_empty() else "Next: %s" % Songs.title(upcoming), play.main.next_in_setlist,
+		box.add_child(UI.button(tr("Setlist results") if upcoming.is_empty() else tr("Next: %s") % Songs.title(upcoming), play.main.next_in_setlist,
 			false, Vector2(0, 50)))
-	box.add_child(with_hands_free(UI.button("Back to songs" if play.main.daily_step < 0 else "Back to today's practice", play._quit, false, Vector2(0, 50)),
-		[["Try again", try_again]] + ([["Practise %s slower" % section["name"], play._practise.bind(section)]] if not section.is_empty() else [])))
+	box.add_child(with_hands_free(UI.button(tr("Back to songs") if play.main.daily_step < 0 else tr("Back to today's practice"), play._quit, false, Vector2(0, 50)),
+		[[tr("Try again"), try_again]] + ([[tr("Practise %s slower") % Words.section(section["name"]), play._practise.bind(section)]] if not section.is_empty() else [])))
 	play._open_overlay(box)

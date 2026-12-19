@@ -14,7 +14,7 @@ func _draw() -> void:
 	var r := Rect2(Vector2.ZERO, size)
 	D.box(self, r, Color(D.BG, 0.55), 10, Color(D.LINE, 0.6), 1)
 	if runs.size() < 2:
-		D.text(self, r.get_center(), "Your progress shows here after a couple of plays", 13, D.MUTED, "center", "middle")
+		D.text(self, r.get_center(), tr("Your progress shows here after a couple of plays"), 13, D.MUTED, "center", "middle")
 		return
 	var inner := r.grow(-8.0)
 	for level in [0.5, 0.75, 1.0]:

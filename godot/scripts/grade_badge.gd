@@ -31,5 +31,5 @@ func _draw() -> void:
 	D.glow_text(self, r.get_center() + Vector2(0, -4), grade, int(size.y * 0.78), Color.WHITE, "center", "middle",
 		D.display(), 1.4, c)
 	if full_combo:
-		D.text(self, Vector2(r.get_center().x, r.end.y + 6), "FULL COMBO", 14, D.GOLD, "center", "top", false,
+		D.text(self, Vector2(r.get_center().x, r.end.y + 6), tr("FULL COMBO"), 14, D.GOLD, "center", "top", false,
 			D.condensed())

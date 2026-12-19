@@ -27,6 +27,7 @@ const PadSampler := preload("res://scripts/pad_sampler.gd")
 const Harmony := preload("res://scripts/harmony.gd")
 const TapSounds := preload("res://scripts/tap_sounds.gd")
 const LedOut := preload("res://scripts/led_out.gd")
+const Words := preload("res://scripts/words.gd")
 
 const BAND_INSTRUMENTS := ["guitar", "bass", "keys", "drums", "pads", "vocals"]
 const LEAD_IN := 2.0
@@ -66,12 +67,12 @@ func _exit_tree() -> void:
 
 static func input_options(devices: PackedStringArray) -> Array:
 	## [[id, label]] for the input picker.
-	var out := [["any-midi", "Any MIDI instrument"], ["midi-drums", "MIDI drum channel (10): e-kits"],
-		["midi-other", "MIDI channels except 10: keyboards"]]
+	var out := [["any-midi", Words.t("Any MIDI instrument")], ["midi-drums", Words.t("MIDI drum channel (10): e-kits")],
+		["midi-other", Words.t("MIDI channels except 10: keyboards")]]
 	for d in devices:
 		out.append(["midi:" + d, "MIDI: " + d])
-	out += [["audio1", "Audio input 1 (guitar, bass, mic)"], ["audio2", "Audio input 2"],
-		["keyboard", "Computer keyboard"]]
+	out += [["audio1", Words.t("Audio input 1 (guitar, bass, mic)")], ["audio2", Words.t("Audio input 2")],
+		["keyboard", Words.t("Computer keyboard")]]
 	return out
 
 
@@ -108,13 +109,13 @@ func _show_setup() -> void:
 	box.add_theme_constant_override("separation", 12)
 	_setup_box = box
 	var top := HBoxContainer.new()
-	var heading := UI.heading("Band: %s" % Songs.title(song), 40)
+	var heading := UI.heading(tr("Band: %s") % Songs.title(song), 40)
 	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(heading)
-	top.add_child(UI.button("Back", func(): main.show_library(song["id"]), false, Vector2(120, 46)))
+	top.add_child(UI.button(tr("Back"), func(): main.show_library(song["id"]), false, Vector2(120, 46)))
 	box.add_child(top)
-	box.add_child(UI.label("Each player picks an instrument and where it comes in. Everyone hears the song; "
-		+ "your parts are turned down in it.", 16, D.MUTED, false, true))
+	box.add_child(UI.label(tr("Each player picks an instrument and where it comes in. Everyone hears the song; "
+		+ "your parts are turned down in it."), 16, D.MUTED, false, true))
 	var options := input_options(main.input_hub.devices())
 	var cards := VBoxContainer.new()
 	cards.add_theme_constant_override("separation", 12)
@@ -126,12 +127,12 @@ func _show_setup() -> void:
 		rows.add_theme_constant_override("separation", 8)
 		var first := HBoxContainer.new()
 		first.add_theme_constant_override("separation", 14)
-		var name := UI.heading("Player %d" % (i + 1), 24, COLORS[i])
+		var name := UI.heading(tr("Player %d") % (i + 1), 24, COLORS[i])
 		name.custom_minimum_size = Vector2(110, 0)
 		first.add_child(name)
 		var inst := []
 		for part in BAND_INSTRUMENTS:
-			inst.append([part, Instruments.PLAY_AS_LABEL[part], part in playable])
+			inst.append([part, Instruments.name_of(part), part in playable])
 		var choose := UI.segmented(inst, p["play_as"], func(v):
 			var sang: bool = p["play_as"] == "vocals"
 			p["play_as"] = v
@@ -145,7 +146,7 @@ func _show_setup() -> void:
 		second.add_theme_constant_override("separation", 14)
 		var diffs := []
 		for d in Instruments.DIFFICULTIES.size():
-			diffs.append([d + 1, Instruments.DIFFICULTIES[d], true])
+			diffs.append([d + 1, Instruments.level_name(d), true])
 		var hard := UI.segmented(diffs, p["difficulty"], func(v): p["difficulty"] = v)
 		hard.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		second.add_child(hard)
@@ -154,14 +155,16 @@ func _show_setup() -> void:
 			if not p.get("sings", "") in voices:
 				p["sings"] = _free_voice(voices, i)
 			var voice := OptionButton.new()
+			voice.fit_to_longest_item = not UI.compact()
 			for v in voices:
-				voice.add_item(Harmony.NAMES[v] if UI.compact() else "Sings: %s" % Harmony.NAMES[v].to_lower())
+				voice.add_item(Harmony.name_of(v) if UI.compact() else tr("Sings: %s") % Harmony.name_of(v).to_lower())
 			voice.select(voices.find(p["sings"]))
 			voice.item_selected.connect(func(j): p["sings"] = voices[j])
 			voice.custom_minimum_size = Vector2(165 if UI.compact() else 230, 44)
 			voice.clip_text = true
 			second.add_child(voice)
 		var pick := OptionButton.new()
+		pick.fit_to_longest_item = not UI.compact()
 		for j in options.size():
 			pick.add_item(options[j][1])
 			if options[j][0] == p["input"]:
@@ -171,7 +174,7 @@ func _show_setup() -> void:
 		pick.clip_text = true
 		second.add_child(pick)
 		if players.size() > 2:
-			second.add_child(UI.button("Remove", func():
+			second.add_child(UI.button(tr("Remove"), func():
 				players.remove_at(i)
 				_show_setup(), false, Vector2(110, 44)))
 		rows.add_child(second)
@@ -185,10 +188,10 @@ func _show_setup() -> void:
 	var buttons := HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 10)
 	if players.size() < 4:
-		buttons.add_child(UI.button("Add a player", func():
+		buttons.add_child(UI.button(tr("Add a player"), func():
 			players.append({"play_as": playable[players.size() % playable.size()], "difficulty": 2, "input": "any-midi"})
 			_show_setup(), false, Vector2(200, 52)))
-	var go := UI.button("Start", _start, true, Vector2(0, 52))
+	var go := UI.button(tr("Start"), _start, true, Vector2(0, 52))
 	go.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	buttons.add_child(go)
 	box.add_child(buttons)
@@ -431,7 +434,7 @@ func _process(delta: float) -> void:
 			"duration": Songs.duration(song), "speed": t.speed,
 			"lookahead": 2.4 / clampf(float(main.settings.data["note_speed"]), 0.5, 2.5),
 			"key_labels": main.settings.data["key_labels"], "pad_grid": _pad_picture(p, now, t.speed), "reserve_right": 0.0,
-			"title": "Player %d  ·  %s" % [i + 1, Instruments.PLAY_AS_LABEL[p["play_as"]]],
+			"title": tr("Player %d  ·  %s") % [i + 1, Instruments.name_of(p["play_as"])],
 		}
 	queue_redraw()
 
@@ -508,13 +511,13 @@ func toggle_pause() -> void:
 		main.transport.pause()
 		var box := VBoxContainer.new()
 		box.add_theme_constant_override("separation", 12)
-		box.add_child(UI.label("Paused", 26, D.TEXT, true))
-		box.add_child(UI.button("Resume", toggle_pause, true, Vector2(0, 52)))
-		box.add_child(UI.button("Restart", func():
+		box.add_child(UI.label(tr("Paused"), 26, D.TEXT, true))
+		box.add_child(UI.button(tr("Resume"), toggle_pause, true, Vector2(0, 52)))
+		box.add_child(UI.button(tr("Restart"), func():
 			_close_overlay()
 			paused = false
 			_restart(), false, Vector2(0, 48)))
-		box.add_child(UI.button("Back to songs", func(): main.show_library(song["id"]), false, Vector2(0, 48)))
+		box.add_child(UI.button(tr("Back to songs"), func(): main.show_library(song["id"]), false, Vector2(0, 48)))
 		_open_overlay(box)
 	else:
 		_close_overlay()
@@ -529,7 +532,7 @@ func _draw_front() -> void:
 				PackedColorArray([Color(D.LINE, 0.0), Color(D.LINE, 0.9)]), 2.0)
 	var now: float = main.transport.now()
 	if main.transport.playing and not paused and now < IntroCard.GONE:
-		IntroCard.draw(_front, size, now, Songs.title(song), players.map(func(p): return Instruments.PLAY_AS_LABEL[p["play_as"]]),
+		IntroCard.draw(_front, size, now, Songs.title(song), players.map(func(p): return Instruments.name_of(p["play_as"])),
 			main.transport.count_in, _cover)
 	if main.transport.playing and not paused:
 		CountIn.draw_number(_front, size, main.transport.count_in, now, CountIn.beat_gap(song["chart"]["tempo"]["beats"]))
@@ -575,16 +578,16 @@ func _show_results() -> void:
 	for i in players.size():
 		cards.add_child(_player_card(i, i == best and players.size() > 1))
 	box.add_child(cards)
-	var sum := UI.heading("Band score  %s" % Playfield._thousands(total), 40, D.GOLD)
+	var sum := UI.heading(tr("Band score  %s") % Playfield._thousands(total), 40, D.GOLD)
 	sum.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(sum)
 	var buttons := HBoxContainer.new()
-	var again := UI.button("Play again", func():
+	var again := UI.button(tr("Play again"), func():
 		_close_overlay()
 		_restart(), true, Vector2(0, 52))
 	again.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	buttons.add_child(again)
-	var back := UI.button("Songs", func(): main.show_library(song["id"]), false, Vector2(0, 52))
+	var back := UI.button(tr("Songs"), func(): main.show_library(song["id"]), false, Vector2(0, 52))
 	back.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	buttons.add_child(back)
 	box.add_child(buttons)
@@ -599,7 +602,7 @@ func _player_card(i: int, top: bool) -> PanelContainer:
 	card.add_theme_stylebox_override("panel", UI._style(Color(D.SURFACE_HI, 0.7), 14, Color(COLORS[i], 1.0 if top else 0.45), 2))
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 4)
-	var name := UI.heading("Player %d" % (i + 1), 24, COLORS[i])
+	var name := UI.heading(tr("Player %d") % (i + 1), 24, COLORS[i])
 	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(name)
 	var badge := GradeBadge.new()
@@ -612,10 +615,10 @@ func _player_card(i: int, top: bool) -> PanelContainer:
 	gap.custom_minimum_size = Vector2(0, 18)
 	box.add_child(gap)
 	var lines := [["%d%%" % roundi(judge.accuracy() * 100.0), 30, D.TEXT],
-			["%s  ·  %s" % [Instruments.PLAY_AS_LABEL[p["play_as"]], Instruments.DIFFICULTIES[p["difficulty"] - 1]], 15, D.MUTED],
-			["Score %s" % Playfield._thousands(int(judge.stats["score"])), 16, D.TEXT],
-			["Best streak %d" % judge.stats["best_streak"], 15, D.MUTED],
-			["★ Top of the band" if top else " ", 16, D.GOLD]]
+			["%s  ·  %s" % [Instruments.name_of(p["play_as"]), Instruments.level_name(p["difficulty"] - 1)], 15, D.MUTED],
+			[tr("Score %s") % Playfield._thousands(int(judge.stats["score"])), 16, D.TEXT],
+			[tr("Best streak %d") % judge.stats["best_streak"], 15, D.MUTED],
+			[tr("★ Top of the band") if top else " ", 16, D.GOLD]]
 	if UI.compact():
 		lines.remove_at(3)
 	for line in lines:

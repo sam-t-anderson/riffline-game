@@ -60,9 +60,9 @@ class Server:
 		code = the_code
 		port = the_port
 		if _tcp.listen(port, "*") != OK:
-			return "Couldn't open port %d (is another Riffline sending already?)" % port
+			return tr("Couldn't open port %d (is another Riffline sending already?)") % port
 		if discovery and _udp.bind(DISCOVERY_PORT, "*") != OK:
-			events.append("Phones can't find this computer by themselves: type its address instead.")
+			events.append(tr("Phones can't find this computer by themselves: type its address instead."))
 		return ""
 
 	func listening() -> bool:
@@ -94,7 +94,7 @@ class Server:
 		for c in _clients.duplicate():
 			_serve(c)
 		if wrong >= MAX_WRONG and _clients.is_empty():  # someone is guessing: stop serving
-			stop("Stopped after %d wrong codes." % MAX_WRONG)
+			stop(tr("Stopped after %d wrong codes.") % MAX_WRONG)
 
 	func _serve(c: Dictionary) -> void:
 		var peer: StreamPeerTCP = c["peer"]
@@ -139,7 +139,7 @@ class Server:
 				given = line.substr(line.find(":") + 1).strip_edges()
 		if given != code:
 			wrong += 1
-			events.append("A wrong code was tried.")
+			events.append(tr("A wrong code was tried."))
 			return _reply(403, "text/plain", "wrong code".to_utf8_buffer())
 		if path == "/riffline/songs":
 			var list := []
@@ -154,7 +154,7 @@ class Server:
 					var pack := _pack(s)
 					if pack.is_empty():
 						return _reply(500, "text/plain", "couldn't pack the song".to_utf8_buffer())
-					events.append("Sent %s" % Songs.title(s))
+					events.append(tr("Sent %s") % Songs.title(s))
 					return _reply(200, "application/zip", pack)
 			return _reply(404, "text/plain", "no such song".to_utf8_buffer())
 		return _reply(404, "text/plain", "not found".to_utf8_buffer())
@@ -239,7 +239,7 @@ class Fetch:
 		state = "busy"
 		if _http.connect_to_host(host, port) != OK:
 			state = "failed"
-			error = "Couldn't reach %s." % host
+			error = tr("Couldn't reach %s.") % host
 
 	func progress() -> float:
 		return clampf(float(body.size()) / expected, 0.0, 1.0) if expected > 0 else 0.0
@@ -269,8 +269,8 @@ class Fetch:
 			_finish()  # the computer hung up after a complete answer
 		else:
 			state = "failed"
-			error = "The computer closed the connection." if _sent else \
-				"Couldn't reach %s:%d. Is \"Send songs to a phone\" open there, on the same Wi-Fi?" % [host, port]
+			error = tr("The computer closed the connection.") if _sent else \
+				tr("Couldn't reach %s:%d. Is \"Send songs to a phone\" open there, on the same Wi-Fi?") % [host, port]
 
 	func _finish() -> void:
 		status = _http.get_response_code() if status == 0 else status
@@ -279,4 +279,4 @@ class Fetch:
 			state = "done"
 		else:
 			state = "failed"
-			error = "Wrong code." if status == 403 else "The computer answered %d." % status
+			error = tr("Wrong code.") if status == 403 else tr("The computer answered %d.") % status

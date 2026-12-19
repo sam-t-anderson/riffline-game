@@ -3,6 +3,8 @@
 ## few decaying tones, played on the Effects bus, and never while a song is playing.
 extends Node
 
+const Words := preload("res://scripts/words.gd")
+
 const RATE := 22050
 ## name -> [[start (s), MIDI note, length (s), level], ...]
 const SCORES := {
@@ -18,7 +20,8 @@ const SCORES := {
 	"grade_A": [[0.0, 60, 0.6, 0.14], [0.1, 64, 0.6, 0.14], [0.2, 67, 0.7, 0.14], [0.3, 72, 1.1, 0.16]],
 	"grade_S": [[0.0, 60, 0.7, 0.13], [0.09, 64, 0.7, 0.13], [0.18, 67, 0.7, 0.13], [0.27, 72, 1.3, 0.14], [0.36, 76, 1.3, 0.13], [0.45, 79, 1.4, 0.14]],
 }
-const LEAVES := ["Back", "Songs", "Quit", "Skip", "Done", "Cancel", "Setlists", "End the set"]
+const LEAVES := ["Back", "Songs", "Quit", "Skip", "Done", "Cancel", "Setlists", "End the set",
+	"Back to songs", "Back to the results", "Back to today's practice", "Back to tutorials"]
 
 var main: Node
 var _made := {}
@@ -89,7 +92,7 @@ func _on_node_added(node: Node) -> void:
 
 static func sound_for(button: BaseButton) -> String:
 	if button is Button:
-		if button.text in LEAVES or button.text.begins_with("Back to"):
+		if LEAVES.any(func(leave): return button.text == Words.t(leave)):
 			return "back"
 		if button.has_meta("primary"):
 			return "main"

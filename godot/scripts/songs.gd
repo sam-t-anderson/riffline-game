@@ -3,6 +3,8 @@
 ## library in user://songs (on iPhone/iPad that folder is visible in the Files app).
 extends RefCounted
 
+const Words := preload("res://scripts/words.gd")
+
 const BUILTIN := "res://songs"
 
 
@@ -85,7 +87,8 @@ static func rename(song: Dictionary, new_title: String, artist: String) -> bool:
 
 
 static func title(song: Dictionary) -> String:
-	return song["chart"]["song"]["title"]
+	var said: String = song["chart"]["song"]["title"]
+	return Words.t(said) if song.get("origin", "") == "lesson" else said
 
 
 static func duration(song: Dictionary) -> float:
@@ -118,6 +121,11 @@ static func uses_flats(song: Dictionary) -> bool:
 static func track(song: Dictionary, play_as: String) -> Dictionary:
 	var tracks: Dictionary = song["chart"]["tracks"]
 	return tracks.get("drums" if play_as == "pads" else play_as, {})
+
+
+static func pad_label(sound: Dictionary) -> String:
+	## A pad's name: a drum's in the player's language; a note or a chord as it is.
+	return Words.t(sound["label"]) if sound.get("group", "drums") == "drums" and not sound.has("midi") else str(sound["label"])
 
 
 static func playable(song: Dictionary) -> Array:

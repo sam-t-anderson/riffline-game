@@ -4,6 +4,7 @@ extends RefCounted
 
 const D := preload("res://scripts/draw.gd")
 const RatingDots := preload("res://scripts/rating_dots.gd")
+const Words := preload("res://scripts/words.gd")
 
 const FILES := ["cover.jpg", "cover.png", "cover.webp"]
 
@@ -69,14 +70,14 @@ static func set_cover(song: Dictionary, source: String) -> String:
 	## Use a picture as the song's cover; "" on success, else why not.
 	var img := Image.load_from_file(source)
 	if img == null or img.is_empty():
-		return "Couldn't read that picture."
+		return Words.t("Couldn't read that picture.")
 	var most := maxi(img.get_width(), img.get_height())
 	if most > 512:
 		img.resize(maxi(1, img.get_width() * 512 / most), maxi(1, img.get_height() * 512 / most), Image.INTERPOLATE_LANCZOS)
 	remove(song)
 	if img.detect_alpha() != Image.ALPHA_NONE:
 		img.convert(Image.FORMAT_RGB8)
-	return "" if img.save_jpg(str(song["folder"]).path_join("cover.jpg"), 0.9) == OK else "Couldn't save the cover."
+	return "" if img.save_jpg(str(song["folder"]).path_join("cover.jpg"), 0.9) == OK else Words.t("Couldn't save the cover.")
 
 
 static func remove(song: Dictionary) -> void:

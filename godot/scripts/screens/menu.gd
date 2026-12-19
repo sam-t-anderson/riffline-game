@@ -22,17 +22,17 @@ func _ready() -> void:
 	rest.columns = 2
 	rest.add_theme_constant_override("h_separation", 16)
 	rest.add_theme_constant_override("v_separation", 12)
-	_buttons = [UI.button("Play", func(): main.show_library(), true, Vector2(0, 56 if small else 64)),
-		UI.button("Today's practice", func(): main.show_daily(), false, Vector2(0, 46 if small else 58))]
+	_buttons = [UI.button(tr("Play"), func(): main.show_library(), true, Vector2(0, 56 if small else 64)),
+		UI.button(tr("Today's practice"), func(): main.show_daily(), false, Vector2(0, 46 if small else 58))]
 	for b in _buttons:
 		_menu.add_child(b)
 	_menu.add_child(rest)
-	var more := [["Tutorials", func(): main.show_lessons()], ["Set up my instrument", func(): main.show_welcome()],
-		["Progress", func(): main.show_progress()],
-		["Settings", func(): main.show_settings()]]
+	var more := [[tr("Tutorials"), func(): main.show_lessons()], [tr("Set up my instrument"), func(): main.show_welcome()],
+		[tr("Progress"), func(): main.show_progress()],
+		[tr("Settings"), func(): main.show_settings()]]
 	if not main.handheld() and OS.get_name() != "Web":  # phones close apps themselves
-		more.append(["Credits", func(): main.show_credits()])  # (on phones they're in Settings only)
-		more.append(["Quit", func():
+		more.append([tr("Credits"), func(): main.show_credits()])  # (on phones they're in Settings only)
+		more.append([tr("Quit"), func():
 			main.settings.save()
 			get_tree().quit()])
 	for item in more:
@@ -80,19 +80,19 @@ func _status_chips() -> Array:
 	var chips := []
 	var devices: PackedStringArray = main.input_hub.devices()
 	if not main.input_hub.midi_available():
-		chips.append(["MIDI needs the Riffline plugin here", false])
+		chips.append([tr("MIDI needs the Riffline plugin here"), false])
 	elif devices.is_empty():
-		chips.append(["No MIDI instrument", false])
+		chips.append([tr("No MIDI instrument"), false])
 	else:
 		for d in devices:
 			chips.append([d, true])
-	chips.append(["Audio input on" if main.live_audio.active else "Audio input off", main.live_audio.active])
+	chips.append([tr("Audio input on") if main.live_audio.active else tr("Audio input off"), main.live_audio.active])
 	var streak: int = main.scores.day_streak()
 	var minutes := roundi(main.scores.week_seconds() / 60.0)
 	if streak > 0:
-		chips.append(["%d day%s in a row" % [streak, "" if streak == 1 else "s"], true])
+		chips.append([tr_n("%d day in a row", "%d days in a row", streak) % streak, true])
 	if minutes > 0:
-		chips.append(["%d min this week" % minutes, true])
+		chips.append([tr("%d min this week") % minutes, true])
 	return chips
 
 
@@ -115,7 +115,7 @@ func _draw() -> void:
 	draw_polygon(bar, PackedColorArray([D.ACCENT, D.ACCENT_WARM, D.ACCENT_WARM, D.ACCENT]))
 	draw_polyline(PackedVector2Array([bar[0], bar[1]]), Color(1, 1, 1, 0.5), 1.0, true)
 	var tag_font := D.condensed()
-	D.text(self, Vector2(x + 8, bar_y + 20), "A  RHYTHM  GAME  FOR  YOUR  REAL  INSTRUMENTS", 19, D.MUTED, "left",
+	D.text(self, Vector2(x + 8, bar_y + 20), tr("A  RHYTHM  GAME  FOR  YOUR  REAL  INSTRUMENTS"), 19, D.MUTED, "left",
 		"top", false, tag_font)
 	# Status chips along the bottom.
 	var cx := x

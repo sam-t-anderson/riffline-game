@@ -40,6 +40,7 @@ const Mixer := preload("res://scripts/mixer.gd")
 const Instruments := preload("res://scripts/instruments.gd")
 const Backdrop := preload("res://scripts/backdrop.gd")
 const DeviceScale := preload("res://scripts/device_scale.gd")
+const Words := preload("res://scripts/words.gd")
 
 var settings: Settings
 var scores  ## personal bests and favourites (scores.gd)
@@ -100,6 +101,8 @@ func _ready() -> void:
 		setlists.persist = false
 	transport = TransportScript.new()
 	add_child(transport)
+	auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED  # a song called "Drums" keeps its name (words.gd)
+	Words.use(Words.choose(settings.data["language"]))
 	apply_look_and_sound()
 	get_window().size_changed.connect(apply_scale)
 	input_hub = InputHubScript.new()
@@ -176,6 +179,13 @@ func apply_look_and_sound() -> void:
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if s["vsync"] else DisplayServer.VSYNC_DISABLED)
 
 
+func set_language(code: String) -> void:
+	## From Settings or the welcome: the screen that asks shows itself again.
+	settings.data["language"] = code
+	settings.save()
+	Words.use(Words.choose(code))
+
+
 func handheld() -> bool:
 	return OS.get_name() in ["Android", "iOS"] or pretend_view != Vector2.ZERO
 
@@ -229,7 +239,7 @@ func _go_back() -> void:
 		current.call("toggle_pause")
 		return
 	for b in current.find_children("*", "BaseButton", true, false):
-		if b is Button and b.is_visible_in_tree() and b.text in ["Back", "Cancel", "Quit to songs", "Back to songs"]:
+		if b is Button and b.is_visible_in_tree() and b.text in [tr("Back"), tr("Cancel"), tr("Quit to songs"), tr("Back to songs")]:
 			b.emit_signal("pressed")
 			return
 
@@ -306,8 +316,8 @@ func award(ids: Array) -> void:
 	## A toast for newly unlocked achievements.
 	if ids.is_empty():
 		return
-	var titles := ids.map(func(id): return str(Achievements.info(id).get("title", id)))
-	notify("Achievement unlocked: %s" % ", ".join(titles), 5.0)
+	var titles := ids.map(func(id): return tr(str(Achievements.info(id).get("title", id))))
+	notify(tr("Achievement unlocked: %s") % ", ".join(titles), 5.0, true)
 	play_sound("achievement", 1.1)  # after the results' own
 
 
@@ -371,7 +381,8 @@ func todays_plan() -> Dictionary:
 	var made := Daily.today(s, day)
 	if made.is_empty():
 		var steps := Daily.plan(scores.data, s["lessons_done"], Lessons.tutorials(), Songs.list_songs(), s["play_as"], int(s["difficulty"]))
-		made = {"day": day, "play_as": s["play_as"], "steps": steps, "done": steps.map(func(_s): return false)}
+		made = {"day": day, "play_as": s["play_as"], "steps": steps, "done": steps.map(func(_s): return false),
+			"language": Words.current}
 		s["daily"] = made
 		settings.save()
 	return made
@@ -387,7 +398,7 @@ func start_daily_step(i: int) -> void:
 	else:
 		var found := Songs.list_songs().filter(func(song): return song["id"] == step["song"])
 		if found.is_empty():
-			notify("That song isn't in your library any more, so this step is skipped.")
+			notify(tr("That song isn't in your library any more, so this step is skipped."))
 			made["done"][i] = true
 			settings.save()
 			show_daily()
@@ -477,27 +488,27 @@ func _on_files_dropped(files: PackedStringArray) -> void:
 
 func import_files(files: PackedStringArray) -> void:
 	if not importer.supported():
-		notify("Importing audio works on computers. On this device, add song folders made on a computer.")
+		notify(tr("Importing audio works on computers. On this device, add song folders made on a computer."))
 		return
 	var added: int = importer.add_files(files)
 	if added == 0:
-		notify("Those aren't audio files Riffline can import.")
+		notify(tr("Those aren't audio files Riffline can import."))
 	elif importer.engine.is_empty():
-		notify("Riffline's song analyser isn't set up on this computer yet. See \"Importing songs\" in the README, or set its command in Settings.", 8.0)
+		notify(tr("Riffline's song analyser isn't set up on this computer yet. See \"Importing songs\" in the README, or set its command in Settings."), 8.0)
 	else:
-		notify("Importing %d song%s. Keep playing while it works." % [added, "" if added == 1 else "s"])
+		notify(tr_n("Importing %d song. Keep playing while it works.", "Importing %d songs. Keep playing while it works.", added) % added)
 
 
 func _on_import_progress(file: String, fraction: float, stage: String, waiting: int) -> void:
 	_import_panel.visible = true
-	_import_label.text = "Importing %s%s\n%s" % [file, ("   (+%d waiting)" % waiting) if waiting else "", stage]
+	_import_label.text = tr("Importing %s%s\n%s") % [file, (tr("   (+%d waiting)") % waiting) if waiting else "", tr(stage)]
 	_import_bar.value = fraction
 
 
 func _on_imported(song_id: String, summary: String) -> void:
 	_import_panel.visible = importer.busy
 	var song := Songs.load_song(Songs.library_dir().path_join(song_id), "library")
-	notify("Added %s:  %s" % [Songs.title(song) if not song.is_empty() else song_id, summary], 6.0)
+	notify(tr("Added %s:  %s") % [Songs.title(song) if not song.is_empty() else song_id, summary], 6.0)
 	var unlocked: Array = achievements.on_library(true, Songs.list_songs().filter(func(s): return s["origin"] == "library").size())
 	if not unlocked.is_empty():
 		award(unlocked)
@@ -507,12 +518,12 @@ func _on_imported(song_id: String, summary: String) -> void:
 
 func _on_import_failed(file: String, message: String) -> void:
 	_import_panel.visible = importer.busy
-	notify("Couldn't import %s: %s" % [file, message], 8.0)
+	notify(tr("Couldn't import %s: %s") % [file, message], 8.0)
 
 
-func notify(text: String, seconds := 4.0) -> void:
+func notify(text: String, seconds := 4.0, gold := false) -> void:
+	## `gold`: a gold frame, for achievements.
 	_toast_label.text = text
-	var gold := text.begins_with("Achievement")  # achievements get a gold frame
 	var frame: StyleBoxFlat = _toast.get_theme_stylebox("panel")
 	frame.border_color = D.GOLD if gold else Color(D.ACCENT, 0.8)
 	frame.shadow_color = Color(D.GOLD, 0.25) if gold else Color(0, 0, 0, 0.5)
@@ -638,7 +649,7 @@ func _screenshots() -> void:
 	await _capture("07-welcome-song")
 	show_library()
 	_on_import_progress("My Song.flac", 0.6, "Detecting key and chords", 2)
-	notify("Importing 3 songs. Keep playing while it works.")
+	notify(tr_n("Importing %d song. Keep playing while it works.", "Importing %d songs. Keep playing while it works.", 3) % 3)
 	await _frames(4)
 	await _capture("08-library-importing")
 	_import_panel.visible = false

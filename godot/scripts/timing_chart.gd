@@ -3,6 +3,7 @@
 extends Control
 
 const D := preload("res://scripts/draw.gd")
+const Words := preload("res://scripts/words.gd")
 
 const RANGE := 0.14
 const STEP := 0.01
@@ -66,5 +67,5 @@ func _draw() -> void:
 		draw_rect(Rect2(r.position.x + i * w + 1.0, r.end.y - h - 2.0, w - 2.0, h), D.judgement_color(j))
 	var mid: float = x_of.call(0.0)
 	draw_line(Vector2(mid, r.position.y + 4), Vector2(mid, r.end.y - 4), D.TEXT, 1.5)
-	for label in [[-0.1, "100 ms early"], [0.0, "on time"], [0.1, "100 ms late"]]:
+	for label in [[-0.1, tr("100 ms early")], [0.0, tr("on time")], [0.1, tr("100 ms late")]]:
 		D.text(self, Vector2(x_of.call(label[0]), size.y - 2), label[1], 12, D.MUTED, "center", "bottom")

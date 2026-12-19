@@ -8,6 +8,7 @@
 extends RefCounted
 
 const MidiExport := preload("res://scripts/midi_export.gd")
+const Words := preload("res://scripts/words.gd")
 
 const BLOCK := 10.0  ## seconds mixed at a time
 const PEAK := 0.89  ## the loudest moment in the file: 1 dB of room
@@ -77,10 +78,10 @@ static func mix(beds: Array, hits: Array, seconds: float, path: String) -> Strin
 	var rate := int(AudioServer.get_mix_rate())
 	var total := int(seconds * rate)
 	if total <= 0:
-		return "There was no sound to save."
+		return Words.t("There was no sound to save.")
 	var raw := FileAccess.open(SCRATCH + ".raw", FileAccess.WRITE)
 	if raw == null:
-		return "Couldn't make room for the file."
+		return Words.t("Couldn't make room for the file.")
 	hits.sort_custom(func(a, b): return a[0] < b[0])
 	var poly := AudioStreamPolyphonic.new()
 	poly.polyphony = clampi(beds.size() + hits.size(), 1, 128)
@@ -109,9 +110,9 @@ static func mix(beds: Array, hits: Array, seconds: float, path: String) -> Strin
 	raw.close()
 	var error := ""
 	if not fits:
-		error = "There isn't enough room on the disk."
+		error = Words.t("There isn't enough room on the disk.")
 	elif peak < 0.0005:
-		error = "There was no sound to save."
+		error = Words.t("There was no sound to save.")
 	else:
 		error = _write_wav(path, total, rate, minf(PEAK / peak, MOST_BOOST))
 	DirAccess.remove_absolute(SCRATCH + ".raw")
@@ -122,7 +123,7 @@ static func _write_wav(path: String, frames: int, rate: int, gain: float) -> Str
 	var raw := FileAccess.open(SCRATCH + ".raw", FileAccess.READ)
 	var out := FileAccess.open(path, FileAccess.WRITE)
 	if raw == null or out == null:
-		return "Couldn't write %s (%s)." % [path.get_file(), error_string(FileAccess.get_open_error())]
+		return Words.t("Couldn't write %s (%s).") % [path.get_file(), error_string(FileAccess.get_open_error())]
 	var fits := out.store_buffer(_header(1, 2, 16, rate, frames * 4))
 	var louder := Transform2D.IDENTITY.scaled(Vector2(gain, gain))
 	while fits and raw.get_position() < raw.get_length():
@@ -131,7 +132,7 @@ static func _write_wav(path: String, frames: int, rate: int, gain: float) -> Str
 	out.close()
 	if not fits:
 		DirAccess.remove_absolute(path)
-		return "There isn't enough room on the disk for %s." % path.get_file()
+		return Words.t("There isn't enough room on the disk for %s.") % path.get_file()
 	return ""
 
 
@@ -168,7 +169,7 @@ static func _as_mp3(job: Dictionary) -> String:
 	var said := []
 	var args: Array = engine.slice(1) + ["mp3", ProjectSettings.globalize_path(SCRATCH + ".wav"), job["path"], "--title", job["title"]]
 	if OS.execute(engine[0], PackedStringArray(args), said, true) != 0:
-		return "Couldn't make the MP3. A WAV file will work."
+		return Words.t("Couldn't make the MP3. A WAV file will work.")
 	return ""
 
 
@@ -178,10 +179,10 @@ static func save_midi(job: Dictionary) -> String:
 	## The job: "take", "path", "chart", "play_as", "targets" and, for pads, their "kit".
 	var f := FileAccess.open(job["path"], FileAccess.WRITE)
 	if f == null:
-		return "Couldn't write %s (%s)." % [String(job["path"]).get_file(), error_string(FileAccess.get_open_error())]
+		return Words.t("Couldn't write %s (%s).") % [String(job["path"]).get_file(), error_string(FileAccess.get_open_error())]
 	var fits := f.store_buffer(midi(job))
 	f.close()
-	return "" if fits else "There isn't enough room on the disk."
+	return "" if fits else Words.t("There isn't enough room on the disk.")
 
 
 static func midi(job: Dictionary) -> PackedByteArray:

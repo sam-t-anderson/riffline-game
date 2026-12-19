@@ -21,6 +21,7 @@ var data := {
 	"note_speed": 1.0,  ## how fast notes travel: 1.0 shows 2.4 s of the song
 	"colour_blind": false,  ## Okabe-Ito colours for judgements and lanes
 	"left_handed": false,  ## mirror the guitar/bass neck and the drum kit
+	"language": "",  ## a code such as "es"; "": the computer's, when the game has it (words.gd)
 	"previews": true,
 	"daily": {},  ## today's practice: the plan and what's done (main.gd todays_plan)
 	"menu_sounds": true,

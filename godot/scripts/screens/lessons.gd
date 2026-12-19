@@ -32,10 +32,10 @@ func _ready() -> void:
 	var root := VBoxContainer.new()
 	root.add_theme_constant_override("separation", 14)
 	var top := HBoxContainer.new()
-	var heading := UI.heading("Tutorials", 40)
+	var heading := UI.heading(tr("Tutorials"), 40)
 	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(heading)
-	top.add_child(UI.button("Back", func(): main.show_menu(), false, Vector2(120, 46)))
+	top.add_child(UI.button(tr("Back"), func(): main.show_menu(), false, Vector2(120, 46)))
 	root.add_child(top)
 	var picker_row := HBoxContainer.new()
 	_picker = Control.new()
@@ -74,7 +74,7 @@ func _ready() -> void:
 func _fill() -> void:
 	var options := []
 	for p in Instruments.PLAY_AS:
-		options.append([p, Instruments.PLAY_AS_LABEL[p], true])
+		options.append([p, Instruments.name_of(p), true])
 	var picker := UI.segmented(options, instrument, func(v):
 		instrument = v
 		select_id = ""
@@ -88,7 +88,7 @@ func _fill() -> void:
 	var pick := -1
 	for i in lessons.size():
 		var l: Dictionary = lessons[i]
-		_list.add_item("%s  %d. %s" % ["✓" if done.get(l["id"], false) else "   ", i + 1, l["title"]])
+		_list.add_item("%s  %d. %s" % ["✓" if done.get(l["id"], false) else "   ", i + 1, tr(l["title"])])
 		if l["id"] == select_id or (pick < 0 and select_id == "" and not done.get(l["id"], false)):
 			pick = i
 	pick = maxi(0, pick)
@@ -102,12 +102,12 @@ func _show(index: int) -> void:
 	var l: Dictionary = all[instrument][index]
 	select_id = l["id"]
 	var done: bool = main.settings.data["lessons_done"].get(l["id"], false)
-	_details.add_child(UI.label(l["title"] + ("   ✓ done" if done else ""), 26, D.TEXT, true))
-	_details.add_child(UI.label(l["description"], 17, D.TEXT, false, true))
+	_details.add_child(UI.label(tr(l["title"]) + (tr("   ✓ done") if done else ""), 26, D.TEXT, true))
+	_details.add_child(UI.label(tr(l["description"]), 17, D.TEXT, false, true))
 	for i in l["steps"].size():
 		var s: Dictionary = l["steps"][i]
-		_details.add_child(UI.label("%d. %s" % [i + 1, s["title"]], 16, D.TEXT, true))
-		var text := UI.label(s["text"], 14, D.MUTED, false, true)
+		_details.add_child(UI.label("%d. %s" % [i + 1, tr(s["title"])], 16, D.TEXT, true))
+		var text := UI.label(tr(s["text"]), 14, D.MUTED, false, true)
 		var indent := MarginContainer.new()
 		indent.add_theme_constant_override("margin_left", 22)
 		indent.add_child(text)
@@ -115,8 +115,8 @@ func _show(index: int) -> void:
 	var spacer := Control.new()
 	spacer.custom_minimum_size = Vector2(0, 8)
 	_details.add_child(spacer)
-	_details.add_child(UI.label(HOW_TO_CONNECT[instrument], 14, D.MUTED, false, true))
-	var start := UI.button("Start lesson" if not done else "Play it again", _start.bind(l), true, Vector2(0, 56))
+	_details.add_child(UI.label(tr(HOW_TO_CONNECT[instrument]), 14, D.MUTED, false, true))
+	var start := UI.button(tr("Start lesson") if not done else tr("Play it again"), _start.bind(l), true, Vector2(0, 56))
 	start.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_footer.add_child(start)
 

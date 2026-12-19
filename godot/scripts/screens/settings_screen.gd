@@ -20,13 +20,13 @@ func _ready() -> void:
 	var root := VBoxContainer.new()
 	root.add_theme_constant_override("separation", 14)
 	var top := HBoxContainer.new()
-	var heading := UI.heading("Settings", 40)
+	var heading := UI.heading(tr("Settings"), 40)
 	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(heading)
-	top.add_child(UI.button("Credits", func():
+	top.add_child(UI.button(tr("Credits"), func():
 		main.settings.save()
 		main.show_credits(main.show_settings), false, Vector2(120, 46)))
-	top.add_child(UI.button("Back", _back, false, Vector2(120, 46)))
+	top.add_child(UI.button(tr("Back"), _back, false, Vector2(120, 46)))
 	root.add_child(top)
 	var columns := HBoxContainer.new()
 	columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -35,7 +35,12 @@ func _ready() -> void:
 
 	# Left: keyboard and guitar/bass input.
 	var left := _column(columns)
-	left.add_child(UI.label("Keyboard", 18, D.TEXT, true))
+	var language := UI.label(tr("Language"), 18, D.TEXT, true)
+	if tr("Language") != "Language":  # for somebody who can't read the one it's in
+		language.text += "  ·  Language"
+	left.add_child(language)
+	left.add_child(UI.language_choice(main, main.show_settings))
+	left.add_child(UI.label(tr("Keyboard"), 18, D.TEXT, true))
 	var sizes := []
 	for n in Instruments.KEYBOARD_SIZES:
 		sizes.append([n, str(n), true])
@@ -45,11 +50,11 @@ func _ready() -> void:
 		_update_keyboard_label()))
 	var krow := HBoxContainer.new()
 	_keyboard_label = UI.label("", 17, D.TEXT, true)
-	_keyboard_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UI.shorten(_keyboard_label)
 	krow.add_child(_keyboard_label)
-	krow.add_child(UI.button("- oct", _octave.bind(-12), false, Vector2(80, 44)))
-	krow.add_child(UI.button("+ oct", _octave.bind(12), false, Vector2(80, 44)))
-	_detect = UI.button("Detect lowest key", _detect_lowest, false, Vector2(120 if UI.compact() else 200, 44))
+	krow.add_child(UI.button(tr("- oct"), _octave.bind(-12), false, Vector2(80, 44)))
+	krow.add_child(UI.button(tr("+ oct"), _octave.bind(12), false, Vector2(80, 44)))
+	_detect = UI.button(tr("Detect lowest key"), _detect_lowest, false, Vector2(120 if UI.compact() else 200, 44))
 	_detect.clip_text = true
 	_detect.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_detect.clip_text = true
@@ -57,18 +62,18 @@ func _ready() -> void:
 	_detect.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	krow.add_child(_detect)
 	left.add_child(krow)
-	left.add_child(UI.toggle("Show note names on the keys", s["key_labels"], func(v): s["key_labels"] = v))
+	left.add_child(UI.toggle(tr("Show note names on the keys"), s["key_labels"], func(v): s["key_labels"] = v))
 	_update_keyboard_label()
 
-	left.add_child(UI.label("Your guitar and bass", 18, D.TEXT, true))
-	left.add_child(UI.label("Songs are re-placed on your instrument: extra low strings, or a ukulele's four.",
+	left.add_child(UI.label(tr("Your guitar and bass"), 18, D.TEXT, true))
+	left.add_child(UI.label(tr("Songs are re-placed on your instrument: extra low strings, or a ukulele's four."),
 		14, D.MUTED, false, true))
 	for instrument in ["guitar", "bass"]:
 		var kinds := []
 		for kind in Instruments.OWN_INSTRUMENTS[instrument]:
-			kinds.append([kind, Instruments.OWN_INSTRUMENTS[instrument][kind]["label"], true])
+			kinds.append([kind, tr(Instruments.OWN_INSTRUMENTS[instrument][kind]["label"]), true])
 		var own_row := HBoxContainer.new()
-		var name := UI.label(Instruments.PLAY_AS_LABEL[instrument], 16, D.MUTED, true)
+		var name := UI.label(Instruments.name_of(instrument), 16, D.MUTED, true)
 		name.custom_minimum_size = Vector2(64, 0)
 		own_row.add_child(name)
 		var picker := UI.segmented(kinds, s["own_instrument"][instrument], func(v):
@@ -78,11 +83,12 @@ func _ready() -> void:
 		own_row.add_child(picker)
 		left.add_child(own_row)
 
-	left.add_child(UI.label("Guitar / bass (audio interface)", 18, D.TEXT, true))
-	left.add_child(UI.toggle("Listen to my audio interface", s["audio_input"], func(v):
+	left.add_child(UI.label(tr("Guitar / bass (audio interface)"), 18, D.TEXT, true, true))
+	left.add_child(UI.toggle(tr("Listen to my audio interface"), s["audio_input"], func(v):
 		s["audio_input"] = v
 		main.apply_input_settings()))
 	var devices := OptionButton.new()
+	devices.fit_to_longest_item = false
 	var names := AudioServer.get_input_device_list()
 	for i in names.size():
 		devices.add_item(names[i])
@@ -93,7 +99,7 @@ func _ready() -> void:
 		main.live_audio.stop()
 		main.apply_input_settings())
 	left.add_child(devices)
-	left.add_child(UI.segmented([[0, "Input 1", true], [1, "Input 2", true]], s["audio_channel"], func(v):
+	left.add_child(UI.segmented([[0, tr("Input 1"), true], [1, tr("Input 2"), true]], s["audio_channel"], func(v):
 		s["audio_channel"] = v
 		main.live_audio.channel = v))
 	_level = ProgressBar.new()
@@ -101,77 +107,77 @@ func _ready() -> void:
 	_level.max_value = 1.0
 	_level.custom_minimum_size = Vector2(0, 12)
 	left.add_child(_level)
-	left.add_child(UI.slider("Noise gate (raise if it hears hum)", s["input_gate"], 0.001, 0.05, 0.001,
+	left.add_child(UI.slider(tr("Noise gate (raise if it hears hum)"), s["input_gate"], 0.001, 0.05, 0.001,
 		func(v): return "%.3f" % v, func(v):
 			s["input_gate"] = v
 			main.live_audio.gate = v))
-	left.add_child(UI.label("Input delay", 18, D.TEXT, true))
-	left.add_child(UI.label("If your notes register late (a wireless connection, an audio interface, an e-kit "
+	left.add_child(UI.label(tr("Input delay"), 18, D.TEXT, true))
+	left.add_child(UI.label(tr("If your notes register late (a wireless connection, an audio interface, an e-kit "
 		+ "module), set how late here, or press Tune to measure it: you play along to a click and the game "
-		+ "times every key, string, drum or pad.", 14, D.MUTED, false, true))
+		+ "times every key, string, drum or pad."), 14, D.MUTED, false, true))
 	for instrument in Instruments.PLAY_AS:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 12)
 		var fine: bool = not s["input_delay_detail"].get(instrument, {}).is_empty()
-		var slider := UI.slider(Instruments.PLAY_AS_LABEL[instrument] + ("  (tuned per %s)" % Instruments.INPUT_WORD[instrument]
+		var slider := UI.slider(Instruments.name_of(instrument) + (tr("  (tuned per %s)") % Instruments.input_word(instrument)
 			if fine else ""),
-			float(s["input_delay"][instrument]), -50, 400, 1, func(v): return "%d ms" % roundi(v),
+			float(s["input_delay"][instrument]), -50, 400, 1, func(v): return tr("%d ms") % roundi(v),
 			func(v): s["input_delay"][instrument] = v)
 		slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(slider)
-		row.add_child(UI.button("Tune", main.show_calibration.bind(instrument), false, Vector2(96, 46)))
+		row.add_child(UI.button(tr("Tune"), main.show_calibration.bind(instrument), false, Vector2(96, 46)))
 		left.add_child(row)
-	left.add_child(UI.label("Playing", 18, D.TEXT, true))
-	left.add_child(UI.toggle("Vocals: any octave counts (sing in your own range)", s["vocals_any_octave"],
+	left.add_child(UI.label(tr("Playing"), 18, D.TEXT, true))
+	left.add_child(UI.toggle(tr("Vocals: any octave counts (sing in your own range)"), s["vocals_any_octave"],
 		func(v): s["vocals_any_octave"] = v))
-	left.add_child(UI.slider("Note speed (how fast notes travel)", s["note_speed"], 0.5, 2.5, 0.1,
+	left.add_child(UI.slider(tr("Note speed (how fast notes travel)"), s["note_speed"], 0.5, 2.5, 0.1,
 		func(v): return "%.1f×" % v, func(v): s["note_speed"] = v))
-	left.add_child(UI.toggle("Count-in: a bar of clicks before a song", s["count_in"], func(v): s["count_in"] = v))
-	left.add_child(UI.toggle("Pick what's next by playing (hands-free)", s["hands_free"], func(v): s["hands_free"] = v))
-	left.add_child(UI.toggle("Listen back or save it after a song", s["listen_back"], func(v): s["listen_back"] = v))
-	left.add_child(UI.label("What you play or sing is kept in memory until the next song, and never saved.", 13, D.MUTED, false, true))
-	left.add_child(UI.toggle("Race your best: show if you're ahead", s["race_best"], func(v): s["race_best"] = v))
-	left.add_child(UI.toggle("Metronome while playing", s["metronome"], func(v): s["metronome"] = v))
-	left.add_child(UI.toggle("Colour-blind friendly colours", s["colour_blind"], func(v):
+	left.add_child(UI.toggle(tr("Count-in: a bar of clicks before a song"), s["count_in"], func(v): s["count_in"] = v))
+	left.add_child(UI.toggle(tr("Pick what's next by playing (hands-free)"), s["hands_free"], func(v): s["hands_free"] = v))
+	left.add_child(UI.toggle(tr("Listen back or save it after a song"), s["listen_back"], func(v): s["listen_back"] = v))
+	left.add_child(UI.label(tr("What you play or sing is kept in memory until the next song, unless you save it."), 13, D.MUTED, false, true))
+	left.add_child(UI.toggle(tr("Race your best: show if you're ahead"), s["race_best"], func(v): s["race_best"] = v))
+	left.add_child(UI.toggle(tr("Metronome while playing"), s["metronome"], func(v): s["metronome"] = v))
+	left.add_child(UI.toggle(tr("Colour-blind friendly colours"), s["colour_blind"], func(v):
 		s["colour_blind"] = v
 		main.apply_look_and_sound()))
-	left.add_child(UI.toggle("Left-handed (mirrors neck and kit)", s["left_handed"],
+	left.add_child(UI.toggle(tr("Left-handed (mirrors neck and kit)"), s["left_handed"],
 		func(v): s["left_handed"] = v))
-	left.add_child(UI.label("Display", 18, D.TEXT, true))
-	left.add_child(UI.slider("Menu and text size", s["ui_scale"], 0.75, 1.5, 0.05, func(v): return "%d%%" % roundi(v * 100.0),
+	left.add_child(UI.label(tr("Display"), 18, D.TEXT, true))
+	left.add_child(UI.slider(tr("Menu and text size"), s["ui_scale"], 0.75, 1.5, 0.05, func(v): return "%d%%" % roundi(v * 100.0),
 		func(v):
 			s["ui_scale"] = v
 			main.apply_look_and_sound()))
-	left.add_child(UI.toggle("Full screen (F11)", s["fullscreen"], func(v):
+	left.add_child(UI.toggle(tr("Full screen (F11)"), s["fullscreen"], func(v):
 		s["fullscreen"] = v
 		main.apply_look_and_sound()))
-	left.add_child(UI.toggle("V-sync (smooth, saves power; off for the lowest delay)", s["vsync"], func(v):
+	left.add_child(UI.toggle(tr("V-sync (smooth, saves power; off for the lowest delay)"), s["vsync"], func(v):
 		s["vsync"] = v
 		main.apply_look_and_sound()))
-	left.add_child(UI.label("Volume", 18, D.TEXT, true))
-	for v in [["master", "Everything"], ["music", "Music"], ["click", "Metronome and Tune clicks"],
-			["effects", "Pads, taps and menu sounds"]]:
+	left.add_child(UI.label(tr("Volume"), 18, D.TEXT, true))
+	for v in [["master", tr("Everything")], ["music", tr("Music")], ["click", tr("Metronome and Tune clicks")],
+			["effects", tr("Pads, taps and menu sounds")]]:
 		left.add_child(UI.slider(v[1], s["volume"][v[0]], 0.0, 1.0, 0.05, func(x): return "%d%%" % roundi(x * 100.0),
 			func(x):
 				s["volume"][v[0]] = x
 				main.apply_look_and_sound()))
-	left.add_child(UI.toggle("Sounds for menus and results", s["menu_sounds"], func(v): s["menu_sounds"] = v))
-	left.add_child(UI.toggle("Sounds for on-screen drums and keys", s["tap_sounds"], func(v): s["tap_sounds"] = v))
-	left.add_child(UI.toggle("Even volume between songs", s["even_volume"], func(v): s["even_volume"] = v))
-	left.add_child(UI.toggle("Song previews in the song list", s["previews"], func(v): s["previews"] = v))
-	left.add_child(UI.toggle("Reduce motion (a still background, quick screen changes)", s["reduce_motion"], func(v):
+	left.add_child(UI.toggle(tr("Sounds for menus and results"), s["menu_sounds"], func(v): s["menu_sounds"] = v))
+	left.add_child(UI.toggle(tr("Sounds for on-screen drums and keys"), s["tap_sounds"], func(v): s["tap_sounds"] = v))
+	left.add_child(UI.toggle(tr("Even volume between songs"), s["even_volume"], func(v): s["even_volume"] = v))
+	left.add_child(UI.toggle(tr("Song previews in the song list"), s["previews"], func(v): s["previews"] = v))
+	left.add_child(UI.toggle(tr("Reduce motion (still background, quick changes)"), s["reduce_motion"], func(v):
 		s["reduce_motion"] = v
 		main.apply_look_and_sound()))
-	left.add_child(UI.label("Backgrounds", 18, D.TEXT, true))
-	left.add_child(UI.toggle("Show song backgrounds (pictures and videos)", s["backgrounds"], func(v): s["backgrounds"] = v))
-	left.add_child(UI.slider("Darken backgrounds", s["background_dim"], 0.0, 0.9, 0.05,
+	left.add_child(UI.label(tr("Backgrounds"), 18, D.TEXT, true))
+	left.add_child(UI.toggle(tr("Show song backgrounds (pictures and videos)"), s["backgrounds"], func(v): s["backgrounds"] = v))
+	left.add_child(UI.slider(tr("Darken backgrounds"), s["background_dim"], 0.0, 0.9, 0.05,
 		func(v): return "%d%%" % roundi(v * 100.0), func(v): s["background_dim"] = v))
 	if main.importer.supported():
-		left.add_child(UI.label("Song analyser", 18, D.TEXT, true))
+		left.add_child(UI.label(tr("Song analyser"), 18, D.TEXT, true))
 		_engine_label = UI.label("", 14, D.MUTED, false, true)
 		left.add_child(_engine_label)
 		var command := LineEdit.new()
-		command.placeholder_text = "Found automatically (or e.g.  C:/Python313/python.exe -m riffline)"
+		command.placeholder_text = tr("Found automatically (or e.g.  C:/Python313/python.exe -m riffline)")
 		command.text = s["engine_command"]
 		command.custom_minimum_size = Vector2(0, 42)
 		command.text_submitted.connect(_set_engine_command)
@@ -182,25 +188,25 @@ func _ready() -> void:
 
 	# Right: drums, pads, MIDI.
 	var right := _column(columns)
-	right.add_child(UI.label("Drums", 18, D.TEXT, true))
-	right.add_child(UI.segmented([["fan", "Fan", true], ["kit", "Your kit", true], ["lanes", "Lanes", true],
-		["lanes-bar", "Kick bar" if UI.compact() else "Lanes, kick bar", true]], s["drum_style"], func(v): s["drum_style"] = v))
-	right.add_child(UI.button("Kit layout… (match your own kit)", func():
+	right.add_child(UI.label(tr("Drums"), 18, D.TEXT, true))
+	right.add_child(UI.segmented([["fan", tr("Fan"), true], ["kit", tr("Your kit"), true], ["lanes", tr("Lanes"), true],
+		["lanes-bar", tr("Kick bar") if UI.compact() else tr("Lanes, kick bar"), true]], s["drum_style"], func(v): s["drum_style"] = v))
+	right.add_child(UI.button(tr("Kit layout…"), func():
 		main.settings.save()
 		main.show_kit_editor(), false, Vector2(0, 40)))
-	right.add_child(UI.label("Pads (finger drumming)", 18, D.TEXT, true))
-	right.add_child(UI.toggle("Light up the pads on a Launchpad", s["pad_lights"], func(v): s["pad_lights"] = v))
-	right.add_child(UI.toggle("Light effects when you hit a pad", s["pad_effects"], func(v): s["pad_effects"] = v))
+	right.add_child(UI.label(tr("Pads (finger drumming)"), 18, D.TEXT, true, true))
+	right.add_child(UI.toggle(tr("Light up the pads on a Launchpad"), s["pad_lights"], func(v): s["pad_lights"] = v))
+	right.add_child(UI.toggle(tr("Light effects when you hit a pad"), s["pad_effects"], func(v): s["pad_effects"] = v))
 	var effects := HFlowContainer.new()
 	for kind in ["burst", "ripple", "spiral", "drip", "sparkle"]:
 		var box := CheckBox.new()
-		box.text = kind.capitalize()
+		box.text = tr(kind.capitalize())
 		box.button_pressed = kind in s["pad_effect_set"]
 		box.toggled.connect(_toggle_effect.bind(kind))
 		effects.add_child(box)
 	right.add_child(effects)
 	var colors := HFlowContainer.new()
-	for spec in [["ready_from", "Get ready"], ["ready_to", "Now"], ["hit", "Hit"], ["miss", "Missed"]]:
+	for spec in [["ready_from", tr("Get ready")], ["ready_to", tr("Now")], ["hit", tr("Hit")], ["miss", tr("Missed")]]:
 		var row := HBoxContainer.new()
 		row.add_child(UI.label(spec[1], 14, D.MUTED))
 		var picker := ColorPickerButton.new()
@@ -212,37 +218,37 @@ func _ready() -> void:
 		colors.add_child(row)
 	right.add_child(colors)
 	var midi := "MIDI: " + ", ".join(main.input_hub.devices()) if not main.input_hub.devices().is_empty() \
-		else "MIDI: nothing connected (plug in a USB MIDI keyboard, kit or pad controller)"
+		else tr("MIDI: nothing connected (plug in a USB MIDI keyboard, kit or pad controller)")
 	if not main.input_hub.midi_available():
-		midi = "USB MIDI on this device needs the Riffline MIDI plugin (see docs/MOBILE.md)."
+		midi = tr("USB MIDI on this device needs the Riffline MIDI plugin (see docs/MOBILE.md).")
 	_midi_label = UI.label(midi, 14, D.MUTED, false, true)
 	right.add_child(_midi_label)
 	main.input_hub.devices_changed.connect(_on_devices_changed)
-	right.add_child(UI.toggle("Computer keyboard plays keys and drums", s["computer_keyboard"],
+	right.add_child(UI.toggle(tr("Computer keyboard plays keys and drums"), s["computer_keyboard"],
 		func(v):
 			s["computer_keyboard"] = v
 			main.apply_input_settings()))
-	right.add_child(UI.toggle("Right note in any octave counts", s["octave_lenient"], func(v): s["octave_lenient"] = v))
-	right.add_child(UI.label("Failing songs", 18, D.TEXT, true))
-	right.add_child(UI.label("With this on, a meter fills as you hit notes and drains when you miss them or play "
-		+ "stray notes. If it empties, the song stops. Never in lessons, loops or wait mode.", 14, D.MUTED, false, true))
-	right.add_child(UI.segmented([["off", "Off", true], ["forgiving", "Forgiving", true], ["normal", "Normal", true],
-		["strict", "Strict", true]], s["fail_mode"], func(v): s["fail_mode"] = v))
-	right.add_child(UI.label("Drum and pad mapping: press Learn, then hit the drum or pad", 14, D.MUTED, true, true))
+	right.add_child(UI.toggle(tr("Right note in any octave counts"), s["octave_lenient"], func(v): s["octave_lenient"] = v))
+	right.add_child(UI.label(tr("Failing songs"), 18, D.TEXT, true))
+	right.add_child(UI.label(tr("With this on, a meter fills as you hit notes and drains when you miss them or play "
+		+ "stray notes. If it empties, the song stops. Never in lessons, loops or wait mode."), 14, D.MUTED, false, true))
+	right.add_child(UI.segmented([["off", tr("Off"), true], ["forgiving", tr("Forgiving"), true], ["normal", tr("Normal"), true],
+		["strict", tr("Strict"), true]], s["fail_mode"], func(v): s["fail_mode"] = v))
+	right.add_child(UI.label(tr("Drum and pad mapping: press Learn, then hit the drum or pad"), 14, D.MUTED, true, true))
 	for lane in Instruments.DRUM_LANES:
 		var row := HBoxContainer.new()
-		var name := UI.label(lane["label"], 16, lane["color"], true)
+		var name := UI.label(tr(lane["label"]), 16, lane["color"], true)
 		name.custom_minimum_size = Vector2(90, 0)
 		row.add_child(name)
 		var notes := UI.label("", 14, D.MUTED)
 		notes.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_map_labels[lane["id"]] = notes
 		row.add_child(notes)
-		var learn := UI.button("Learn", _learn.bind(lane["id"]), false, Vector2(140, 40))
+		var learn := UI.button(tr("Learn"), _learn.bind(lane["id"]), false, Vector2(140, 40))
 		_learn_buttons[lane["id"]] = learn
 		row.add_child(learn)
 		right.add_child(row)
-	right.add_child(UI.button("Reset mapping", func():
+	right.add_child(UI.button(tr("Reset mapping"), func():
 		s["drum_map"] = Instruments.DEFAULT_DRUM_MAP.duplicate(true)
 		_update_map()))
 	_update_map()
@@ -254,7 +260,7 @@ func _set_engine_command(text: String) -> void:
 		return
 	main.settings.data["engine_command"] = text.strip_edges()
 	main.importer.custom_command = text.strip_edges()
-	_engine_label.text = "Looking for the song analyser…"
+	_engine_label.text = tr("Looking for the song analyser…")
 	main.importer.check_engine()
 
 
@@ -262,15 +268,15 @@ func _show_engine(info: Dictionary) -> void:
 	if not is_instance_valid(_engine_label):
 		return
 	if info.is_empty():
-		_engine_label.text = "Not found. See \"Importing songs\" in the README, or enter the command that runs it."
+		_engine_label.text = tr("Not found. See \"Importing songs\" in the README, or enter the command that runs it.")
 	else:
-		_engine_label.text = "Ready: version %s, stem separation %s, note transcription %s." % [info.get("version", "?"),
-			"on" if info.get("demucs") else "off", "on" if info.get("basicPitch") else "off"]
+		_engine_label.text = tr("Ready: version %s, stem separation %s, note transcription %s.") % [info.get("version", "?"),
+			tr("on") if info.get("demucs") else tr("off"), tr("on") if info.get("basicPitch") else tr("off")]
 
 
 func _on_devices_changed() -> void:
 	var devices: PackedStringArray = main.input_hub.devices()
-	_midi_label.text = "MIDI: " + (", ".join(devices) if not devices.is_empty() else "nothing connected")
+	_midi_label.text = "MIDI: " + (", ".join(devices) if not devices.is_empty() else tr("nothing connected"))
 
 
 func _toggle_effect(on: bool, kind: String) -> void:
@@ -308,7 +314,7 @@ func _process(_delta: float) -> void:
 
 func _update_keyboard_label() -> void:
 	var kb: Vector2i = main.settings.keyboard()
-	_keyboard_label.text = "%s to %s" % [Instruments.note_with_octave(kb.x), Instruments.note_with_octave(kb.y)]
+	_keyboard_label.text = tr("%s to %s") % [Instruments.note_with_octave(kb.x), Instruments.note_with_octave(kb.y)]
 
 
 func _octave(delta: int) -> void:
@@ -320,21 +326,21 @@ func _octave(delta: int) -> void:
 
 
 func _detect_lowest() -> void:
-	_detect.text = "Press your lowest key…"
+	_detect.text = tr("Press your lowest key…")
 	main.input_hub.learn_next(func(midi: int, _source: String):
 		main.settings.data["keyboard_low"] = midi
-		_detect.text = "Detect lowest key"
+		_detect.text = tr("Detect lowest key")
 		_update_keyboard_label())
 
 
 func _learn(lane: String) -> void:
-	_learn_buttons[lane].text = "Hit it now…"
+	_learn_buttons[lane].text = tr("Hit it now…")
 	main.input_hub.learn_next(func(midi: int, _source: String):
 		var drum_map: Dictionary = main.settings.data["drum_map"]
 		for key in drum_map:
 			drum_map[key].erase(midi)
 		drum_map[lane].insert(0, midi)
-		_learn_buttons[lane].text = "Learn"
+		_learn_buttons[lane].text = tr("Learn")
 		_update_map())
 
 

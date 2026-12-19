@@ -18,8 +18,8 @@ func _draw() -> void:
 		var y: float = inner.end.y - inner.size.y * (level - 0.4) / 0.6
 		draw_line(Vector2(inner.position.x, y), Vector2(inner.end.x, y), Color(D.LINE, 0.45), 1.0)
 		D.text(self, Vector2(inner.position.x - 8, y), "%d%%" % roundi(level * 100.0), 12, D.MUTED, "right", "middle", false, D.condensed())
-	D.text(self, Vector2(inner.position.x, r.end.y - 6), "%d WEEKS AGO" % (weeks.size() - 1), 12, D.MUTED, "left", "bottom", false, D.condensed())
-	D.text(self, Vector2(inner.end.x, r.end.y - 6), "THIS WEEK", 12, D.MUTED, "right", "bottom", false, D.condensed())
+	D.text(self, Vector2(inner.position.x, r.end.y - 6), tr("%d WEEKS AGO") % (weeks.size() - 1), 12, D.MUTED, "left", "bottom", false, D.condensed())
+	D.text(self, Vector2(inner.end.x, r.end.y - 6), tr("THIS WEEK"), 12, D.MUTED, "right", "bottom", false, D.condensed())
 	var points := PackedVector2Array()
 	var last := -1
 	for i in weeks.size():
@@ -29,7 +29,7 @@ func _draw() -> void:
 			inner.end.y - inner.size.y * clampf((float(weeks[i]) - 0.4) / 0.6, 0.0, 1.0)))
 		last = i
 	if points.is_empty():
-		D.text(self, inner.get_center(), "Finish a song to start your chart", 16, D.MUTED, "center", "middle")
+		D.text(self, inner.get_center(), tr("Finish a song to start your chart"), 16, D.MUTED, "center", "middle")
 		return
 	if points.size() > 1:
 		draw_polyline(points, D.mix(D.GOOD, D.BG, 0.3), 2.5, true)

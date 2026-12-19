@@ -30,12 +30,12 @@ func _ready() -> void:
 	root.add_theme_constant_override("separation", 14)
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 16)
-	var heading := UI.heading("Progress", 40)
+	var heading := UI.heading(tr("Progress"), 40)
 	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(heading)
-	top.add_child(UI.button("Achievements  %d / %d" % [main.achievements.count(), Achievements.LIST.size()],
+	top.add_child(UI.button(tr("Achievements  %d / %d") % [main.achievements.count(), Achievements.LIST.size()],
 		func(): main.show_achievements(), false, Vector2(220, 46)))
-	top.add_child(UI.button("Back", func(): main.show_menu(), false, Vector2(120, 46)))
+	top.add_child(UI.button(tr("Back"), func(): main.show_menu(), false, Vector2(120, 46)))
 	root.add_child(top)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -49,13 +49,13 @@ func _ready() -> void:
 	var facts := HBoxContainer.new()
 	facts.add_theme_constant_override("separation", 14)
 	var songs := Songs.list_songs()
-	for f in [[str(streak), "day in a row" if streak == 1 else "days in a row", D.GOLD],
-			["%d" % roundi(main.scores.week_seconds(today) / 60.0), "minutes this week", D.ACCENT2],
-			["%.1f" % Progress.hours(data["days"]), "hours in all", D.GOOD],
-			[str(songs.filter(func(s): return main.scores.last_played(s["id"]) > 0).size()), "songs played", D.ACCENT]]:
+	for f in [[str(streak), tr_n("day in a row", "days in a row", streak), D.GOLD],
+			["%d" % roundi(main.scores.week_seconds(today) / 60.0), tr("minutes this week"), D.ACCENT2],
+			["%.1f" % Progress.hours(data["days"]), tr("hours in all"), D.GOOD],
+			[str(songs.filter(func(s): return main.scores.last_played(s["id"]) > 0).size()), tr("songs played"), D.ACCENT]]:
 		facts.add_child(_fact(f[0], f[1], f[2]))
 	page.add_child(facts)
-	page.add_child(_panel("Practice, day by day", func(box: VBoxContainer):
+	page.add_child(_panel(tr("Practice, day by day"), func(box: VBoxContainer):
 		var cal := Calendar.new()
 		cal.days = data["days"]
 		cal.today = today
@@ -66,23 +66,23 @@ func _ready() -> void:
 	for p in Instruments.PLAY_AS:  # one there's something to show for
 		if Progress.runs_of(data["history"], _instrument).is_empty() and not Progress.runs_of(data["history"], p).is_empty():
 			_instrument = p
-	columns.add_child(_panel("Accuracy, week by week", func(box: VBoxContainer):
+	columns.add_child(_panel(tr("Accuracy, week by week"), func(box: VBoxContainer):
 		_trend_box = VBoxContainer.new()
 		_trend_box.add_theme_constant_override("separation", 10)
-		var options := Instruments.PLAY_AS.map(func(p): return [p, Instruments.PLAY_AS_LABEL[p], not Progress.runs_of(data["history"], p).is_empty()])
+		var options := Instruments.PLAY_AS.map(func(p): return [p, Instruments.name_of(p), not Progress.runs_of(data["history"], p).is_empty()])
 		box.add_child(UI.segmented(options, _instrument, func(v):
 			_instrument = v
 			_show_trend()))
 		box.add_child(_trend_box)))
-	columns.add_child(_panel("Within reach", func(box: VBoxContainer): _reach(box, Progress.within_reach(data["bests"], songs))))
+	columns.add_child(_panel(tr("Within reach"), func(box: VBoxContainer): _reach(box, Progress.within_reach(data["bests"], songs))))
 	page.add_child(columns)
-	page.add_child(_panel("Keep it safe", func(box: VBoxContainer):
-		box.add_child(UI.label("One file with your scores, practice, achievements, setlists and settings (not the songs). "
-			+ "Bring it in on another computer or phone, or after reinstalling: it adds to what's there, and the better score always stays.",
+	page.add_child(_panel(tr("Keep it safe"), func(box: VBoxContainer):
+		box.add_child(UI.label(tr("One file with your scores, practice, achievements, setlists and settings (not the songs). "
+			+ "Bring it in on another computer or phone, or after reinstalling: it adds to what's there, and the better score always stays."),
 			15, D.MUTED, false, true))
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 14)
-		for spec in [["Save a backup…", _save_backup], ["Bring one in…", _open_backup]]:
+		for spec in [[tr("Save a backup…"), _save_backup], [tr("Bring one in…"), _open_backup]]:
 			var b := UI.button(spec[0], spec[1], false, Vector2(0, 48))
 			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			row.add_child(b)
@@ -124,9 +124,9 @@ func _show_trend() -> void:
 	var chart := Trend.new()
 	chart.weeks = Progress.weekly(runs, today, TREND_WEEKS)
 	_trend_box.add_child(chart)
-	var words := "No finished songs on %s yet." % Instruments.PLAY_AS_LABEL[_instrument].to_lower()
+	var words := tr("No finished songs on %s yet.") % Instruments.name_of(_instrument).to_lower()
 	if not runs.is_empty():
-		words = "%d finished run%s of %d song%s." % [runs.size(), "" if runs.size() == 1 else "s", _count_songs(runs), "" if _count_songs(runs) == 1 else "s"]
+		words = tr_n("%d finished run.", "%d finished runs.", runs.size()) % runs.size() + " " + tr_n("%d song played.", "%d songs played.", _count_songs(runs)) % _count_songs(runs)
 	_trend_box.add_child(UI.label(words, 14, D.MUTED, false, true))
 
 
@@ -145,7 +145,7 @@ func _save_backup() -> void:
 	var dialog := _dialog(FileDialog.FILE_MODE_SAVE_FILE)
 	dialog.file_selected.connect(func(path: String):
 		var error := Backup.save(main, path if path.get_extension() != "" else path + ".json")
-		main.notify(error if error != "" else "Backup saved."))
+		main.notify(error if error != "" else tr("Backup saved.")))
 	dialog.popup_centered_ratio(0.7)
 
 
@@ -155,7 +155,7 @@ func _open_backup() -> void:
 	dialog.file_selected.connect(func(path: String):
 		var backup := Backup.read(FileAccess.get_file_as_string(path))
 		if backup.is_empty():
-			main.notify("That isn't a Riffline backup.")
+			main.notify(tr("That isn't a Riffline backup."))
 		else:
 			_ask_bring_in(backup))
 	dialog.popup_centered_ratio(0.7)
@@ -163,21 +163,21 @@ func _open_backup() -> void:
 
 func _ask_bring_in(backup: Dictionary) -> void:
 	var ask := ConfirmationDialog.new()
-	ask.title = "Bring in this backup?"
-	ask.ok_button_text = "Bring it in"
+	ask.cancel_button_text = tr("Cancel")
+	ask.title = tr("Bring in this backup?")
+	ask.ok_button_text = tr("Bring it in")
 	var box := UI.dialog_column(560.0)
-	box.add_child(UI.label("Made on %s, with %d best score%s and %d setlist%s. It's added to what's here: nothing is lost." % [
-		str(backup.get("made", "an unknown day")), backup["scores"].get("bests", {}).size(), "" if backup["scores"].get("bests", {}).size() == 1 else "s",
-		backup["setlists"].size(), "" if backup["setlists"].size() == 1 else "s"], 16, D.TEXT, false, true))
+	box.add_child(UI.label(tr("Made on %s. Best scores: %d. Setlists: %d. It's added to what's here: nothing is lost.") % [
+		str(backup.get("made", "?")), backup["scores"].get("bests", {}).size(), backup["setlists"].size()], 16, D.TEXT, false, true))
 	var settings := CheckBox.new()
-	settings.text = "Use its settings too (not this device's sound or screen)"
+	settings.text = tr("Use its settings too (not this device's sound or screen)")
 	settings.button_pressed = main.scores.data["history"].is_empty()  # a fresh start: probably a new device
 	box.add_child(settings)
 	ask.add_child(box)
 	ask.confirmed.connect(func():
 		Backup.bring_in(main, backup, settings.button_pressed)
 		main.apply_look_and_sound()
-		main.notify("Backup brought in.")
+		main.notify(tr("Backup brought in."))
 		main.show_progress())
 	ask.visibility_changed.connect(func(): if not ask.visible: ask.queue_free())
 	add_child(ask)
@@ -193,7 +193,7 @@ static func _count_songs(runs: Array) -> int:
 
 func _reach(box: VBoxContainer, list: Array) -> void:
 	if list.is_empty():
-		box.add_child(UI.label("Songs that are close to a better grade show up here, ready to play.", 15, D.MUTED, false, true))
+		box.add_child(UI.label(tr("Songs that are close to a better grade show up here, ready to play."), 15, D.MUTED, false, true))
 		return
 	for o in list:
 		var row := HBoxContainer.new()
@@ -208,15 +208,13 @@ func _reach(box: VBoxContainer, list: Array) -> void:
 		title.clip_text = true
 		title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		words.add_child(title)
-		var how := UI.label("%s %s  ·  %d%%, an %s at %d%%" % [Instruments.PLAY_AS_LABEL[o["play_as"]], Instruments.DIFFICULTIES[o["difficulty"] - 1],
+		var how := UI.label(tr("%s %s  ·  %d%%, grade %s at %d%%") % [Instruments.name_of(o["play_as"]), Instruments.level_name(o["difficulty"] - 1),
 			floori(o["accuracy"] * 100.0), o["grade"], roundi((o["accuracy"] + o["short"]) * 100.0)], 14, D.MUTED)
-		if not o["grade"] in ["A", "S"]:
-			how.text = how.text.replace(" an ", " a ")
 		how.clip_text = true
 		how.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		words.add_child(how)
 		row.add_child(words)
-		row.add_child(UI.button("Play", func():
+		row.add_child(UI.button(tr("Play"), func():
 			main.settings.data["play_as"] = o["play_as"]
 			main.settings.data["difficulty"] = o["difficulty"]
 			main.show_play(o["song"], o["play_as"]), false, Vector2(90, 42)))

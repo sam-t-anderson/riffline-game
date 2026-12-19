@@ -23,21 +23,21 @@ func _init(screen: Control) -> void:
 
 
 func add_controls() -> void:
-	var back := UI.button("Back to the results", stop, true, Vector2(230, 52))
+	var back := UI.button(tr("Back to the results"), stop, true, Vector2(230, 52))
 	back.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	back.offset_left = 22
 	back.offset_top = -74
 	back.offset_bottom = -22
 	back.offset_right = 252
-	var level := UI.slider("Your volume", play.main.settings.data["take_level"], -12.0, 12.0, 1.0,
-		func(v): return "as usual" if v == 0.0 else "%+d dB" % int(v), _set_level)
+	var level := UI.slider(tr("Your volume"), play.main.settings.data["take_level"], -12.0, 12.0, 1.0,
+		func(v): return tr("as usual") if v == 0.0 else tr("%+d dB") % int(v), _set_level)
 	level.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	level.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	level.offset_left = -212
 	level.offset_right = -22
 	level.offset_top = -14
 	level.offset_bottom = -14
-	level.tooltip_text = "How loud you are against the song"
+	level.tooltip_text = tr("How loud you are against the song")
 	_controls = [back, level]
 	for c in _controls:
 		c.visible = false
@@ -114,7 +114,7 @@ func ask() -> void:
 	if on or _making >= 0:
 		return
 	_asked_from = play._overlay
-	play.main.notify("Getting it ready…", 1.5)
+	play.main.notify(tr("Getting it ready…"), 1.5)
 	_making = WorkerThreadPool.add_task(func(): _made = take.tracks())
 
 
@@ -145,7 +145,7 @@ func start() -> void:
 	transport.play()
 	for c in _controls:
 		c.visible = true
-	play.say("Listening back to what you played")
+	play.say(tr("Listening back to what you played"))
 
 
 func _clear_marks() -> void:

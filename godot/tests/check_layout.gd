@@ -2,10 +2,14 @@
 ## unusable: buttons too narrow for their words, controls off the edge, contents spilling out of
 ## their box, text squeezed into a tall thin column. Run:
 ##   godot --headless --path godot --script res://tests/check_layout.gd
-## Exits with 1 and lists what's wrong, if anything. Add `-- --size=1280x760` for just one of the sizes.
+## Exits with 1 and lists what's wrong, if anything. Add `-- --size=1280x760` for just one of the sizes,
+## and `--language=es` for another language. `--language=xx` is the tryout (words.gd): every text a third
+## longer and full of accents, which also finds the ones still in plain English.
 extends SceneTree
 
+const D := preload("res://scripts/draw.gd")
 const Songs := preload("res://scripts/songs.gd")
+const Words := preload("res://scripts/words.gd")
 const Instruments := preload("res://scripts/instruments.gd")
 const Lessons := preload("res://scripts/lessons.gd")
 const Setlists := preload("res://scripts/setlists.gd")
@@ -13,11 +17,21 @@ const Setlists := preload("res://scripts/setlists.gd")
 const SIZES := [Vector2i(1280, 760), Vector2i(1280, 960), Vector2i(1126, 520), Vector2i(900, 520)]
 const MORE_SONGS := 14
 const ENOUGH := 0.6  ## a button must show this much of its words (long ones end in "…")
+const ENOUGH_STRETCHED := 0.45  ## the same, for words a third longer
 
 var main: Control
 var demo := {}
 var problems := {}  ## "what" -> [where it was seen]
 var opened := 0
+var tryout := false
+var sung := {"one": 1, "two": 1, "three": 1, "four": 1, "and": 1}  ## words of the songs: they stay as they are
+var here := ""  ## the screen being looked at
+## What charts, players and devices bring along, which stays as it is in any language.
+const NAMES := ["The Unreasonably Long Title of a Song That Goes On (Live at the Old Theatre, 2019 Remaster)",
+	"Somebody & the Very Long Band Name Orchestra", "First Light (demo)", "Another song", "A setlist with a fairly long name", "A setlist", "Riffline",
+	"RIFFLINE", "Drop D", "E Standard", "E standard", "B standard", "Alesis", "Nitro Max", "Launchpad", "Godot", "Default", "English", "Español", "Language", "Tryout",
+	"standard", "Backspace", "README", "Wi-Fi", "MIDI", "Mine",
+	"maj", "min", "sus", "dim", "aug", "add"]  # (kinds of chord)
 
 
 func _initialize() -> void:
@@ -41,6 +55,14 @@ func _run() -> void:
 	main.settings.data["reduce_motion"] = true
 	AudioServer.set_bus_mute(0, true)
 	demo = Songs.load_song("res://songs/demo", "builtin")
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--language="):
+			main.settings.data["language"] = a.trim_prefix("--language=")
+			Words.use(main.settings.data["language"])
+			tryout = Words.current == Words.TRYOUT
+	for w in demo["chart"]["tracks"]["vocals"]["lyrics"]:
+		sung[str(w["text"]).to_lower().trim_suffix(",").trim_suffix(".")] = 1
+	D.on_text = _written
 	var only := ""
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--size="):
@@ -93,6 +115,7 @@ func _frames(n: int) -> void:
 
 func _look(where: String) -> void:
 	## Let the screen settle, then examine it (the top window, if one is open).
+	here = where
 	await _frames(4)
 	opened += 1
 	var top: Control = main.current
@@ -265,9 +288,47 @@ func _name_of(c: Control) -> String:
 	return "%s \"%s\"" % [c.get_class(), words.left(40)] if words != "" else c.get_class()
 
 
+func _plain(text: String) -> String:
+	## In the tryout every vowel has an accent: a word without is one that wasn't translated.
+	for name in NAMES:
+		text = text.replace(name, "").replace(name.to_upper(), "")
+	for m in RegEx.create_from_string("[A-Za-z]{3,}").search_all(text):
+		if RegEx.create_from_string("[aeiouAEIOU]").search(m.get_string()) and not m.get_string().to_lower() in sung:
+			return text.strip_edges().replace("\n", " ").left(60)
+	return ""
+
+
+func _written(ci: CanvasItem, text: String, box: Rect2) -> void:
+	## Everything the screens draw themselves.
+	if here == "" or not ci is Control or text.strip_edges() == "":
+		return
+	if tryout and _plain(text) != "":
+		_report("still in English: \"%s\" (drawn by %s)" % [_plain(text), str(ci.get_script().resource_path).get_file() if ci.get_script() else ci.get_class()], here)
+	var at := ci.get_global_transform() * box
+	var window: Rect2 = main.get_viewport_rect().grow(3.0)
+	if at.position.y < window.end.y and at.end.y > 0.0 and (at.position.x < window.position.x or at.end.x > window.end.x) and at.size.x > 0.0:
+		_report("\"%s\" is drawn off the side by %d" % [text.left(40), maxi(int(window.position.x - at.position.x), int(at.end.x - window.end.x))], here)
+
+
+func _read(c: Control, where: String) -> void:
+	var said := []
+	if c is OptionButton or c is ItemList:
+		for i in c.item_count:
+			said.append(c.get_item_text(i))
+	elif c is Button or c is Label:
+		said.append(c.text)
+	elif c is LineEdit:
+		said.append(c.placeholder_text)
+	for text in said:
+		if _plain(text) != "":
+			_report("still in English: \"%s\" (%s)" % [_plain(text), c.get_class()], where)
+
+
 func _examine(c: Control, where: String, window: Rect2, scrolled: bool) -> void:
 	if not c.is_visible_in_tree():
 		return
+	if tryout and not where.begins_with("credits"):
+		_read(c, where)
 	var box := c.get_global_rect()
 	var counts: bool = c is BaseButton or c is Label or c is LineEdit or c is Range or c is ItemList
 	if counts and box.size.x > 0.0:
@@ -282,7 +343,7 @@ func _examine(c: Control, where: String, window: Rect2, scrolled: bool) -> void:
 		var room := box.size.x - style.get_margin(SIDE_LEFT) - style.get_margin(SIDE_RIGHT)
 		if c.icon or c is CheckBox or c is CheckButton or c is OptionButton:
 			room -= 40.0 if c is CheckButton else 24.0
-		if c.autowrap_mode == TextServer.AUTOWRAP_OFF and room < wide * ENOUGH - 1.0:
+		if c.autowrap_mode == TextServer.AUTOWRAP_OFF and room < wide * (ENOUGH_STRETCHED if tryout else ENOUGH) - 1.0:
 			_report("%s shows only %d%% of its words" % [_name_of(c), roundi(100.0 * maxf(0.0, room) / wide)], where)
 	if c is Label and c.autowrap_mode != TextServer.AUTOWRAP_OFF and c.get_line_count() > 6 and box.size.x < 150.0:
 		_report("%s is squeezed into a thin column" % _name_of(c), where)

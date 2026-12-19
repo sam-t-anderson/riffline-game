@@ -3,6 +3,8 @@
 ## THIRD-PARTY.txt that scripts/collect_licences.py puts beside a shipped analyser.
 extends RefCounted
 
+const Words := preload("res://scripts/words.gd")
+
 const RULE := "=============================================================================="
 
 ## For a copy without a shipped analyser (a phone, or run from the source code): what it's made with.
@@ -17,15 +19,15 @@ const MODELS := [["Demucs (Meta)", "separating the instruments", "MIT"], ["basic
 
 static func pages(third_party := "") -> Array:
 	## [{"title", "text", "part"}]; a "part" is one of many, listed under the page before it.
-	var out := [_page("Riffline", _riffline()), _page("Fonts", _fonts()), _page("Godot Engine", _godot())]
+	var out := [_page("Riffline", _riffline()), _page(Words.t("Fonts"), _fonts()), _page("Godot Engine", _godot())]
 	for c in Engine.get_copyright_info():
 		if c["name"] != "Godot Engine":
 			out.append(_page(c["name"], _component(c), true))
-	out.append(_page("Song analyser", _analyser(third_party != "")))
+	out.append(_page(Words.t("Song analyser"), _analyser(third_party != "")))
 	for p in packages(third_party):
-		out.append(_page(p["title"], "Licence: %s\n\n%s" % [p["licence"], p["text"]], true))
-	out.append(_page("Drum detector", _drums()))
-	out.append(_page("Phones and Mac", _phones()))
+		out.append(_page(p["title"], Words.t("Licence: %s\n\n%s") % [p["licence"], p["text"]], true))
+	out.append(_page(Words.t("Drum detector"), _drums()))
+	out.append(_page(Words.t("Phones and Mac"), _phones()))
 	return out
 
 
@@ -58,22 +60,22 @@ static func packages(third_party: String) -> Array:
 
 
 static func _riffline() -> String:
-	return ("Version %s. " % ProjectSettings.get_setting("application/config/version", "?")
-		+ "A rhythm game for real instruments, made by the Riffline contributors.\n\n"
+	return (Words.t("Version %s. ") % ProjectSettings.get_setting("application/config/version", "?")
+		+ Words.t("A rhythm game for real instruments, made by the Riffline contributors.\n\n"
 		+ "The demo song, the sounds and the pictures in the game were made for it. Songs you import are your own files "
 		+ "and stay on your devices.\n\n"
 		+ "Roland, GO:KEYS, Alesis, Nitro Max, Novation, Launchpad, MuseScore, Guitar Pro, Sibelius, Dorico and Steam are "
-		+ "trademarks of their owners, who have nothing to do with Riffline.\n\n"
+		+ "trademarks of their owners, who have nothing to do with Riffline.\n\n")
 		+ FileAccess.get_file_as_string("res://assets/LICENSE.txt"))
 
 
 static func _fonts() -> String:
-	return "Barlow and Barlow Condensed.\n\n" + FileAccess.get_file_as_string("res://assets/fonts/OFL.txt")
+	return Words.t("Barlow and Barlow Condensed.\n\n") + FileAccess.get_file_as_string("res://assets/fonts/OFL.txt")
 
 
 static func _godot() -> String:
-	return "This game is made with the Godot Engine (godotengine.org).\n\n" + Engine.get_license_text() \
-		+ "\n\nThe pages after this one are the parts Godot is built from."
+	return Words.t("This game is made with the Godot Engine (godotengine.org).\n\n") + Engine.get_license_text() \
+		+ Words.t("\n\nThe pages after this one are the parts Godot is built from.")
 
 
 static func _component(c: Dictionary) -> String:
@@ -82,7 +84,7 @@ static func _component(c: Dictionary) -> String:
 	for part in c["parts"]:
 		for who in part["copyright"]:
 			out += "© %s\n" % who
-		out += "Licence: %s\n\n" % part["license"]
+		out += Words.t("Licence: %s\n\n") % part["license"]
 		for word in str(part["license"]).replace(" and ", "|").replace(" or ", "|").split("|"):
 			licences[word.strip_edges()] = true
 	var texts := Engine.get_license_info()
@@ -93,27 +95,27 @@ static func _component(c: Dictionary) -> String:
 
 
 static func _analyser(shipped: bool) -> String:
-	var text := "The part that listens to your songs and works out what each instrument plays.\n\n"
+	var text := Words.t("The part that listens to your songs and works out what each instrument plays.\n\n")
 	if shipped:
-		return text + "The pages after this one are the packages in it, with their licences."
-	text += "It isn't part of this copy of the game. It's made with:\n\n"
+		return text + Words.t("The pages after this one are the packages in it, with their licences.")
+	text += Words.t("It isn't part of this copy of the game. It's made with:\n\n")
 	for a in ANALYSER:
 		text += "%s: %s (%s)\n" % a
-	text += "\nThe full version also has:\n\n"
+	text += Words.t("\nThe full version also has:\n\n")
 	for a in MODELS:
 		text += "%s: %s (%s)\n" % a
 	return text.strip_edges()
 
 
 static func _drums() -> String:
-	return ("The analyser's own drum detector learned from two collections of recordings, both shared under the Creative "
+	return (Words.t("The analyser's own drum detector learned from two collections of recordings, both shared under the Creative "
 		+ "Commons Attribution 4.0 licence (creativecommons.org/licenses/by/4.0):\n\n"
 		+ "Groove MIDI Dataset, by Jon Gillick and others at Google Magenta\n"
 		+ "StemGMD single hits, by Alessandro Ilario Mezza and others\n\n"
-		+ "The recordings themselves aren't in the game.")
+		+ "The recordings themselves aren't in the game."))
 
 
 static func _phones() -> String:
 	var texts := Engine.get_license_info()
-	return ("The Android version adds the Kotlin standard library and the AndroidX libraries (Apache 2.0). The iPhone, iPad "
-		+ "and Mac versions add godot-cpp (MIT).\n\nApache-2.0\n\n%s\n\nMIT (Expat)\n\n%s" % [texts.get("Apache-2.0", ""), texts.get("Expat", "")])
+	return (Words.t("The Android version adds the Kotlin standard library and the AndroidX libraries (Apache 2.0). The iPhone, iPad "
+		+ "and Mac versions add godot-cpp (MIT).") + "\n\nApache-2.0\n\n%s\n\nMIT (Expat)\n\n%s" % [texts.get("Apache-2.0", ""), texts.get("Expat", "")])

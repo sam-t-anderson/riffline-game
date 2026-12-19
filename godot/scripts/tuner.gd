@@ -40,7 +40,7 @@ func _draw() -> void:
 	var clear := not is_nan(m)
 	if not clear:
 		if live_audio == null or not live_audio.active:
-			D.text(self, Vector2(0, 20), "Turn on your audio interface (above, or in Settings) to use the tuner.", 16, D.MUTED)
+			D.text(self, Vector2(0, 20), tr("Turn on your audio interface (above, or in Settings) to use the tuner."), 16, D.MUTED)
 			return
 		var heard: Dictionary = live_audio.analyse(a4)
 		m = heard["midi"]
@@ -70,8 +70,8 @@ func _draw() -> void:
 		var x := w / 2.0 + cents / 50.0 * (w / 2.0 - 30)
 		var color := D.GOOD if absf(cents) < 5 else (Color8(255, 211, 107) if absf(cents) < 15 else Color8(255, 122, 122))
 		draw_line(Vector2(x, cy - 36), Vector2(x, cy + 36), color, 6)
-		var word := "in tune" if absf(cents) < 5 else ("tune up (flat)" if cents < 0 else "tune down (sharp)")
-		D.text(self, Vector2(w / 2.0, cy + 60), "%s  %+d cents  ·  %s" % [Instruments.note_with_octave(target, flats),
+		var word := tr("in tune") if absf(cents) < 5 else (tr("tune up (flat)") if cents < 0 else tr("tune down (sharp)"))
+		D.text(self, Vector2(w / 2.0, cy + 60), tr("%s  %+d cents  ·  %s") % [Instruments.note_with_octave(target, flats),
 			roundi(cents), word], 20, color, "center", "middle", true)
 	else:
-		D.text(self, Vector2(w / 2.0, cy + 60), "Play one open string and let it ring", 18, D.MUTED, "center", "middle")
+		D.text(self, Vector2(w / 2.0, cy + 60), tr("Play one open string and let it ring"), 18, D.MUTED, "center", "middle")

@@ -7,6 +7,7 @@ const Instruments := preload("res://scripts/instruments.gd")
 const Songs := preload("res://scripts/songs.gd")
 const TakeFile := preload("res://scripts/take_file.gd")
 const UI := preload("res://scripts/ui.gd")
+const Words := preload("res://scripts/words.gd")
 
 var play: Control  ## screens/play.gd
 var as_midi := false
@@ -37,18 +38,19 @@ func song_fits() -> bool:
 func open() -> void:
 	var main: Node = play.main
 	if TakeFile.worker:
-		main.notify("Still saving the last one.")
+		main.notify(tr("Still saving the last one."))
 		return
 	var sound := has_sound()
 	var notes := has_notes()
 	if not sound and not notes:
-		main.notify("There's no sound to save: the speed changed along the way.")
+		main.notify(tr("There's no sound to save: the speed changed along the way."))
 		return
 	as_midi = not sound
 	with_song = false
 	var box := ConfirmationDialog.new()
-	box.title = "Save what you played"
-	box.ok_button_text = "Save…"
+	box.cancel_button_text = tr("Cancel")
+	box.title = tr("Save what you played")
+	box.ok_button_text = tr("Save…")
 	var column := UI.dialog_column(520.0)
 	var changed := func():
 		_describe()
@@ -56,21 +58,21 @@ func open() -> void:
 	var only_sound := VBoxContainer.new()
 	only_sound.add_theme_constant_override("separation", 10)
 	if sound and notes:
-		column.add_child(UI.segmented([[false, "Sound", true], [true, "MIDI notes", true]], as_midi, func(v):
+		column.add_child(UI.segmented([[false, tr("Sound"), true], [true, tr("MIDI notes"), true]], as_midi, func(v):
 			as_midi = v
 			only_sound.visible = not v
 			changed.call()))
 	_about = UI.label("", 15, D.TEXT, false, true)
 	column.add_child(_about)
 	if song_fits():
-		only_sound.add_child(UI.toggle("Put the song behind it", with_song, func(on):
+		only_sound.add_child(UI.toggle(tr("Put the song behind it"), with_song, func(on):
 			with_song = on
 			changed.call()))
-	_rights = UI.label("The file will then have the song's recording in it. Share it only if you have the right to.", 14, D.MUTED, false, true)
+	_rights = UI.label(tr("The file will then have the song's recording in it. Share it only if you have the right to."), 14, D.MUTED, false, true)
 	_rights.custom_minimum_size.x = column.custom_minimum_size.x
 	only_sound.add_child(_rights)
 	if not main.importer.engine.is_empty():
-		only_sound.add_child(UI.segmented([[false, "WAV: full quality", true], [true, "MP3: a small file", true]], as_mp3, func(v): as_mp3 = v))
+		only_sound.add_child(UI.segmented([[false, tr("WAV: full quality"), true], [true, tr("MP3: a small file"), true]], as_mp3, func(v): as_mp3 = v))
 	only_sound.visible = sound
 	column.add_child(only_sound)
 	box.add_child(column)
@@ -104,23 +106,23 @@ func about() -> String:
 	var changed := not is_equal_approx(speed, 1.0)
 	var percent := "%d%%" % roundi(speed * 100.0)
 	if as_midi:
-		var what: String = {"vocals": "The notes you sang, to the nearest semitone", "guitar": "The notes you hit, when you hit them (not the extra or wrong ones)",
-			"bass": "The notes you hit, when you hit them (not the extra or wrong ones)"}.get(play.play_as, "")
+		var what: String = {"vocals": tr("The notes you sang, to the nearest semitone."), "guitar": tr("The notes you hit, when you hit them (not the extra or wrong ones)."),
+			"bass": tr("The notes you hit, when you hit them (not the extra or wrong ones).")}.get(play.play_as, "")
 		if what == "" or not take.notes.is_empty():
-			what = "The notes you played, when you played them and how hard"
-		return what + ". It has the song's tempo, bars and sections, for a music program." + (" You played at %s: the file is at the song's own speed." % percent if changed else "")
-	var out := "Just you, from where the song starts, so it lines up with the recording."
+			what = tr("The notes you played, when you played them and how hard.")
+		return what + " " + tr("It has the song's tempo, bars and sections, for a music program.") + (tr(" You played at %s: the file is at the song's own speed.") % percent if changed else "")
+	var out := tr("Just you, from where the song starts, so it lines up with the recording.")
 	if with_song:
-		out = "You and the song." if play.main.transport.part_stem == "" else "The song, with you in place of the original %s." % \
-			{"vocals": "singer", "pads": "parts"}.get(play.play_as, play.play_as)
+		out = tr("You and the song.") if play.main.transport.part_stem == "" else tr("The song, with you in place of the original %s.") % \
+			{"vocals": tr("singer"), "pads": tr("parts")}.get(play.play_as, Instruments.name_of(play.play_as).to_lower())
 	if take.has_sound():
 		if changed:
-			out += " You played at %s, so the song can't go behind it." % percent
+			out += tr(" You played at %s, so the song can't go behind it.") % percent
 	else:
 		if play.play_as in ["keys", "drums"]:
-			out += " You'll hear the game's %s." % ("piano sound, not your keyboard's" if play.play_as == "keys" else "drum sounds, not your kit's")
+			out += tr(" You'll hear the game's piano sound, not your keyboard's.") if play.play_as == "keys" else tr(" You'll hear the game's drum sounds, not your kit's.")
 		if changed:
-			out += " You played at %s: the file is at the song's own speed." % percent
+			out += tr(" You played at %s: the file is at the song's own speed.") % percent
 	return out
 
 
@@ -157,7 +159,7 @@ func save(path: String) -> void:
 		_finished(host, TakeFile.save_midi(job), path.get_file())
 		return
 	job["take"] = job["take"].copy()  # the next run may begin before this is done
-	host.notify("Saving %s…" % path.get_file(), 60.0)
+	host.notify(tr("Saving %s…") % path.get_file(), 60.0)
 	TakeFile.worker = Thread.new()
 	TakeFile.worker.start(func():
 		var error := TakeFile.save_sound(job)
@@ -171,6 +173,6 @@ static func _sound_saved(host: Node, error: String, name: String) -> void:
 
 
 static func _finished(host: Node, error: String, name: String) -> void:
-	host.notify(error if error != "" else "Saved %s" % name)
+	host.notify(error if error != "" else Words.t("Saved %s") % name)
 	if error == "":
 		host.award(host.achievements.on_saved_take())

@@ -20,10 +20,10 @@ func _ready() -> void:
 	margin.add_child(root)
 	var top := HBoxContainer.new()
 	var got: int = main.achievements.count()
-	var heading := UI.heading("Achievements  ·  %d of %d" % [got, Achievements.LIST.size()], 40)
+	var heading := UI.heading(tr("Achievements  ·  %d of %d") % [got, Achievements.LIST.size()], 40)
 	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(heading)
-	top.add_child(UI.button("Back", func(): main.show_progress(), false, Vector2(120, 46)))
+	top.add_child(UI.button(tr("Back"), func(): main.show_progress(), false, Vector2(120, 46)))
 	root.add_child(top)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -61,9 +61,9 @@ func _card(a: Dictionary) -> Control:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 4)
 	panel.add_child(box)
-	box.add_child(UI.label(("★  " if done else "") + str(a["title"]), 20, D.GOLD if done else D.MUTED, true))
-	box.add_child(UI.label(str(a["text"]), 15, D.TEXT if done else D.MUTED, false, true))
+	box.add_child(UI.label(("★  " if done else "") + tr(str(a["title"])), 20, D.GOLD if done else D.MUTED, true))
+	box.add_child(UI.label(tr(str(a["text"])), 15, D.TEXT if done else D.MUTED, false, true))
 	if done:
 		var when := Time.get_date_string_from_unix_time(int(main.achievements.data["unlocked"][a["id"]]))
-		box.add_child(UI.label("Earned %s" % when, 13, Color(D.GOLD, 0.8)))
+		box.add_child(UI.label(tr("Earned %s") % when, 13, Color(D.GOLD, 0.8)))
 	return panel

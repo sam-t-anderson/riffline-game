@@ -35,6 +35,7 @@ const SongMedia := preload("res://scripts/song_media.gd")
 const FailMeter := preload("res://scripts/fail_meter.gd")
 const MelodicPads := preload("res://scripts/melodic_pads.gd")
 const Calibration := preload("res://scripts/calibration.gd")
+const Words := preload("res://scripts/words.gd")
 
 const RESUME_MS := 1500  ## the 3-2-1 before a paused song carries on
 const BASE_LOOKAHEAD := 2.4  ## seconds of song on screen at note speed 1.0
@@ -430,7 +431,7 @@ func _follow_along(now: float) -> void:
 	difficulty = level
 	if not pad_kit.is_empty():
 		_relayout()  # which parts of the backing are turned down goes with the level
-	say(("Going well: up to %s" if level > was else "Easing off to %s") % Instruments.DIFFICULTIES[level - 1])
+	say((tr("Going well: up to %s") if level > was else tr("Easing off to %s")) % Instruments.level_name(level - 1))
 
 
 func _log_run(finished: bool) -> void:
@@ -600,11 +601,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_F4:
 				judge.wait_mode = not judge.wait_mode
 				assisted = assisted or judge.wait_mode
-				say("Wait mode %s" % ("on" if judge.wait_mode else "off"))
+				say(tr("Wait mode on") if judge.wait_mode else tr("Wait mode off"))
 			KEY_F5:
 				autoplay = not autoplay
 				assisted = assisted or autoplay
-				say("Autoplay %s" % ("on" if autoplay else "off"))
+				say(tr("Autoplay on") if autoplay else tr("Autoplay off"))
 			KEY_UP, KEY_DOWN:
 				main.transport.set_speed(main.transport.speed + (0.05 if event.keycode == KEY_UP else -0.05))
 				assisted = assisted or main.transport.speed < 0.999
@@ -693,7 +694,7 @@ func _process(_delta: float) -> void:
 		else:
 			guide.finish_pass(loop.x, loop.y)
 	if guide.status and not guide.passed:
-		guide.status.text = "speed %d%%   ·   need %d%% to pass" % [roundi(transport.speed * 100),
+		guide.status.text = tr("speed %d%%   ·   need %d%% to pass") % [roundi(transport.speed * 100),
 			roundi(guide.step()["pass_accuracy"] * 100)]
 
 	_show_scene(now)
@@ -725,8 +726,8 @@ func _show_scene(now: float) -> void:
 			and not assisted and not listening.on and loop == Vector2.ZERO and now > Race.STEP else null,
 		"pad_grid": _pad_picture(now, transport.speed),
 		"reserve_right": 410.0 if guide.panel and play_as in ["drums", "pads", "vocals"] else 0.0,
-		"title": "%s  ·  %s" % [lesson["title"] if not lesson.is_empty() else Songs.title(song),
-			Instruments.PLAY_AS_LABEL[play_as]],
+		"title": "%s  ·  %s" % [tr(lesson["title"]) if not lesson.is_empty() else Songs.title(song),
+			Instruments.name_of(play_as)],
 	}
 	_front.queue_redraw()
 
@@ -744,20 +745,20 @@ func _draw_front() -> void:
 		D.text(_front, Vector2(w / 2.0, 111), _banner.to_upper(), 21, Color(D.TEXT, left), "center", "middle", false, D.condensed())
 	var flags := []
 	if judge and judge.wait_mode:
-		flags.append("WAIT MODE")
+		flags.append(tr("WAIT MODE"))
 	if autoplay:
-		flags.append("AUTOPLAY")
+		flags.append(tr("AUTOPLAY"))
 	if trainer:
-		flags.append("SPEED TRAINER")
+		flags.append(tr("SPEED TRAINER"))
 	if follow and not listening.on:
-		flags.append("FOLLOWING YOU: %s" % Instruments.DIFFICULTIES[difficulty - 1].to_upper())
+		flags.append(tr("FOLLOWING YOU: %s") % Instruments.level_name(difficulty - 1).to_upper())
 	_flags.text = "   ".join(flags)
 	if play_as in ["guitar", "bass", "vocals"] and not listening.on:
 		if not main.live_audio.active:
-			D.text(_front, Vector2(16, size.y - 30), "No audio input: turn it on in Settings", 13, D.MUTED)
+			D.text(_front, Vector2(16, size.y - 30), tr("No audio input: turn it on in Settings"), 13, D.MUTED)
 		elif heard.get("clarity", 0.0) > 0.8 and not is_nan(heard.get("midi", NAN)):
 			var m: float = heard["midi"]
-			D.text(_front, Vector2(16, size.y - 30), "hearing %s %+dc" % [Instruments.note_with_octave(roundi(m)),
+			D.text(_front, Vector2(16, size.y - 30), tr("hearing %s %+dc") % [Instruments.note_with_octave(roundi(m)),
 				roundi((m - roundf(m)) * 100.0)], 13, D.TEXT)
 	var now: float = main.transport.now()
 	if main.transport.playing and now < IntroCard.GONE and not paused:
@@ -770,19 +771,20 @@ func _draw_front() -> void:
 	# The keyboard shortcuts, for the first few seconds (the pause menu lists them too).
 	var shortcuts := clampf((SHORTCUTS_UNTIL - now) / 1.5, 0.0, 1.0)
 	if not paused and shortcuts > 0.0 and not main.handheld():
-		D.text(_front, Vector2(size.x / 2.0, size.y - 8), SHORTCUTS, 13, Color(D.MUTED, 0.8 * shortcuts), "center", "bottom")
+		var wide := D.font(false).get_string_size(tr(SHORTCUTS), HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+		D.text(_front, Vector2(size.x / 2.0, size.y - 8), tr(SHORTCUTS), mini(13, int(13.0 * (size.x - 16.0) / wide)), Color(D.MUTED, 0.8 * shortcuts), "center", "bottom")
 
 
 func _draw_intro(now: float) -> void:
-	var about := [Instruments.PLAY_AS_LABEL[play_as]]
+	var about := [Instruments.name_of(play_as)]
 	if lesson.is_empty():
-		about.append(Instruments.DIFFICULTIES[difficulty - 1])
+		about.append(Instruments.level_name(difficulty - 1))
 	var artist := str(song["chart"]["song"].get("artist", ""))
 	if artist != "":
-		about.push_front(artist)
+		about.push_front(tr("Riffline lessons") if song["origin"] == "lesson" else artist)
 	if main.setlist_run != null and lesson.is_empty():
-		about.append("Song %d of %d" % [main.setlist_run.index + 1, main.setlist_run.songs.size()])
-	IntroCard.draw(_front, size, now, str(lesson["title"] if not lesson.is_empty() else Songs.title(song)), about,
+		about.append(tr("Song %d of %d") % [main.setlist_run.index + 1, main.setlist_run.songs.size()])
+	IntroCard.draw(_front, size, now, str(tr(lesson["title"]) if not lesson.is_empty() else Songs.title(song)), about,
 		main.transport.count_in, _cover)
 
 
@@ -795,16 +797,16 @@ func _finish_loop() -> void:
 			main.scores.set_trouble(song["id"], play_as, {})
 	if _passes >= DAILY_PASSES and main.daily_step >= 0 and not main.settings.data["daily"]["done"][main.daily_step]:
 		main.daily_step_done()
-		main.notify("That step's done. Stay as long as you like: pause to go back to today's practice.", 5.0)
+		main.notify(tr("That step's done. Stay as long as you like: pause to go back to today's practice."), 5.0)
 	var transport: Node = main.transport
 	if trainer and acc >= 0.9 and transport.speed < 0.999:
 		var faster := minf(1.0, transport.speed + 0.05)
-		say("%d%%: clean pass! Speed up to %d%%" % [roundi(acc * 100), roundi(faster * 100)])
+		say(tr("%d%%: clean pass! Speed up to %d%%") % [roundi(acc * 100), roundi(faster * 100)])
 		transport.set_speed(faster)
 		if faster >= 0.999 and not autoplay:
 			main.award(main.achievements.on_trainer_full_speed())
 	else:
-		say("%d%% on that pass" % roundi(acc * 100))
+		say(tr("%d%% on that pass") % roundi(acc * 100))
 	restart_from(loop.x)
 
 
@@ -863,7 +865,7 @@ func _on_devices_changed() -> void:
 	## A MIDI instrument unplugged mid-song pauses it rather than counting misses.
 	var n: int = main.input_hub.devices().size()
 	if n < _devices and play_as in ["keys", "drums", "pads"] and not paused and not listening.on and main.transport.playing:
-		_pause_note = "Your MIDI instrument was disconnected. Plug it back in, then resume."
+		_pause_note = tr("Your MIDI instrument was disconnected. Plug it back in, then resume.")
 		toggle_pause()
 	_devices = n
 
@@ -938,10 +940,10 @@ func _show_hint() -> void:
 	var box := VBoxContainer.new()
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
 	box.add_theme_constant_override("separation", 18)
-	box.add_child(UI.heading("How to play", 34))
-	box.add_child(UI.label(HINTS[play_as], 19, D.TEXT, false, true))
-	box.add_child(UI.label("Too fast? Pause (Esc or II) to slow the song down, loop a section, or turn on wait mode.", 16, D.MUTED, false, true))
-	box.add_child(results.with_hands_free(UI.button("Let's play", _dismiss_hint, true, Vector2(0, 58)), [["Let's play", _dismiss_hint]]))
+	box.add_child(UI.heading(tr("How to play"), 34))
+	box.add_child(UI.label(tr(HINTS[play_as]), 19, D.TEXT, false, true))
+	box.add_child(UI.label(tr("Too fast? Pause (Esc or II) to slow the song down, loop a section, or turn on wait mode."), 16, D.MUTED, false, true))
+	box.add_child(results.with_hands_free(UI.button(tr("Let's play"), _dismiss_hint, true, Vector2(0, 58)), [[tr("Let's play"), _dismiss_hint]]))
 	_open_overlay(box, false)
 
 
@@ -980,7 +982,7 @@ func _practise(section: Dictionary) -> void:
 	if meter:
 		meter.reset()
 	restart_from(loop.x)
-	say("Looping %s at %d%%: the speed goes up each time you play it cleanly" % [section["name"],
+	say(tr("Looping %s at %d%%: the speed goes up each time you play it cleanly") % [Words.section(section["name"]),
 		roundi(main.transport.speed * 100.0)], 4.0)
 
 

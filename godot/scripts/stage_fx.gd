@@ -23,9 +23,9 @@ func judged(judgement: String, stats: Dictionary, multiplier: int, notes: int) -
 	if judgement != "miss":
 		if notes >= 10 and done >= notes and stats["miss"] == 0 and not _finished:
 			_finished = true
-			say("Full combo", D.GOLD)
+			say(tr("Full combo"), D.GOLD)
 		elif is_milestone(stats["streak"]):
-			say("%d in a row" % stats["streak"], D.GOLD)
+			say(tr("%d in a row") % stats["streak"], D.GOLD)
 		elif multiplier > _level:
 			say("×%d" % multiplier, D.MULTIPLIER_COLORS[clampi(multiplier, 1, 4)])
 	_level = multiplier

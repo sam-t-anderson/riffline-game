@@ -6,7 +6,9 @@ const Instruments := preload("res://scripts/instruments.gd")
 const D := preload("res://scripts/draw.gd")
 const KitGeometry := preload("res://scripts/kit_geometry.gd")
 const FanGeometry := preload("res://scripts/fan_geometry.gd")
+const Songs := preload("res://scripts/songs.gd")
 const StageFx := preload("res://scripts/stage_fx.gd")
+const Words := preload("res://scripts/words.gd")
 
 ## Set by the play screen every frame.
 var scene := {}
@@ -70,7 +72,7 @@ static func _layout(play_as: String, mode: String, targets: Array, tuning: Dicti
 		l["kind"] = drum_style
 		for lane in Instruments.DRUM_LANES:
 			l["index"][lane["id"]] = l["lanes"].size()
-			l["lanes"].append({"x": 0.0, "w": 0.0, "label": lane["label"],
+			l["lanes"].append({"x": 0.0, "w": 0.0, "label": Words.t(lane["label"]),
 				"color": Instruments.drum_lane(lane["id"])["color"], "key": lane["id"]})
 		return l
 	if play_as == "drums" or play_as == "pads":
@@ -86,7 +88,7 @@ static func _layout(play_as: String, mode: String, targets: Array, tuning: Dicti
 		for lane in pieces:
 			var w: float = (Instruments.KIT_WIDTHS[lane["id"]] if play_as == "drums" else 1.0) / total
 			l["index"][lane["id"]] = l["lanes"].size()
-			l["lanes"].append({"x": x, "w": w, "label": lane["label"],
+			l["lanes"].append({"x": x, "w": w, "label": Words.t(lane["label"]),
 				"color": Instruments.drum_lane(lane["id"])["color"], "key": lane["id"]})
 			x += w
 		l["kind"] = "drums"
@@ -109,7 +111,7 @@ static func _layout(play_as: String, mode: String, targets: Array, tuning: Dicti
 		l["kind"] = "strings"
 		for i in strings.size():
 			l["lanes"].append({"x": float(i) / strings.size(), "w": 1.0 / strings.size(),
-				"label": "%s string" % Instruments.string_name(tuning, i, flats),
+				"label": Words.t("%s string") % Instruments.string_name(tuning, i, flats),
 				"color": Instruments.string_color(i, int(tuning.get("low_extra", 0)))})
 		return l
 	var highest := 12
@@ -368,7 +370,8 @@ func _draw_highway() -> void:
 	for sec in scene["sections"]:
 		var z := depth(sec["start"] - now)
 		if z >= 0.0 and z <= 1.0:
-			D.text(self, Vector2(px(1, z) + 14, py(z)), str(sec["name"]).to_upper(), 15, Color(D.ACCENT2, 1.0 - z * 0.5),
+			var named := Words.section(str(sec["name"])).to_upper()
+			D.text(self, Vector2(minf(px(1, z) + 14, size.x - 6.0 - D.condensed().get_string_size(named, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x), py(z)), named, 15, Color(D.ACCENT2, 1.0 - z * 0.5),
 				"left", "middle", false, D.condensed())
 
 	var visible := _visible(now - 0.3, now + _lookahead)
@@ -472,7 +475,7 @@ func _draw_highway() -> void:
 			draw_circle(at, 5.0, Color(lane["color"], 0.9), true, -1.0, true)
 	_draw_bursts_on_line()
 	if scene["waiting"]:
-		D.text(self, Vector2(_cx, _hit_y - 64), "Waiting for you: play the highlighted note", 16, D.TEXT, "center", "top", true)
+		D.text(self, Vector2(_cx, _hit_y - 64), tr("Waiting for you: play the highlighted note"), 16, D.TEXT, "center", "top", true)
 
 
 func _lane_disc(lane: Dictionary, z: float) -> Rect2:
@@ -554,14 +557,14 @@ func _group_text(group: Array) -> Array:
 		for g in group:
 			if not g["label"] in names:
 				names.append(g["label"])
-		return [" + ".join(names), "together" if names.size() > 1 else "hit"]
+		return [" + ".join(names), tr("together") if names.size() > 1 else tr("hit")]
 	if t["kind"] == "chord":
 		var notes := []
 		for p in t["parts"]:
 			var n := Instruments.pc_name(p["midi"], layout["flats"])
 			if not n in notes:
 				notes.append(n)
-		return ["%s chord" % t["label"], "  ".join(notes)]
+		return [tr("%s chord") % t["label"], "  ".join(notes)]
 	return [t["label"], t["detail"]]
 
 
@@ -591,17 +594,17 @@ func _names_panel(rect: Rect2) -> void:
 			D.text(self, Vector2(px(lane["x"] + lane["w"] / 2.0, 0), rect.position.y + 8), label, 13, lane["color"],
 				"center", "top", true)
 		if layout["kick_bar"]:
-			D.text(self, Vector2(_cx, rect.position.y + 28), "Kick = the bar across the lanes", 13,
+			D.text(self, Vector2(_cx, rect.position.y + 28), tr("Kick = the bar across the lanes"), 13,
 				Instruments.drum_lane("kick")["color"], "center")
 	var groups := _next_groups(4)
 	var cy := rect.position.y + rect.size.y * 0.55
 	var cx := rect.get_center().x
 	if groups.is_empty():
-		D.text(self, Vector2(cx, cy), "No more notes", 20, D.MUTED, "center", "middle", true)
+		D.text(self, Vector2(cx, cy), tr("No more notes"), 20, D.MUTED, "center", "middle", true)
 		return
 	var first := _group_text(groups[0])
 	var soon: bool = groups[0][0]["t"] - scene["now"] < 0.6
-	D.text(self, Vector2(cx, cy - 26), "NEXT", 15, Color(D.ACCENT, 0.9), "center", "middle", false, D.condensed())
+	D.text(self, Vector2(cx, cy - 26), tr("NEXT"), 15, Color(D.ACCENT, 0.9), "center", "middle", false, D.condensed())
 	D.glow_text(self, Vector2(cx, cy + 4), first[0], 40, D.TEXT if soon else Color(D.TEXT, 0.7), "center", "middle",
 		D.display(), 0.9 if soon else 0.3, D.ACCENT)
 	D.text(self, Vector2(cx, cy + 36), first[1], 17, Color(D.TEXT, 0.8), "center", "middle")
@@ -609,7 +612,7 @@ func _names_panel(rect: Rect2) -> void:
 	for g in groups.slice(1):
 		later.append(_group_text(g)[0])
 	if not later.is_empty():
-		D.text(self, Vector2(cx, cy + 62), "THEN   " + "    ·    ".join(later), 16, D.MUTED, "center", "middle", false,
+		D.text(self, Vector2(cx, cy + 62), _then(later, "    ·    ", 16, size.x - 20.0), 16, D.MUTED, "center", "middle", false,
 			D.condensed())
 
 
@@ -667,7 +670,7 @@ func _neck(rect: Rect2) -> void:
 	if tuning.has("capo"):  # a capo clamped over the nut: everything counts from here
 		var bar := Rect2(lane_x.call(1) - 11, top - 7, 17, bottom - top + 14)
 		D.box(self, bar, Color8(58, 54, 74), 7, Color8(150, 144, 176), 2)
-		D.text(self, Vector2(x0 - 8, bottom + 6), "CAPO %d" % int(tuning["capo"]), 16, D.GOLD, "right", "top", false, D.condensed())
+		D.text(self, Vector2(x0 - 8, bottom + 6), tr("CAPO %d") % int(tuning["capo"]), 16, D.GOLD, "right", "top", false, D.condensed())
 	for entry in _upcoming():
 		var target: Dictionary = entry[0]
 		for p in target["parts"]:
@@ -779,7 +782,7 @@ func _pad_grid(rect: Rect2) -> void:
 				amount = 0.3 + 0.7 * glow[lane][0]
 			D.pad(self, r, color, amount, lane != "" and _pressed_recently(lane), 5)
 			if main and cell > 26:
-				D.text(self, r.get_center(), Instruments.drum_lane(lane)["label"].to_upper(), maxi(11, int(cell / 3.8)),
+				D.text(self, r.get_center(), Instruments.drum_name(lane).to_upper(), maxi(11, int(cell / 3.8)),
 					Color8(16, 12, 24) if glow.has(lane) else D.TEXT, "center", "middle", false, D.condensed())
 
 
@@ -795,7 +798,7 @@ func _lanes_kit(rect: Rect2) -> void:
 	for lane in layout["lanes"]:
 		pieces.append([lane, lane["key"]])
 	if layout["kick_bar"]:
-		pieces.append([{"x": 0.43, "w": 0.14, "label": "Kick", "color": Instruments.drum_lane("kick")["color"],
+		pieces.append([{"x": 0.43, "w": 0.14, "label": tr("Kick"), "color": Instruments.drum_lane("kick")["color"],
 			"key": "kick"}, "kick"])
 	var order := {"kick": 0, "floor": 1, "snare": 1, "tom": 1, "hihat": 2, "cymbal": 3}
 	pieces.sort_custom(func(a, b): return order[KIT_STYLE[a[1]][2]] < order[KIT_STYLE[b[1]][2]])
@@ -1082,7 +1085,7 @@ func _drum(outer: Rect2, piece: String, glow: Dictionary, note := NOTE_SIZE) -> 
 func _drum_name(outer: Rect2, piece: String) -> void:
 	## Over the notes, so a drum can always be read.
 	var dark: bool = Instruments.kit_map[piece][3] == "drum"
-	D.glow_text(self, outer.get_center(), Instruments.drum_lane(piece)["label"].to_upper(), 16 if outer.size.x > 90.0 else 14,
+	D.glow_text(self, outer.get_center(), Instruments.drum_name(piece).to_upper(), 16 if outer.size.x > 90.0 else 14,
 		Color8(16, 12, 24) if dark else D.TEXT, "center", "middle", D.condensed(), 0.0, Color(0, 0, 0, 0), not dark)
 
 
@@ -1094,18 +1097,18 @@ func _lane_flash(near: PackedVector2Array, far: PackedVector2Array, burst: Dicti
 
 func _drum_footer(rect: Rect2, cx: float) -> void:
 	if scene["waiting"]:
-		D.outlined(self, Vector2(cx, rect.position.y + 30), "Waiting for you: hit the glowing drum", 17, D.TEXT, "center", "top")
+		D.outlined(self, Vector2(cx, rect.position.y + 30), tr("Waiting for you: hit the glowing drum"), 17, D.TEXT, "center", "top")
 	if scene["mode"] == "names":
 		var groups := _next_groups(3)
 		if not groups.is_empty():
 			var later := []
 			for g in groups.slice(1):
 				later.append(_group_text(g)[0])
-			D.text(self, Vector2(rect.end.x - 24, rect.end.y - 78), "NEXT", 14, D.ACCENT, "right", "top", false, D.condensed())
+			D.text(self, Vector2(rect.end.x - 24, rect.end.y - 78), tr("NEXT"), 14, D.ACCENT, "right", "top", false, D.condensed())
 			D.glow_text(self, Vector2(rect.end.x - 24, rect.end.y - 60), _group_text(groups[0])[0], 30, D.TEXT, "right", "top",
 				D.display(), 0.6, D.ACCENT)
 			if not later.is_empty():
-				D.text(self, Vector2(rect.end.x - 24, rect.end.y - 22), "THEN  " + "   ·   ".join(later), 15, D.MUTED, "right",
+				D.text(self, Vector2(rect.end.x - 24, rect.end.y - 22), _then(later, "   ·   ", 15, rect.size.x - 30.0), 15, D.MUTED, "right",
 					"top", false, D.condensed())
 
 
@@ -1280,7 +1283,7 @@ func _draw_lyrics(rect: Rect2, now: float) -> void:
 	## The line being sung, word by word as it's reached, and the next line under it.
 	var words: Array = scene.get("lyrics", [])
 	if words.is_empty():
-		D.text(self, rect.get_center(), "No lyrics for this song yet: add them in the song list (Lyrics…)", 16, D.MUTED,
+		D.text(self, rect.get_center(), tr("No lyrics for this song yet: add them in the song list (Lyrics…)"), 16, D.MUTED,
 			"center", "middle")
 		return
 	var current := -1
@@ -1326,13 +1329,22 @@ func _draw_lyrics(rect: Rect2, now: float) -> void:
 
 # ---- the song's own pad kit ------------------------------------------------------------------------
 
+func _then(later: Array, between: String, px_size: int, room: float) -> String:
+	## What comes after the next note: as many as there's room for.
+	var words := tr("THEN   %s") % between.join(later)
+	while later.size() > 1 and D.condensed().get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, px_size).x > room:
+		later = later.slice(0, -1)
+		words = tr("THEN   %s") % between.join(later)
+	return words
+
+
 static func make_pad_layout(kit: Dictionary, mode: String, flats: bool) -> Dictionary:
 	var l := {"kind": "padkit", "lanes": [], "allow_perspective": false, "kick_bar": false, "margin": 0,
 		"mode": mode, "flats": flats, "tuning": {}, "index": {}, "cells": {}, "by_cell": {}}
 	for s in kit.get("sounds", []):
 		var cell := Vector2i(int(s["pad"][1]), int(s["pad"][0]))
 		l["index"][s["id"]] = l["lanes"].size()
-		l["lanes"].append({"x": 0.0, "w": 0.0, "label": s["label"], "color": Color(s["color"]), "key": s["id"]})
+		l["lanes"].append({"x": 0.0, "w": 0.0, "label": Songs.pad_label(s), "color": Color(s["color"]), "key": s["id"]})
 		l["cells"][s["id"]] = cell
 		l["by_cell"][cell] = s
 	# Melodic pads: several pads can play the same note; every one of them answers to it.
@@ -1379,7 +1391,7 @@ func _draw_padkit(rect: Rect2) -> void:
 			D.pad(self, r, hue, strength, pressed, 8)
 			if not sound.is_empty():
 				draw_rect(Rect2(r.position.x + 8, r.end.y - 8, r.size.x - 16, 3), Color(sound["color"]))
-				D.text(self, r.get_center(), sound["label"], 15 if r.size.x > 60 else 11,
+				D.text(self, r.get_center(), Songs.pad_label(sound), 15 if r.size.x > 60 else 11,
 					Color8(16, 12, 24) if strength > 0.6 and hue.get_luminance() > 0.45 else D.TEXT, "center", "middle", false,
 					D.condensed())
 	for b in scene["bursts"]:
@@ -1390,9 +1402,9 @@ func _draw_padkit(rect: Rect2) -> void:
 	if scene["mode"] == "names":
 		var groups := _next_groups(3)
 		if not groups.is_empty():
-			D.text(self, Vector2(rect.end.x - 24, rect.end.y - 52), "Next: " + groups[0][0]["label"], 22, D.TEXT, "right", "top", true)
+			D.text(self, Vector2(rect.end.x - 24, rect.end.y - 52), tr("Next: %s") % groups[0][0]["label"], 22, D.TEXT, "right", "top", true)
 	if scene["waiting"]:
-		D.outlined(self, Vector2(rect.get_center().x, rect.end.y - 12), "Waiting for you: press the lit pads", 17, D.TEXT, "center", "bottom")
+		D.outlined(self, Vector2(rect.get_center().x, rect.end.y - 12), tr("Waiting for you: press the lit pads"), 17, D.TEXT, "center", "bottom")
 
 
 # ---- HUD -----------------------------------------------------------------------------------------
@@ -1439,9 +1451,9 @@ func _draw_hud() -> void:
 	if scene.get("ahead") != null:  # against your best run at this moment
 		var after := 34.0 + D.display().get_string_size(_thousands(roundi(_score_shown)), HORIZONTAL_ALIGNMENT_LEFT, -1, 38).x
 		var ahead := int(scene["ahead"])
-		D.text(self, Vector2(after, 24), "LEVEL" if ahead == 0 else ("+" if ahead > 0 else "−") + _thousands(absi(ahead)), 19,
+		D.text(self, Vector2(after, 24), tr("LEVEL") if ahead == 0 else ("+" if ahead > 0 else "−") + _thousands(absi(ahead)), 19,
 			D.GOOD if ahead >= 0 else D.ACCENT_WARM, "left", "top", false, D.display())
-		D.text(self, Vector2(after, 45), "VS YOUR BEST", 12, D.MUTED, "left", "top", false, D.condensed())
+		D.text(self, Vector2(after, 45), tr("VS YOUR BEST"), 12, D.MUTED, "left", "top", false, D.condensed())
 	var level: int = clampi(int(scene["multiplier"]), 1, 4)
 	var badge := Rect2(22, 66, 46, 24)
 	var bc: Color = D.MULTIPLIER_COLORS[level]
@@ -1450,8 +1462,8 @@ func _draw_hud() -> void:
 	if level >= 2:
 		D.box(self, badge.grow(4), Color(bc, 0.12), 16)
 	D.text(self, badge.get_center(), "×%d" % level, 18, D.TEXT, "center", "middle", false, D.display())
-	D.text(self, Vector2(badge.end.x + 10, badge.get_center().y), "STREAK %d" % stats["streak"] if narrow
-		else "STREAK %d   ·   BEST %d" % [stats["streak"], stats["best_streak"]],
+	D.text(self, Vector2(badge.end.x + 10, badge.get_center().y), tr("STREAK %d") % stats["streak"] if narrow
+		else tr("STREAK %d   ·   BEST %d") % [stats["streak"], stats["best_streak"]],
 		15, D.MUTED, "left", "middle", false, D.condensed())
 	if scene.get("meter", -1.0) >= 0.0:
 		_draw_meter(Rect2(22, 100, 190, 10), scene["meter"])
@@ -1461,7 +1473,7 @@ func _draw_hud() -> void:
 	for sec in scene["sections"]:  # where in the song: brighter as a section starts
 		if scene["now"] >= sec["start"] and scene["now"] < sec["end"]:
 			var fresh := clampf(1.0 - (scene["now"] - float(sec["start"]) - 1.0) / 1.0, 0.0, 1.0)
-			D.text(self, Vector2(w / 2.0, 45), str(sec["name"]).to_upper(), 15, Color(D.ACCENT2, 0.6 + 0.4 * fresh), "center",
+			D.text(self, Vector2(w / 2.0, 45), Words.section(str(sec["name"])).to_upper(), 15, Color(D.ACCENT2, 0.6 + 0.4 * fresh), "center",
 				"top", false, D.condensed())
 			break
 	# Right: accuracy and time.
@@ -1469,7 +1481,7 @@ func _draw_hud() -> void:
 		D.display(), 0.5, D.ACCENT2)
 	var clock := "%s / %s" % [_mmss(scene["now"]), _mmss(duration)]
 	if not narrow:
-		clock += "   ·   SPEED %d%%" % roundi(scene["speed"] * 100.0)
+		clock += tr("   ·   SPEED %d%%") % roundi(scene["speed"] * 100.0)
 	D.text(self, Vector2(w - 76, 66), clock,
 		15, D.MUTED, "right", "top", false, D.condensed())
 
@@ -1508,7 +1520,7 @@ func _draw_meter(r: Rect2, health: float) -> void:
 	if low:  # a pulsing red edge
 		var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 1000.0 * TAU * 2.0)
 		draw_rect(r.grow(3.0), Color(red, 0.4 + 0.6 * pulse), false, 2.0)
-		D.text(self, Vector2(r.end.x + 10, r.get_center().y), "LOW", 12, red, "left", "middle", true)
+		D.text(self, Vector2(r.end.x + 10, r.get_center().y), tr("LOW"), 12, red, "left", "middle", true)
 
 
 static func _mmss(t: float) -> String:

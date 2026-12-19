@@ -3,6 +3,7 @@
 extends RefCounted
 
 const Instruments := preload("res://scripts/instruments.gd")
+const Words := preload("res://scripts/words.gd")
 
 const STANDARD := [40, 45, 50, 55, 59, 64]  ## E A D G B E
 const HIGHEST_CAPO := 7
@@ -84,7 +85,7 @@ static func best_capo(chords: Array) -> int:
 
 static func capo_tuning(fret: int) -> Dictionary:
 	## Standard tuning with a capo: the strings sound higher, but keep their names and shapes.
-	return {"id": "capo:%d" % fret, "name": "Capo %d" % fret, "capo": fret, "named": STANDARD, "low_extra": 0,
+	return {"id": "capo:%d" % fret, "name": Words.t("Capo %d") % fret, "capo": fret, "named": STANDARD, "low_extra": 0,
 		"strings": STANDARD.map(func(m): return m + fret), "max_fret": 22 - fret}
 
 
