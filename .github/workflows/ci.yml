@@ -1,11 +1,18 @@
-# Tests on every push and pull request (Linux runners only, so they cost little).
+# Tests on every pull request, and on main after a merge (Linux runners only: a private
+# repository pays 2x for Windows minutes and 10x for macOS ones). Pushing again to a pull
+# request cancels the run it replaces.
 # The slower builds are in engine.yml and plugins.yml.
 name: CI
 
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   python:
