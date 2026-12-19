@@ -28,6 +28,7 @@ const Achievements := preload("res://scripts/achievements.gd")
 const Setlists := preload("res://scripts/setlists.gd")
 const SetlistsScreen := preload("res://scripts/screens/setlists_screen.gd")
 const UISounds := preload("res://scripts/ui_sounds.gd")
+const CreditsScreen := preload("res://scripts/screens/credits_screen.gd")
 const DailyScreen := preload("res://scripts/screens/daily_screen.gd")
 const Daily := preload("res://scripts/daily.gd")
 const ProgressScreen := preload("res://scripts/screens/progress_screen.gd")
@@ -329,6 +330,12 @@ func show_calibration(instrument: String) -> Control:
 	var screen := CalibrateScreen.new()
 	screen.set("instrument", instrument)
 	return _show(screen)
+
+
+func show_credits(back := Callable()) -> void:
+	var screen := CreditsScreen.new()
+	screen.back = back
+	_show(screen)
 
 
 func show_daily() -> void:
@@ -661,17 +668,17 @@ func _lesson_screenshots(n: int) -> void:
 	await _frames(3)
 	await _capture("%02d-lesson-step" % (n + 1))
 	lp.call("freeze_at", end + 0.5)  # every note played
-	lp.call("_finish_pass", 0.0, end)
-	print("lesson check: step 1 passed = %s, wait mode = %s" % [lp.get("step_passed"), lp.get("judge").wait_mode])
+	lp.guide.finish_pass(0.0, end)
+	print("lesson check: step 1 passed = %s, wait mode = %s" % [lp.guide.passed, lp.get("judge").wait_mode])
 	await _frames(3)
 	await _capture("%02d-lesson-step-passed" % (n + 2))
-	lp.call("next_step")
-	print("lesson check: step 2 = %d, trainer = %s, speed = %.2f" % [lp.get("step_index"), lp.get("trainer"),
+	lp.guide.next_step()
+	print("lesson check: step 2 = %d, trainer = %s, speed = %.2f" % [lp.guide.index, lp.get("trainer"),
 		transport.speed])
 	lp.call("freeze_at", end + 0.5)
-	lp.call("_finish_pass", 0.0, end)
-	print("lesson check: clean pass at 75%% -> speed %.2f, passed = %s" % [transport.speed, lp.get("step_passed")])
-	lp.call("next_step")
+	lp.guide.finish_pass(0.0, end)
+	print("lesson check: clean pass at 75%% -> speed %.2f, passed = %s" % [transport.speed, lp.guide.passed])
+	lp.guide.next_step()
 	await _frames(3)
 	print("lesson check: finished = %s" % settings.data["lessons_done"].get("keys-c", false))
 	await _capture("%02d-lesson-complete" % (n + 3))

@@ -70,7 +70,8 @@ you play along on the real thing.
   this song" walkthroughs, tutorials for every instrument, and keys with one hand
   at a time (left or right alone).
 * **Touch:** on a phone or tablet, tap the on-screen keyboard (a finger per note,
-  so chords work), the drums or the pads.
+  so chords work), the drums or the pads. Drums and keys played on the screen or a
+  computer keyboard have sounds of their own.
 * **Export as MIDI or sheet music:** any song's chart as a .mid file for a DAW (a
   track per part, the song's own tempo map so it lines up with the recording,
   sections and chord names), or as MusicXML for MuseScore, Guitar Pro, Sibelius or
@@ -117,6 +118,7 @@ you play along on the real thing.
 |---|---|
 | ![Guitar, Names view](docs/screenshots/play-guitar.png) | ![Drums, the fan view](docs/screenshots/play-drums.png) |
 | ![Keys on a 61-key keyboard, coloured by hand](docs/screenshots/play-keys.png) | ![The song list](docs/screenshots/songs.png) |
+| ![After a song: when you played, and how each bar went](docs/screenshots/results.png) | ![Today's practice](docs/screenshots/practice.png) |
 
 Screenshots from the Godot game, playing its own demo song.
 
@@ -248,4 +250,5 @@ every player on their own input, plus notes from an input nobody listens to, whi
 
 ## Licence
 
-[MIT](LICENSE). Songs you import are your own files and stay on your machine.
+[MIT](LICENSE). Songs you import are your own files and stay on your machine. The game's
+Credits screen has the licences of everything it's made with.

@@ -8,11 +8,11 @@ from riffline.game.song import load_song
 from riffline.game.targets import build_targets
 
 LESSONS = {
-    "guitar": [("guitar-tune", 1, 0, 6.857), ("guitar-open", 2, 24, 27.429), ("guitar-frets", 2, 16, 20.571), ("guitar-power", 2, 16, 18.0), ("guitar-chords", 2, 24, 27.429), ("guitar-four", 2, 32, 31.579), ("guitar-strum", 2, 48, 30.0)],
-    "bass": [("bass-tune", 1, 0, 6.857), ("bass-open", 2, 16, 20.571), ("bass-roots", 2, 16, 18.0), ("bass-eighths", 2, 64, 26.667), ("bass-fifths", 2, 32, 28.571)],
+    "guitar": [("guitar-tune", 1, 0, 6.857), ("guitar-open", 2, 24, 27.429), ("guitar-frets", 2, 16, 20.571), ("guitar-power", 2, 16, 18.0), ("guitar-chords", 2, 24, 27.429), ("guitar-four", 2, 32, 31.579), ("guitar-strum", 2, 48, 30.0), ("guitar-hammer", 2, 18, 27.429)],
+    "bass": [("bass-tune", 1, 0, 6.857), ("bass-open", 2, 16, 20.571), ("bass-roots", 2, 16, 18.0), ("bass-eighths", 2, 64, 26.667), ("bass-fifths", 2, 32, 28.571), ("bass-hammer", 2, 18, 27.429)],
     "keys": [("keys-c", 2, 16, 20.571), ("keys-scale", 2, 16, 18.0), ("keys-triads", 2, 32, 34.286), ("keys-rhythm", 2, 34, 30.0)],
-    "drums": [("drums-kicksnare", 2, 16, 18.0), ("drums-hats", 2, 32, 18.0), ("drums-rock", 2, 48, 16.0), ("drums-reading", 2, 36, 18.0), ("drums-fill", 2, 48, 17.857)],
-    "pads": [("pads-find", 2, 12, 17.143), ("pads-kicksnare", 2, 16, 18.0), ("pads-hats", 2, 32, 18.0), ("pads-rock", 2, 48, 16.0), ("pads-reading", 2, 36, 18.0), ("pads-fill", 2, 48, 17.857)],
+    "drums": [("drums-kicksnare", 2, 16, 18.0), ("drums-hats", 2, 32, 18.0), ("drums-rock", 2, 48, 16.0), ("drums-reading", 2, 36, 18.0), ("drums-fill", 2, 48, 17.857), ("drums-openhat", 2, 50, 17.857)],
+    "pads": [("pads-find", 2, 12, 17.143), ("pads-kicksnare", 2, 16, 18.0), ("pads-hats", 2, 32, 18.0), ("pads-rock", 2, 48, 16.0), ("pads-reading", 2, 36, 18.0), ("pads-fill", 2, 48, 17.857), ("pads-openhat", 2, 50, 17.857)],
 }
 
 

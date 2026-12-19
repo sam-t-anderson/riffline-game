@@ -136,6 +136,8 @@ func _every_screen(size_name: String) -> void:
 		for step in 3:
 			main.current.call("_go", step)
 			await _look("welcome %d %s" % [step + 1, place])
+		main.show_credits()
+		await _look("credits " + place)
 		main.settings.data["daily"] = {}
 		main.show_daily()
 		await _look("today's practice " + place)
@@ -154,6 +156,14 @@ func _every_screen(size_name: String) -> void:
 		var lesson: Dictionary = Lessons.tutorials()[instrument][0]
 		main.show_play(lesson["song"], lesson["play_as"], lesson)
 		await _look("lesson " + place)
+		for id in ["guitar-capo", "%s-hammer" % instrument, "%s-openhat" % instrument, "vocals-rap"]:
+			lesson = Lessons.find(id)
+			if lesson.is_empty() or lesson["play_as"] != instrument:
+				continue
+			main.show_play(lesson["song"], instrument, lesson)
+			for step in lesson["steps"].size():
+				main.current.guide.start_step(step)
+				await _look("%s, step %d %s" % [id, step + 1, place])
 	for count in [2, 4]:
 		var players := []
 		for i in count:
@@ -203,16 +213,16 @@ func _play(instrument: String, place: String) -> void:
 				play.call("toggle_pause")
 			"failed":
 				play.meter.failed_at = 20.0
-				play.call("_show_failed")
+				play.results.failed()
 			"results", "set", "follow", "listen":
 				if play.follow:
 					play.follow.steps.append([2.0, 4])
-				play.take.note(1.0, 60, 0.8)
+				play.listening.take.note(1.0, 60, 0.8)
 				play.judge.autoplay(25.0)
 				play.judge.update(80.0)
-				play.call("_show_results")
+				play.results.show()
 				if window == "listen":
-					play._start_listening()
+					play.listening.start()
 		await _look("%s %s" % [window, place])
 	main.settings.data["fail_mode"] = "off"
 	main.settings.data["follow_me"] = false

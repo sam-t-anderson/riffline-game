@@ -146,6 +146,18 @@ def smoke_test(out: Path, full: bool) -> None:
             sys.exit("The full build didn't separate stems with Demucs.")
 
 
+def write_licences(out: Path, full: bool, ffmpeg: str | None) -> None:
+    """THIRD-PARTY.txt beside the analyser: the game shows it under Credits."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from collect_licences import collect
+
+    text, notes = collect(full, ffmpeg)
+    (out / "THIRD-PARTY.txt").write_text(text, encoding="utf-8", newline="\n")
+    print(f"licences: {len(text) // 1000} KB in THIRD-PARTY.txt")
+    for note in notes:
+        print("  note:", note)
+
+
 def folder_size(path: Path) -> float:
     return sum(f.stat().st_size for f in path.rglob("*") if f.is_file()) / 1e6
 
@@ -180,6 +192,7 @@ def main() -> int:
         source = Path(args.ffmpeg)
         shutil.copy2(source, out / ("ffmpeg.exe" if sys.platform == "win32" else "ffmpeg"))
         print("bundled ffmpeg from", source)
+    write_licences(out, args.full, args.ffmpeg)
     print(f"built {out / exe_name()}  ({folder_size(out):.0f} MB)")
     if not args.no_test:
         smoke_test(out, args.full)

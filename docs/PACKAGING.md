@@ -104,6 +104,10 @@ Riffline is MIT-licensed. MIT was chosen over the GPL because Steam features
 GPL program can only use with an added linking exception; MIT has no such
 conflict and still lets anyone reuse the code.
 
+`build_engine.py` gathers the licence texts of the Python packages in the analyser into
+`THIRD-PARTY.txt` beside it (`scripts/collect_licences.py`) and says if one is missing or if the
+ffmpeg is a GPL build. The game shows them, its own and Godot's under Credits.
+
 Release builds must include the licence notices of bundled components: pygame-ce
 and SDL (LGPL-2.1 / zlib; ship them as separate libraries, as PyInstaller's
 one-folder build does), PortAudio, RtMidi, numpy, scipy, librosa, libsndfile,

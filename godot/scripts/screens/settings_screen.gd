@@ -23,6 +23,9 @@ func _ready() -> void:
 	var heading := UI.heading("Settings", 40)
 	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(heading)
+	top.add_child(UI.button("Credits", func():
+		main.settings.save()
+		main.show_credits(main.show_settings), false, Vector2(120, 46)))
 	top.add_child(UI.button("Back", _back, false, Vector2(120, 46)))
 	root.add_child(top)
 	var columns := HBoxContainer.new()
@@ -147,12 +150,13 @@ func _ready() -> void:
 		main.apply_look_and_sound()))
 	left.add_child(UI.label("Volume", 18, D.TEXT, true))
 	for v in [["master", "Everything"], ["music", "Music"], ["click", "Metronome and Tune clicks"],
-			["effects", "Pads and menu sounds"]]:
+			["effects", "Pads, taps and menu sounds"]]:
 		left.add_child(UI.slider(v[1], s["volume"][v[0]], 0.0, 1.0, 0.05, func(x): return "%d%%" % roundi(x * 100.0),
 			func(x):
 				s["volume"][v[0]] = x
 				main.apply_look_and_sound()))
 	left.add_child(UI.toggle("Sounds for menus and results", s["menu_sounds"], func(v): s["menu_sounds"] = v))
+	left.add_child(UI.toggle("Sounds for on-screen drums and keys", s["tap_sounds"], func(v): s["tap_sounds"] = v))
 	left.add_child(UI.toggle("Even volume between songs", s["even_volume"], func(v): s["even_volume"] = v))
 	left.add_child(UI.toggle("Song previews in the song list", s["previews"], func(v): s["previews"] = v))
 	left.add_child(UI.toggle("Reduce motion (a still background, quick screen changes)", s["reduce_motion"], func(v):

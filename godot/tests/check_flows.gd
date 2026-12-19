@@ -44,12 +44,14 @@ func _run() -> void:
 	main.achievements.data = {"unlocked": {}, "instruments": {}}
 	main.settings.data = load("res://scripts/settings.gd").new().data
 	main.settings.data.merge({"onboarded": true, "play_as": "drums", "reduce_motion": true, "previews": false,
-		"fail_mode": "off", "seen_hint": {"drums": true}}, true)
+		"fail_mode": "off", "seen_hint": {"drums": true, "keys": true}}, true)
 	AudioServer.set_bus_mute(0, true)
 	await _songs()
+	await _taps()
 	await _hands_free()
 	await _listen_back()
 	await _follow()
+	await _lesson()
 	await _daily()
 	main.queue_free()
 	await process_frame
@@ -82,7 +84,7 @@ func _results() -> Control:
 	var play: Control = main.show_play(_mine(), "drums")
 	await _wait(0.1)
 	play.judge.update(Songs.duration(play.song) + 5.0)
-	play._show_results()
+	play.results.show()
 	return play
 
 
@@ -104,6 +106,25 @@ func _songs() -> void:
 	main.show_band(_mine())
 	await _wait(0.1)
 	check(not main.current.song.get("summary", false), "and the band")
+
+
+func _taps() -> void:
+	## Drums and keys on the screen make a sound; a kit or keyboard over MIDI has its own.
+	for instrument in ["drums", "keys"]:
+		main.show_library("mine")
+		var play: Control = main.show_play(_mine(), instrument)
+		await _wait(1.5)
+		var sounding := func() -> int:
+			return play.taps._sampler._players.filter(func(p): return p.playing).size()
+		var midi: int = 36 if instrument == "drums" else 60
+		main.input_hub._emit(midi, 0.8, true, KIT)
+		check(sounding.call() == 0, "%s: a MIDI instrument gets no sound from the game" % instrument)
+		main.input_hub._emit(midi, 0.8, true, "Touch")
+		check(sounding.call() == 1, "%s: a tap on the screen does" % instrument)
+		main.settings.data["tap_sounds"] = false
+		main.input_hub._emit(midi, 0.8, true, "Computer keyboard")
+		check(sounding.call() == 1, "%s: not when it's switched off" % instrument)
+		main.settings.data["tap_sounds"] = true
 
 
 func _hands_free() -> void:
@@ -144,18 +165,18 @@ func _listen_back() -> void:
 		times.append(main.transport.now())
 		main.input_hub._emit(int(main.settings.data["drum_map"][t["parts"][0]["lane"]][0]), 0.9, true, KIT)
 	await _wait(0.3)
-	check(play.take.notes.size() == 6 and play.take.judged.size() >= 6, "the run is kept as it's played (%d notes, %d judged)" %
-		[play.take.notes.size(), play.take.judged.size()])
+	check(play.listening.take.notes.size() == 6 and play.listening.take.judged.size() >= 6, "the run is kept as it's played (%d notes, %d judged)" %
+		[play.listening.take.notes.size(), play.listening.take.judged.size()])
 	play.judge.update(Songs.duration(play.song) + 5.0)
 	main.transport.pause()
-	play._show_results()
+	play.results.show()
 	var stats: Dictionary = play.judge.stats.duplicate()
 	var part: float = main.transport.part_volume
-	play._listen_back()
+	play.listening.ask()
 	var since := Time.get_ticks_msec()
-	while not play._listening and Time.get_ticks_msec() - since < 5000:
+	while not play.listening.on and Time.get_ticks_msec() - since < 5000:
 		await process_frame
-	check(play._listening and not play._overlay.visible and main.transport.playing, "listening back starts, with the results put aside")
+	check(play.listening.on and not play._overlay.visible and main.transport.playing, "listening back starts, with the results put aside")
 	var tracks: Array = main.transport.players.keys().filter(func(k): return str(k).begins_with("take:"))
 	check(not tracks.is_empty(), "what was played has tracks of its own: %s" % [tracks])
 	_hit(CRASH)
@@ -165,16 +186,16 @@ func _listen_back() -> void:
 	var hits: int = play.judge.stats["perfect"] + play.judge.stats["great"] + play.judge.stats["good"]
 	check(hits == stats["perfect"] + stats["great"] + stats["good"] and hits == 6, "every hit shows again (%d of 6), and nothing played meanwhile counts" % hits)
 	play.toggle_pause()
-	check(not play._listening and play._overlay.visible and play.judge.stats == stats and main.transport.part_volume == part
+	check(not play.listening.on and play._overlay.visible and play.judge.stats == stats and main.transport.part_volume == part
 		and main.transport.players.keys().all(func(k): return not str(k).begins_with("take:")), "stopping brings the results back as they were")
 	await _wait(1.2)
 	check(main.current == play and play._overlay != null, "the hits meanwhile chose nothing")
-	play._listen_back()
+	play.listening.ask()
 	play.quick_restart()
 	play.toggle_pause()
 	await _wait(1.0)
-	check(not play._listening and play.paused, "asked for, then on to something else: it doesn't start")
-	check(play.take.notes.is_empty(), "a new run forgets the last one")
+	check(not play.listening.on and play.paused, "asked for, then on to something else: it doesn't start")
+	check(play.listening.take.notes.is_empty(), "a new run forgets the last one")
 
 
 func _follow() -> void:
@@ -199,12 +220,38 @@ func _follow() -> void:
 	check(play.difficulty >= 2 and play.targets.size() > before and play.judge.targets == play.targets, "clean bars step it up (to %d, %d notes from %d)" %
 		[play.difficulty, play.targets.size(), before])
 	play.judge.update(Songs.duration(play.song) + 5.0)
-	play._show_results()
+	play.results.show()
 	check(main.scores.best("mine", "drums", 1).is_empty(), "it isn't a best on any one level")
 	play.quick_restart()
 	check(play.difficulty == 1 and play.targets.size() == before, "again from the start: back to the first level")
 	main.settings.data["follow_me"] = false
 	main.settings.data["difficulty"] = 2
+
+
+func _lesson() -> void:
+	## The capo lesson from its first card to the end, on somebody's seven-string.
+	var own: Dictionary = load("res://scripts/instruments.gd").own_kind
+	own["guitar"] = "7"
+	var lesson: Dictionary = load("res://scripts/lessons.gd").find("guitar-capo")
+	var play: Control = main.show_play(lesson["song"], "guitar", lesson)
+	await _wait(0.1)
+	check(play.tuning.get("capo", 0) == 2 and play.targets.size() == 32, "a lesson brings its own tuning (%s)" % play.tuning.get("name", ""))
+	check(play._overlay != null and play.guide.panel == null and not main.transport.playing, "it opens on a card to read")
+	play.guide.next_step()
+	await _wait(0.1)
+	var tuners: Array = play._overlay.find_children("Tuner", "", true, false)
+	check(tuners.size() == 1 and tuners[0].tuning["strings"][0] == 42, "then the tuner, with the capo on")
+	play.guide.next_step()
+	await _wait(0.1)
+	check(play._overlay == null and play.guide.panel != null and play.judge.wait_mode and main.transport.speed < 1.0, "then playing, slowly, waiting for each chord")
+	play.judge.autoplay(100.0)
+	play.guide.finish_pass(0.0, 100.0)
+	check(play.guide.passed, "played through: passed")
+	play.guide.next_step()
+	check(play.guide.index == 3 and play.trainer and not play.guide.passed, "on to the last step, up to speed")
+	play.guide.next_step()
+	check(main.settings.data["lessons_done"].get("guitar-capo", false), "and the lesson is done")
+	own["guitar"] = "6"
 
 
 func _daily() -> void:
@@ -221,7 +268,7 @@ func _daily() -> void:
 	check(main.settings.data["daily"]["done"] == [false, false, false] and main.daily_step == -1, "leaving it early: not done")
 	main.start_daily_step(0)
 	await _wait(0.1)
-	main.current._finish_lesson()
+	main.current.guide.finish()
 	check(main.settings.data["daily"]["done"] == [true, false, false], "finishing it: done")
 	main.current._quit()
 	await _wait(0.1)
@@ -237,7 +284,7 @@ func _daily() -> void:
 	check(main.todays_plan()["done"] == [true, true, false], "back on the day's list")
 	main.start_daily_step(2)
 	await _wait(0.1)
-	main.current._show_results()
+	main.current.results.show()
 	await _wait(0.6)
 	await _twice(CRASH)
 	check(main.settings.data["daily"]["done"] == [true, true, true] and main.daily_step == -1, "the song finished, and two crashes lead back")

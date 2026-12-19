@@ -65,11 +65,15 @@ func _make_players() -> void:
 
 
 func play(id: String, velocity := 1.0) -> void:
-	if not _streams.has(id):
-		return
+	if _streams.has(id):
+		play_stream(_streams[id], _scale.get(id, 1.0), velocity)
+
+
+func play_stream(stream: AudioStream, pitch: float, velocity := 1.0) -> void:
+	_make_players()
 	var p: AudioStreamPlayer = _players[_next]
 	_next = (_next + 1) % _players.size()
-	p.stream = _streams[id]
-	p.pitch_scale = _scale.get(id, 1.0)
+	p.stream = stream
+	p.pitch_scale = pitch
 	p.volume_db = linear_to_db(0.35 + 0.65 * clampf(velocity, 0.0, 1.0))
 	p.play()

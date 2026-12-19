@@ -1,5 +1,6 @@
 ## Tutorials (built-in lessons with a metronome) and "Learn this song" walkthroughs.
-## Mirrors src/riffline/game/lessons.py: same lessons, steps and texts.
+## Mirrors src/riffline/game/lessons.py: same lessons, steps and texts (singing and the capo, which
+## the Python game doesn't have, are only here).
 ##
 ## A lesson is a list of steps. A step loops a stretch of the chart at a speed,
 ## optionally in wait mode (the song stops until you play the note) or with the
@@ -8,7 +9,7 @@
 ##
 ##   step   {title, text, kind: "play"|"info"|"tune", start, end (-1 = whole chart),
 ##           speed, wait, trainer, pass_accuracy}
-##   lesson {id, title, play_as, description, song, steps}
+##   lesson {id, title, play_as, description, song, steps, tuning (optional: "capo:2")}
 extends RefCounted
 
 const Instruments := preload("res://scripts/instruments.gd")
@@ -175,7 +176,44 @@ static func _guitar_lessons() -> Array:
 		c.song("guitar-strum", "Strumming", "guitar", extra),
 		_two_steps("Keep your hand moving down and up with the beat; strum on the gems.",
 			"The pattern in time, one bar per chord.", 0.6)))
+	out.append(_hammer_lesson("guitar", extra, [[3, 2], [2, 2], [4, 1]]))
+
+	c = ChartBuilder.new(76)
+	# The shapes of "Four chords" with a capo on 2: what sounds is two frets higher.
+	for i in 2:
+		for k in four.size():
+			var sounding: Array = [["A", "A", "maj"], ["E", "E", "maj"], ["F#m", "F#", "min"], ["D", "D", "maj"]][k]
+			var frets: Array = four[k][1].map(func(f): return null if f == null else int(f) + 2)
+			c.chord(sounding[0], _fretted(strings, frets), 4, frets)
+			c.chords[-1].merge({"root": sounding[1], "quality": sounding[2]})
+	out.append(lesson("guitar-capo", "Playing with a capo", "guitar",
+		"The four chords you know, two frets higher. A capo lets you play in a new key with the same shapes.",
+		c.song("guitar-capo", "Capo 2", "guitar", extra),
+		[step("Put the capo on", "Clamp it just behind the second fret wire, square across all six strings. The shapes stay "
+			+ "G, D, Em and C, but they now sound as A, E, F#m and D.", {"kind": "info"}),
+		step("Check your tuning", "A capo pulls the strings a little sharp. Play each one with the capo on, and nudge any that are off.",
+			{"kind": "tune"})]
+		+ _two_steps("Count frets from the capo, not from the nut.", "One strum per beat, up to full speed.", 0.7)))
+	out[-1]["tuning"] = "capo:2"
 	return out
+
+
+static func _hammer_lesson(play_as: String, extra: Dictionary, spots: Array) -> Dictionary:
+	## A bar for each [string, fret], twice: pick the open string, hammer on, pull off, rest.
+	var c := ChartBuilder.new(70)
+	for i in 2:
+		for spot in spots:
+			var open := int(extra["tuning"]["strings"][spot[0]])
+			c.note(open, 1, spot[0], 0)
+			c.note(open + int(spot[1]), 1, spot[0], spot[1])
+			c.notes[-1]["tech"] = "hammer"
+			c.note(open, 1, spot[0], 0)
+			c.notes[-1]["tech"] = "pull"
+			c.cursor += 1
+	return lesson("%s-hammer" % play_as, "Hammer-ons and pull-offs", play_as, "Three notes from a single pick: let your fretting hand do the rest.",
+		c.song("%s-hammer" % play_as, "Hammer-ons and pull-offs", play_as, extra),
+		_two_steps("Pick the open string. For h, bring a finger down hard on the fret. For p, pull it off sideways so the open string rings.",
+			"Keep the three notes even, and as loud as each other.", 0.7))
 
 
 static func _bass_lessons() -> Array:
@@ -215,6 +253,7 @@ static func _bass_lessons() -> Array:
 		"Root, then the fifth: one string up, two frets along. Half of all bass lines start here.",
 		c.song("bass-fifths", "Roots and fifths", "bass", extra),
 		_two_steps("Root, fifth, root, fifth. The fifth is always the same shape.", "Bounce between them with the click.", 0.7)))
+	out.append(_hammer_lesson("bass", extra, [[2, 2], [1, 2], [3, 2]]))
 	return out
 
 
@@ -340,6 +379,24 @@ static func _drum_lessons(play_as: String) -> Array:
 		"Three bars of beat, then a fill down the toms and a crash on the one.",
 		c.song("%s-fill" % play_as, "First fill", "drums"),
 		_two_steps("Play the fill slowly; the crash lands with the kick.", "Beat, fill, crash, in time.", 0.6)))
+	c = ChartBuilder.new(84)
+	for bar in 4:
+		for e in 8:
+			var beat := 4 + bar * 4 + e * 0.5
+			c.drum("hihat-open" if e == 7 else "hihat", 46 if e == 7 else 42, beat)
+			if e == 0 or e == 4:
+				c.drum("kick", 36, beat)
+			if e == 2 or e == 6:
+				c.drum("snare", 38, beat)
+	c.drum("hihat", 42, 20)
+	c.drum("kick", 36, 20)
+	c.cursor = 21
+	out.append(lesson("%s-openhat" % play_as, "Open hi-hats", play_as,
+		"A rock beat with the hi-hat open on the last eighth of every bar. Open notes are drawn as rings.",
+		c.song("%s-openhat" % play_as, "Open hi-hats", "drums"),
+		_two_steps("Lift your foot off the hi-hat pedal for each ring, and press it down again for the next note. No pedal? Any hi-hat hit counts."
+			if play_as == "drums" else "For each ring, play the open hi-hat: on a Launchpad, the pad right above the closed one.",
+			"Let it ring, then cut it off on the one.", 0.6)))
 	return out
 
 
@@ -392,6 +449,21 @@ static func _vocal_lessons() -> Array:
 		c.song("vocals-tune", "A little tune", "vocals", {"lyrics": _sung(c.notes,
 			["Sing", "a", "song", "for", "the", "road,", "walk", "a-", "long", "and", "home"], 6)}),
 		_two_steps("Line by line; the song waits for each note.", "Now the whole tune in time.", 0.8)))
+	c = ChartBuilder.new(84)
+	var spoken := []
+	var said := []
+	var words := {1.0: ["one", "two", "three", "four"], 0.5: ["one", "and", "two", "and", "three", "and", "four", "and"]}
+	var line := 0
+	for beats in [1.0, 0.5, 1.0, 0.5]:
+		for word in words[beats]:
+			spoken.append({"t": c.t(c.cursor), "d": snappedf(beats * c.beat * 0.7, 0.0001), "vel": 0.8, "diff": 1})
+			said.append({"t": c.t(c.cursor), "d": snappedf(beats * c.beat * 0.7, 0.0001), "text": word, "line": line})
+			c.cursor += beats
+		line += 1
+	out.append(lesson("vocals-rap", "Say it in time", "vocals",
+		"Rap is rhythm: count out loud, first on the beat, then twice as fast. Rapped words are drawn as tall blocks.",
+		c.song("vocals-rap", "Say it in time", "vocals", {"spoken": spoken, "lyrics": said}),
+		_two_steps("Say each word as its block reaches the line. Any pitch will do.", "Now in time. Start each word sharply, right on its block.")))
 	return out
 
 

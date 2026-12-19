@@ -31,6 +31,7 @@ const Progress := preload("res://scripts/progress.gd")
 const Backup := preload("res://scripts/backup.gd")
 const HandsFree := preload("res://scripts/hands_free.gd")
 const Daily := preload("res://scripts/daily.gd")
+const Credits := preload("res://scripts/credits.gd")
 const Follow := preload("res://scripts/follow.gd")
 const Take := preload("res://scripts/take.gd")
 const Race := preload("res://scripts/race.gd")
@@ -91,6 +92,8 @@ func _initialize() -> void:
 	test_race()
 	test_take()
 	test_follow()
+	test_kit_sounds()
+	test_credits()
 	test_open_hats()
 	test_rename()
 	test_setlists()
@@ -341,11 +344,11 @@ func test_alternative_tuning() -> void:
 
 ## [id, steps, targets at expert, duration] for every tutorial, from the Python lessons.
 const PYTHON_LESSONS := {
-	"guitar": [["guitar-tune", 1, 0, 6.857], ["guitar-open", 2, 24, 27.429], ["guitar-frets", 2, 16, 20.571], ["guitar-power", 2, 16, 18.0], ["guitar-chords", 2, 24, 27.429], ["guitar-four", 2, 32, 31.579], ["guitar-strum", 2, 48, 30.0]],
-	"bass": [["bass-tune", 1, 0, 6.857], ["bass-open", 2, 16, 20.571], ["bass-roots", 2, 16, 18.0], ["bass-eighths", 2, 64, 26.667], ["bass-fifths", 2, 32, 28.571]],
+	"guitar": [["guitar-tune", 1, 0, 6.857], ["guitar-open", 2, 24, 27.429], ["guitar-frets", 2, 16, 20.571], ["guitar-power", 2, 16, 18.0], ["guitar-chords", 2, 24, 27.429], ["guitar-four", 2, 32, 31.579], ["guitar-strum", 2, 48, 30.0], ["guitar-hammer", 2, 18, 27.429]],
+	"bass": [["bass-tune", 1, 0, 6.857], ["bass-open", 2, 16, 20.571], ["bass-roots", 2, 16, 18.0], ["bass-eighths", 2, 64, 26.667], ["bass-fifths", 2, 32, 28.571], ["bass-hammer", 2, 18, 27.429]],
 	"keys": [["keys-c", 2, 16, 20.571], ["keys-scale", 2, 16, 18.0], ["keys-triads", 2, 32, 34.286], ["keys-rhythm", 2, 34, 30.0]],
-	"drums": [["drums-kicksnare", 2, 16, 18.0], ["drums-hats", 2, 32, 18.0], ["drums-rock", 2, 48, 16.0], ["drums-reading", 2, 36, 18.0], ["drums-fill", 2, 48, 17.857]],
-	"pads": [["pads-find", 2, 12, 17.143], ["pads-kicksnare", 2, 16, 18.0], ["pads-hats", 2, 32, 18.0], ["pads-rock", 2, 48, 16.0], ["pads-reading", 2, 36, 18.0], ["pads-fill", 2, 48, 17.857]],
+	"drums": [["drums-kicksnare", 2, 16, 18.0], ["drums-hats", 2, 32, 18.0], ["drums-rock", 2, 48, 16.0], ["drums-reading", 2, 36, 18.0], ["drums-fill", 2, 48, 17.857], ["drums-openhat", 2, 50, 17.857]],
+	"pads": [["pads-find", 2, 12, 17.143], ["pads-kicksnare", 2, 16, 18.0], ["pads-hats", 2, 32, 18.0], ["pads-rock", 2, 48, 16.0], ["pads-reading", 2, 36, 18.0], ["pads-fill", 2, 48, 17.857], ["pads-openhat", 2, 50, 17.857]],
 }
 
 
@@ -353,7 +356,7 @@ func test_lessons() -> void:
 	var all := Lessons.tutorials()
 	for inst in PYTHON_LESSONS:
 		var want: Array = PYTHON_LESSONS[inst]
-		var got: Array = all[inst]
+		var got: Array = all[inst].filter(func(l): return not l.has("tuning"))  # (no capo in the Python game)
 		check(got.size() == want.size(), "%s has %d lessons like the Python game" % [inst, want.size()])
 		for i in mini(got.size(), want.size()):
 			var l: Dictionary = got[i]
@@ -363,8 +366,19 @@ func test_lessons() -> void:
 				and is_equal_approx(dur, want[i][3]),
 				"lesson %s: %d steps, %d notes, %.3f s (Python: %s)" % [l["id"], l["steps"].size(), n, dur, want[i]])
 	check(Lessons.next_lesson("guitar-open")["id"] == "guitar-frets", "next lesson follows on")
-	check(Lessons.next_lesson("guitar-four")["id"] == "guitar-strum" and Lessons.next_lesson("guitar-strum").is_empty(),
+	check(Lessons.next_lesson("guitar-four")["id"] == "guitar-strum" and Lessons.next_lesson("guitar-capo").is_empty(),
 		"no lesson after the last one")
+	var capo: Dictionary = Lessons.find("guitar-capo")
+	var played := Targets.build(capo["song"], "guitar", 4, Vector2i(-1, -1), capo["tuning"])
+	check(played["targets"].slice(0, 16).map(func(t): return t["label"]) == ["G", "G", "G", "G", "D", "D", "D", "D", "Em", "Em", "Em", "Em", "C", "C", "C", "C"],
+		"the capo lesson shows the shapes you finger: %s" % [played["targets"].slice(0, 16).map(func(t): return t["label"])])
+	check(played["targets"][0]["parts"].map(func(p): return p["midi"]) == [45, 49, 52, 57, 61, 69]
+		and played["targets"][0]["parts"].map(func(p): return p["fret"]) == [3, 2, 0, 0, 0, 3], "...and listens for what they sound like")
+	var hammer: Array = Targets.build(Lessons.find("bass-hammer")["song"], "bass", 4)["targets"]
+	check(hammer.slice(0, 3).map(func(t): return Targets.tech_mark(t)) == ["", "h", "p"], "pick, hammer, pull")
+	check(Targets.build(Lessons.find("drums-openhat")["song"], "drums", 4)["targets"].filter(func(t): return t.has("open")).size() == 4, "an open hi-hat a bar")
+	var rap: Array = Targets.build(Lessons.find("vocals-rap")["song"], "vocals", 4)["targets"]
+	check(rap.size() == 24 and rap.all(func(t): return t["kind"] == "spoken") and rap[5]["detail"] == "and", "counting out loud, a word to a block")
 	check(Songs.audio_files(all["keys"][0]["song"]).is_empty(), "lessons play a click, not a recording")
 
 
@@ -541,6 +555,45 @@ func test_race() -> void:
 	check(scores.best("s", "drums", 2)["curve"] == first.curve, "a worse run doesn't replace what you race")
 	second.start({"score": 5, "accuracy": 0.5})
 	check(second.best.is_empty(), "a best from before this has nothing to race")
+
+
+func test_credits() -> void:
+	## Every licence that has to be shown can be read in the game.
+	var pages := Credits.pages()
+	var titles: Array = pages.filter(func(p): return not p["part"]).map(func(p): return p["title"])
+	check(titles == ["Riffline", "Fonts", "Godot Engine", "Song analyser", "Drum detector", "Phones and Mac"], "the pages: %s" % [titles])
+	check("MIT License" in pages[0]["text"] and "SIL OPEN FONT LICENSE" in pages[1]["text"] and "Permission is hereby granted" in pages[2]["text"],
+		"our licence, the fonts' and Godot's")
+	var parts := pages.filter(func(p): return p["part"])
+	var bare := parts.filter(func(p): return p["text"].length() < 300 and not "Public" in p["text"] and not "public" in p["text"])
+	check(parts.size() > 50 and bare.is_empty(), "every part of Godot with its licence text (%d, without: %s)" % [parts.size(), bare.map(func(p): return p["title"])])
+	check("CC" in pages[-2]["text"] or "Creative Commons Attribution 4.0" in pages[-2]["text"], "the drum recordings' credit")
+	var file := "\n".join([Credits.RULE, "numpy 2.5", "Licence: BSD-3-Clause", Credits.RULE, "", "Copyright NumPy", "====", "more [text]", "", "",
+		Credits.RULE, "soxr 1.2", "Licence: LGPL-2.1-or-later", Credits.RULE, "", "GNU LESSER", ""])
+	var packages := Credits.packages(file)
+	check(packages.size() == 2 and packages[0]["title"] == "numpy 2.5" and packages[0]["text"] == "Copyright NumPy\n====\nmore [text]" and packages[1]["licence"] == "LGPL-2.1-or-later",
+		"the analyser's packages are read from its file: %s" % [packages])
+	var with := Credits.pages(file)
+	check(with.size() == pages.size() + 2 and with.any(func(p): return p["part"] and p["title"] == "soxr 1.2"), "...and listed under it")
+	check(Credits.find_third_party([]) == "" and Credits.find_third_party(["riffline"]) == "", "no shipped analyser, no file")
+
+
+func test_kit_sounds() -> void:
+	## The plain kit: every drum there is, short, not clipped, and silent at the end.
+	var KitSounds := load("res://scripts/kit_sounds.gd")
+	var started := Time.get_ticks_msec()
+	for lane in Instruments.DRUM_LANES.map(func(l): return l["id"]) + ["hihat-open"]:
+		check(KitSounds.PIECES.has(lane), "a sound for %s" % lane)
+		var pcm: PackedByteArray = KitSounds.render(lane)
+		var n := pcm.size() / 2
+		var peak := 0
+		var clipped := 0
+		for i in n:
+			var v := absi(pcm.decode_s16(i * 2))
+			peak = maxi(peak, v)
+			clipped += int(v >= 32000)
+		check(peak > 5000 and clipped < n * 0.01 and absi(pcm.decode_s16((n - 1) * 2)) < 400, "%s: peak %d%%, %d clipped" % [lane, peak * 100 / 32767, clipped])
+	print("  (the kit's sounds take %d ms to make)" % (Time.get_ticks_msec() - started))
 
 
 func test_follow() -> void:
@@ -1637,8 +1690,8 @@ func test_vocals() -> void:
 	check(late["state"] == "hit", "wait mode works with a late microphone")
 	# Lessons, Tune and sharing.
 	var lessons: Array = Lessons.tutorials()["vocals"]
-	check(lessons.size() == 5 and Targets.build(lessons[1]["song"], "vocals", 4)["targets"].size() == 16
-		and lessons[1]["song"]["chart"]["tracks"]["vocals"]["lyrics"][2]["text"] == "mi", "five singing lessons; the scale sings do re mi")
+	check(lessons.size() == 6 and Targets.build(lessons[1]["song"], "vocals", 4)["targets"].size() == 16
+		and lessons[1]["song"]["chart"]["tracks"]["vocals"]["lyrics"][2]["text"] == "mi", "six singing lessons; the scale sings do re mi")
 	check(Calibration.inputs("vocals", Vector2i.ZERO).size() == 3, "Tune asks for a low, middle and high note")
 	var settings := {"input_delay": {"vocals": 40.0}, "input_delay_detail": {"vocals": {"pitch:50": 6.0, "pitch:64": -2.0}}}
 	check(is_equal_approx(Calibration.audio_delay_seconds(settings, "vocals", 57.0), 0.042),
