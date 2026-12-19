@@ -27,7 +27,7 @@ func _ready() -> void:
 	root.add_child(top)
 	var columns := HBoxContainer.new()
 	columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	columns.add_theme_constant_override("separation", 20)
+	columns.add_theme_constant_override("separation", 12 if UI.compact() else 20)
 	root.add_child(columns)
 
 	# Left: keyboard and guitar/bass input.
@@ -46,7 +46,12 @@ func _ready() -> void:
 	krow.add_child(_keyboard_label)
 	krow.add_child(UI.button("- oct", _octave.bind(-12), false, Vector2(80, 44)))
 	krow.add_child(UI.button("+ oct", _octave.bind(12), false, Vector2(80, 44)))
-	_detect = UI.button("Detect lowest key", _detect_lowest, false, Vector2(200, 44))
+	_detect = UI.button("Detect lowest key", _detect_lowest, false, Vector2(120 if UI.compact() else 200, 44))
+	_detect.clip_text = true
+	_detect.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_detect.clip_text = true
+	_detect.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_detect.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	krow.add_child(_detect)
 	left.add_child(krow)
 	left.add_child(UI.toggle("Show note names on the keys", s["key_labels"], func(v): s["key_labels"] = v))
@@ -54,7 +59,7 @@ func _ready() -> void:
 
 	left.add_child(UI.label("Your guitar and bass", 18, D.TEXT, true))
 	left.add_child(UI.label("Songs are re-placed on your instrument: extra low strings, or a ukulele's four.",
-		14, D.MUTED))
+		14, D.MUTED, false, true))
 	for instrument in ["guitar", "bass"]:
 		var kinds := []
 		for kind in Instruments.OWN_INSTRUMENTS[instrument]:
@@ -118,6 +123,8 @@ func _ready() -> void:
 		func(v): s["vocals_any_octave"] = v))
 	left.add_child(UI.slider("Note speed (how fast notes travel)", s["note_speed"], 0.5, 2.5, 0.1,
 		func(v): return "%.1f×" % v, func(v): s["note_speed"] = v))
+	left.add_child(UI.toggle("Count-in: a bar of clicks before a song", s["count_in"], func(v): s["count_in"] = v))
+	left.add_child(UI.toggle("Metronome while playing", s["metronome"], func(v): s["metronome"] = v))
 	left.add_child(UI.toggle("Colour-blind friendly colours", s["colour_blind"], func(v):
 		s["colour_blind"] = v
 		main.apply_look_and_sound()))
@@ -168,7 +175,7 @@ func _ready() -> void:
 	var right := _column(columns)
 	right.add_child(UI.label("Drums", 18, D.TEXT, true))
 	right.add_child(UI.segmented([["fan", "Fan", true], ["kit", "Your kit", true], ["lanes", "Lanes", true],
-		["lanes-bar", "Lanes, kick bar", true]], s["drum_style"], func(v): s["drum_style"] = v))
+		["lanes-bar", "Kick bar" if UI.compact() else "Lanes, kick bar", true]], s["drum_style"], func(v): s["drum_style"] = v))
 	right.add_child(UI.button("Kit layout… (match your own kit)", func():
 		main.settings.save()
 		main.show_kit_editor(), false, Vector2(0, 40)))
@@ -230,7 +237,7 @@ func _ready() -> void:
 		s["drum_map"] = Instruments.DEFAULT_DRUM_MAP.duplicate(true)
 		_update_map()))
 	_update_map()
-	add_child(UI.margin(root, 20))
+	add_child(UI.margin(root, 12 if UI.compact() else 20))
 
 
 func _set_engine_command(text: String) -> void:
@@ -281,7 +288,7 @@ func _column(parent: Control) -> VBoxContainer:
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.add_theme_constant_override("separation", 10)
 	scroll.add_child(UI.slant_room(box))
-	panel.add_child(UI.margin(scroll, 16))
+	panel.add_child(UI.margin(scroll, 10 if UI.compact() else 16))
 	parent.add_child(panel)
 	return box
 

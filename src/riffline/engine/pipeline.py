@@ -21,6 +21,7 @@ from .fretting import assign_frets, infer_tuning
 from .instruments import KEYS_RANGE, MAX_FRET, TRANSCRIBE_RANGE, TUNINGS
 from .notes import Note, basic_pitch_available, transcribe_basic_pitch, transcribe_pyin, transcribe_vocals
 from . import lyrics as lyrics_mod
+from .cover import save_cover
 from .loudness import measure as measure_loudness
 from .speech import transcribe_speech
 from .structure import structure_sections
@@ -404,6 +405,7 @@ def analyze(path: str | Path, out_dir: str | Path, options: Options | None = Non
     if options.write_audio:
         report("Writing audio", 0.93)
         write_ogg(out_dir / "mix.ogg", stereo, OUTPUT_SR)
+        save_cover(path, out_dir)
         for name, data in stems.items():
             write_ogg(out_dir / "stems" / f"{name}.ogg", data, OUTPUT_SR)
 

@@ -176,6 +176,12 @@ and are converted to song time, minus a player-set latency offset.
   neck (strings sharing a fret share a striped gem); keys light up on a
   keyboard; drums light up on a kit; pads light up on the 8x8 grid.
 
+### Count-in
+`count_in.gd` runs the song's bar lines back from its first downbeat and clicks the bar before the
+music's first full one. The clicks are one piece of sound started with the clock, and the recording
+starts as far in as the clock has got by the next block the sound card takes, so the two line up to a
+few milliseconds whatever the frame rate. The metronome is another stem, kept together with the rest.
+
 ### Even volume
 `engine/loudness.py` measures each mix's integrated loudness and peak, kept in the chart as
 `audio.loudness`. The game plays every song at -14 LUFS (`Songs.gain_db`): loud ones come down,

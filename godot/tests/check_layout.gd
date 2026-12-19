@@ -1,0 +1,233 @@
+## Opens every screen at desktop, tablet and phone sizes and looks for what makes a screen
+## unusable: buttons too narrow for their words, controls off the edge, contents spilling out of
+## their box, text squeezed into a tall thin column. Run:
+##   godot --headless --path godot --script res://tests/check_layout.gd
+## Exits with 1 and lists what's wrong, if anything.
+extends SceneTree
+
+const Songs := preload("res://scripts/songs.gd")
+const Instruments := preload("res://scripts/instruments.gd")
+const Lessons := preload("res://scripts/lessons.gd")
+const Setlists := preload("res://scripts/setlists.gd")
+
+const SIZES := [Vector2i(1280, 760), Vector2i(1280, 960), Vector2i(1126, 520), Vector2i(900, 520)]
+const MORE_SONGS := 14
+const ENOUGH := 0.6  ## a button must show this much of its words (long ones end in "…")
+
+var main: Control
+var demo := {}
+var problems := {}  ## "what" -> [where it was seen]
+var opened := 0
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	Songs.library_override = "user://layout-check-%d" % OS.get_process_id()  # no songs of the player's own
+	_add_own_song()
+	root.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_IGNORE  # the canvas is exactly the size under test
+	main = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+	await process_frame
+	main.scores.data = load("res://scripts/scores.gd").new().data
+	main.achievements.data = {"unlocked": {}, "instruments": {}}
+	main.settings.persist = false
+	main.scores.persist = false
+	main.achievements.persist = false
+	main.setlists.persist = false
+	main.settings.data = load("res://scripts/settings.gd").new().data  # the defaults, not the player's
+	main.settings.data["reduce_motion"] = true
+	AudioServer.set_bus_mute(0, true)
+	demo = Songs.load_song("res://songs/demo", "builtin")
+	for canvas in SIZES:
+		root.content_scale_size = canvas
+		await _frames(2)
+		await _every_screen("%dx%d" % [canvas.x, canvas.y])
+	var made := ["own-song/chart.json", "own-song/cover.jpg", "own-song"]
+	for i in MORE_SONGS:
+		made += ["other-%d/chart.json" % i, "other-%d" % i]
+	for name in made + [""]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(Songs.library_override.path_join(name)))
+	for what in problems:
+		print("LAYOUT: %s\n        in %s" % [what, ", ".join(problems[what].slice(0, 6)) + (" and %d more" % (problems[what].size() - 6)
+			if problems[what].size() > 6 else "")])
+	print("layout: %d screens opened, %d problem%s" % [opened, problems.size(), "" if problems.size() == 1 else "s"])
+	quit(0 if problems.is_empty() else 1)
+
+
+func _add_own_song() -> void:
+	## An imported song as awkward as they come: long names, a cover, a background, unsure sections.
+	var song := Songs.load_song("res://songs/demo", "builtin")
+	var chart: Dictionary = song["chart"].duplicate(true)
+	chart["song"]["title"] = "The Unreasonably Long Title of a Song That Goes On (Live at the Old Theatre, 2019 Remaster)"
+	chart["song"]["artist"] = "Somebody & the Very Long Band Name Orchestra"
+	chart["reference"] = {"a4Hz": 448.7, "offsetCents": 34.0}
+	chart["sections"][1]["unsure"] = ["drums", "guitar", "keys", "bass", "vocals"]
+	var folder := Songs.library_dir().path_join("own-song")
+	DirAccess.make_dir_recursive_absolute(folder)
+	var f := FileAccess.open(folder.path_join("chart.json"), FileAccess.WRITE)
+	f.store_string(JSON.stringify(chart))
+	f.close()
+	Image.create(300, 300, false, Image.FORMAT_RGB8).save_jpg(folder.path_join("cover.jpg"))
+	for i in MORE_SONGS:  # and enough others to fill any list
+		chart["song"]["title"] = "Another song %d" % (i + 1)
+		var other := Songs.library_dir().path_join("other-%d" % i)
+		DirAccess.make_dir_recursive_absolute(other)
+		var g := FileAccess.open(other.path_join("chart.json"), FileAccess.WRITE)
+		g.store_string(JSON.stringify(chart))
+		g.close()
+
+
+func _frames(n: int) -> void:
+	for i in n:
+		await process_frame
+
+
+func _look(where: String) -> void:
+	## Let the screen settle, then examine it (the top window, if one is open).
+	await _frames(4)
+	opened += 1
+	var top: Control = main.current
+	var shade: Control = main.current.get("_overlay") if main.current.get("_overlay") is Control else null
+	if shade != null and is_instance_valid(shade):
+		top = shade
+	_examine(top, where, main.get_viewport_rect(), false)
+
+
+func _every_screen(size_name: String) -> void:
+	var s: Dictionary = main.settings.data
+	main.show_menu()
+	await _look("menu " + size_name)
+	main.show_library()
+	await _look("songs " + size_name)
+	main.show_settings()
+	await _look("settings " + size_name)
+	main.show_achievements()
+	await _look("achievements " + size_name)
+	main.show_kit_editor()
+	await _look("kit layout " + size_name)
+	main.setlists.lists = []
+	main.show_setlists()
+	await _look("no setlists " + size_name)
+	main.setlists.lists = [{"name": "A setlist with a fairly long name", "songs": ["demo", "own-song", "gone", "other-1", "other-2", "other-3", "other-4", "other-5", "other-6"]}]
+	main.show_setlists()
+	await _look("setlists " + size_name)
+	main.setlist_run = Setlists.Run.new("A setlist", [demo, demo], "drums")
+	main.setlist_run.record({"accuracy": 0.8, "notes": 10, "score": 1000, "miss": 2})
+	main.end_setlist()
+	await _look("setlist results " + size_name)
+	for instrument in Instruments.PLAY_AS:
+		s["play_as"] = instrument
+		var place := "%s %s" % [instrument, size_name]
+		for id in ["demo", "own-song"]:
+			main.show_library(id)
+			await _look("songs (%s) %s" % [id, place])
+		main.show_welcome()
+		for step in 3:
+			main.current.call("_go", step)
+			await _look("welcome %d %s" % [step + 1, place])
+		main.show_lessons(instrument)
+		await _look("tutorials " + place)
+		main.show_calibration(instrument)
+		await _look("tune " + place)
+		main.show_editor(demo, instrument, 12.0)
+		await _look("editor " + place)
+		await _play(instrument, place)
+		var lesson: Dictionary = Lessons.tutorials()[instrument][0]
+		main.show_play(lesson["song"], lesson["play_as"], lesson)
+		await _look("lesson " + place)
+	for count in [2, 4]:
+		var players := []
+		for i in count:
+			players.append({"play_as": ["drums", "keys", "bass", "pads"][i], "difficulty": 4, "input": "any-midi"})
+		main.show_band(demo)
+		main.current.players = players.duplicate(true)
+		main.current.call("_show_setup")
+		await _look("band setup for %d %s" % [count, size_name])
+		main.show_band(demo, players)
+		await _frames(2)
+		main.transport.pause()
+		for p in main.current.players:
+			p["judge"].autoplay(60.0)
+		main.current.call("_show_results")
+		await _look("band results for %d %s" % [count, size_name])
+
+
+func _play(instrument: String, place: String) -> void:
+	## The play screen's windows: how to play, paused, failed, results, results in a setlist.
+	main.settings.data["fail_mode"] = "normal"
+	for window in ["hint", "pause", "failed", "results", "set"]:
+		main.settings.data["seen_hint"] = {instrument: window != "hint"}
+		if window == "set":
+			main.start_setlist(Setlists.Run.new("A setlist", [demo, demo], instrument))
+		else:
+			main.show_play(demo, instrument)
+		await _frames(2)
+		var play: Control = main.current
+		match window:
+			"pause":
+				play.call("toggle_pause")
+			"failed":
+				play.meter.failed_at = 20.0
+				play.call("_show_failed")
+			"results", "set":
+				play.judge.autoplay(25.0)
+				play.judge.update(80.0)
+				play.call("_show_results")
+		await _look("%s %s" % [window, place])
+	main.settings.data["fail_mode"] = "off"
+
+
+# ---- what counts as a problem ----------------------------------------------------------------------
+
+func _report(what: String, where: String) -> void:
+	if not problems.has(what):
+		problems[what] = []
+	if not where in problems[what]:
+		problems[what].append(where)
+
+
+func _name_of(c: Control) -> String:
+	var words := ""
+	if c is Button or c is Label:
+		words = c.text
+	elif c is LineEdit:
+		words = c.placeholder_text
+	words = words.replace("\n", " ").strip_edges()
+	return "%s \"%s\"" % [c.get_class(), words.left(40)] if words != "" else c.get_class()
+
+
+func _examine(c: Control, where: String, window: Rect2, scrolled: bool) -> void:
+	if not c.is_visible_in_tree():
+		return
+	var box := c.get_global_rect()
+	var counts: bool = c is BaseButton or c is Label or c is LineEdit or c is Range or c is ItemList
+	if counts and box.size.x > 0.0:
+		if box.position.x < window.position.x - 2.0 or box.end.x > window.end.x + 2.0:
+			_report("%s runs off the side" % _name_of(c), where)
+		elif not scrolled and (box.position.y < window.position.y - 2.0 or box.end.y > window.end.y + 2.0):
+			_report("%s runs off the top or bottom" % _name_of(c), where)
+	if c is Button and c.text != "":
+		var font: Font = c.get_theme_font("font")
+		var wide := font.get_string_size(c.text, HORIZONTAL_ALIGNMENT_LEFT, -1, c.get_theme_font_size("font_size")).x
+		var style: StyleBox = c.get_theme_stylebox("normal")
+		var room := box.size.x - style.get_margin(SIDE_LEFT) - style.get_margin(SIDE_RIGHT)
+		if c.icon or c is CheckBox or c is CheckButton or c is OptionButton:
+			room -= 40.0 if c is CheckButton else 24.0
+		if c.autowrap_mode == TextServer.AUTOWRAP_OFF and room < wide * ENOUGH - 1.0:
+			_report("%s shows only %d%% of its words" % [_name_of(c), roundi(100.0 * maxf(0.0, room) / wide)], where)
+	if c is Label and c.autowrap_mode != TextServer.AUTOWRAP_OFF and c.get_line_count() > 6 and box.size.x < 150.0:
+		_report("%s is squeezed into a thin column" % _name_of(c), where)
+	var inner := scrolled
+	if c is ScrollContainer:
+		inner = true
+		window = window.intersection(Rect2(Vector2(box.position.x, window.position.y), Vector2(box.size.x, window.size.y)))
+	for child in c.get_children():
+		if child is Control and not child.top_level:
+			if c is Container and not c is ScrollContainer and child.is_visible_in_tree():
+				var spill: Vector2 = child.get_global_rect().end - box.end
+				if spill.x > 2.0 or spill.y > 2.0:
+					_report("%s spills out of its %s by %d x %d" % [_name_of(child), c.get_class(), maxi(0, int(spill.x)), maxi(0, int(spill.y))], where)
+			_examine(child, where, window, inner)

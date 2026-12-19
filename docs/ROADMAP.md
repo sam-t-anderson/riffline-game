@@ -136,6 +136,13 @@ and Steam. See MOBILE.md.
 - [x] Even volume between songs (integrated loudness, ITU-R BS.1770-4; `riffline loudness` adds it to
       songs analysed earlier, and the game runs that by itself)
 - [x] Band mode in the new look: title card, count-in, a graded card per player
+- [x] An audible count-in at the song's tempo, landing on its first bar, and a metronome
+- [x] Bar by bar: how each bar went, the hardest few picked out, and looping any bars (results and
+      pause menu)
+- [x] Album covers from the imported file or the folder beside it, or chosen; left out of shared packs
+      without audio
+- [x] `godot/tests/check_layout.gd`: opens every screen at four sizes and finds cut-off words, controls
+      off the edge and spilling boxes; runs in CI
 - [x] `scripts/check_all.py`: everything CI runs, on your own computer
 - [x] Phone-size screens: bigger text and buttons from the screen's real size, menus that fold up on
       short screens, margins for the camera notch; checked at phone, tablet and desktop sizes with

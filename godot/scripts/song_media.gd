@@ -9,6 +9,7 @@
 extends RefCounted
 
 const Songs := preload("res://scripts/songs.gd")
+const Covers := preload("res://scripts/covers.gd")
 
 const IMAGE_TYPES := ["png", "jpg", "jpeg", "webp"]
 const VIDEO_TYPES := ["ogv", "mp4", "mov", "webm", "mkv", "m4v", "avi"]
@@ -125,6 +126,8 @@ static func export_pack(song: Dictionary, path: String, include_audio: bool) -> 
 	for name in _files(folder):
 		if name == "chart.original.json" or (is_audio_file(name) and not include_audio):
 			continue
+		if name in Covers.FILES and not include_audio:
+			continue  # the album's artwork isn't the player's to pass on either
 		var bytes := FileAccess.get_file_as_bytes(folder.path_join(name))
 		if name == "chart.json" and not include_audio:
 			bytes = without_lyrics(bytes)  # lyrics, like the recording, travel only with the right to share

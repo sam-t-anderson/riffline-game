@@ -17,6 +17,9 @@ const StageFx := preload("res://scripts/stage_fx.gd")
 const VoiceInput := preload("res://scripts/voice_input.gd")
 const GradeBadge := preload("res://scripts/grade_badge.gd")
 const IntroCard := preload("res://scripts/intro_card.gd")
+const Covers := preload("res://scripts/covers.gd")
+const CountIn := preload("res://scripts/count_in.gd")
+const BarStrip := preload("res://scripts/bar_strip.gd")
 const PadLights := preload("res://scripts/pad_lights.gd")
 const PadSampler := preload("res://scripts/pad_sampler.gd")
 const LedOut := preload("res://scripts/led_out.gd")
@@ -88,6 +91,7 @@ var _resume_at := 0  ## msec when a resume countdown ends, or 0
 var _devices := 0
 var fx := StageFx.new()  ## streak callouts; the backdrop follows the multiplier and the beat
 var _downbeats := {}
+var _cover: Texture2D  ## the album's cover, when the song has one
 var _front: Control
 var _pause_note := ""
 var _voice: Array = []  ## vocals: [time, pitch shown] of the singer, newest last
@@ -116,6 +120,7 @@ func _ready() -> void:
 	playfield.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	playfield.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(playfield)
+	_cover = Covers.of(song, 264) if Covers.path_of(song) != "" else null
 	_front = Control.new()  # a child of its own: children draw over this screen's own _draw
 	_front.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_front.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -145,6 +150,7 @@ func _ready() -> void:
 		transport.load_click(tempo["beats"], tempo["downbeats"], Songs.duration(song))
 	else:
 		transport.load_song(files, Songs.duration(song), "keys" if melodic else STEM_FOR[play_as], main.song_gain(song))
+	transport.set_tempo(song["chart"]["tempo"], s["count_in"], s["metronome"])
 	transport.part_volume = s["part_volume"]
 	transport.apply_volumes()
 	transport.ended.connect(_on_ended)
@@ -256,7 +262,8 @@ func _press_pad(cell: Vector2i, velocity: float, t: float) -> void:
 
 func restart_from(t: float) -> void:
 	waiting = false
-	judge.reset(t - LEAD_IN)
+	var lead := _lead_in() if t <= 0.0 else LEAD_IN  # further in, the song itself counts you in
+	judge.reset(t - lead)
 	if t <= 0.0:
 		_log_run(false)  # a restart: the run so far still counts as practice
 		judge.reset_stats()
@@ -265,8 +272,12 @@ func restart_from(t: float) -> void:
 		assisted = judge.wait_mode or autoplay or main.transport.speed < 0.999 or one_hand()
 		if meter:
 			meter.reset()
-	main.transport.seek(t - LEAD_IN)
+	main.transport.seek(t - lead)
 	main.transport.play()
+
+
+func _lead_in() -> float:
+	return CountIn.lead_in(main.transport.count_in, LEAD_IN)
 
 
 func freeze_at(t: float) -> void:
@@ -516,7 +527,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				main.transport.set_speed(main.transport.speed + (0.05 if event.keycode == KEY_UP else -0.05))
 				assisted = assisted or main.transport.speed < 0.999
 			KEY_LEFT, KEY_RIGHT:
-				var t: float = clampf(main.transport.now() + (5.0 if event.keycode == KEY_RIGHT else -5.0), -LEAD_IN,
+				var t: float = clampf(main.transport.now() + (5.0 if event.keycode == KEY_RIGHT else -5.0), -_lead_in(),
 					Songs.duration(song))
 				judge.reset(t)
 				main.transport.seek(t)
@@ -646,6 +657,8 @@ func _draw_front() -> void:
 	var now: float = main.transport.now()
 	if main.transport.playing and now < IntroCard.GONE and not paused:
 		_draw_intro(now)
+	if main.transport.playing and not paused:
+		CountIn.draw_number(_front, size, main.transport.count_in, now, CountIn.beat_gap(song["chart"]["tempo"]["beats"]))
 	if _resume_at > 0:
 		var left := ceili((_resume_at - Time.get_ticks_msec()) / float(RESUME_MS / 3))
 		D.outlined(_front, Vector2(size.x / 2.0, size.y * 0.4), str(clampi(left, 1, 3)), 96, D.TEXT)
@@ -664,7 +677,8 @@ func _draw_intro(now: float) -> void:
 		about.push_front(artist)
 	if main.setlist_run != null and lesson.is_empty():
 		about.append("Song %d of %d" % [main.setlist_run.index + 1, main.setlist_run.songs.size()])
-	IntroCard.draw(_front, size, now, str(lesson["title"] if not lesson.is_empty() else Songs.title(song)), about)
+	IntroCard.draw(_front, size, now, str(lesson["title"] if not lesson.is_empty() else Songs.title(song)), about,
+		main.transport.count_in, _cover)
 
 
 func _finish_loop() -> void:
@@ -802,6 +816,11 @@ func _pause_menu() -> Control:
 	left.add_child(UI.toggle("3D highway", perspective, func(v): perspective = v))
 	if play_as == "keys":
 		left.add_child(UI.toggle("Note names on the keys", s["key_labels"], func(v): s["key_labels"] = v))
+	if not main.transport.players.has("click"):  # (lessons have their own)
+		left.add_child(UI.toggle("Metronome", s["metronome"], func(v):
+			s["metronome"] = v
+			main.transport.set_metronome(v)
+			main.transport.apply_volumes()))
 	left.add_child(UI.toggle("Wait mode", judge.wait_mode, func(v):
 		judge.wait_mode = v
 		assisted = assisted or v))
@@ -835,8 +854,11 @@ func _pause_menu() -> Control:
 	var right := VBoxContainer.new()
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	right.add_theme_constant_override("separation", 10)
-	right.add_child(UI.label("Practice: pick a section to loop it", 16, D.MUTED, true))
+	var by_section := UI.label("Practice: pick a section to loop it", 16, D.MUTED, true)
+	right.add_child(by_section)
+	var cleared := []  # what else to do when looping stops
 	var sections := ItemList.new()
+	sections.custom_minimum_size = Vector2(0, 120)
 	sections.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	for sec in song["chart"]["sections"]:
 		sections.add_item("%s    %s - %s" % [sec["name"], _mmss(sec["start"]), _mmss(sec["end"])])
@@ -845,11 +867,42 @@ func _pause_menu() -> Control:
 		loop = Vector2(sec["start"], sec["end"])
 		say("Looping %s" % sec["name"]))
 	right.add_child(sections)
+	var bars := BarStrip.measure(song, targets)
+	if not bars.is_empty():
+		var by_bars := UI.label("Practice: click a bar to loop it, another to stretch the loop", 16, D.MUTED, true, true)
+		right.add_child(by_bars)
+		by_section.text = "...or pick a section"
+		var strip := BarStrip.new()
+		strip.bars = bars
+		for i in bars.size():  # the loop that's set, if it's made of whole bars
+			if absf(bars[i]["start"] - loop.x) < 0.05 and loop != Vector2.ZERO:
+				strip.from = i
+			if absf(bars[i]["end"] - loop.y) < 0.05 and strip.from >= 0:
+				strip.to = i
+		if strip.to < 0:
+			strip.from = -1
+		strip.picked.connect(func(a, b):
+			sections.deselect_all()
+			loop = Vector2(bars[a]["start"], bars[b]["end"])
+			say("Looping %s" % BarStrip.name_of(a, b)))
+		right.add_child(strip)
+		right.move_child(by_bars, 0)
+		right.move_child(strip, 1)
+		sections.item_selected.connect(func(_i):
+			strip.from = -1
+			strip.to = -1
+			strip.queue_redraw())
+		cleared.append(func():
+			strip.from = -1
+			strip.to = -1
+			strip.queue_redraw())
 	right.add_child(UI.toggle("Speed trainer (+5% per clean pass)", trainer, func(v): trainer = v))
 	var buttons := HBoxContainer.new()
 	var stop := UI.button("Stop looping", func():
 		loop = Vector2.ZERO
-		sections.deselect_all())
+		sections.deselect_all()
+		for also in cleared:
+			also.call())
 	stop.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var play_loop := UI.button("Play loop", _play_loop, true)
 	play_loop.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1016,6 +1069,20 @@ func _show_results() -> void:
 		line.add_child(bar)
 		line.add_child(UI.label("  %d%%" % roundi(a * 100.0), 15, D.TEXT, true))
 		sections.add_child(line)
+	var bars := BarStrip.measure(song, targets)
+	var spot := BarStrip.hardest(bars)
+	if spot.x >= 0:  # the few bars that went worst, rather than the whole section
+		weakest = _bars_as_section(bars, spot.x, spot.y)
+		weakest_acc = 0.0
+	if not bars.is_empty():
+		right.add_child(UI.label("Bar by bar: click one to practise it" if lesson.is_empty() else "Bar by bar", 15, D.MUTED, true))
+		var strip := BarStrip.new()
+		strip.bars = bars
+		if spot.x >= 0:
+			strip.from = spot.x
+			strip.to = spot.y
+		strip.picked.connect(func(a, b): _practise(_bars_as_section(bars, a, b)))
+		right.add_child(strip)
 	if sections.get_child_count() > 0:
 		right.add_child(UI.label("Sections (notes hit)", 15, D.MUTED, true))
 		right.add_child(sections)
@@ -1130,8 +1197,12 @@ func _show_failed() -> void:
 	_open_overlay(box)
 
 
+static func _bars_as_section(bars: Array, first: int, last: int) -> Dictionary:
+	return {"name": BarStrip.name_of(first, last), "start": bars[first]["start"], "end": bars[last]["end"]}
+
+
 func _practise(section: Dictionary) -> void:
-	## Loop the section the song failed in, slower, with the speed trainer on.
+	## Loop a section, or a few bars, slower, with the speed trainer on.
 	loop = Vector2(section["start"], section["end"])
 	trainer = true
 	main.transport.set_speed(maxf(0.5, main.transport.speed - 0.25))

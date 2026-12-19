@@ -22,6 +22,8 @@ var data := {
 	"colour_blind": false,  ## Okabe-Ito colours for judgements and lanes
 	"left_handed": false,  ## mirror the guitar/bass neck and the drum kit
 	"previews": true,
+	"count_in": true,  ## a bar of clicks at the song's tempo before it starts
+	"metronome": false,  ## clicks on every beat while playing
 	"even_volume": true,  ## play every song at about the same loudness
 	"reduce_motion": false,  ## a still backdrop and quick screen changes
 	"ui_scale": 1.0,  ## size of menus and text: 0.75 to 1.5

@@ -19,6 +19,7 @@ const MusicXmlExport := preload("res://scripts/musicxml_export.gd")
 const SendSongs := preload("res://scripts/screens/send_songs.gd")
 const GetSongs := preload("res://scripts/screens/get_songs.gd")
 const SongMedia := preload("res://scripts/song_media.gd")
+const Covers := preload("res://scripts/covers.gd")
 const Importer := preload("res://scripts/importer.gd")
 const Playfield := preload("res://scripts/playfield.gd")
 const HistoryChart := preload("res://scripts/history_chart.gd")
@@ -35,6 +36,8 @@ var _shown: Array = []  ## indexes into `songs` after the search filter
 var _list: ItemList
 var _search: LineEdit
 var _details: VBoxContainer
+var _covers_due: Array = []  ## [row, song] still waiting for its cover
+static var _blank: Texture2D = _blank_cover()
 var _footer: HBoxContainer  ## Play and Learn, always in reach under the details
 var _engine: Label
 var _drop_hint: Label
@@ -85,7 +88,10 @@ func _ready() -> void:
 		_fill_list())
 	sort_row.add_child(sort)
 	var favs := CheckButton.new()
-	favs.text = "★ Favourites"
+	favs.text = "★" if small else "★ Favourites"
+	favs.tooltip_text = "Only favourites"
+	sort.clip_text = true
+	sort.fit_to_longest_item = not small
 	favs.button_pressed = s["favourites_only"]
 	favs.toggled.connect(func(on):
 		s["favourites_only"] = on
@@ -96,7 +102,6 @@ func _ready() -> void:
 	_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_list.add_theme_font_size_override("font_size", 17)
 	_list.max_text_lines = 2
-	_list.auto_height = true
 	_list.item_selected.connect(func(i): _select(_shown[i]))
 	_list.item_activated.connect(func(i): _play(songs[_shown[i]]))
 	left.add_child(_list)
@@ -195,6 +200,7 @@ func _fill_list() -> void:
 	var query := _search.text.strip_edges().to_lower()
 	var s: Dictionary = main.settings.data
 	_list.clear()
+	_covers_due.clear()
 	_shown.clear()
 	var added := {}
 	for song in songs:
@@ -210,7 +216,8 @@ func _fill_list() -> void:
 			continue
 		_shown.append(i)
 		_list.add_item("%s%s  ·  %s%s · %d BPM · %s" % ["★ " if fav else "", Songs.title(song), (who + " · ") if who != "" else "",
-			chart["key"]["name"], roundi(chart["tempo"]["bpm"]), _mmss(Songs.duration(song))], cover_tile(str(song["id"])))
+			chart["key"]["name"], roundi(chart["tempo"]["bpm"]), _mmss(Songs.duration(song))], _blank)
+		_covers_due.append([_list.item_count - 1, song])
 	var own := songs.filter(func(s): return s["origin"] == "library").size()
 	_drop_hint.visible = own == 0 and main.importer.supported()
 	if _shown.is_empty():
@@ -222,6 +229,7 @@ func _fill_list() -> void:
 		if songs[_shown[j]]["id"] == select_id:
 			pick = j
 	_list.select(pick)
+	_list.ensure_current_is_visible.call_deferred()  # a long list opens at the song
 	_select(_shown[pick])
 
 
@@ -253,7 +261,18 @@ func _select(index: int) -> void:
 	select_id = song["id"]
 	var chart: Dictionary = song["chart"]
 	var s: Dictionary = main.settings.data
-	_details.add_child(UI.label(Songs.title(song), 28, D.TEXT, true))
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 18)
+	var cover := TextureRect.new()
+	cover.texture = Covers.of(song, 72 if UI.compact() else 108)
+	cover.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	head.add_child(cover)
+	var words := VBoxContainer.new()
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.alignment = BoxContainer.ALIGNMENT_CENTER
+	words.add_child(UI.label(Songs.title(song), 28, D.TEXT, true, true))
+	head.add_child(words)
+	_details.add_child(head)
 	var facts := ["Key %s" % chart["key"]["name"], "%d BPM" % roundi(chart["tempo"]["bpm"]), _mmss(Songs.duration(song))]
 	var per_bar := int(chart["tempo"].get("beatsPerBar", 4))
 	if per_bar != 4:
@@ -262,14 +281,16 @@ func _select(index: int) -> void:
 		facts.append("tuned to A = %s Hz" % chart["reference"]["a4Hz"])
 	if chart.get("song", {}).get("artist", "") != "":
 		facts.insert(0, chart["song"]["artist"])
-	_details.add_child(UI.label("   ·   ".join(facts), 15, D.MUTED))
+	words.add_child(UI.label("   ·   ".join(facts), 15, D.MUTED, false, true))
 	var fav_row := HBoxContainer.new()
 	fav_row.add_theme_constant_override("separation", 10)
 	var fav := Button.new()
 	fav.toggle_mode = true
 	fav.button_pressed = main.scores.is_favourite(song["id"])
-	fav.text = "★ Favourite" if fav.button_pressed else "☆ Add to favourites"
-	fav.custom_minimum_size = Vector2(200, 40)
+	var small := UI.compact()
+	fav.text = ("★" if small else "★ Favourite") if fav.button_pressed else ("☆" if small else "☆ Add to favourites")
+	fav.tooltip_text = "Favourite"
+	fav.custom_minimum_size = Vector2(56 if small else 200, 40)
 	fav.toggled.connect(func(on):
 		main.scores.set_favourite(song["id"], on)
 		_fill_list())
@@ -277,6 +298,8 @@ func _select(index: int) -> void:
 	fav_row.add_child(_setlist_menu(song))
 	var best_label := UI.label("", 15, D.TEXT)
 	best_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	best_label.clip_text = true
+	best_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	fav_row.add_child(best_label)
 	_details.add_child(fav_row)
 	_start_preview(song)
@@ -361,6 +384,18 @@ func _select(index: int) -> void:
 		if not bg.is_empty():
 			bg_row.add_child(UI.button("Remove", _remove_background.bind(song), false, Vector2(100, 40)))
 		_details.add_child(bg_row)
+		var cover_row := HBoxContainer.new()
+		cover_row.add_theme_constant_override("separation", 8)
+		var has_cover := Covers.path_of(song) != ""
+		var cover_label := UI.label("Cover: " + ("the album's" if has_cover else "made up"), 15, D.MUTED)
+		cover_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		cover_row.add_child(cover_label)
+		cover_row.add_child(UI.button("Choose…", _choose_cover.bind(song), false, Vector2(110, 40)))
+		if has_cover:
+			cover_row.add_child(UI.button("Remove", func():
+				Covers.remove(song)
+				main.show_library(song["id"]), false, Vector2(100, 40)))
+		_details.add_child(cover_row)
 		var vocals: Dictionary = chart["tracks"].get("vocals", {})
 		var lyric_row := HBoxContainer.new()
 		lyric_row.add_theme_constant_override("separation", 8)
@@ -374,7 +409,7 @@ func _select(index: int) -> void:
 			_details.add_child(UI.label("Singing needs the song's vocals separated (stem separation on when it was imported).",
 				14, D.GOLD, false, true))
 		_details.add_child(UI.button("Share this song…", _share.bind(song), false, Vector2(0, 44)))
-		var exports := HBoxContainer.new()
+		var exports := HFlowContainer.new()  # side by side where there's room
 		exports.add_child(UI.button("Export as MIDI…", _export_midi.bind(song, "mid"), false, Vector2(0, 44)))
 		exports.add_child(UI.button("Export as sheet music (MusicXML)…", _export_midi.bind(song, "musicxml"), false,
 			Vector2(0, 44)))
@@ -477,38 +512,13 @@ func _stop_preview() -> void:
 	_preview.clear()
 
 
-static var _covers := {}
-
-
-static func cover_tile(id: String) -> ImageTexture:
-	## A small square in each song's own colours, like a record sleeve: a diagonal blend of two
-	## hues picked from the song's id, with a record's grooves and label.
-	if _covers.has(id):
-		return _covers[id]
-	var h := posmod(id.hash() * 2654435761, 4294967296) >> 8  # (names that differ by a letter get different colours)
-	var a := Color.from_hsv(float(h & 1023) / 1024.0, 0.75, 0.95)
-	var b := Color.from_hsv(fposmod(float(h & 1023) / 1024.0 + 0.18 + float((h >> 10) & 255) / 1024.0, 1.0), 0.8, 0.55)
-	var size := 44
-	var img := Image.create(size, size, false, Image.FORMAT_RGBA8)
-	var centre := Vector2(size * 0.68, size * 0.62)
-	for y in size:
-		for x in size:
-			var p := Vector2(x + 0.5, y + 0.5)
-			var c := a.lerp(b, clampf((p.x + p.y) / (2.0 * size), 0.0, 1.0))
-			var d := p.distance_to(centre)
-			if d < size * 0.42:  # the record
-				c = c.lerp(Color8(12, 10, 20), 0.75)
-				if fmod(d, 3.0) < 0.8:
-					c = c.lerp(Color.WHITE, 0.08)
-				if d < size * 0.13:
-					c = a
-			var corner := Vector2(minf(p.x, size - p.x), minf(p.y, size - p.y))
-			if corner.x < 6.0 and corner.y < 6.0 and corner.distance_to(Vector2(6, 6)) > 6.0:
-				c.a = 0.0  # rounded corners
-			img.set_pixel(x, y, c)
-	var tex := ImageTexture.create_from_image(img)
-	_covers[id] = tex
-	return tex
+func _process(_delta: float) -> void:
+	## Covers arrive a few at a time: a big library opens at once and fills in.
+	var until := Time.get_ticks_usec() + 4000
+	while not _covers_due.is_empty() and Time.get_ticks_usec() < until:
+		var due: Array = _covers_due.pop_front()
+		if due[0] < _list.item_count:
+			_list.set_item_icon(due[0], Covers.of(due[1], 44))
 
 
 func _tuning_choice(song: Dictionary, play_as: String) -> void:
@@ -554,6 +564,21 @@ func _learn(song: Dictionary) -> void:
 
 
 # ---- backgrounds and song packs -----------------------------------------------------------------
+
+static func _blank_cover() -> Texture2D:
+	var img := Image.create(44, 44, false, Image.FORMAT_RGBA8)
+	img.fill(Color(D.SURFACE_HI, 0.5))
+	return ImageTexture.create_from_image(img)
+
+
+func _choose_cover(song: Dictionary) -> void:
+	var dialog := _dialog(FileDialog.FILE_MODE_OPEN_FILE, ["*.png, *.jpg, *.jpeg, *.webp ; Pictures"])
+	dialog.file_selected.connect(func(path: String):
+		var error := Covers.set_cover(song, path)
+		main.notify(error if error != "" else "Cover changed.")
+		main.show_library(song["id"]))
+	dialog.popup_centered_ratio(0.7)
+
 
 func _choose_background(song: Dictionary) -> void:
 	var dialog := _dialog(FileDialog.FILE_MODE_OPEN_FILE, ["*.png, *.jpg, *.jpeg, *.webp ; Pictures",
