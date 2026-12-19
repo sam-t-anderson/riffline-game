@@ -124,6 +124,7 @@ func _ready() -> void:
 	left.add_child(UI.slider("Note speed (how fast notes travel)", s["note_speed"], 0.5, 2.5, 0.1,
 		func(v): return "%.1f×" % v, func(v): s["note_speed"] = v))
 	left.add_child(UI.toggle("Count-in: a bar of clicks before a song", s["count_in"], func(v): s["count_in"] = v))
+	left.add_child(UI.toggle("Pick what's next by playing (hands-free)", s["hands_free"], func(v): s["hands_free"] = v))
 	left.add_child(UI.toggle("Metronome while playing", s["metronome"], func(v): s["metronome"] = v))
 	left.add_child(UI.toggle("Colour-blind friendly colours", s["colour_blind"], func(v):
 		s["colour_blind"] = v
@@ -143,11 +144,12 @@ func _ready() -> void:
 		main.apply_look_and_sound()))
 	left.add_child(UI.label("Volume", 18, D.TEXT, true))
 	for v in [["master", "Everything"], ["music", "Music"], ["click", "Metronome and Tune clicks"],
-			["effects", "Pad sounds"]]:
+			["effects", "Pads and menu sounds"]]:
 		left.add_child(UI.slider(v[1], s["volume"][v[0]], 0.0, 1.0, 0.05, func(x): return "%d%%" % roundi(x * 100.0),
 			func(x):
 				s["volume"][v[0]] = x
 				main.apply_look_and_sound()))
+	left.add_child(UI.toggle("Sounds for menus and results", s["menu_sounds"], func(v): s["menu_sounds"] = v))
 	left.add_child(UI.toggle("Even volume between songs", s["even_volume"], func(v): s["even_volume"] = v))
 	left.add_child(UI.toggle("Song previews in the song list", s["previews"], func(v): s["previews"] = v))
 	left.add_child(UI.toggle("Reduce motion (a still background, quick screen changes)", s["reduce_motion"], func(v):

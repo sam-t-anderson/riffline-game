@@ -48,7 +48,7 @@ func _run() -> void:
 	var made := ["own-song/chart.json", "own-song/cover.jpg", "own-song"]
 	for i in MORE_SONGS:
 		made += ["other-%d/chart.json" % i, "other-%d" % i]
-	for name in made + [""]:
+	for name in made + ["song-index.json", ""]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(Songs.library_override.path_join(name)))
 	for what in problems:
 		print("LAYOUT: %s\n        in %s" % [what, ", ".join(problems[what].slice(0, 6)) + (" and %d more" % (problems[what].size() - 6)
@@ -125,6 +125,7 @@ func _every_screen(size_name: String) -> void:
 	main.setlist_run.record({"accuracy": 0.8, "notes": 10, "score": 1000, "miss": 2})
 	main.end_setlist()
 	await _look("setlist results " + size_name)
+	main.scores.data = _practised()
 	for instrument in Instruments.PLAY_AS:
 		s["play_as"] = instrument
 		var place := "%s %s" % [instrument, size_name]
@@ -135,6 +136,12 @@ func _every_screen(size_name: String) -> void:
 		for step in 3:
 			main.current.call("_go", step)
 			await _look("welcome %d %s" % [step + 1, place])
+		main.settings.data["daily"] = {}
+		main.show_daily()
+		await _look("today's practice " + place)
+		main.settings.data["daily"]["done"] = main.settings.data["daily"]["done"].map(func(_d): return true)
+		main.show_daily()
+		await _look("today's practice, done " + place)
 		main.show_lessons(instrument)
 		await _look("tutorials " + place)
 		main.show_calibration(instrument)
@@ -171,6 +178,7 @@ func _practised() -> Dictionary:
 			data["days"][Time.get_date_string_from_unix_time(now - i * 86400)] = 300.0 + (i * 613) % 3400
 	for p in ["guitar", "drums", "keys"]:
 		for id in ["own-song", "other-1", "other-2", "other-3", "other-4", "demo"]:
+			data["trouble"]["%s|%s" % [id, p]] = {"name": "bars 101–104", "start": 10.0, "end": 14.0, "diff": 3, "when": now}
 			data["bests"]["%s|%s|3" % [id, p]] = {"score": 123456, "accuracy": 0.88, "best_streak": 200, "full_combo": false, "plays": 12}
 			data["history"]["%s|%s" % [id, p]] = range(12).map(func(i): return {"when": now - i * 500000, "acc": 0.9 - i * 0.02, "score": 1000, "speed": 1.0, "diff": 3, "done": true})
 	return data

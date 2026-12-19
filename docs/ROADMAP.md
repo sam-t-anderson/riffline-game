@@ -145,6 +145,11 @@ and Steam. See MOBILE.md.
 - [x] Difficulty ratings per song, instrument and level, and sorting by them
 - [x] Progress screen: practice calendar, weekly accuracy, songs close to the next grade
 - [x] Backup file: scores, history, achievements, setlists and settings, merged when brought in
+- [x] Today's practice: a lesson, the bars that went wrong last time, a song within reach
+- [x] Hands-free choices after a song, from the drums, keyboard, pads or strings
+- [x] Sounds for menus, results and achievements, made by the game
+- [x] Song index: lists read a small summary of each song, so big libraries open at once
+- [x] `godot/tests/check_flows.gd`: walks through the game with MIDI notes as a player would; runs in CI
 - [x] `godot/tests/check_layout.gd`: opens every screen at four sizes and finds cut-off words, controls
       off the edge and spilling boxes; runs in CI
 - [x] `scripts/check_all.py`: everything CI runs, on your own computer

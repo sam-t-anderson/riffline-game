@@ -20,6 +20,7 @@ const IntroCard := preload("res://scripts/intro_card.gd")
 const Covers := preload("res://scripts/covers.gd")
 const CountIn := preload("res://scripts/count_in.gd")
 const BarStrip := preload("res://scripts/bar_strip.gd")
+const HandsFree := preload("res://scripts/hands_free.gd")
 const PadLights := preload("res://scripts/pad_lights.gd")
 const PadSampler := preload("res://scripts/pad_sampler.gd")
 const LedOut := preload("res://scripts/led_out.gd")
@@ -89,6 +90,8 @@ var offsets: Array = []  ## hit time minus note time, for every hit this run (th
 var assisted := false  ## autoplay, wait mode or a slower speed was used: not a personal best
 var _resume_at := 0  ## msec when a resume countdown ends, or 0
 var _devices := 0
+var _passes := 0  ## times round the loop
+const DAILY_PASSES := 4  ## of the hard bars, before that step of today's practice counts as done
 var fx := StageFx.new()  ## streak callouts; the backdrop follows the multiplier and the beat
 var _downbeats := {}
 var _cover: Texture2D  ## the album's cover, when the song has one
@@ -683,6 +686,14 @@ func _draw_intro(now: float) -> void:
 
 func _finish_loop() -> void:
 	var acc := judge.accuracy_in(loop.x, loop.y)
+	_passes += 1
+	if acc >= 0.95 and main.transport.speed >= 0.999:  # cracked it: nothing to work on there any more
+		var known: Dictionary = main.scores.data["trouble"].get("%s|%s" % [song["id"], play_as], {})
+		if not known.is_empty() and absf(float(known["start"]) - loop.x) < 0.1:
+			main.scores.set_trouble(song["id"], play_as, {})
+	if _passes >= DAILY_PASSES and main.daily_step >= 0 and not main.settings.data["daily"]["done"][main.daily_step]:
+		main.daily_step_done()
+		main.notify("That step's done. Stay as long as you like: pause to go back to today's practice.", 5.0)
 	var transport: Node = main.transport
 	if trainer and acc >= 0.9 and transport.speed < 0.999:
 		var faster := minf(1.0, transport.speed + 0.05)
@@ -849,7 +860,7 @@ func _pause_menu() -> Control:
 		left.add_child(UI.segmented(diffs, difficulty, _set_difficulty))
 	if song["origin"] == "library" and lesson.is_empty():
 		left.add_child(UI.button("Fix the chart here", func(): main.show_editor(song, play_as, maxf(0.0, main.transport.now()))))
-	left.add_child(UI.button("Quit lesson" if not lesson.is_empty() else "Quit to songs", _quit))
+	left.add_child(UI.button("Back to today's practice" if main.daily_step >= 0 else ("Quit lesson" if not lesson.is_empty() else "Quit to songs"), _quit))
 
 	var right := VBoxContainer.new()
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -942,7 +953,7 @@ func _show_hint() -> void:
 	box.add_child(UI.heading("How to play", 34))
 	box.add_child(UI.label(HINTS[play_as], 19, D.TEXT, false, true))
 	box.add_child(UI.label("Too fast? Pause (Esc or II) to slow the song down, loop a section, or turn on wait mode.", 16, D.MUTED, false, true))
-	box.add_child(UI.button("Let's play", _dismiss_hint, true, Vector2(0, 58)))
+	box.add_child(_with_hands_free(UI.button("Let's play", _dismiss_hint, true, Vector2(0, 58)), [["Let's play", _dismiss_hint]]))
 	_open_overlay(box, false)
 
 
@@ -971,6 +982,12 @@ func _show_results() -> void:
 	var record: Dictionary = main.scores.record(song["id"], play_as, difficulty, stats, acc) if counted else {}
 	if not counted:
 		main.scores.played(song["id"])
+	main.daily_step_done()
+	main.play_sound("grade_" + GradeBadge.of(acc))
+	if lesson.is_empty() and loop == Vector2.ZERO and not autoplay:  # what to work on next time
+		var hard_bars := BarStrip.measure(song, targets)
+		var hard := BarStrip.hardest(hard_bars)
+		main.scores.set_trouble(song["id"], play_as, _bars_as_section(hard_bars, hard.x, hard.y).merged({"diff": difficulty}) if hard.x >= 0 else {})
 	if lesson.is_empty():
 		main.award(main.achievements.on_run({"finished": true, "counted": counted, "autoplay": autoplay,
 			"accuracy": acc, "perfect": stats["perfect"], "miss": stats["miss"],
@@ -1095,17 +1112,29 @@ func _show_results() -> void:
 		_record_in_set(false)
 		_open_overlay(box, true, _setlist_buttons(run))
 		return
-	var again := UI.button("Play again  (Backspace)", quick_restart, true, Vector2(0, 52))
-	again.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	buttons.add_child(again)
+	var choices := [["Play again", quick_restart]]
+	if main.daily_step >= 0:
+		choices.push_front(["Back to today's practice", main.show_daily])
 	if not weakest.is_empty() and weakest_acc < 0.9:
-		var practise := UI.button("Practise %s" % weakest["name"], _practise.bind(weakest), false, Vector2(0, 52))
-		practise.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		buttons.add_child(practise)
-	var back := UI.button("Songs", func(): main.show_library(song["id"]), false, Vector2(0, 52))
-	back.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	buttons.add_child(back)
-	_open_overlay(box, true, buttons)
+		choices.append(["Practise %s" % weakest["name"], _practise.bind(weakest)])
+	if main.daily_step < 0:
+		choices.append(["Songs", func(): main.show_library(song["id"])])
+	for c in choices:
+		var b := UI.button(c[0] + ("  (Backspace)" if c[0] == "Play again" else ""), c[1], c == choices[0], Vector2(0, 52))
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		buttons.add_child(b)
+	_open_overlay(box, true, _with_hands_free(buttons, choices))
+
+
+func _with_hands_free(buttons: Control, choices: Array) -> Control:
+	## The buttons, and under them how to press them from the instrument.
+	if not main.settings.data["hands_free"]:
+		return buttons
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 6)
+	column.add_child(buttons)
+	column.add_child(HandsFree.create(main, play_as, tuning, choices))
+	return column
 
 
 func _record_in_set(failed: bool) -> void:
@@ -1153,7 +1182,7 @@ func _setlist_buttons(run) -> VBoxContainer:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		buttons.add_child(b)
 	column.add_child(status)
-	column.add_child(buttons)
+	column.add_child(_with_hands_free(buttons, [[next.text, main.next_in_setlist], ["Play it again", quick_restart], ["End the set", main.end_setlist]]))
 	return column
 
 
@@ -1177,10 +1206,11 @@ func _show_failed() -> void:
 	for sec in song["chart"]["sections"]:
 		if sec["start"] <= at and at < sec["end"]:
 			section = sec
-	box.add_child(UI.button("Try again", func():
+	var try_again := func():
 		paused = false
 		_close_overlay()
-		restart_from(0.0), true, Vector2(0, 56)))
+		restart_from(0.0)
+	box.add_child(UI.button("Try again", try_again, true, Vector2(0, 56)))
 	if not section.is_empty():
 		box.add_child(UI.button("Practise %s slower" % section["name"], _practise.bind(section), false, Vector2(0, 50)))
 	box.add_child(UI.button("Keep going without failing", func():
@@ -1193,8 +1223,15 @@ func _show_failed() -> void:
 		var upcoming: Dictionary = main.setlist_run.upcoming()
 		box.add_child(UI.button("Setlist results" if upcoming.is_empty() else "Next: %s" % Songs.title(upcoming), main.next_in_setlist,
 			false, Vector2(0, 50)))
-	box.add_child(UI.button("Back to songs", _quit, false, Vector2(0, 50)))
+	box.add_child(_with_hands_free(UI.button("Back to songs" if main.daily_step < 0 else "Back to today's practice", _quit, false, Vector2(0, 50)),
+		[["Try again", try_again]] + ([["Practise %s slower" % section["name"], _practise.bind(section)]] if not section.is_empty() else [])))
 	_open_overlay(box)
+
+
+func practise_bars(bars: Dictionary) -> void:
+	## Today's practice opens on the bars to work on.
+	assisted = true
+	_practise(bars)
 
 
 static func _bars_as_section(bars: Array, first: int, last: int) -> Dictionary:
@@ -1235,6 +1272,9 @@ func _set_difficulty(value: int) -> void:
 
 
 func _quit() -> void:
+	if main.daily_step >= 0:
+		main.show_daily()
+		return
 	if not lesson.is_empty() and song["origin"] == "lesson":
 		main.show_lessons(play_as, lesson["id"])
 	else:
@@ -1392,6 +1432,7 @@ func _finish_lesson() -> void:
 	paused = true
 	main.settings.data["lessons_done"][lesson["id"]] = true
 	main.settings.save()
+	main.daily_step_done()
 	if not autoplay:
 		main.award(main.achievements.on_lesson(lesson["id"], main.settings.data["lessons_done"], Lessons.tutorials()))
 	var box := VBoxContainer.new()
@@ -1407,7 +1448,9 @@ func _finish_lesson() -> void:
 	var after: Dictionary = Lessons.next_lesson(lesson["id"]) if song["origin"] == "lesson" else {}
 	if not after.is_empty():
 		box.add_child(UI.button("Next lesson: %s" % after["title"], _open_lesson.bind(after), true, Vector2(0, 56)))
-	if song["origin"] == "lesson":
+	if main.daily_step >= 0:
+		box.add_child(_with_hands_free(UI.button("Back to today's practice", _quit, after.is_empty(), Vector2(0, 50)), [["Back to today's practice", _quit]]))
+	elif song["origin"] == "lesson":
 		box.add_child(UI.button("Back to tutorials", _quit, after.is_empty(), Vector2(0, 50)))
 	else:
 		box.add_child(UI.button("Play the whole song", _play_song, true, Vector2(0, 56)))

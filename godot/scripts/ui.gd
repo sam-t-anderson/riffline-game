@@ -315,6 +315,7 @@ static func button(text: String, on_press: Callable, primary := false, min_size 
 	b.text = text
 	b.custom_minimum_size = min_size
 	if primary:
+		b.set_meta("primary", true)  # (its own sound: ui_sounds.gd)
 		b.add_theme_stylebox_override("normal", primary_style())
 		b.add_theme_stylebox_override("hover", primary_style("hover"))
 		b.add_theme_stylebox_override("pressed", primary_style("hover"))

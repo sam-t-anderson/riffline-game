@@ -40,16 +40,33 @@ static func load_song(folder: String, origin: String) -> Dictionary:
 
 
 static func list_songs() -> Array:
+	## Every song, for lists: the library's have a summary instead of a chart (song_index.gd), so
+	## use full() before playing or editing one.
 	var songs := []
-	for root in [BUILTIN, library_dir()]:
-		var dir := DirAccess.open(root)
-		if dir == null:
-			continue
+	var dir := DirAccess.open(BUILTIN)
+	if dir:
 		for name in dir.get_directories():
-			var song := load_song(root.path_join(name), "builtin" if root == BUILTIN else "library")
+			var song := load_song(BUILTIN.path_join(name), "builtin")
 			if not song.is_empty():
 				songs.append(song)
-	return songs
+	return songs + _index().songs(library_dir(), load_song)
+
+
+static func warm_index() -> void:
+	_index().warm(library_dir(), load_song)
+
+
+static func stop_index() -> void:
+	_index().finish(true)
+
+
+static func full(song: Dictionary) -> Dictionary:
+	## The song with its whole chart ({} if it's gone).
+	return load_song(song["folder"], song["origin"]) if song.get("summary", false) else song
+
+
+static func _index() -> GDScript:
+	return load("res://scripts/song_index.gd")  # (it needs this script, by way of the ratings)
 
 
 static func title(song: Dictionary) -> String:

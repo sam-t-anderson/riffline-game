@@ -10,7 +10,7 @@ const Achievements := preload("res://scripts/achievements.gd")
 const FORMAT := "riffline-backup"
 ## Settings that belong to this device rather than to the player.
 const STAYS := ["audio_input", "audio_input_device", "audio_channel", "input_gate", "input_delay", "input_delay_detail",
-	"engine_command", "ui_scale", "fullscreen", "vsync", "computer_keyboard", "onboarded", "pad_lights"]
+	"engine_command", "ui_scale", "fullscreen", "vsync", "computer_keyboard", "onboarded", "pad_lights", "daily"]
 
 
 static func make(main: Node, day := "") -> Dictionary:
@@ -99,6 +99,11 @@ static func merged_scores(mine: Dictionary, theirs: Dictionary) -> Dictionary:
 	for pair in [["played", _dict(theirs, "played")], ["days", _dict(theirs, "days")]]:
 		for key in pair[1]:
 			out[pair[0]][key] = maxf(float(out[pair[0]].get(key, 0.0)), float(pair[1][key]))
+	var trouble := _dict(theirs, "trouble")
+	for key in trouble:
+		if typeof(trouble[key]) == TYPE_DICTIONARY and trouble[key].has_all(["start", "end", "name", "diff", "when"]) \
+				and int(trouble[key]["when"]) > int(out["trouble"].get(key, {}).get("when", 0)):
+			out["trouble"][key] = trouble[key]
 	var history := _dict(theirs, "history")
 	for key in history:
 		if typeof(history[key]) != TYPE_ARRAY:

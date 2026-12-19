@@ -18,12 +18,28 @@ static var _known := {}
 
 static func of(song: Dictionary, play_as: String, difficulty: int) -> float:
 	## 1.0 to 5.0, or 0.0 when the song has no such part.
+	if song.has("ratings"):  # from the song index
+		return float(song["ratings"][play_as][clampi(difficulty, 1, 4) - 1])
 	var stamp := FileAccess.get_modified_time(str(song["folder"]).path_join("chart.json")) if song.get("folder") else 0
 	var key := "%s|%s|%d|%d" % [song["id"], play_as, difficulty, stamp]
 	if not _known.has(key) or stamp == 0:
-		# Never easier than an easier difficulty: there is only more to play.
-		_known[key] = range(1, difficulty + 1).map(func(d): return _rate(song, play_as, d)).max()
+		_known[key] = rate(song, play_as, difficulty)
 	return _known[key]
+
+
+static func rate(song: Dictionary, play_as: String, difficulty: int) -> float:
+	## Worked out afresh. Never easier than an easier difficulty: there is only more to play.
+	return range(1, difficulty + 1).map(func(d): return _rate(song, play_as, d)).max()
+
+
+static func all_levels(song: Dictionary, play_as: String) -> Array:
+	## rate() for Easy to Expert, each worked out once.
+	var out := []
+	var most := 0.0
+	for d in range(1, 5):
+		most = maxf(most, _rate(song, play_as, d))
+		out.append(snappedf(most, 0.01))
+	return out
 
 
 static func dots(rating: float) -> int:
