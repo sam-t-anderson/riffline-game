@@ -2702,12 +2702,12 @@ msgid "Lyrics…"
 msgstr "Letra…"
 
 #: screens/library.gd
-msgid "Harmonies: not looked for yet"
-msgstr "Armonías: aún sin buscar"
+msgid "The vocals can be heard better now"
+msgstr "Ahora la voz se puede captar mejor"
 
 #: screens/library.gd
-msgid "Look…"
-msgstr "Buscar…"
+msgid "Listen again"
+msgstr "Escuchar otra vez"
 
 #: screens/library.gd
 msgid "Singing needs the song's vocals separated (stem separation on when it was imported)."
@@ -2950,6 +2950,19 @@ msgstr "No se pudo añadir esa letra: "
 #: screens/library.gd
 msgid "Listening to the vocals again…"
 msgstr "Escuchando la voz otra vez…"
+
+#: screens/library.gd
+msgid "Couldn't do that: "
+msgstr "No se ha podido: "
+
+#: screens/library.gd
+#, c-format
+msgid "Done. There's a harmony too: %d notes."
+msgstr "Listo. También hay una armonía: %d notas."
+
+#: screens/library.gd
+msgid "Done: one voice all through. You can still sing a third above or below."
+msgstr "Listo: una sola voz en toda la canción. Aun así puedes cantar una tercera por encima o por debajo."
 
 #: screens/library.gd
 msgid "This pack has no audio. Attaching your copy needs the song analyser (see Settings)."

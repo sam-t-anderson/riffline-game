@@ -55,6 +55,13 @@ def test_singing_is_never_taken_for_speech(seconds):
     assert kept == notes and found == []
 
 
+def test_a_shout_or_two_does_not_make_a_song_rap():
+    song = sung([(67, 0.5), (69, 0.4), (72, 0.9), (69, 0.6)] * 12)
+    y = np.concatenate([song, np.zeros(SR), spoken(STARTS[:5], 2.0)])
+    notes = transcribe_vocals(y, SR)
+    assert transcribe_speech(y, SR, notes) == (notes, [])
+
+
 def test_a_rapped_verse_then_a_sung_hook():
     hook = sung([(67, 0.6), (69, 0.6), (72, 0.9), (69, 0.6)])
     y = np.concatenate([spoken(STARTS[:12], 4.0), hook])

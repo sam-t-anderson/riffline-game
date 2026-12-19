@@ -2667,11 +2667,11 @@ msgid "Lyrics…"
 msgstr ""
 
 #: screens/library.gd
-msgid "Harmonies: not looked for yet"
+msgid "The vocals can be heard better now"
 msgstr ""
 
 #: screens/library.gd
-msgid "Look…"
+msgid "Listen again"
 msgstr ""
 
 #: screens/library.gd
@@ -2914,6 +2914,19 @@ msgstr ""
 
 #: screens/library.gd
 msgid "Listening to the vocals again…"
+msgstr ""
+
+#: screens/library.gd
+msgid "Couldn't do that: "
+msgstr ""
+
+#: screens/library.gd
+#, c-format
+msgid "Done. There's a harmony too: %d notes."
+msgstr ""
+
+#: screens/library.gd
+msgid "Done: one voice all through. You can still sing a third above or below."
 msgstr ""
 
 #: screens/library.gd

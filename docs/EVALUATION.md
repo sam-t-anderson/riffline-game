@@ -85,6 +85,43 @@ sevenths dropped 11 points), keys and guitar notes inside full mixes, hi-hats on
 and downbeats in Brazilian samba (BRID). BabySlakh's exact-octave bass score is 0 because its
 references sit an octave from the sounding bass; the any-octave score is the one to read.
 
+### Whole imports with the full analyser (December 2026)
+
+The datasets above test one stage at a time. This is what came out of the whole thing, separation
+included, for the demo song (every true note is known) and three commercial recordings.
+
+**The demo song**, an instrumental: bass 98, drums 93 (kick and snare 100, hi-hat 93, crash 0 of 4). It also
+came back with 86 sung notes and 80 guitar notes that nobody plays. Separation always returns every part, and
+the faint remains of the others were transcribed as if they were music. Parts that are really there reach
+within 20 dB of the song's loud passages, remains stay 30 to 70 dB under, so `engine/presence.py` leaves out
+a part that never gets louder than -30 dB and notes under -36 dB. Both counts are now 0.
+
+**Tunes in real singing.** Nobody has written down the true notes of these recordings, so the yardstick is
+agreement with a third method (basic-pitch on the separated vocals), counted only where that one is sure
+(65 to 124 seconds a song). It shows which version is better, not how good the best one is.
+
+| Share of that time at the same pitch | before | after | "second voice", s: before → after |
+|---|---|---|---|
+| Wake Me Up | 50 | 86 | 57 → 7 |
+| Clarity | 65 | 85 | 70 → 19 |
+| Follow You | 49 | 75 | 41 → 12 |
+
+Most of what was wrong came with the harmony finder, which had only been measured on synthesized singers. In
+real voices it took overtones for a second singer an octave up, and then replaced notes that were right. Now a
+pitch the tracker follows stays if it explains at least 72% of what the best one does, and a second voice may
+be at most a sixth (9.6 semitones) away. pYIN's own confidence isn't used for voices: it's low on most real
+singing. All three songs also had 154 to 198 syllables of "rap" that is sung; now none do, and 12 of 12
+samples of synthesized speech are still heard as speech. On synthesized singers nothing got worse (a harmony
+6 dB down is found 98% of the time; one 9 dB down still only about half).
+
+**Bass** agrees with the third method more often as well, with the tracker's threshold at 0.05 instead of 0.2:
+Wake Me Up 70 → 78, Clarity 53 → 67, Follow You 64 → 67.
+
+**Twice the same.** Demucs starts at a random moment, so a song imported twice came out slightly different.
+It doesn't any more.
+
+Not measured: rap by real people, and songs with two real singers whose notes are known.
+
 ### Tried and not kept
 
 * **Template chords on solo recordings** (GuitarSet, 40): sevenths 28.8 → 37.6 but

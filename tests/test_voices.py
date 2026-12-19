@@ -4,8 +4,9 @@ import json
 import numpy as np
 import pytest
 
-from riffline.engine.notes import join_slides, transcribe_vocals
-from riffline.engine.voices import SR, add_to_song, lead_and_harmony
+from riffline.engine.notes import join_slides, sung_notes, transcribe_vocals
+from riffline.engine.speech import transcribe_speech
+from riffline.engine.voices import LISTENER, SR, add_to_song, lead_and_harmony
 
 TUNE = [(0.4, 0.5, 60), (0.95, 0.45, 62), (1.45, 0.9, 64), (2.4, 0.45, 65), (2.9, 0.45, 64), (3.4, 0.9, 62),
         (4.4, 0.45, 60), (4.9, 0.45, 64), (5.4, 1.2, 67), (6.7, 0.5, 65), (7.25, 0.5, 64), (7.8, 1.2, 60)]
@@ -76,6 +77,35 @@ def test_doubled_vocals_are_one_voice():
     assert lead_and_harmony(room(twice), SR)[1] == []
 
 
+def takes(count, cents, ms, breath, seed):
+    """One singer recorded several times over, as on most records: never quite together, with breath."""
+    rng = np.random.default_rng(seed)
+    out = 0.0
+    for k in range(count):
+        notes = [(max(0.0, t + rng.normal(0, ms / 1000)), d, m + rng.normal(0, cents / 100)) for t, d, m in TUNE]
+        out = out + voice(notes, level=1.0 if k == 0 else 0.85, seed=seed * 10 + k)
+    return out + rng.normal(0, breath, len(out))
+
+
+@pytest.mark.parametrize("count, cents, ms, breath, wet", [(2, 15, 20, 0.002, 0.4), (3, 30, 30, 0.006, 0.5), (1, 0, 0, 0.03, 0.5)])
+def test_stacked_and_breathy_vocals_are_one_tune(count, cents, ms, breath, wet):
+    """Real voices are like this: pYIN is unsure of them, and their own overtones sound like a second one."""
+    for seed in (1, 2):
+        y = room(takes(count, cents, ms, breath, seed), wet)
+        lead, harmony = lead_and_harmony(y, SR)
+        assert harmony == [] and share(TUNE, lead) > 0.9, (seed, share(TUNE, lead), harmony)
+        assert transcribe_speech(y, SR, lead) == (lead, [])  # nor is it rap
+
+
+def test_a_voice_lost_just_as_a_note_begins():
+    """A gap inside the first frames of a slide stopped the whole import."""
+    pitch = np.full(80, np.nan)
+    pitch[10:60] = 60.0
+    pitch[10:16] = [57.0, np.nan, 58.0, 58.5, 59.0, 59.4]
+    notes = sung_notes(pitch, np.ones(80))
+    assert [n.midi for n in notes if n.d > 0.3] == [60] and all(np.isfinite(n.slide_in) for n in notes)
+
+
 def test_silence():
     assert lead_and_harmony(np.zeros(SR), SR) == ([], [])
     assert lead_and_harmony(np.zeros(100), SR) == ([], [])
@@ -104,6 +134,13 @@ def test_a_fast_run_stays_a_run():
     assert len(join_slides(lead_and_harmony(voice(run, 4, vib=0.0), SR)[0])) == 16
 
 
+def test_the_game_knows_the_newest_listener():
+    from pathlib import Path
+
+    game = Path(__file__).parents[1] / "godot" / "scripts" / "screens" / "library.gd"
+    assert f"const LISTENER := {LISTENER} " in game.read_text(encoding="utf-8")
+
+
 def test_listening_again_to_a_song_already_imported(tmp_path):
     import soundfile
 
@@ -117,6 +154,14 @@ def test_listening_again_to_a_song_already_imported(tmp_path):
     track = json.loads((tmp_path / "chart.json").read_text(encoding="utf-8"))["tracks"]["vocals"]
     assert found["harmony"] >= 8 and track["voices"] == 2 and len(track["notes"]) >= 10 and len(track["lyrics"]) == 1
     assert add_to_song(tmp_path) is None  # done already
+    found_before = json.loads((tmp_path / "chart.json").read_text(encoding="utf-8"))
+    found_before["tracks"]["vocals"].pop("listener")  # by an older analyser: offered again
+    (tmp_path / "chart.json").write_text(json.dumps(found_before), encoding="utf-8")
+    assert add_to_song(tmp_path)["harmony"] >= 8
+    soundfile.write(tmp_path / "mix.wav", 60 * voice(TUNE), SR, subtype="FLOAT")  # a song this stem is only a trace in
+    chart["audio"]["mix"] = "mix.wav"
+    (tmp_path / "chart.json").write_text(json.dumps(chart), encoding="utf-8")
+    assert add_to_song(tmp_path) == {"notes": 0, "harmony": 0}
     chart["analysis"] = {"edited": True}
     (tmp_path / "chart.json").write_text(json.dumps(chart), encoding="utf-8")
     assert add_to_song(tmp_path)["notes"] == 1  # a tune put right by hand is left alone

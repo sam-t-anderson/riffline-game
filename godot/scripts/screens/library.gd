@@ -7,6 +7,7 @@
 ## Riffline's folder in the Files app.
 extends Control
 
+const LISTENER := 2  # the same as in src/riffline/engine/voices.py (a test compares them)
 const D := preload("res://scripts/draw.gd")
 const UI := preload("res://scripts/ui.gd")
 const Songs := preload("res://scripts/songs.gd")
@@ -460,13 +461,13 @@ func _select(index: int) -> void:
 		lyric_row.add_child(lyric_label)
 		lyric_row.add_child(UI.button(tr("Lyrics…"), _edit_lyrics.bind(song), false, Vector2(110, 40)))
 		_details.add_child(lyric_row)
-		if chart["audio"]["stems"].has("vocals") and not vocals.is_empty() and not vocals.has("voices") and not main.importer.engine.is_empty():
+		if chart["audio"]["stems"].has("vocals") and not main.importer.engine.is_empty() and _heard_by_an_older_analyser(vocals):
 			var voices_row := HBoxContainer.new()
 			voices_row.add_theme_constant_override("separation", 8)
-			var voices_label := UI.label(tr("Harmonies: not looked for yet"), 15, D.MUTED)
-			voices_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			var voices_label := UI.label(tr("The vocals can be heard better now"), 15, D.MUTED)
+			UI.shorten(voices_label)
 			voices_row.add_child(voices_label)
-			voices_row.add_child(UI.button(tr("Look…"), _find_voices.bind(song), false, Vector2(110, 40)))
+			voices_row.add_child(UI.button(tr("Listen again"), _find_voices.bind(song), false, Vector2(140, 40)))
 			_details.add_child(voices_row)
 		if s["play_as"] == "vocals" and vocals.get("notes", []).is_empty():
 			_details.add_child(UI.label(tr("Singing needs the song's vocals separated (stem separation on when it was imported)."),
@@ -850,8 +851,12 @@ func _edit_lyrics(song: Dictionary) -> void:
 	dialog.popup_centered()
 
 
+static func _heard_by_an_older_analyser(vocals: Dictionary) -> bool:
+	return not vocals.is_empty() and vocals.get("source", "") != "demo" and int(vocals.get("listener", 0)) < LISTENER
+
+
 func _find_voices(song: Dictionary) -> void:
-	## Songs imported before harmonies were looked for: the analyser listens to the vocals again.
+	## Songs imported by an older analyser (see LISTENER in voices.py): it listens to the vocals again.
 	main.notify(tr("Listening to the vocals again…"), 8.0)
 	var folder: String = song["folder"]
 	var host := main
@@ -863,9 +868,10 @@ func _find_voices(song: Dictionary) -> void:
 		var code := OS.execute(engine[0], PackedStringArray(args), out, true)
 		var last: String = "".join(out).strip_edges().split("\n")[-1]
 		var found = JSON.parse_string(last) if code == 0 else null
-		var message := "Couldn't do that: " + Importer.readable_error(last.trim_prefix("error: "))
+		var message := tr("Couldn't do that: ") + Importer.readable_error(last.trim_prefix("error: "))
 		if typeof(found) == TYPE_DICTIONARY:
-			message = "Found a harmony: %d notes." % int(found["harmony"]) if int(found.get("harmony", 0)) > 0 else "One voice all through. You can still sing a third above or below."
+			message = tr("Done. There's a harmony too: %d notes.") % int(found["harmony"]) if int(found.get("harmony", 0)) > 0 \
+				else tr("Done: one voice all through. You can still sing a third above or below.")
 		host.job_done.call_deferred(worker, message, folder.get_file()))
 
 

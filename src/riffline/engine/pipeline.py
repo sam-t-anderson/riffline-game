@@ -25,9 +25,10 @@ from . import lyrics as lyrics_mod
 from .cover import save_cover
 from .loudness import measure as measure_loudness
 from .speech import transcribe_speech
-from .voices import lead_and_harmony, note_dict, with_harmony
+from .voices import LISTENER, listen, note_dict, with_harmony
 from .structure import structure_sections
 from .techniques import detect as detect_techniques
+from .presence import Presence
 from .separate import DEMUCS_MODEL, demucs_available, hpss_split, separate_demucs
 from .models import (beat_this_available, chordia_available, recognise_chords_neural, track_beats_neural,
                      transcribe_piano, transkun_available)
@@ -146,6 +147,7 @@ def vocals_track(vnotes: list[Note], audio_path: Path, tags: dict, options: Opti
     if notes:
         track["harmony"] = [note_dict(n) for n in with_harmony(vnotes, list(harmony))]
         track["voices"] = 2 if track["harmony"] else 1
+        track["listener"] = LISTENER
     return track
 
 
@@ -184,10 +186,12 @@ def analyze(path: str | Path, out_dir: str | Path, options: Options | None = Non
     elif options.separation == "demucs":
         raise RuntimeError("Demucs is not installed. Install it with: pip install riffline[separation]")
 
+    playing = Presence(stems, stereo, OUTPUT_SR)
     mono_cache: dict[str, np.ndarray] = {}
 
     def stem(name: str) -> np.ndarray | None:
-        if name not in stems:
+        """A separated part, if somebody plays it."""
+        if name not in stems or playing.absent(name):
             return None
         if name not in mono_cache:
             mono_cache[name] = librosa.resample(stems[name].mean(axis=0), orig_sr=OUTPUT_SR,
@@ -247,6 +251,7 @@ def analyze(path: str | Path, out_dir: str | Path, options: Options | None = Non
     if bass_notes is None:
         bass_notes = transcribe_pyin(bass_signal, ANALYSIS_SR, TRANSCRIBE_RANGE["bass"], offset_cents)
         sources["bass"] = "pyin"
+    bass_notes = playing.heard("bass", bass_notes)
     # Hammer-ons, pull-offs, slides and bends, from the pitch line and the attacks.
     bass_notes = detect_techniques(bass_notes, bass_signal, ANALYSIS_SR, TRANSCRIBE_RANGE["bass"], offset_cents)
 
@@ -320,6 +325,7 @@ def analyze(path: str | Path, out_dir: str | Path, options: Options | None = Non
         if use_basic_pitch and stem("guitar") is not None:
             notes = helpers.run("basic-pitch", options.transcription == "basic-pitch", transcribe_basic_pitch, source_for("guitar"),
                                 ANALYSIS_SR, TRANSCRIBE_RANGE["guitar"], **BASIC_PITCH_SETTINGS["guitar"])
+            notes = playing.heard("guitar", notes or [])
             sources["guitar"] = "basic-pitch"
         if notes:
             notes = detect_techniques(notes, source_for("guitar"), ANALYSIS_SR, TRANSCRIBE_RANGE["guitar"], offset_cents)
@@ -358,6 +364,7 @@ def analyze(path: str | Path, out_dir: str | Path, options: Options | None = Non
             notes = helpers.run("basic-pitch", options.transcription == "basic-pitch", transcribe_basic_pitch, source_for("keys"),
                                 ANALYSIS_SR, TRANSCRIBE_RANGE["keys"])
             keys_source = "basic-pitch"
+        notes = playing.heard("keys", notes or [])
         # Pitches stay as played; the game fits them to the player's keyboard size.
         low, high = KEYS_RANGE
         key_notes = []
@@ -395,6 +402,7 @@ def analyze(path: str | Path, out_dir: str | Path, options: Options | None = Non
             raise RuntimeError("The drum model (drums.pt) is missing; run scripts/train_drums.py")
         else:
             hits = transcribe_drums(drums_signal, ANALYSIS_SR)
+        hits = playing.heard("drums", hits, around=1.0)
         levels = difficulty_levels([h.t for h in hits], beats)
         tracks["drums"] = {
             "instrument": "drums",
@@ -411,9 +419,10 @@ def analyze(path: str | Path, out_dir: str | Path, options: Options | None = Non
         vocal_signal = source_for("vocals")
         vnotes, harmony, spoken = [], [], []
         if vocal_signal is not None:
-            vnotes, harmony = lead_and_harmony(vocal_signal, ANALYSIS_SR, offset_cents)
-            vnotes, spoken = transcribe_speech(vocal_signal, ANALYSIS_SR, vnotes)
-            vnotes, harmony = join_slides(vnotes), join_slides(harmony)
+            vnotes, harmony, followed = listen(vocal_signal, ANALYSIS_SR, offset_cents)
+            vnotes, spoken = transcribe_speech(vocal_signal, ANALYSIS_SR, vnotes, followed)
+            vnotes, harmony = (playing.heard("vocals", join_slides(n)) for n in (vnotes, harmony))
+            spoken = playing.heard("vocals", spoken, lambda s: s["t"], lambda s: s["d"])
         track = vocals_track(vnotes, path, tags, options, duration, vocal_signal, beats, spoken, harmony, helpers)
         if track:
             tracks["vocals"] = track

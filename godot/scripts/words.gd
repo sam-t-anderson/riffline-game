@@ -38,6 +38,8 @@ static func available() -> Array:
 static func _codes() -> Array:
 	var found := {}
 	for folder in [FOLDER, OWN_FOLDER]:
+		if not DirAccess.dir_exists_absolute(folder):  # most players have none of their own
+			continue
 		for name in DirAccess.get_files_at(folder):
 			name = name.trim_suffix(".import")  # (all an export's listing has)
 			if name.ends_with(".po"):

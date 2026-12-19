@@ -9,16 +9,17 @@ from __future__ import annotations
 
 import numpy as np
 
-from .notes import Note
+from .notes import VOICE_HOP, VOICE_SR, Note, follow_voice
 
 FPS = 100  # envelope frames a second
 BAND = (400.0, 4000.0)  # where vowels are loudest, above most of what leaks in from the bass and kick
 PHRASE_GAP = 0.35  # quieter than this long: a new phrase
 LONGEST_PHRASE = 4.0  # longer ones are judged in pieces (a verse can turn into a hook without a breath)
-SUNG_COVERAGE = 0.6  # this much of a phrase on steady notes: it's sung
-SUNG_NOTE = 0.2  # typical (median) note this long: it's sung
+STILL = (0.12, 0.6)  # a sung pitch stays within so many semitones for so many seconds
+HELD, FASTER = 0.6, 0.12  # singing holds still this much of the time, at 5 syllables a second; more if it's faster
+RARELY = 0.08  # less than this share of a song spoken: it's a sung song, with a shout or two
 KEEP_NOTE = 0.25  # a steady note this long inside a spoken phrase stays a sung note
-GLIDING = 0.2  # notes whose pitch moves this far (semitones, on average) are speech sliding past, not singing
+SLIDING = 0.6  # ...unless its pitch moves this far (semitones)
 VOICED = 0.45  # how periodic the loudest part of a syllable is (a drum hit isn't)
 
 
@@ -89,35 +90,58 @@ def _phrases(e: np.ndarray) -> list[tuple[int, int]]:
     return out
 
 
-def transcribe_speech(y: np.ndarray, sr: int, notes: list[Note]) -> tuple[list[Note], list[dict]]:
+def _still(pitch: np.ndarray) -> np.ndarray:
+    """Where a followed voice (follow_voice) holds its pitch, as singers do and talkers don't."""
+    size = int(round(STILL[0] * VOICE_SR / VOICE_HOP))
+    out = np.zeros(len(pitch), dtype=bool)
+    if len(pitch) < size:
+        return out
+    windows = np.lib.stride_tricks.sliding_window_view(pitch, size)
+    for i in np.flatnonzero(np.isfinite(windows).all(axis=1) & (np.ptp(np.nan_to_num(windows), axis=1) < STILL[1])):
+        out[i:i + size] = True
+    return out
+
+
+def transcribe_speech(y: np.ndarray, sr: int, notes: list[Note],
+                      pitch: np.ndarray | None = None) -> tuple[list[Note], list[dict]]:
     """The sung notes that stay, and the spoken syllables [{"t", "d", "vel"}], of a vocals stem
-    whose melody (`notes`) has been transcribed."""
+    whose melody (`notes`) has been transcribed. `pitch`: the voice as follow_voice followed it."""
     if len(y) < sr // 2 or not np.any(y):
         return notes, []
+    if pitch is None:
+        pitch, _ = follow_voice(y, sr)
+    still = _still(pitch)
+    frames = VOICE_SR / VOICE_HOP
     e = _envelope(y, sr)
     active = e[e > 0.1 * e.max()]
     e = e / (np.percentile(active, 95) + 1e-9)
     found = syllables(e)
-    spoken: list[dict] = []
-    dropped: set[int] = set()
-    for a, b in _phrases(e):
+    talked = []
+    phrases = _phrases(e)
+    for a, b in phrases:
         t0, t1 = a / FPS, b / FPS
         inside = [s for s in found if t0 - 0.05 <= s[0] < t1]
-        if len(inside) < 3 or len(inside) / (t1 - t0) < 1.5:
+        rate = len(inside) / (t1 - t0)
+        if len(inside) < 3 or rate < 1.5:
             continue
-        sung = [n for n in notes if n.t < t1 and n.t + n.d > t0]
-        covered = sum(min(n.t + n.d, t1) - max(n.t, t0) for n in sung)
-        if sung:
-            length = np.median([n.d for n in sung])
-            glide = np.average([n.glide for n in sung], weights=[n.d for n in sung])
-            if length >= SUNG_NOTE or (glide < GLIDING and covered >= SUNG_COVERAGE * np.sum(e[a:b] > 0.2) / FPS):
-                continue
+        span = slice(int(t0 * frames), int(t1 * frames))
+        voiced = np.isfinite(pitch[span]).sum()
+        held = still[span].sum() / voiced if voiced > 4 else 0.0
+        if held >= HELD + FASTER * (rate - 5.0):
+            continue
         if np.median([_periodic(y, sr, s[3]) for s in inside]) < VOICED:
             continue  # claps, breath or drums leaking in, not a voice
-        held = [n for n in sung if n.d >= KEEP_NOTE]
-        dropped.update(id(n) for n in sung if n.d < KEEP_NOTE)
+        talked.append((t0, t1, inside))
+    if sum(t1 - t0 for t0, t1, _ in talked) < RARELY * sum(b - a for a, b in phrases) / FPS:
+        return notes, []
+    spoken: list[dict] = []
+    dropped: set[int] = set()
+    for t0, t1, inside in talked:
+        sung = [n for n in notes if n.t < t1 and n.t + n.d > t0]
+        held_notes = [n for n in sung if n.d >= KEEP_NOTE and n.glide < SLIDING]
+        dropped.update(id(n) for n in sung if n not in held_notes)
         for start, length, loudness, _ in inside:
-            if not any(n.t - 0.08 < start < n.t + n.d for n in held):
+            if not any(n.t - 0.08 < start < n.t + n.d for n in held_notes):
                 spoken.append({"t": round(start, 3), "d": round(length, 3), "vel": round(max(0.2, loudness), 2)})
     for s, after in zip(spoken, spoken[1:]):  # a syllable ends before the next begins
         s["d"] = round(max(0.05, min(s["d"], after["t"] - s["t"] - 0.02)), 3)
