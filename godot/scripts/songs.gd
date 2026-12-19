@@ -69,6 +69,21 @@ static func _index() -> GDScript:
 	return load("res://scripts/song_index.gd")  # (it needs this script, by way of the ratings)
 
 
+static func rename(song: Dictionary, new_title: String, artist: String) -> bool:
+	## A library song's title and artist, kept in its chart. An empty title changes nothing.
+	new_title = new_title.strip_edges()
+	var whole := full(song)
+	if new_title == "" or whole.is_empty() or whole["origin"] != "library":
+		return false
+	whole["chart"]["song"]["title"] = new_title
+	whole["chart"]["song"]["artist"] = artist.strip_edges()
+	var f := FileAccess.open(String(whole["folder"]).path_join("chart.json"), FileAccess.WRITE)
+	if f == null:
+		return false
+	f.store_string(JSON.stringify(whole["chart"], " "))
+	return true
+
+
 static func title(song: Dictionary) -> String:
 	return song["chart"]["song"]["title"]
 

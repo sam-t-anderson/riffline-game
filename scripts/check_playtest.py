@@ -42,6 +42,10 @@ def problems(report: dict) -> list[str]:
         rap = r.get("rap")
         if rap and skill == "perfect" and rap["timed"] < 0.9 * rap["intended"]:
             out.append(f"{key}: only {rap['timed']} of {rap['intended']} rapped syllables heard in time")
+        back = r.get("listen_back_ms") or {}
+        # The silent audio driver moves sound in 93 ms blocks, so a recording can sit this far off there.
+        if back.get("n", 0) >= 20 and abs(back["median"]) > (60 if heard else 20):
+            out.append(f"{key}: listening back is {back['median']} ms off")
         if skill == "perfect":
             if r["recognised_%"] < (95.0 if heard else 100.0):
                 out.append(f"{key}: only {r['recognised_%']}% of a perfect run recognised")

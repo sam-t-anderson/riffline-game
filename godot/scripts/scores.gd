@@ -38,13 +38,16 @@ func best(song_id: String, play_as: String, difficulty: int) -> Dictionary:
 	return data["bests"].get(key(song_id, play_as, difficulty), {})
 
 
-func record(song_id: String, play_as: String, difficulty: int, stats: Dictionary, accuracy: float) -> Dictionary:
-	## Store a finished run. Returns {"new_best": bool, "previous": the old best or {}}.
+func record(song_id: String, play_as: String, difficulty: int, stats: Dictionary, accuracy: float,
+		curve := []) -> Dictionary:
+	## Store a finished run (`curve`: its score through the song, for race.gd). Returns {"new_best": bool, "previous": the old best or {}}.
 	var k := key(song_id, play_as, difficulty)
 	var previous: Dictionary = data["bests"].get(k, {})
 	var run := {"score": int(stats["score"]), "accuracy": snappedf(accuracy, 0.001),
 		"best_streak": int(stats["best_streak"]), "full_combo": int(stats["miss"]) == 0,
 		"plays": int(previous.get("plays", 0)) + 1, "when": int(Time.get_unix_time_from_system())}
+	if not curve.is_empty():
+		run["curve"] = curve
 	var better: bool = previous.is_empty() or run["score"] > int(previous.get("score", 0))
 	if better:
 		data["bests"][k] = run

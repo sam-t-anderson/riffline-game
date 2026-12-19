@@ -118,7 +118,13 @@ static func build(song: Dictionary, play_as: String, difficulty: int, keyboard :
 				continue
 			seen[key] = true
 			var label: String = Instruments.drum_lane(lane)["label"]
-			out.append(_target(n["t"], 0.0, "drum", [_part(int(n["midi"]), -1, -1, lane)], label, label))
+			var open: bool = n["piece"] == "hihat-open"  # any hi-hat hit counts: many kits have no pedal
+			if open:
+				label = "Open hi-hat"
+			var target := _target(n["t"], 0.0, "drum", [_part(int(n["midi"]), -1, -1, lane)], label, label)
+			if open:
+				target["open"] = true
+			out.append(target)
 		_number(out)
 		return {"targets": out, "tuning": {}, "pitches": [], "flats": flats}
 

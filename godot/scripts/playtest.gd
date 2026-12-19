@@ -744,12 +744,54 @@ func _summarise(play: Control, targets: Array, intents: Dictionary, fired: Dicti
 		"input_pipeline_delay_ms": _stats(pipeline),
 		"score": stats["score"], "accuracy_%": snappedf(play.judge.accuracy() * 100.0, 0.1),
 		"best_streak": stats["best_streak"],
+		"listen_back_ms": _heard_back(play, targets, fired),
 		"fps": {"median": _median(fps), "min": fps.min() if not fps.is_empty() else 0},
 		"frame_ms": {"median": snappedf(_median(frame_ms), 0.1),
 			"p99": snappedf(frame_ms[int(frame_ms.size() * 0.99)] if not frame_ms.is_empty() else 0.0, 0.1),
 			"max": snappedf(frame_ms.max() if not frame_ms.is_empty() else 0.0, 0.1)},
 		"clock_drift_ms": snappedf(drift * 1000.0, 0.1),
 	}
+
+
+func _heard_back(play: Control, targets: Array, fired: Dictionary) -> Dictionary:
+	## Listening back: how far each note in the recording is from when it was judged to be played
+	## (sung notes, which are judged on pitch: from when the bot sang them).
+	var tracks: Dictionary = play.take.tracks()
+	var offsets := []
+	if tracks.has("sound"):
+		var wav: AudioStreamWAV = tracks["sound"][0]
+		var pcm := wav.data  # once: asking for it copies it
+		var step := int(wav.mix_rate * 0.004)
+		for t in targets:
+			if t["state"] != "hit" or not fired.has(t["id"]):
+				continue
+			var at: float = float(t["t"]) + float(fired[t["id"]]) if t["kind"] == "sung" else float(t["hit_time"])
+			var levels := []  # the sound's level every 4 ms around then
+			for k in range(-40, 41):
+				var from := int(at * wav.mix_rate) + k * step
+				var top := 0.0
+				for i in range(from, from + step, 3):
+					if i >= 0 and i * 2 + 1 < pcm.size():
+						top = maxf(top, absf(pcm.decode_s16(i * 2)))
+				levels.append(top)
+			var most := 600.0
+			var found := NAN
+			for k in range(6, levels.size() - 3):  # the steepest rise: louder than just before
+				var rise: float = maxf(levels[k], levels[k + 1]) - levels.slice(k - 6, k).max()
+				if rise > most:
+					most = rise
+					found = (k - 40) * 0.004
+			if not is_nan(found):
+				offsets.append(found)
+	else:
+		for t in targets:  # a chord is judged by its first key: the note closest to that
+			var nearest := INF
+			for n in play.take.notes if t["state"] == "hit" else []:
+				if absf(float(n[0]) - float(t["hit_time"])) < absf(nearest):
+					nearest = float(n[0]) - float(t["hit_time"])
+			if absf(nearest) < 0.1:
+				offsets.append(nearest)
+	return _stats(offsets)
 
 
 static func _median(values: Array) -> float:

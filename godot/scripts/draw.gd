@@ -162,13 +162,16 @@ static func band(ci: CanvasItem, near: PackedVector2Array, far: PackedVector2Arr
 	RenderingServer.canvas_item_add_triangle_array(ci.get_canvas_item(), indices, pts, colors)
 
 
-static func note_disc(ci: CanvasItem, rect: Rect2, color: Color, fade := 1.0) -> void:
+static func note_disc(ci: CanvasItem, rect: Rect2, color: Color, fade := 1.0, open := false) -> void:
 	## A drum note: a flat, matte circle (an ellipse where the floor is tilted). One solid colour
 	## inside a darker edge of the same colour, with no highlights, so it never looks like glass or
-	## metal; a thin dark gap round it keeps quick notes apart where they overlap.
+	## metal; a thin dark gap round it keeps quick notes apart where they overlap. `open`: a ring, for
+	## an open hi-hat.
 	fill_ellipse(ci, rect.grow(maxf(1.5, rect.size.x * 0.03)), Color(BG, 0.9 * fade))
 	fill_ellipse(ci, rect, Color(mix(color, BG, 0.45), fade))
 	fill_ellipse(ci, Rect2(rect.get_center() - rect.size * 0.41, rect.size * 0.82), Color(mix(color, BG, 0.06), fade))
+	if open:
+		fill_ellipse(ci, Rect2(rect.get_center() - rect.size * 0.24, rect.size * 0.48), Color(mix(BG, color, 0.1), fade))
 
 
 static func note_target(ci: CanvasItem, rect: Rect2, color: Color, lit := 0.0) -> void:

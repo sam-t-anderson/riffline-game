@@ -23,6 +23,7 @@ var part_volume := 1.0
 var count_in: Array = []  ## [[song time, number]] clicks before the song (count_in.gd); [] for none
 var _tempo := {}
 var _count_player: AudioStreamPlayer
+var _own_gain := {}  ## player name -> its volume (dB), for a take played along with the song
 var song_gain_db := 0.0  ## evens out the volume between songs
 
 var _paused_at := 0.0
@@ -48,6 +49,7 @@ func _ready() -> void:
 
 func _clear() -> void:
 	count_in = []
+	_own_gain = {}
 	_tempo = {}
 	if _count_player:
 		_count_player.stop()
@@ -125,6 +127,21 @@ func set_metronome(on: bool) -> void:
 		p.play(master.get_playback_position())
 
 
+func set_take(tracks: Dictionary) -> void:
+	## What the player played, alongside the song: {name: [stream, gain in dB, bus]} (take.gd), or {}
+	## to take it away again. Only while nothing is playing.
+	for name in _own_gain:
+		players[name].queue_free()
+		players.erase(name)
+	_own_gain = {}
+	for name in tracks:
+		_add_player("take:" + name, tracks[name][0])
+		players["take:" + name].bus = tracks[name][2]
+		_own_gain["take:" + name] = float(tracks[name][1])
+	_apply_speed()
+	apply_volumes()
+
+
 func _play_count() -> void:
 	## The clicks still to come, as one piece of sound started with the clock: evenly spaced
 	## whatever the frame rate. (The last ones can fall after the recording has begun.)
@@ -156,7 +173,8 @@ var extra_parts: Array = []  ## more stems the player performs (pads: bass, harm
 func apply_volumes() -> void:
 	for name in players:
 		var vol := part_volume if name == part_stem or name in extra_parts else 1.0
-		players[name].volume_db = linear_to_db(maxf(vol, 0.0001)) + (song_gain_db if name != "metronome" else 0.0)
+		players[name].volume_db = _own_gain[name] if _own_gain.has(name) else \
+			linear_to_db(maxf(vol, 0.0001)) + (song_gain_db if name != "metronome" else 0.0)
 
 
 func _apply_speed() -> void:

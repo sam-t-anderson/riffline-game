@@ -82,7 +82,7 @@ func legend() -> String:
 
 
 func _on_note(midi: int, _velocity: float, on: bool, _time: int, source: String) -> void:
-	if not on or source == "Computer keyboard" or source == "Touch":
+	if not on or source == "Computer keyboard" or source == "Touch" or not can_process():  # (put aside while listening back)
 		return
 	match play_as:
 		"drums":

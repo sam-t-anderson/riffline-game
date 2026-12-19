@@ -20,6 +20,9 @@ const IntroCard := preload("res://scripts/intro_card.gd")
 const Covers := preload("res://scripts/covers.gd")
 const CountIn := preload("res://scripts/count_in.gd")
 const BarStrip := preload("res://scripts/bar_strip.gd")
+const Follow := preload("res://scripts/follow.gd")
+const Take := preload("res://scripts/take.gd")
+const Race := preload("res://scripts/race.gd")
 const HandsFree := preload("res://scripts/hands_free.gd")
 const PadLights := preload("res://scripts/pad_lights.gd")
 const PadSampler := preload("res://scripts/pad_sampler.gd")
@@ -88,6 +91,17 @@ var _legato_pitch := -1  ## the pitch heard now (rounded), for notes played with
 var _legato_t := NAN  ## ...and the song time it began
 var offsets: Array = []  ## hit time minus note time, for every hit this run (the timing chart)
 var assisted := false  ## autoplay, wait mode or a slower speed was used: not a personal best
+var follow: Follow  ## the difficulty goes with how you play, or null
+var take := Take.new()  ## this run as it was played, to listen back to
+var _clock := []  ## song time minus real time in each of the last frames (_keep_sound)
+var _listening := false  ## ...which is happening now
+var _kept := {}  ## what listening back puts aside: the real judge, targets and so on
+var _making := -1  ## the thread task turning the take into sound
+var _made := {}
+var _asked_from: Control  ## the results window it was asked for on
+var _next := Vector3i.ZERO  ## the next judgement, note and voice point of the take to show
+var _stop_button: Button
+var race := Race.new()  ## this run against your best one
 var _resume_at := 0  ## msec when a resume countdown ends, or 0
 var _devices := 0
 var _passes := 0  ## times round the loop
@@ -136,6 +150,14 @@ func _ready() -> void:
 	pause_button.offset_top = 14
 	pause_button.offset_bottom = 60
 	add_child(pause_button)
+	_stop_button = UI.button("Back to the results", _stop_listening, true, Vector2(230, 52))
+	_stop_button.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	_stop_button.offset_left = 22
+	_stop_button.offset_top = -74
+	_stop_button.offset_bottom = -22
+	_stop_button.offset_right = 252
+	_stop_button.visible = false
+	add_child(_stop_button)
 	_flags = UI.label("", 13, D.GOOD, true)  # above the highway, which would cover a drawn label
 	_flags.position = Vector2(250, 62)
 	add_child(_flags)
@@ -159,6 +181,8 @@ func _ready() -> void:
 	transport.ended.connect(_on_ended)
 	main.input_hub.note.connect(_on_note)
 	main.input_hub.keyboard_mode = "keys" if play_as == "keys" else "drums"
+	if play_as in ["guitar", "bass", "vocals"]:
+		main.live_audio.on_sound = _keep_sound
 	main.live_audio.profile = play_as if play_as in ["bass", "vocals"] else "guitar"
 	if not lesson.is_empty():
 		start_step(0)
@@ -172,6 +196,11 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	if _making >= 0:
+		WorkerThreadPool.wait_for_task_completion(_making)
+	if _listening:
+		_stop_listening()
+	main.live_audio.on_sound = Callable()
 	main.transport.pause()
 	if led:
 		led.stop()
@@ -193,9 +222,13 @@ func rebuild() -> void:
 	var keyboard: Vector2i = main.settings.keyboard()
 	var tuning_id: String = main.settings.tuning_for(song["id"], play_as)
 	var hand: String = {"left": "L", "right": "R"}.get(s.get("keys_hand", "both"), "") if play_as == "keys" else ""
-	var result := MelodicPads.build(song, difficulty) if melodic else \
-		Targets.build(song, play_as, difficulty, keyboard, tuning_id, hand)
+	var build := func(level: int) -> Dictionary:
+		return MelodicPads.build(song, level) if melodic else Targets.build(song, play_as, level, keyboard, tuning_id, hand)
+	var result: Dictionary = build.call(difficulty)
 	targets = result["targets"]
+	follow = null
+	if s["follow_me"] and lesson.is_empty() and play_as != "vocals":
+		follow = Follow.new(range(1, 5).map(func(l): return build.call(l)["targets"]), difficulty, song["chart"]["tempo"]["downbeats"])
 	tuning = result["tuning"]
 	flats = result["flats"]
 	var wait: bool = judge.wait_mode if judge else s["wait_mode"]
@@ -218,7 +251,8 @@ func _relayout() -> void:
 			(["guitar", "keys", "other"] if difficulty >= 4 else [])
 		main.transport.apply_volumes()
 		return
-	playfield.layout = Playfield.make_layout(play_as, mode, targets, tuning, main.settings.keyboard(), flats,
+	var shown: Array = follow.levels[-1] if follow else targets  # room for every note that may come
+	playfield.layout = Playfield.make_layout(play_as, mode, shown, tuning, main.settings.keyboard(), flats,
 		main.settings.data["drum_style"], main.settings.data["left_handed"])
 
 
@@ -258,6 +292,7 @@ func _press_pad(cell: Vector2i, velocity: float, t: float) -> void:
 	if sound.is_empty():
 		return
 	sampler.play(sound["id"], velocity)
+	_keep_note(sound["id"], velocity, t)
 	pressed_lanes[sound["id"]] = Time.get_ticks_usec()
 	if judge.pad(sound["id"], t).is_empty():
 		_stray(t)
@@ -265,14 +300,22 @@ func _press_pad(cell: Vector2i, velocity: float, t: float) -> void:
 
 func restart_from(t: float) -> void:
 	waiting = false
+	if follow and t <= 0.0 and follow.steps.size() > 1:  # back to the level it starts on
+		_log_run(false)
+		difficulty = follow.steps[0][1]
+		rebuild()
 	var lead := _lead_in() if t <= 0.0 else LEAD_IN  # further in, the song itself counts you in
 	judge.reset(t - lead)
-	if t <= 0.0:
+	if t > 0.0:
+		take.rewind(t - lead)
+	else:
+		take = Take.new()
 		_log_run(false)  # a restart: the run so far still counts as practice
 		judge.reset_stats()
 		fx.reset()
 		offsets.clear()
-		assisted = judge.wait_mode or autoplay or main.transport.speed < 0.999 or one_hand()
+		assisted = judge.wait_mode or autoplay or main.transport.speed < 0.999 or one_hand() or follow != null
+		race.start(main.scores.best(song["id"], play_as, difficulty) if lesson.is_empty() else {})
 		if meter:
 			meter.reset()
 	main.transport.seek(t - lead)
@@ -321,6 +364,10 @@ func _delay(input_id := "") -> float:
 
 
 func _on_note(midi: int, _velocity: float, on: bool, time_usec: int, _source: String) -> void:
+	if _listening:
+		return
+	if not on:
+		take.release(midi, _song_time(time_usec) - _delay())
 	if not on or paused:
 		return
 	var t := _song_time(time_usec)
@@ -332,11 +379,13 @@ func _on_note(midi: int, _velocity: float, on: bool, time_usec: int, _source: St
 		var lane := Instruments.lane_for_note(main.settings.data["drum_map"], midi)
 		t -= _delay(Calibration.pad_id(midi) if play_as == "pads" else lane)
 		if lane != "":
+			_keep_note("hihat-open" if lane == "hihat" and midi == 46 else lane, _velocity, t)
 			pressed_lanes[lane] = Time.get_ticks_usec()
 			if judge.drum(lane, t).is_empty():
 				_stray(t)
 	else:
 		t -= _delay(str(midi))
+		_keep_note(midi, _velocity, t)
 		pressed[midi] = Time.get_ticks_usec()
 		if judge.note(midi, t).is_empty():
 			_stray(t)
@@ -354,8 +403,29 @@ func _listen_to_voice(now: float, delta: float) -> void:
 		func(usec: int) -> float: return _song_time(usec) - delay, (playfield.layout["low"] + playfield.layout["high"]) / 2.0)
 	_voice_on = r["on"]
 	_voice.append([sung_at, r["shown"]])
+	if _taking():
+		take.voice.append([sung_at, r["shown"]])
 	while not _voice.is_empty() and (_voice[0][0] < sung_at - VOICE_TRAIL or _voice.size() > 400):
 		_voice.pop_front()  # (the count limit matters while wait mode holds the clock still)
+
+
+func _level() -> int:
+	return follow.mostly(targets) if follow else difficulty
+
+
+func _follow_along(now: float) -> void:
+	## A few bars went well, or badly: the notes still to come change level.
+	if follow == null or loop != Vector2.ZERO or autoplay or judge.wait_mode or not main.transport.playing:
+		return
+	var was := difficulty
+	var ahead := BASE_LOOKAHEAD / clampf(float(main.settings.data["note_speed"]), 0.5, 2.5) * 1.25 + 0.2
+	var level := follow.update(targets, now, ahead)
+	if level == 0:
+		return
+	difficulty = level
+	if not pad_kit.is_empty():
+		_relayout()  # which parts of the backing are turned down goes with the level
+	say(("Going well: up to %s" if level > was else "Easing off to %s") % Instruments.DIFFICULTIES[level - 1])
 
 
 func _log_run(finished: bool) -> void:
@@ -370,7 +440,7 @@ func _log_run(finished: bool) -> void:
 	main.award(main.achievements.on_practice(main.scores.day_streak(), total_seconds))
 	var total: int = judge.stats["perfect"] + judge.stats["great"] + judge.stats["good"] + judge.stats["miss"]
 	if lesson.is_empty() and total > 0:
-		main.scores.log_run(song["id"], play_as, difficulty, judge.accuracy(), int(judge.stats["score"]),
+		main.scores.log_run(song["id"], play_as, _level(), judge.accuracy(), int(judge.stats["score"]),
 			main.transport.speed, finished)
 	_played_seconds = 0.0
 	_logged = false
@@ -421,10 +491,12 @@ func _pad_picture(now: float, speed: float) -> Array:
 
 
 func _on_judged(target: Dictionary, judgement: String, time: float) -> void:
+	if _taking():
+		take.judged.append([main.transport.now(), target["id"], judgement, time])
 	if _meter_live():
 		meter.judged(judgement, time)
 	fx.judged(judgement, judge.stats, judge.multiplier(), targets.size())
-	if judgement != "miss" and not autoplay and target["kind"] != "sung":  # sung notes are judged on pitch, not timing
+	if judgement != "miss" and not autoplay and not _listening and target["kind"] != "sung":  # sung notes are judged on pitch, not timing
 		offsets.append(time - float(target["t"]))
 	if lights:
 		var real := Time.get_ticks_msec() / 1000.0
@@ -463,7 +535,7 @@ func _gui_input(event: InputEvent) -> void:
 	# Tapping a drum, pad or key on screen plays it (phones and tablets without an instrument).
 	# Each finger is its own touch, so chords can be tapped. A phone also turns every tap into
 	# an emulated mouse click; only the touch counts, or each tap would play twice.
-	if paused or not is_tap(event):
+	if paused or _listening or not is_tap(event):
 		return
 	var pos: Vector2 = event.position
 	var layout: Dictionary = playfield.layout
@@ -505,6 +577,8 @@ static func is_tap(event: InputEvent) -> bool:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
+		if _listening and event.keycode in [KEY_F4, KEY_F5, KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT]:
+			return
 		match event.keycode:
 			KEY_ESCAPE, KEY_P:
 				toggle_pause()
@@ -532,7 +606,9 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_LEFT, KEY_RIGHT:
 				var t: float = clampf(main.transport.now() + (5.0 if event.keycode == KEY_RIGHT else -5.0), -_lead_in(),
 					Songs.duration(song))
+				assisted = true  # notes left out, or played twice
 				judge.reset(t)
+				take.rewind(t)
 				main.transport.seek(t)
 
 
@@ -546,8 +622,24 @@ func _notification(what: int) -> void:
 func _process(_delta: float) -> void:
 	var transport: Node = main.transport
 	var now: float = transport.now()
+	if _making >= 0 and WorkerThreadPool.is_task_completed(_making):
+		WorkerThreadPool.wait_for_task_completion(_making)
+		_making = -1
+		if paused and _overlay and _overlay == _asked_from:  # still on the results
+			_start_listening()
+	if _listening:
+		_replay(now)
+		_show_scene(now)
+		return
 	if transport.playing and not paused and not autoplay:
 		_played_seconds += _delta
+	if transport.playing and play_as in ["guitar", "bass", "vocals"]:
+		var ahead: float = now - Time.get_ticks_usec() / 1e6 * transport.speed
+		if not _clock.is_empty() and absf(ahead - _clock[-1]) > 0.2:  # moved in the song, or a new speed
+			_clock.clear()
+		_clock.append(ahead)
+		if _clock.size() > 90:
+			_clock.pop_front()
 	# What the player plays reaches the game this much later: the judge's clock runs that far
 	# behind, so a late-arriving note isn't given up on (or an attack thought stale) too soon.
 	var arriving := now - _delay()
@@ -588,6 +680,10 @@ func _process(_delta: float) -> void:
 			wait_t = nxt[0]["t"]
 			transport.pause()
 	judge.update(arriving)
+	if not paused:
+		_follow_along(now)
+	if transport.playing and not paused and not assisted and loop == Vector2.ZERO:
+		race.at(now, int(judge.stats["score"]))
 	if _resume_at > 0 and Time.get_ticks_msec() >= _resume_at:
 		_resume_at = 0
 		paused = false
@@ -603,6 +699,11 @@ func _process(_delta: float) -> void:
 		_lesson_status.text = "speed %d%%   ·   need %d%% to pass" % [roundi(transport.speed * 100),
 			roundi(_step()["pass_accuracy"] * 100)]
 
+	_show_scene(now)
+
+
+func _show_scene(now: float) -> void:
+	var transport: Node = main.transport
 	var tempo: Dictionary = song["chart"]["tempo"]
 	if _downbeats.is_empty():
 		for b in tempo["downbeats"]:
@@ -623,6 +724,8 @@ func _process(_delta: float) -> void:
 		"duration": Songs.duration(song), "speed": transport.speed,
 		"lookahead": BASE_LOOKAHEAD / clampf(float(main.settings.data["note_speed"]), 0.5, 2.5),
 		"key_labels": main.settings.data["key_labels"],
+		"ahead": race.ahead(now, int(judge.stats["score"])) if main.settings.data["race_best"] and not race.best.is_empty() \
+			and not assisted and not _listening and loop == Vector2.ZERO and now > Race.STEP else null,
 		"pad_grid": _pad_picture(now, transport.speed),
 		"reserve_right": 410.0 if _lesson_panel and play_as in ["drums", "pads"] else 0.0,
 		"title": "%s  ·  %s" % [lesson["title"] if not lesson.is_empty() else Songs.title(song),
@@ -649,6 +752,8 @@ func _draw_front() -> void:
 		flags.append("AUTOPLAY")
 	if trainer:
 		flags.append("SPEED TRAINER")
+	if follow and not _listening:
+		flags.append("FOLLOWING YOU: %s" % Instruments.DIFFICULTIES[difficulty - 1].to_upper())
 	_flags.text = "   ".join(flags)
 	if play_as in ["guitar", "bass", "vocals"]:
 		if not main.live_audio.active:
@@ -707,6 +812,9 @@ func _finish_loop() -> void:
 
 
 func _on_ended() -> void:
+	if _listening:
+		_stop_listening()
+		return
 	if not lesson.is_empty():
 		if _step()["kind"] == "play" and loop == Vector2.ZERO and not step_passed:
 			_finish_pass(0.0, Songs.duration(song))
@@ -718,6 +826,9 @@ func _on_ended() -> void:
 # ---- pause / practice menu ----------------------------------------------------------------------
 
 func toggle_pause() -> void:
+	if _listening:
+		_stop_listening()
+		return
 	if _resume_at > 0:  # Esc during the countdown: back to the menu
 		_resume_at = 0
 		_open_overlay(_pause_menu())
@@ -744,6 +855,8 @@ func toggle_pause() -> void:
 
 func quick_restart() -> void:
 	## Backspace: from the top, straight away (a lesson restarts its step).
+	if _listening:
+		_stop_listening()
 	_resume_at = 0
 	_pause_note = ""
 	_restart()
@@ -752,7 +865,7 @@ func quick_restart() -> void:
 func _on_devices_changed() -> void:
 	## A MIDI instrument unplugged mid-song pauses it rather than counting misses.
 	var n: int = main.input_hub.devices().size()
-	if n < _devices and play_as in ["keys", "drums", "pads"] and not paused and main.transport.playing:
+	if n < _devices and play_as in ["keys", "drums", "pads"] and not paused and not _listening and main.transport.playing:
 		_pause_note = "Your MIDI instrument was disconnected. Plug it back in, then resume."
 		toggle_pause()
 	_devices = n
@@ -979,7 +1092,7 @@ func _show_results() -> void:
 	var acc := judge.accuracy()
 	var counted: bool = lesson.is_empty() and loop == Vector2.ZERO and not assisted and not autoplay \
 		and not judge.wait_mode and main.transport.speed >= 0.999
-	var record: Dictionary = main.scores.record(song["id"], play_as, difficulty, stats, acc) if counted else {}
+	var record: Dictionary = main.scores.record(song["id"], play_as, difficulty, stats, acc, race.curve) if counted else {}
 	if not counted:
 		main.scores.played(song["id"])
 	main.daily_step_done()
@@ -987,12 +1100,12 @@ func _show_results() -> void:
 	if lesson.is_empty() and loop == Vector2.ZERO and not autoplay:  # what to work on next time
 		var hard_bars := BarStrip.measure(song, targets)
 		var hard := BarStrip.hardest(hard_bars)
-		main.scores.set_trouble(song["id"], play_as, _bars_as_section(hard_bars, hard.x, hard.y).merged({"diff": difficulty}) if hard.x >= 0 else {})
+		main.scores.set_trouble(song["id"], play_as, _bars_as_section(hard_bars, hard.x, hard.y).merged({"diff": _level()}) if hard.x >= 0 else {})
 	if lesson.is_empty():
 		main.award(main.achievements.on_run({"finished": true, "counted": counted, "autoplay": autoplay,
 			"accuracy": acc, "perfect": stats["perfect"], "miss": stats["miss"],
 			"total": stats["perfect"] + stats["great"] + stats["good"] + stats["miss"], "best_streak": stats["best_streak"],
-			"difficulty": difficulty, "play_as": play_as, "melodic": melodic,
+			"difficulty": _level(), "play_as": play_as, "melodic": melodic,
 			"own_instrument": tuning.get("id", "") == "own", "meter_lowest": meter.lowest if meter else 1.0,
 			"failed": meter != null and meter.failed}))
 	var box := VBoxContainer.new()
@@ -1037,11 +1150,23 @@ func _show_results() -> void:
 	elif counted:
 		var b: Dictionary = record["previous"]
 		best_text = "Your best: %d%%, %s" % [roundi(float(b["accuracy"]) * 100.0), Playfield._thousands(int(b["score"]))]
+	elif follow:
+		best_text = "Mostly on %s. It followed how you played, so it isn't counted for your best." % Instruments.DIFFICULTIES[_level() - 1]
 	else:
 		best_text = "Practice run: not counted for your best (slower, looped, wait mode or autoplay)"
 	if stats["miss"] == 0 and stats["perfect"] + stats["great"] + stats["good"] > 0:
 		best_text += "\nFull combo: nothing missed!"
 	left.add_child(UI.label(best_text, 15, best_color, true, true))
+	if take.heard() and lesson.is_empty():
+		var listen := UI.button("Listen back", _listen_back, false, Vector2(0, 44))
+		listen.tooltip_text = "Hear and watch what you played, with your part in the song turned down"
+		left.add_child(listen)
+	if follow and follow.steps.size() > 1 and _level() != follow.steps[0][1]:
+		var level := _level()
+		left.add_child(UI.button("Play it on %s" % Instruments.DIFFICULTIES[level - 1], func():
+			main.settings.data["difficulty"] = level
+			main.settings.data["follow_me"] = false
+			main.show_play(song, play_as), false, Vector2(0, 44)))
 	if meter and not meter.failed:
 		left.add_child(UI.label("Made it through on %s" % FailMeter.LEVELS[meter.level]["label"], 15, D.GOOD))
 	row.add_child(left)
@@ -1135,6 +1260,119 @@ func _with_hands_free(buttons: Control, choices: Array) -> Control:
 	column.add_child(buttons)
 	column.add_child(HandsFree.create(main, play_as, tuning, choices))
 	return column
+
+
+# ---- listening back -----------------------------------------------------------------------------------
+
+func _taking() -> bool:
+	## Runs from start to end only: a loop, wait mode or autoplay isn't a performance.
+	return main.settings.data["listen_back"] and lesson.is_empty() and loop == Vector2.ZERO and not autoplay \
+		and not judge.wait_mode and not _listening and not paused
+
+
+func _keep_note(what, velocity: float, t: float) -> void:
+	if _taking() and main.transport.playing:
+		take.note(t, what, velocity)
+
+
+func _keep_sound(samples: PackedVector2Array, at_usec: int) -> void:
+	## The song's clock is a little ahead or behind depending on when in a block of sound it's read,
+	## and samples always arrive at the same point in a block: so its average over the frames, not now.
+	var speed: float = main.transport.speed
+	if _taking() and main.transport.playing and not _clock.is_empty():
+		var ahead := 0.0
+		for c in _clock:
+			ahead += c / _clock.size()
+		take.sound(samples, main.live_audio.channel, main.live_audio.mix_rate, ahead + at_usec / 1e6 * speed - _delay(), speed)
+
+
+func _listen_back() -> void:
+	if _listening or _making >= 0:
+		return
+	_asked_from = _overlay
+	main.notify("Getting it ready…", 1.5)
+	_making = WorkerThreadPool.add_task(func(): _made = take.tracks())
+
+
+func _start_listening() -> void:
+	## The run again, as it was played and judged, with the part in the song turned down.
+	var transport: Node = main.transport
+	_kept = {"judge": judge, "targets": targets, "meter": meter, "part": transport.part_volume, "count": transport.count_in,
+		"speed": transport.speed}
+	_overlay.visible = false
+	_overlay.process_mode = Node.PROCESS_MODE_DISABLED  # a setlist's countdown waits
+	targets = targets.duplicate(true)
+	judge = Judge.new(targets)
+	judge.reset(-1000.0)
+	judge.judged.connect(_on_judged)
+	meter = null
+	_listening = true
+	paused = false
+	_next = Vector3i.ZERO
+	_clear_marks()
+	transport.part_volume = 0.0
+	transport.count_in = []
+	transport.set_take(_made)
+	transport.set_speed(take.speed())
+	transport.seek(-1.0)
+	transport.play()
+	_stop_button.visible = true
+	say("Listening back to what you played")
+
+
+func _clear_marks() -> void:
+	bursts.clear()
+	_voice.clear()
+	pressed.clear()
+	pressed_lanes.clear()
+	fx.reset()
+	if lights:
+		lights.reset()
+
+
+func _replay(now: float) -> void:
+	while _next.x < take.judged.size() and take.judged[_next.x][0] <= now:
+		var j: Array = take.judged[_next.x]
+		judge.replay(targets[j[1]], j[2], j[3])
+		_next.x += 1
+	var soon := now + AudioServer.get_output_latency() * float(main.transport.speed)  # pads sound as they're shown
+	while _next.y < take.notes.size() and take.notes[_next.y][0] <= soon:
+		var n: Array = take.notes[_next.y]
+		if typeof(n[1]) == TYPE_INT:
+			pressed[n[1]] = Time.get_ticks_usec()
+		else:
+			pressed_lanes["hihat" if n[1] == "hihat-open" else n[1]] = Time.get_ticks_usec()
+			if sampler:
+				sampler.play(n[1], n[2])
+		_next.y += 1
+	while _next.z < take.voice.size() and take.voice[_next.z][0] <= now:
+		_voice.append(take.voice[_next.z])
+		_voice_on = not is_nan(take.voice[_next.z][1])
+		_next.z += 1
+	while not _voice.is_empty() and _voice[0][0] < now - VOICE_TRAIL:
+		_voice.pop_front()
+
+
+func _stop_listening() -> void:
+	var transport: Node = main.transport
+	transport.pause()
+	transport.set_take({})
+	_listening = false
+	paused = true
+	judge = _kept["judge"]
+	targets = _kept["targets"]
+	meter = _kept["meter"]
+	transport.part_volume = _kept["part"]
+	transport.count_in = _kept["count"]
+	transport.set_speed(_kept["speed"])
+	transport.apply_volumes()
+	_clear_marks()
+	_made = {}
+	_banner_until = 0
+	_stop_button.visible = false
+	if _overlay:
+		_overlay.process_mode = Node.PROCESS_MODE_INHERIT
+		_overlay.visible = true
 
 
 func _record_in_set(failed: bool) -> void:
@@ -1265,6 +1503,7 @@ func _set_difficulty(value: int) -> void:
 	if value != difficulty and main.transport.now() > 0.0:
 		assisted = true  # part of the run was on another difficulty: not a personal best
 	difficulty = value
+	take = Take.new()  # (what it kept is about the old notes)
 	var wait := judge.wait_mode
 	rebuild()
 	judge.wait_mode = wait

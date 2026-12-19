@@ -148,6 +148,8 @@ func _every_screen(size_name: String) -> void:
 		await _look("tune " + place)
 		main.show_editor(demo, instrument, 12.0)
 		await _look("editor " + place)
+		main.current.show_beat(true)
+		await _look("editor, beat and bars " + place)
 		await _play(instrument, place)
 		var lesson: Dictionary = Lessons.tutorials()[instrument][0]
 		main.show_play(lesson["song"], lesson["play_as"], lesson)
@@ -187,7 +189,8 @@ func _practised() -> Dictionary:
 func _play(instrument: String, place: String) -> void:
 	## The play screen's windows: how to play, paused, failed, results, results in a setlist.
 	main.settings.data["fail_mode"] = "normal"
-	for window in ["hint", "pause", "failed", "results", "set"]:
+	for window in ["hint", "pause", "failed", "results", "set", "follow", "listen"]:
+		main.settings.data["follow_me"] = window == "follow"
 		main.settings.data["seen_hint"] = {instrument: window != "hint"}
 		if window == "set":
 			main.start_setlist(Setlists.Run.new("A setlist", [demo, demo], instrument))
@@ -201,12 +204,18 @@ func _play(instrument: String, place: String) -> void:
 			"failed":
 				play.meter.failed_at = 20.0
 				play.call("_show_failed")
-			"results", "set":
+			"results", "set", "follow", "listen":
+				if play.follow:
+					play.follow.steps.append([2.0, 4])
+				play.take.note(1.0, 60, 0.8)
 				play.judge.autoplay(25.0)
 				play.judge.update(80.0)
 				play.call("_show_results")
+				if window == "listen":
+					play._start_listening()
 		await _look("%s %s" % [window, place])
 	main.settings.data["fail_mode"] = "off"
+	main.settings.data["follow_me"] = false
 
 
 # ---- what counts as a problem ----------------------------------------------------------------------
