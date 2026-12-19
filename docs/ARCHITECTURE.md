@@ -176,6 +176,15 @@ and are converted to song time, minus a player-set latency offset.
   neck (strings sharing a fret share a striped gem); keys light up on a
   keyboard; drums light up on a kit; pads light up on the 8x8 grid.
 
+### Rap
+`engine/speech.py` decides, phrase by phrase, whether the vocals are sung or spoken. Sung notes
+hold their pitch; speech slides through it, so a phrase with few, short or gliding notes, a clear
+syllable rhythm and a periodic (voiced) sound is spoken, and becomes `tracks.vocals.spoken`.
+Syllables start where the vowel band gets louder fastest. The game draws them as tall blocks and
+`Judge.speak` scores when each was said, or whether anything was said at all. The microphone side
+(`live_audio.gd`) times syllables by counting samples: sound arrives in uneven chunks, and the
+clock time a chunk turns up can be tens of milliseconds out.
+
 ### Look
 `godot/scripts/draw.gd` holds the palette (near-black violet stage, magenta-to-coral for the
 main action, cyan and gold accents), the Barlow fonts (Barlow Condensed ExtraBold Italic for

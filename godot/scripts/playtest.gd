@@ -5,6 +5,7 @@
 ##       [--playtest-skill=perfect,good,half,poor,bad] [--playtest-fail=off|forgiving|normal|strict]
 ##       [--playtest-delay=MS] [--playtest-out=FILE]
 ##   vocals: a synthesized voice (with vibrato) sings into the audio input.
+##   vocals-rap: the same, with a rapped verse in the middle (syllables in time, any pitch).
 ##   tune-keys, tune-drums, tune-pads, tune-guitar, tune-bass, tune-vocals: run Tune and save it.
 ##
 ## --playtest-delay makes the bot's instrument that much late (drums and pads also have some
@@ -33,6 +34,7 @@ const SKILLS := {
 	"bad": {"label": "mostly misses", "bias": 0.03, "spread": 0.08, "miss": 0.8, "wrong": 0.1, "extra": 0.15, "chord_spread": 0.03},
 }
 const BUFFER_SECONDS := 0.05
+const VOICE_AHEAD := 0.15  ## a voice is scheduled this far ahead, so it can start at an exact sample
 ## Pieces that are later than the rest of the instrument, in seconds (e.g. a slow cymbal pad).
 const EXTRA_DELAY := {"drums": {"kick": 0.012, "crash": 0.008, "ride": -0.006}, "pads": {"0,7": 0.01, "7,7": 0.01}}
 const KEYBOARD_DRUMS := {36: KEY_SPACE, 38: KEY_F, 42: KEY_J, 48: KEY_G, 45: KEY_H, 43: KEY_V, 49: KEY_K, 51: KEY_L}
@@ -42,6 +44,7 @@ var report := {}
 var _touch := false  ## keys-touch: tap the screen's keyboard
 var _finger := 0
 var _voices: Array = []  ## [start sample, cached sound, samples to play (optional)]
+var _heads: Array = []  ## song time of sample 0, as each frame sees it
 var _sung := {}  ## midi -> a long sustained sung note (vocals), cut to each note's length
 var _plucks := {}  ## midi -> PackedFloat32Array
 var _sample := 0
@@ -99,10 +102,12 @@ func _play(name: String, skill_name: String) -> void:
 	var skill: Dictionary = SKILLS[skill_name]
 	var key := "%s/%s" % [name, skill_name]
 	var play_as: String = {"drums-keyboard": "drums", "keys-touch": "keys", "pads-melodic": "pads",
-		"bass-legato": "bass"}.get(name, name)
+		"bass-legato": "bass", "vocals-rap": "vocals"}.get(name, name)
 	var song := _song_for(name)
 	if name == "bass-legato":
 		song = _with_legato(song)
+	elif name == "vocals-rap":
+		song = _with_rap(song)
 	main.input_hub.keyboard_enabled = name == "drums-keyboard"
 	main.settings.data["pads_layout"] = "melodic" if name == "pads-melodic" else "kit"
 	_touch = name == "keys-touch"
@@ -152,11 +157,15 @@ func _play(name: String, skill_name: String) -> void:
 		stray["d"] = 0.3  # (a sung stray lasts this long)
 		events.append([float(t["t"]) + rng.randf_range(0.3, 0.6), "press", [play_as, stray, true, -1]])
 	var lead := 0.0
+	_heads.clear()
 	if _playback:
 		if play_as == "vocals":  # render each pitch (and a whole tone up, for wrong notes) before the song
 			_voices.clear()
 			_sample = 0
 			for t in targets:
+				if t["kind"] == "spoken":
+					_sung_note(int(t["parts"][0]["midi"]), 0.012)
+					continue
 				_sung_note(int(t["parts"][0]["midi"]))
 				_sung_note(int(t["parts"][0]["midi"]) + 2)
 		else:
@@ -189,10 +198,17 @@ func _play(name: String, skill_name: String) -> void:
 		if started and not main.transport.playing and main.transport.now() >= duration - 0.05:
 			break
 		var now: float = main.transport.now()
-		while next < events.size() and events[next][0] - lead <= now:
+		if _playback:
+			_heads.append(now - _sample / AudioServer.get_mix_rate())
+			if _heads.size() > 90:
+				_heads.pop_front()
+		var early := VOICE_AHEAD if play_as == "vocals" else 0.0
+		while next < events.size() and events[next][0] - lead - early <= now:
 			var payload: Array = events[next][2]
+			if early > 0.0:
+				payload[1]["sample"] = _sample_for(events[next][0] - lead)
 			if payload[3] >= 0 and not fired.has(payload[3]):
-				fired[payload[3]] = now + lead - _target_time(targets, payload[3])
+				fired[payload[3]] = (events[next][0] if early > 0.0 else now + lead) - _target_time(targets, payload[3])
 			if _playback:
 				plucks.append(now + lead)
 			_press(payload[0], payload[1], payload[2], play)
@@ -246,6 +262,18 @@ func _play(name: String, skill_name: String) -> void:
 				snappedf((float(t["hit_time"]) - float(t["t"])) * 1000.0, 1.0) if t["state"] == "hit" else 0.0])
 	if legato["intended"] > 0:
 		result["legato"] = legato
+	var rap := {"intended": 0, "timed": 0}  # rapped syllables the bot said, and those heard in time
+	for t in targets:
+		if t["kind"] == "spoken" and intents.get(t["id"], {}).get("intent", "") == "hit" \
+				and (failed_at < 0.0 or float(t["t"]) < failed_at - 0.5):
+			rap["intended"] += 1
+			rap["timed"] += int(t["judgement"] in ["perfect", "great"])
+			if not t["judgement"] in ["perfect", "great"]:
+				if not rap.has("not_timed"):
+					rap["not_timed"] = []  # [time, how late the bot said it, how long a voice was heard]
+				rap["not_timed"].append([snappedf(t["t"], 0.001), snappedf(fired.get(t["id"], NAN), 0.001), snappedf(t["voiced"], 0.001)])
+	if rap["intended"] > 0:
+		result["rap"] = rap
 	report[key] = result
 	print("  %s: done%s" % [key, " (failed at %.0f%%)" % result["failed_at_%"] if result["failed"] else ""])
 	main.live_audio.stop()
@@ -520,9 +548,12 @@ func _press(play_as: String, part: Dictionary, wrong: bool, play: Control) -> vo
 			if not _plucks.has(midi):
 				_plucks[midi] = _render_pluck(midi)
 			_voices.append([_sample, _plucks[midi]])  # the next sample written: it sounds a buffer later
+		"vocals" when part.get("spoken", false):
+			if not wrong:  # a rapped syllable can't be out of tune: a wrong one isn't said at all
+				_voices.append([part.get("sample", _sample), _sung_note(int(part["midi"]), 0.012), int(float(part["d"]) * AudioServer.get_mix_rate())])
 		"vocals":
 			var midi := int(part["midi"]) + (2 if wrong else 0)  # a wrong note: a whole tone off
-			_voices.append([_sample, _sung_note(midi), int(float(part["d"]) * AudioServer.get_mix_rate())])
+			_voices.append([part.get("sample", _sample), _sung_note(midi), int(float(part["d"]) * AudioServer.get_mix_rate())])
 
 
 # ---- the virtual instrument ---------------------------------------------------------------------
@@ -581,6 +612,23 @@ func _with_legato(song: Dictionary) -> Dictionary:
 	return copy
 
 
+func _with_rap(song: Dictionary) -> Dictionary:
+	## The demo with its vocals from 12 s to 24 s rapped: eighths, with a sixteenth on every other beat.
+	var copy := song.duplicate(true)
+	var track: Dictionary = copy["chart"]["tracks"]["vocals"]
+	track["notes"] = track["notes"].filter(func(n): return float(n["t"]) + float(n["d"]) < 11.8 or float(n["t"]) > 24.2)
+	var spoken := []
+	var beats: Array = copy["chart"]["tempo"]["beats"]
+	for i in beats.size() - 1:
+		if beats[i] < 12.0 or beats[i + 1] > 24.0:
+			continue
+		var gap: float = beats[i + 1] - beats[i]
+		for at in ([0.0, 0.5] if i % 2 else [0.0, 0.25, 0.5]):
+			spoken.append({"t": float(beats[i]) + gap * at, "d": 0.11 if gap * 0.25 < 0.2 else 0.15, "vel": 0.8})
+	track["spoken"] = spoken
+	return copy
+
+
 func _render_legato(midi: int, level: float) -> PackedFloat32Array:
 	## The string going on at a new pitch: no attack, the same decay.
 	var rate := AudioServer.get_mix_rate()
@@ -613,6 +661,16 @@ func _render_pluck(midi: int) -> PackedFloat32Array:
 			v += sin(TAU * hz * h * t) / h
 		out[i] = v * 0.18 * exp(-t * 4.0) * minf(1.0, t / 0.003)
 	return out
+
+
+func _sample_for(song_time: float) -> int:
+	## The sample to write for something to sound at `song_time`. The audio driver takes samples a
+	## chunk at a time (93 ms on the silent one CI uses), so "the next sample" can be most of a
+	## chunk late; the middle of the recent readings of where the writing is at is exact enough.
+	var sorted := _heads.duplicate()
+	sorted.sort()
+	var zero: float = sorted[sorted.size() / 2]
+	return maxi(_sample, roundi((song_time - zero) * AudioServer.get_mix_rate()))
 
 
 func _feed_audio() -> void:

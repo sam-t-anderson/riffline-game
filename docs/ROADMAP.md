@@ -51,7 +51,9 @@
       with it (.lrc, .txt, tags or pasted; optional transcription with faster-whisper),
       a pitch track with word-by-word lyrics, pitch judging by difficulty, singing
       lessons, Tune for the microphone, the test bot sings
-- [ ] Vocals: harmonies and backing vocals, vibrato/slide notation, rap (rhythm only)
+- [x] Rap: spoken phrases become syllables to say in time, at any pitch (found by how the pitch
+      glides; tuned on synthesized speech, not yet tried on real rap recordings); bot mode `vocals-rap`
+- [ ] Vocals: harmonies and backing vocals, vibrato/slide notation
 - [x] Lyrics heard in the vocals (faster-whisper "small", bundled in the full analyser)
 - [x] More lessons: strumming, roots and fifths, reading rhythms (keys, drums, pads),
       a first drum fill

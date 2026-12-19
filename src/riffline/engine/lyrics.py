@@ -219,9 +219,10 @@ def attach(folder: str | Path, text: str, source: str = "provided") -> dict:
     tracks = chart.setdefault("tracks", {})
     track = tracks.get("vocals") or {"instrument": "vocals", "source": "lyrics only", "notes": []}
     lines = parse(text)
-    words = align(lines, track.get("notes", []), float(chart["song"].get("durationSec", 0.0)))
-    if not words and not track.get("notes"):
-        raise ValueError("These lyrics have no times, and the song has no sung notes to line them up with "
+    heard = track.get("notes", []) + track.get("spoken", [])  # sung notes and rapped syllables
+    words = align(lines, heard, float(chart["song"].get("durationSec", 0.0)))
+    if not words and not heard:
+        raise ValueError("These lyrics have no times, and the song has no vocals to line them up with "
                          "(it needs stem separation, or lyrics in .lrc form with times).")
     track["lyrics"] = words
     track["lyricsSource"] = source

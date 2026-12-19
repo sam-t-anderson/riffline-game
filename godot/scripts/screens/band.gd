@@ -15,6 +15,7 @@ const Targets := preload("res://scripts/targets.gd")
 const Judge := preload("res://scripts/judge.gd")
 const Playfield := preload("res://scripts/playfield.gd")
 const StageFx := preload("res://scripts/stage_fx.gd")
+const VoiceInput := preload("res://scripts/voice_input.gd")
 const Calibration := preload("res://scripts/calibration.gd")
 const LiveAudioScript := preload("res://scripts/live_audio.gd")
 const PadLights := preload("res://scripts/pad_lights.gd")
@@ -166,6 +167,7 @@ func _start() -> void:
 		p["judge"] = Judge.new(p["targets"])
 		p["judge"].octave_lenient = s["vocals_any_octave"] if p["play_as"] == "vocals" else s["octave_lenient"]
 		p["judge"].pitch_tolerance = Instruments.VOCAL_TOLERANCE[clampi(p["difficulty"], 1, 4) - 1]
+		p["judge"].syllable_window = Instruments.SYLLABLE_WINDOW[clampi(p["difficulty"], 1, 4) - 1]
 		p["judge"].miss_delay = 0.25 if p["play_as"] in ["guitar", "bass"] else 0.0
 		p["judge"].reference_cents = song["chart"]["reference"].get("offsetCents", 0.0)
 		p["judge"].judged.connect(_on_judged.bind(i))
@@ -360,11 +362,14 @@ func _listen(p: Dictionary, now: float, delta: float) -> void:
 	var speed: float = main.transport.speed
 	var known: bool = heard["clarity"] >= 0.8 and not is_nan(heard["midi"])
 	if p["play_as"] == "vocals":
-		var clear: bool = heard["clarity"] >= 0.6 and not is_nan(heard["midi"])
-		var at: float = now - Calibration.audio_delay_seconds(main.settings.data, "vocals", heard["midi"] if clear else NAN) * speed
-		var r: Dictionary = p["judge"].sing(at, delta * speed, heard["midi"], heard["clarity"])
+		var delay: float = Calibration.audio_delay_seconds(main.settings.data, "vocals",
+			heard["midi"] if heard["clarity"] >= 0.6 else NAN) * speed
+		var at: float = now - delay
+		var r := VoiceInput.listen(p["live"], heard, p["judge"], at, delta * speed,
+			func(usec: int) -> float: return _song_time(usec) - delay,
+			(p["field"].layout["low"] + p["field"].layout["high"]) / 2.0)
 		p["voice_on"] = r["on"]
-		p["voice"].append([at, r["shown"] if clear else NAN])
+		p["voice"].append([at, r["shown"]])
 		while p["voice"].size() > 400 or (not p["voice"].is_empty() and p["voice"][0][0] < at - 1.5):
 			p["voice"].pop_front()
 		return
@@ -395,7 +400,7 @@ func _on_judged(target: Dictionary, judgement: String, time: float, i: int) -> v
 	var part: Dictionary = target["parts"][0]
 	p["bursts"].append({"u": spots[0][0], "lanes": spots, "color": field.color_of(part), "judgement": judgement,
 		"key": part["lane"], "born": Time.get_ticks_usec(), "t": time, "offset": time - float(target["t"]),
-		"midi": part["midi"], "sung": target["kind"] == "sung"})
+		"midi": part["midi"], "sung": target["kind"] == "sung" or (target["kind"] == "spoken" and judgement == "good")})
 	if p["bursts"].size() > 16:
 		p["bursts"].pop_front()
 	if p.has("lights"):

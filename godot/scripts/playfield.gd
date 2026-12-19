@@ -61,6 +61,7 @@ static func _layout(play_as: String, mode: String, targets: Array, tuning: Dicti
 			hi += 1
 		l["kind"] = "vocals"
 		l["allow_perspective"] = false
+		l["pitched"] = targets.is_empty() or targets.any(func(t): return t["kind"] != "spoken")  # or all rap
 		l["low"] = lo
 		l["high"] = hi
 		return l
@@ -1138,13 +1139,14 @@ func _draw_vocals() -> void:
 	D.box(self, area.grow(2), Color(0, 0, 0, 0.4), 14)
 	D.gradient_rect(self, area, Color(D.ROAD, 0.92), Color(D.SURFACE, 0.92))
 	D.box(self, area, Color(0, 0, 0, 0), 12, Color(D.LINE, 0.8), 1)
-	for m in range(lo, hi + 1):
+	for m in range(lo, hi + 1) if layout.get("pitched", true) else []:
 		var y: float = y_of.call(m)
 		var is_c := posmod(m, 12) == 0
 		draw_line(Vector2(area.position.x + 4, y), Vector2(area.end.x - 4, y), Color(1, 1, 1, 0.09 if is_c else 0.035), 1.0)
 		if scene["mode"] == "diagram" or is_c:
 			D.text(self, Vector2(area.position.x - 10, y), Instruments.note_with_octave(m, layout["flats"]), 14,
 				D.TEXT if is_c else D.MUTED, "right", "middle", false, D.condensed())
+	_word_end = [-INF, -INF]
 	for t in _visible(now - behind, now + ahead):
 		var t0: float = t["t"]
 		var t1: float = t0 + float(t["d"])
@@ -1154,6 +1156,9 @@ func _draw_vocals() -> void:
 		var x0: float = maxf(area.position.x + 2, x_of.call(t0))
 		var x1: float = minf(area.end.x - 2, x_of.call(t1))
 		if x1 - x0 < 2.0:
+			continue
+		if t["kind"] == "spoken":
+			_draw_rapped(t, Rect2(x0, area.position.y + area.size.y * 0.22, x1 - x0, area.size.y * 0.56), x_of.call(t0), now)
 			continue
 		var r := Rect2(x0, y_of.call(m) - row * 0.38, x1 - x0, row * 0.76)
 		var base := D.ACCENT2
@@ -1195,6 +1200,33 @@ func _draw_vocals() -> void:
 				b["judgement"], (now_usec - b["born"]) / 1e6)
 	_draw_judgement(Vector2(now_x + 90, area.position.y + 34))
 	_draw_lyrics(Rect2(40, area.end.y + 18, w - 80, h - area.end.y - 60), now)
+
+
+var _word_end := [-INF, -INF]  ## where the last word on each line above the rapped blocks ends
+
+
+func _draw_rapped(t: Dictionary, r: Rect2, start_x: float, now: float) -> void:
+	## A rapped syllable: a tall block (any pitch will do) with its word on it, lit as it's said.
+	var tint := D.ACCENT_WARM
+	if t["state"] == "hit":
+		tint = D.judgement_color(t["judgement"])
+	elif t["state"] == "missed":
+		tint = D.LINE
+	var coming := clampf(1.0 - (float(t["t"]) - now), 0.0, 1.0) if t["state"] == "pending" else 0.5
+	var radius := int(minf(8.0, r.size.x * 0.4))
+	D.box(self, r, Color(tint, 0.16 + 0.22 * coming), radius, Color(tint, 0.55 + 0.4 * coming), 2)
+	if r.position.x <= start_x + 1.0:  # its front edge, the moment to say it
+		D.glow_line(self, Vector2(r.position.x + 2, r.position.y + 6), Vector2(r.position.x + 2, r.end.y - 6),
+			Color(D.mix(tint, Color.WHITE, 0.5), 0.5 + 0.5 * coming), 3.0, coming)
+	if t["detail"] == "":
+		return
+	var wide := D.condensed().get_string_size(t["detail"], HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+	for line in 2:  # quick words take turns on two lines, so they never run into each other
+		if start_x >= _word_end[line]:
+			_word_end[line] = start_x + wide + 8.0
+			D.text(self, Vector2(start_x + 2, r.position.y - 4 - 18 * line), t["detail"], 16, Color(D.TEXT, 0.6 + 0.4 * coming),
+				"left", "bottom", false, D.condensed())
+			return
 
 
 func _draw_lyrics(rect: Rect2, now: float) -> void:

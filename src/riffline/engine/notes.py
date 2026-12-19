@@ -25,6 +25,7 @@ class Note:
     vel: float = 0.8
     tech: str = ""  # "hammer", "pull", "slide" (played without a new attack) or "bend"
     bend: float = 0.0  # a bend's size in semitones
+    glide: float = 0.0  # vocals: how far the pitch moved through the note (semitones); speech never holds still
 
 
 @functools.lru_cache(maxsize=1)
@@ -198,8 +199,18 @@ def transcribe_vocals(y: np.ndarray, sr: int, offset_cents: float = 0.0, min_dur
                 if notes and notes[-1].midi == pitch[start] and t0 - (notes[-1].t + notes[-1].d) < 0.12:
                     notes[-1].d = round(t1 - notes[-1].t, 4)  # the same note across a breath or consonant
                 else:
-                    notes.append(Note(round(t0, 4), round(t1 - t0, 4), int(pitch[start]), round(vel, 2)))
+                    notes.append(Note(round(t0, 4), round(t1 - t0, 4), int(pitch[start]), round(vel, 2),
+                                      glide=_glide(smooth[start:i])))
             start = None
         if start is None and current >= 0:
             start = i
     return [n for n in notes if n.d >= min_duration]
+
+
+def _glide(pitch: np.ndarray) -> float:
+    """How far the pitch moves from a note's first third to its last."""
+    third = max(1, len(pitch) // 3)
+    first, last = pitch[:third], pitch[-third:]
+    if not np.isfinite(first).any() or not np.isfinite(last).any():
+        return 0.0
+    return round(float(abs(np.nanmedian(last) - np.nanmedian(first))), 2)

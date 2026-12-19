@@ -17,6 +17,8 @@ var gate := 0.008
 var channel := 0
 var level := 0.0
 var last_onset_usec := -1
+var sounding: Array = []  ## vocals: [from, to] (usec) of each block that was loud enough, since last taken
+var syllables: Array = []  ## vocals: when each syllable began (usec) since someone last took them
 var mix_rate := 48000.0
 
 var _player: AudioStreamPlayer
@@ -27,6 +29,10 @@ var _write := 0
 var _levels: Array = []  ## [time_usec, level]
 var _peaks: Array = []  ## peak |sample| of the newest blocks, spanning one period of the lowest note
 var _written := 0  ## samples captured so far
+var _arrivals: Array = []  ## see _keep_time
+var _sample_zero := 0  ## the clock time (usec) of sample 0
+var _dips: Array = []  ## [heard at, level] lately, for finding syllables
+var _syllable_at := -1000000
 var _onset_written := -1  ## _written when the last attack began
 var _chroma := []  ## chord colour of the latest attack, worked out once...
 var _chroma_onset := -2  ## ...for the attack at this _onset_written
@@ -56,6 +62,11 @@ func start(device := "Default") -> void:
 	mix_rate = AudioServer.get_mix_rate()
 	_ring.resize(RING)
 	_ring.fill(0.0)
+	_arrivals.clear()
+	_dips.clear()
+	syllables.clear()
+	sounding.clear()
+	_syllable_at = int(_written / mix_rate * 1e6) - 1000000
 	_player = AudioStreamPlayer.new()
 	_player.stream = AudioStreamMicrophone.new()
 	_player.bus = bus_name
@@ -97,6 +108,9 @@ func _process(_delta: float) -> void:
 	var now := Time.get_ticks_usec()
 	var latency_usec := int(AudioServer.get_output_latency() * 1e6)
 	var block := 256
+	_written += buf.size()
+	_keep_time(now - latency_usec)
+	_written -= buf.size()
 	for start in range(0, buf.size(), block):
 		var stop := mini(start + block, buf.size())
 		var peak := 0.0
@@ -128,6 +142,55 @@ func _process(_delta: float) -> void:
 		if level > gate * 2.0 and level > floor_level * 1.8 and t - last_onset_usec > 90000:
 			last_onset_usec = t
 			_onset_written = _written - (stop - start)
+		if profile == "vocals":
+			_hear_syllable(int((_written - (stop - start)) / mix_rate * 1e6))
+
+
+func _keep_time(now: int) -> void:
+	## Sound arrives in uneven chunks, so when a chunk turns up says little about when its samples
+	## were heard. Counting samples is exact: all it needs is where the count sits on the clock,
+	## the middle of the last second and a half of arrivals.
+	_arrivals.append(now - int(_written / mix_rate * 1e6))
+	while _arrivals.size() > 90:
+		_arrivals.pop_front()
+	var sorted := _arrivals.duplicate()
+	sorted.sort()
+	_sample_zero = sorted[sorted.size() / 2]
+
+
+func _hear_syllable(at: int) -> void:
+	## `at`: when this block was heard, counted in samples (as microseconds). Rapped syllables run
+	## together, so a small dip and rise is enough; 90 ms apart at least.
+	_dips.append([at, level])
+	while _dips[0][0] < at - 150000:
+		_dips.pop_front()
+	if level > gate:
+		sounding.append([_sample_zero + at, _sample_zero + at + int(256e6 / mix_rate)])
+		if sounding.size() > 256:
+			sounding.pop_front()
+	if level <= gate * 1.5 or at - _syllable_at < 90000:
+		return
+	var dip := level
+	for entry in _dips:
+		if at - entry[0] > 12000 and entry[0] >= _syllable_at + 40000:
+			dip = minf(dip, entry[1])
+	if level > dip * 1.4:
+		_syllable_at = at
+		syllables.append(_sample_zero + at)  # (one chunk of sound can hold two)
+		if syllables.size() > 16:
+			syllables.pop_front()
+
+
+func take_syllables() -> Array:
+	var out := syllables
+	syllables = []
+	return out
+
+
+func take_sounding() -> Array:
+	var out := sounding
+	sounding = []
+	return out
 
 
 func latest(n: int) -> PackedFloat32Array:

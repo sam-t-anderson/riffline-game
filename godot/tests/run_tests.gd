@@ -70,6 +70,7 @@ func _initialize() -> void:
 	test_calibration()
 	test_quality_of_life()
 	test_vocals()
+	test_rap()
 	test_practice_log()
 	test_band_routing()
 	test_touch()
@@ -818,6 +819,64 @@ func test_quality_of_life() -> void:
 	check(Library.sort_songs(songs, "best", sc, {})[0] == 2, "sort by best score")
 	Mixer.ensure_buses()
 	check(AudioServer.get_bus_index("Click") >= 0 and AudioServer.get_bus_index("Effects") >= 0, "volume buses exist")
+
+
+func test_rap() -> void:
+	## Rapped syllables: drawn mid-track, judged on when they're said, not on pitch.
+	var track := {"instrument": "vocals", "notes": [{"t": 1.0, "d": 0.5, "midi": 60}, {"t": 4.0, "d": 0.5, "midi": 72}],
+		"spoken": [{"t": 2.0, "d": 0.15}, {"t": 2.3, "d": 0.15}, {"t": 2.6, "d": 0.15}, {"t": 2.9, "d": 0.15}],
+		"lyrics": [{"t": 2.0, "d": 0.2, "text": "one", "line": 0}, {"t": 2.3, "d": 0.2, "text": "two", "line": 0}]}
+	var song := {"chart": {"tracks": {"vocals": {"instrument": "vocals", "notes": [], "spoken": track["spoken"]}}}}
+	check("vocals" in Songs.playable(song), "a song that's all rap has a vocals part")
+	var targets: Array = Targets._vocal_targets(track, false)["targets"]
+	check(targets.map(func(t): return t["kind"]) == ["sung", "spoken", "spoken", "spoken", "spoken", "sung"],
+		"sung notes and rapped syllables in order")
+	check(targets[1]["detail"] == "one" and targets[1]["parts"][0]["midi"] == 66, "a syllable has its word, and sits mid-track")
+	var judge := Judge.new(targets)
+	var now := 0.0
+	var says := {2.02: true, 2.43: true}  # on time; 130 ms late; then droning on through the third; the fourth not at all
+	while now < 5.0:
+		var began: Array = says.keys().filter(func(at): return at > now - 0.01 and at <= now)
+		var loud: bool = (now >= 2.02 and now < 2.2) or (now >= 2.43 and now < 2.8)
+		judge.speak(now, [Vector2(now, now + 0.01)] if loud else [], began)
+		judge.sing(now, 0.01, 60.0, 1.0 if now < 1.6 else 0.0)
+		judge.update(now)
+		now += 0.01
+	check(targets.map(func(t): return t["judgement"] if t["state"] == "hit" else "miss")
+		== ["perfect", "perfect", "great", "good", "miss", "miss"], "on time, late, only heard, silent: %s"
+		% [targets.map(func(t): return t["judgement"])])
+	judge.reset(0.0)
+	judge.reset_stats()
+	while now < 10.0:
+		judge.update(now)
+		now += 0.5
+	check(judge.stats["miss"] == 6 and judge.stats["score"] == 0, "a silent replay scores nothing: last time's singing is forgotten")
+	var waiting := Judge.new(Targets._vocal_targets(track, false)["targets"])
+	waiting.wait_mode = true
+	waiting.targets[0]["state"] = "hit"
+	waiting.holding = true
+	waiting.speak(2.0, [Vector2(2.0, 2.1)], [])
+	check(waiting.targets[1]["state"] == "pending", "wait mode: the last syllable ringing on doesn't count for the next")
+	waiting.speak(2.0, [], [2.4])
+	check(waiting.targets[1]["state"] == "hit" and waiting.targets[2]["state"] == "pending", "wait mode: one syllable, one note")
+	var rap_only := Playfield.make_layout("vocals", "names", Targets._vocal_targets({"notes": [], "spoken": track["spoken"]}, false)["targets"],
+		{}, Vector2i(36, 96), false, "fan")
+	# The microphone side: syllables 40 ms apart are told apart, however the sound arrives.
+	var live: Node = load("res://scripts/live_audio.gd").new()
+	live.profile = "vocals"
+	live.gate = 0.004
+	var began := []
+	var at := 0.0
+	while at < 3.0:
+		live.level = 0.09 if at >= 1.0 and fposmod(at - 1.0, 0.15) < 0.11 and at < 2.0 else 0.0
+		live._hear_syllable(int(at * 1e6))
+		at += 256.0 / 48000.0
+	for usec in live.take_syllables():
+		began.append(usec / 1e6)
+	check(began.size() == 7 and range(7).all(func(i): return absf(began[i] - (1.0 + 0.15 * i)) < 0.01),
+		"quick syllables are all heard, on time: %s" % [began])
+	live.free()
+	check(not rap_only["pitched"] and rap_only["high"] - rap_only["low"] >= 12, "all rap: no pitch lines")
 
 
 func test_vocals() -> void:
