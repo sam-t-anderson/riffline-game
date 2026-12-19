@@ -29,6 +29,11 @@ you play along on the real thing.
   few that gave you trouble, slower at first.
 * **Today's practice:** about ten minutes in three steps: your next lesson, the bars
   that went wrong last time, and a song that's close to a better grade.
+* **Listen back:** after a song, hear and watch what you played, with your part in the
+  song turned down. It's kept in memory until the next song and never saved.
+* **Follow me:** let the difficulty go with how you play. Good bars bring more notes, a
+  rough patch fewer, and it tells you which level suited you.
+* **Race your best:** see while you play how far ahead of your best run you are.
 * **Hands-free:** choose what's next from your instrument. After a song, pause, then
   hit the crash twice to play it again, or use the highest key, a corner pad or an
   open string.
@@ -43,6 +48,9 @@ you play along on the real thing.
   pick your own. They stay on your machine unless you share a song's audio too.
 * **Even volume:** every song plays at about the same loudness, however it was
   mastered (you can turn this off in Settings).
+* **Put the beat right:** if the analyser heard a song at half or twice its speed, or
+  started the bars in the wrong place, fix it with a button, or tap along and the rest of
+  the song follows.
 * **Big libraries:** lists open at once however many songs you have.
 * **Any audio file:** MP3, FLAC, WAV, AIFF, AAC/M4A, ALAC, DSD (DSF/DFF), Ogg,
   Opus, WMA, APE, WavPack and anything else ffmpeg decodes. What you import is

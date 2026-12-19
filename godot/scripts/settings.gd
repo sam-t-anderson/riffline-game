@@ -24,6 +24,9 @@ var data := {
 	"previews": true,
 	"daily": {},  ## today's practice: the plan and what's done (main.gd todays_plan)
 	"menu_sounds": true,
+	"follow_me": false,  ## the difficulty goes up and down with how you play (follow.gd)
+	"listen_back": true,  ## keep each run (in memory) until the next, to hear it after the song
+	"race_best": true,  ## while playing, how far ahead of your best run you are
 	"hands_free": true,  ## after a song, two quick hits on your instrument choose what's next
 	"count_in": true,  ## a bar of clicks at the song's tempo before it starts
 	"metronome": false,  ## clicks on every beat while playing

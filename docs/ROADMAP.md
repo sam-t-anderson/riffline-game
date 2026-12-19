@@ -149,6 +149,12 @@ and Steam. See MOBILE.md.
 - [x] Hands-free choices after a song, from the drums, keyboard, pads or strings
 - [x] Sounds for menus, results and achievements, made by the game
 - [x] Song index: lists read a small summary of each song, so big libraries open at once
+- [x] Listen back: a run heard and seen again, from MIDI notes or the microphone
+- [x] Follow me: difficulty that goes up and down with how you play
+- [x] Race your best: ahead or behind, live
+- [x] Beat and bars in the chart editor: half and twice as fast, bar lines, meter, tapping along
+- [x] Open hi-hats drawn as rings; a song's title and artist can be changed
+- [x] Guitar and bass attacks timed from where they begin, also over ringing notes
 - [x] `godot/tests/check_flows.gd`: walks through the game with MIDI notes as a player would; runs in CI
 - [x] `godot/tests/check_layout.gd`: opens every screen at four sizes and finds cut-off words, controls
       off the edge and spilling boxes; runs in CI

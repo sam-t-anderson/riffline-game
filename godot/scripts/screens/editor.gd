@@ -2,7 +2,8 @@
 ##
 ## The highway shows the part at the playhead (the hit line). Below it: transport
 ## (play, step by beat or bar, scrub, jump to a section, with unsure sections marked),
-## and every note, chord or drum hit near the playhead with its own controls. Saving
+## and every note, chord or drum hit near the playhead with its own controls. "Beat and bars"
+## swaps that list for the tools that put the song's beat right (beat_fix.gd). Saving
 ## keeps the analyser's version as chart.original.json, so it can always come back.
 extends Control
 
@@ -13,6 +14,7 @@ const Instruments := preload("res://scripts/instruments.gd")
 const Targets := preload("res://scripts/targets.gd")
 const ChordShapes := preload("res://scripts/chord_shapes.gd")
 const Playfield := preload("res://scripts/playfield.gd")
+const BeatFix := preload("res://scripts/beat_fix.gd")
 
 const WINDOW_BEATS := 2.0  ## items shown: from just before the playhead to this many beats after
 const QUALITIES := ChordShapes.QUALITIES
@@ -36,6 +38,12 @@ var _time: Label
 var _scrub: HSlider
 var _scrubbing := false
 var _status: Label
+var beat_mode := false  ## the list shows the beat tools
+var taps: Array = []  ## song times of someone tapping along
+var _tap_button: Button
+var _beat_button: Button
+var _panel: PanelContainer
+var _use_taps: Button
 var _shown_key := "-"  ## what the item list shows; "-" = nothing drawn yet
 var _last_pitch := 60
 var _last_piece := "snare"
@@ -54,6 +62,7 @@ func _ready() -> void:
 	playfield.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(playfield)
 	var panel := PanelContainer.new()
+	_panel = panel
 	panel.custom_minimum_size = Vector2(0, 232 if UI.compact() else 330)
 	root.add_child(panel)
 	var box := VBoxContainer.new()
@@ -138,6 +147,10 @@ func _bottom_row() -> HBoxContainer:
 		tools.add_child(_rap_menu())
 	if _track().has("chords") and play_as in ["guitar", "keys"]:
 		tools.add_child(UI.button("+ Chord here", _add_chord, false, Vector2(130, 44)))
+	var beat := UI.button("Beat and bars", func(): show_beat(not beat_mode), false, Vector2(140, 44))
+	beat.tooltip_text = "Is the metronome off? Put the song's tempo and bar lines right."
+	tools.add_child(beat)
+	_beat_button = beat
 	if FileAccess.file_exists(String(song["folder"]).path_join("chart.original.json")):
 		tools.add_child(UI.button("Restore original", _restore, false, Vector2(150, 44)))
 	_status = UI.label("", 14, D.MUTED)
@@ -199,7 +212,11 @@ func _items_near() -> Array:
 
 
 func _remember() -> void:
-	undo.append(JSON.stringify(chart["tracks"]))
+	var kept := {}
+	for key in ["tracks", "tempo", "sections", "pads"]:
+		if chart.has(key):
+			kept[key] = chart[key]
+	undo.append(JSON.stringify(kept))
 	if undo.size() > 100:
 		undo.pop_front()
 	dirty = true
@@ -207,6 +224,7 @@ func _remember() -> void:
 
 func _changed() -> void:
 	_rebuild()
+	_click()
 	_refresh_list(true)
 
 
@@ -289,13 +307,104 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_S:
 				if event.ctrl_pressed or event.meta_pressed:
 					_save()
+			KEY_T:
+				if beat_mode:
+					_tap()
 			KEY_ESCAPE:
 				_leave()
+
+
+# ---- the beat ----------------------------------------------------------------------------------------
+
+func show_beat(on: bool) -> void:
+	beat_mode = on
+	taps.clear()
+	_beat_button.text = "Back to the notes" if on else "Beat and bars"
+	if UI.compact():  # the tools matter more than the highway, which only has to show the bar lines
+		_panel.custom_minimum_size.y = 372 if on else 232
+	_click()
+	_refresh_list(true)
+
+
+func _click() -> void:
+	## The metronome on the beat as it is now, while the beat tools are open.
+	main.transport.set_tempo(chart["tempo"], false, beat_mode and taps.is_empty())
+	main.transport.apply_volumes()
+
+
+func set_beat(tempo: Dictionary) -> void:
+	if tempo.is_empty() or tempo["beats"].size() < 2:
+		main.notify("Those taps were too few or too uneven. Tap at least %d beats in a row." % BeatFix.FEWEST_TAPS)
+		return
+	_remember()
+	BeatFix.apply(chart, tempo)
+	taps.clear()
+	_changed()
+
+
+func _tap() -> void:
+	if not playing:
+		taps.clear()
+		_toggle_play()
+		return
+	taps.append(main.transport.now())
+	if taps.size() == 1:
+		_click()  # quiet: the old clicks would only lead you astray
+	_tap_button.text = "Tap  (%d)" % taps.size()
+	_use_taps.disabled = taps.size() < BeatFix.FEWEST_TAPS
+
+
+func _beat_tools() -> void:
+	var tempo: Dictionary = chart["tempo"]
+	var known: bool = tempo["beats"].size() >= 2
+	_list.add_theme_constant_override("separation", 8)
+	_list.add_child(UI.label("%d BPM. Press play: there should be a click on every beat, and a brighter one where each bar starts." %
+		roundi(float(tempo["bpm"])), 15, D.MUTED, false, true))
+	var rows := [["Speed", [["Half as fast", func(): set_beat(BeatFix.half(chart["tempo"]))],
+			["Twice as fast", func(): set_beat(BeatFix.twice(chart["tempo"]))]]],
+		["Bars", [["One starts here", func(): set_beat(BeatFix.bar_at(chart["tempo"], playhead))],
+			["One starts here (change only what follows)", func(): set_beat(BeatFix.bar_at(chart["tempo"], playhead, true))]]],
+		["Clicks come", [["Late: 10 ms earlier", func(): set_beat(BeatFix.shifted(chart["tempo"], -0.01))],
+			["Early: 10 ms later", func(): set_beat(BeatFix.shifted(chart["tempo"], 0.01))]]]]
+	for r in rows if known else []:
+		var row := _row(r[0])
+		row.get_child(0).custom_minimum_size.x = 130
+		for spec in r[1]:
+			row.add_child(_small(spec[0], spec[1]))
+		_list.add_child(row)
+		if r[0] == "Bars":
+			row.add_child(UI.label("Beats in a bar", 15, D.MUTED))
+			for n in range(2, 8):
+				var b := _small(str(n), func(): set_beat(BeatFix.meter(chart["tempo"], n)))
+				b.disabled = n == BeatFix.per_bar(tempo)
+				row.add_child(b)
+	var tapping := _row("All wrong?")
+	tapping.get_child(0).custom_minimum_size.x = 130
+	_tap_button = _small("Tap", _tap)
+	_tap_button.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
+	_tap_button.custom_minimum_size.x = 110
+	_use_taps = _small("Use my taps", func():
+		set_beat(BeatFix.from_taps(taps, BeatFix.onsets(chart), Songs.duration(song), BeatFix.per_bar(chart["tempo"]))))
+	_use_taps.disabled = true
+	tapping.add_child(_tap_button)
+	tapping.add_child(_use_taps)
+	tapping.add_child(UI.label("Tap along (or press T), the first tap on the first beat of a bar. %d or more; the rest of the song follows." %
+		BeatFix.FEWEST_TAPS, 14, D.MUTED, false, true))
+	tapping.get_child(-1).custom_minimum_size.x = 300
+	tapping.get_child(-1).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_list.add_child(tapping)
 
 
 # ---- the list of items at the playhead -------------------------------------------------------------
 
 func _refresh_list(force: bool) -> void:
+	if beat_mode:
+		if force:
+			for child in _list.get_children():
+				child.queue_free()
+			_beat_tools()
+			_shown_key = "-"
+		return
 	var items := _items_near()
 	var key := ""
 	for it in items:
@@ -592,7 +701,7 @@ static func guitar_shape(root_pc: int, intervals: Array, strings: Array) -> Arra
 func _undo() -> void:
 	if undo.is_empty():
 		return
-	chart["tracks"] = JSON.parse_string(undo.pop_back())
+	chart.merge(JSON.parse_string(undo.pop_back()), true)
 	dirty = true
 	_changed()
 
@@ -620,6 +729,7 @@ func _restore() -> void:
 	if typeof(original) != TYPE_DICTIONARY:
 		return
 	_remember()
+	original["song"] = chart["song"]  # its title may have been changed since
 	chart = original
 	_changed()
 	main.notify("The analyser's version is back. Save to keep it.")

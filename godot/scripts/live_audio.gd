@@ -12,11 +12,13 @@ const PROFILES := {"bass": [28.0, 450.0, 6000.0], "guitar": [70.0, 1400.0, 12000
 	"vocals": [70.0, 1100.0, 12000.0]}
 
 var active := false
+var on_sound := Callable()  ## called with everything heard: (samples, when the first one was, in usec)
 var profile := "guitar"
 var gate := 0.008
 var channel := 0
 var level := 0.0
-var last_onset_usec := -1
+var last_onset_usec := -1  ## when the latest attack began
+var _detected_usec := -1  ## ...and when it was loud enough to be sure of
 var sounding: Array = []  ## vocals: [from, to] (usec) of each block that was loud enough, since last taken
 var syllables: Array = []  ## vocals: when each syllable began (usec) since someone last took them
 var mix_rate := 48000.0
@@ -111,6 +113,8 @@ func _process(_delta: float) -> void:
 	_written += buf.size()
 	_keep_time(now - latency_usec)
 	_written -= buf.size()
+	if on_sound.is_valid():
+		on_sound.call(buf, _sample_zero + int(_written / mix_rate * 1e6))
 	for start in range(0, buf.size(), block):
 		var stop := mini(start + block, buf.size())
 		var peak := 0.0
@@ -137,13 +141,39 @@ func _process(_delta: float) -> void:
 		# nor its own rising edge (the first 30 ms).
 		var floor_level := level
 		for entry in _levels:
-			if t - entry[0] > 25000 and entry[0] >= last_onset_usec + 30000:
+			if t - entry[0] > 25000 and entry[0] >= _detected_usec + 30000:
 				floor_level = minf(floor_level, entry[1])
-		if level > gate * 2.0 and level > floor_level * 1.8 and t - last_onset_usec > 90000:
-			last_onset_usec = t
+		if level > gate * 2.0 and level > floor_level * 1.8 and t - _detected_usec > 90000:
+			_detected_usec = t
+			last_onset_usec = t - _attack_age()
 			_onset_written = _written - (stop - start)
 		if profile == "vocals":
 			_hear_syllable(int((_written - (stop - start)) / mix_rate * 1e6))
+
+
+func _attack_age() -> int:
+	## How long ago (usec) the attack just noticed began. Over a ringing note it takes a new one 10 to
+	## 30 ms to stand out, so look back for the first moment louder than a whole wave before it.
+	var hop := 64
+	var wave := int(ceil(mix_rate / float(PROFILES[profile][0]) / hop))
+	var look := int(0.045 * mix_rate / hop)
+	var samples := latest((wave + look) * hop)
+	var peaks := PackedFloat32Array()
+	for start in range(0, samples.size(), hop):
+		var top := 0.0
+		for i in range(start, start + hop):
+			top = maxf(top, absf(samples[i]))
+		peaks.append(top)
+	var before := 0.0
+	for k in wave:
+		before = maxf(before, peaks[k])
+	for k in range(wave, peaks.size()):
+		if peaks[k] > before * 1.3 and peaks[k] > gate:
+			return int((peaks.size() - k) * hop / mix_rate * 1e6)
+		before = 0.0
+		for i in range(k - wave + 1, k + 1):
+			before = maxf(before, peaks[i])
+	return 0
 
 
 func _keep_time(now: int) -> void:

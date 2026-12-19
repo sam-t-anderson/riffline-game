@@ -31,6 +31,10 @@ const Progress := preload("res://scripts/progress.gd")
 const Backup := preload("res://scripts/backup.gd")
 const HandsFree := preload("res://scripts/hands_free.gd")
 const Daily := preload("res://scripts/daily.gd")
+const Follow := preload("res://scripts/follow.gd")
+const Take := preload("res://scripts/take.gd")
+const Race := preload("res://scripts/race.gd")
+const BeatFix := preload("res://scripts/beat_fix.gd")
 const UISounds := preload("res://scripts/ui_sounds.gd")
 const UIKit := preload("res://scripts/ui.gd")
 const SetlistsScreen := preload("res://scripts/screens/setlists_screen.gd")
@@ -83,6 +87,12 @@ func _initialize() -> void:
 	test_hands_free()
 	test_daily()
 	test_ui_sounds()
+	test_beat_fix()
+	test_race()
+	test_take()
+	test_follow()
+	test_open_hats()
+	test_rename()
 	test_setlists()
 	test_rap_editing()
 	test_stage_fx()
@@ -511,6 +521,202 @@ func test_hands_free() -> void:
 	check(played.call(bass, [[28, 2.0], [28, 2.5]]) == 0 and bass.spots[1][0] == 43, "an open string")
 	bass.free()
 	check(HandsFree.spots_for("vocals", Vector2i(0, 0), {}).is_empty(), "not for singers")
+
+
+func test_race() -> void:
+	## How far ahead of your best run you are, at the same moment of the song.
+	var first := Race.new()
+	first.start({})
+	for i in 601:  # ten seconds at 60 frames a second, 10 points every half second
+		first.at(i / 60.0, int(i / 30) * 10)
+	check(first.curve.size() == 6 and first.curve[0] == 0 and first.curve[5] == 200, "the score every two seconds: %s" % [first.curve])
+	var scores = load("res://scripts/scores.gd").new()
+	scores.persist = false
+	var stats := {"score": 200, "best_streak": 5, "miss": 0}
+	scores.record("s", "drums", 2, stats, 0.9, first.curve)
+	var second := Race.new()
+	second.start(scores.best("s", "drums", 2))
+	check(second.ahead(3.0, 75) == 15 and second.ahead(4.0, 50) == -30 and second.ahead(30.0, 250) == 50, "ahead, behind, and past the end")
+	scores.record("s", "drums", 2, stats.merged({"score": 100}, true), 0.5, [0, 1, 2])
+	check(scores.best("s", "drums", 2)["curve"] == first.curve, "a worse run doesn't replace what you race")
+	second.start({"score": 5, "accuracy": 0.5})
+	check(second.best.is_empty(), "a best from before this has nothing to race")
+
+
+func test_follow() -> void:
+	## The difficulty that follows you: up after clean bars, down after rough ones, off screen.
+	var song := Songs.load_song("res://songs/demo", "builtin")
+	var levels := range(1, 5).map(func(l): return Targets.build(song, "drums", l)["targets"])
+	var bars: Array = song["chart"]["tempo"]["downbeats"]
+	var run := func(start: int, skill: Callable) -> Array:
+		# Plays the demo: skill(level) is the share hit. Returns [follow, targets, the earliest a change came].
+		var f := Follow.new(levels, start, bars)
+		var targets: Array = levels[start - 1].duplicate(true)
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 4
+		var soonest := INF
+		var now := 0.0
+		var done := 0
+		while now < Songs.duration(song):
+			while done < targets.size() and targets[done]["t"] < now - 0.2:
+				targets[done]["state"] = "hit" if rng.randf() < skill.call(f.level_at(targets[done]["t"])) else "missed"
+				done += 1
+			if f.update(targets, now, 2.5) > 0:
+				soonest = minf(soonest, f.steps[-1][0] - now)
+			now += 1.0 / 30.0
+		return [f, targets, soonest]
+	var ace: Array = run.call(1, func(_l): return 1.0)
+	check(ace[0].level == 4 and ace[0].steps.map(func(s): return s[1]) == [1, 2, 3, 4], "playing clean climbs to Expert, a level at a time")
+	check(ace[2] >= 2.4, "changes only notes that aren't on screen yet (%.1f s ahead)" % ace[2])
+	var ids: Array = ace[1].map(func(t): return t["id"])
+	var times: Array = ace[1].map(func(t): return t["t"])
+	var sorted := times.duplicate()
+	sorted.sort()
+	check(ids == range(ace[1].size()) and times == sorted, "still one list of notes in order")
+	check(ace[1].size() > levels[0].size() and ace[1].size() < levels[3].size(), "with more to play than Easy")
+	var lost: Array = run.call(4, func(_l): return 0.3)
+	check(lost[0].level == 1, "missing most eases off to Easy")
+	var fits: Array = run.call(2, func(l): return 0.85 if l == 2 else 0.5)
+	check(fits[0].mostly(fits[1]) == 2 and fits[0].steps.size() <= 3, "a level that suits mostly stays: %s" % [fits[0].steps])
+	check(ace[0].level_at(0.0) == 1 and ace[0].level_at(Songs.duration(song)) == 4, "it knows what was played on which")
+
+
+func test_take() -> void:
+	## What was played, laid along the song: every sound at its own time.
+	var first_loud := func(pcm: PackedByteArray, rate: int, from: float, to: float) -> float:
+		for i in range(int(from * rate), mini(int(to * rate), pcm.size() / 2)):
+			if absi(pcm.decode_s16(i * 2)) > 900:
+				return i / float(rate)
+		return -1.0
+	var take := Take.new()
+	check(not take.heard(), "nothing played, nothing to hear")
+	for n in [[0.5, "kick", 1.0], [1.0, "snare", 0.5], [1.03, "hihat", 0.9], [1.5, "kick", 0.2], [2.0, "hihat-open", 0.9], [2.25, "hihat", 0.9]]:
+		take.note(n[0], n[1], n[2])
+	take.note(3.0, 60, 0.8)
+	take.note(3.0, 64, 0.8)
+	take.release(60, 3.4)
+	var tracks := take.tracks()
+	check(tracks.keys() == ["kick", "snare", "hats", "keys0", "keys1"], "a track for each drum, and for keys held together: %s" % [tracks.keys()])
+	var kick: PackedByteArray = tracks["kick"][0].data
+	check(absf(first_loud.call(kick, Take.RATE, 0.0, 1.2) - 0.5) < 0.003 and absf(first_loud.call(kick, Take.RATE, 1.2, 2.0) - 1.5) < 0.004, "kicks where they were played")
+	check(absf(tracks["hats"][0].data.size() / 2.0 / Take.RATE - 2.33) < 0.002, "closing the hi-hat cuts the open one")
+	check(tracks["keys0"][0].data.size() / 2.0 / Take.RATE < 3.5, "a key is heard for as long as it was held")
+	take.rewind(1.2)
+	check(take.notes.size() == 3, "going back drops what's about to be played again")
+
+	# Sound: clicks every half second of playing, at 80% speed, with a pause in the middle.
+	var sung := Take.new()
+	var rate := 8000.0
+	var speed := 0.8
+	var chunk := 400
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	for part in [[0, 0.0], [1, 4.0]]:  # 5 s of playing (4 s of song) each side of the pause
+		for c in 100:
+			var samples := PackedVector2Array()
+			samples.resize(chunk)
+			for i in chunk:
+				samples[i] = Vector2(0.5 if (c * chunk + i) % 4000 < 40 else 0.0, 0.0)
+			sung.sound(samples, 0, rate, part[1] + c * chunk / rate * speed + rng.randf_range(-0.008, 0.008), speed)
+	var mic := sung.microphone()
+	check(is_equal_approx(sung.speed(), 0.8) and mic.mix_rate == 10000 and absf(mic.data.size() / 2.0 / mic.mix_rate - 8.0) < 0.02, "ten seconds at 80%% are eight of the song")
+	var worst := 0.0
+	for k in 20:
+		var at := k * 0.4
+		worst = maxf(worst, absf(first_loud.call(mic.data, mic.mix_rate, maxf(0.0, at - 0.1), at + 0.1) - at))
+	check(worst < 0.004, "every click at its time in the song, through jitter and a pause (worst %.1f ms)" % (worst * 1000.0))
+	sung.sound(PackedVector2Array([Vector2.ZERO]), 0, rate, 9.0, 1.0)
+	check(sung.microphone() == null, "a speed changed halfway: no sound (the notes still show)")
+
+
+func test_open_hats() -> void:
+	var song := {"chart": {"song": {"title": "X", "durationSec": 4.0}, "key": {"tonic": "C", "mode": "major", "name": "C major"}, "tempo": {"beats": []},
+		"tracks": {"drums": {"instrument": "drums", "notes": [{"t": 1.0, "piece": "hihat", "midi": 42, "diff": 1},
+			{"t": 2.0, "piece": "hihat-open", "midi": 46, "diff": 1}]}}}}
+	var t: Array = Targets.build(song, "drums", 4)["targets"]
+	check(t[1].get("open", false) and t[1]["label"] == "Open hi-hat" and not t[0].has("open"), "an open hi-hat says so")
+	check(t[1]["parts"][0]["lane"] == "hihat", "...on the hi-hat's own lane")
+
+
+func test_rename() -> void:
+	var library := "user://test_rename"
+	var chart: Dictionary = Songs.load_song("res://songs/demo", "builtin")["chart"].duplicate(true)
+	chart["song"]["title"] = "track_07_final(2)"
+	_write(library.path_join("s/chart.json"), JSON.stringify(chart))
+	var song := Songs.load_song(library.path_join("s"), "library")
+	check(Songs.rename(song, "  A Real Name ", "Somebody"), "renamed")
+	var again := Songs.load_song(library.path_join("s"), "library")
+	check(Songs.title(again) == "A Real Name" and again["chart"]["song"]["artist"] == "Somebody" and again["id"] == song["id"], "...in its chart, the same song")
+	check(not Songs.rename(song, "   ", "X") and not Songs.rename(Songs.load_song("res://songs/demo", "builtin"), "X", ""), "not to nothing, and not the demo")
+	_remove(library)
+
+
+func test_beat_fix() -> void:
+	## The song's beat put right: speed, bar lines, meter, and from someone tapping along.
+	var grid := func(n: int, gap: float, first := 0.5) -> Array:
+		return range(n).map(func(i): return snappedf(first + i * gap, 0.0001))
+	var beats: Array = grid.call(33, 0.5)
+	var tempo := {"bpm": 120.0, "beats": beats, "downbeats": range(1, 33, 4).map(func(i): return beats[i]), "beatsPerBar": 4}
+	var fast := BeatFix.twice(tempo)
+	check(is_equal_approx(fast["bpm"], 240.0) and fast["beats"].size() == 65 and is_equal_approx(fast["downbeats"][1] - fast["downbeats"][0], 1.0)
+		and is_equal_approx(fast["downbeats"][0], 1.0), "twice as fast: bars of four still, half as long")
+	var slow := BeatFix.half(tempo)
+	check(is_equal_approx(slow["bpm"], 60.0) and is_equal_approx(slow["downbeats"][0], 1.0) and is_equal_approx(slow["downbeats"][1], 5.0)
+		and slow["downbeats"].all(func(d): return d in slow["beats"]), "half as fast: bars twice as long, on the same first beat")
+	var back := BeatFix.half(fast)
+	check(back["beats"].slice(0, 5) == beats.slice(0, 5) and back["beatsPerBar"] == 4, "there and back")
+	var moved := BeatFix.bar_at(tempo, 7.04)
+	check(7.0 in moved["downbeats"] and is_equal_approx(moved["downbeats"][0], 1.0) == (posmod(13 - 1, 4) == 0) and moved["downbeats"].size() >= 8, "a bar starts here, and so all through")
+	moved = BeatFix.bar_at(tempo, 8.0, true)
+	check(moved["downbeats"].slice(0, 5) == [1.0, 3.0, 5.0, 7.0, 8.0] and moved["downbeats"][5] == 10.0, "or only from here on, after an odd bar: %s" % [moved["downbeats"].slice(0, 6)])
+	check(BeatFix.meter(tempo, 3)["downbeats"].slice(0, 3) == [1.0, 2.5, 4.0] and BeatFix.meter(tempo, 3)["beatsPerBar"] == 3, "three to the bar")
+	check(is_equal_approx(BeatFix.shifted(tempo, -0.01)["beats"][3], 1.99) and is_equal_approx(BeatFix.shifted(tempo, -0.01)["downbeats"][0], 0.99), "a nudge moves beats and bars")
+
+	# Into a chart: the same beat changes nothing, half the beat makes eighths of every other note.
+	var demo: Dictionary = Songs.load_song("res://songs/demo", "builtin")["chart"]
+	var same := demo.duplicate(true)
+	BeatFix.apply(same, same["tempo"])
+	var changed := 0
+	var all := 0
+	for p in demo["tracks"]:
+		for kind in ["notes", "chords"]:
+			for i in demo["tracks"][p].get(kind, []).size():
+				all += 1
+				changed += int(int(same["tracks"][p][kind][i]["diff"]) != int(demo["tracks"][p][kind][i]["diff"]))
+	check(all > 200 and changed <= all * 0.02, "levels worked out as the engine does (%d of %d differ)" % [changed, all])
+	check(BeatFix.levels([0.5, 0.51, 0.75, 0.875, 0.93, 1.0, 1.04], beats) == [1, 1, 2, 3, 4, 1, 2], "on the beat, eighths, sixteenths, the rest: %s" %
+		[BeatFix.levels([0.5, 0.51, 0.75, 0.875, 0.93, 1.0, 1.04], beats)])
+	var parts := [{"name": "Verse 1", "start": 0.0, "end": 9.0, "unsure": ["drums"]}, {"name": "Chorus 1", "start": 9.0, "end": 17.0}]
+	var fitted := BeatFix.sections(parts, [2.0, 4.0, 6.0, 8.0, 10.1, 12.0, 14.0], 17.0)
+	check(fitted[1]["start"] == 8.0 and fitted[0]["end"] == 8.0 and fitted[0]["unsure"] == ["drums"] and fitted[1]["bars"] == [4, 7], "named parts start on a bar line: %s" % [fitted])
+	var plain := BeatFix.sections([{"name": "Bars 1–4", "start": 1.0, "end": 9.0, "unsure": ["keys"]}, {"name": "Bars 5–8", "start": 9.0, "end": 17.0}], slow["downbeats"], 17.0)
+	check(plain.map(func(x): return x["name"]) == ["Bars 1–4"] and plain[0]["end"] == 17.0, "plain ones are counted again: %s" % [plain])
+
+	# Tapping along: a band that drifts from 118 to 127 BPM, a kick and snare on the beats, hats between.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	var truth := []
+	var t := 1.3
+	while t < 178.0:
+		truth.append(t)
+		t += 60.0 / (122.5 - 4.5 * cos(t / 178.0 * TAU * 1.5))
+	var notes := []
+	for i in truth.size() - 1:
+		if rng.randf() < 0.85:  # some beats have nothing on them
+			notes.append({"t": truth[i] + rng.randf_range(-0.012, 0.012), "piece": "kick" if i % 2 == 0 else "snare"})
+		notes.append({"t": (truth[i] + truth[i + 1]) / 2.0 + rng.randf_range(-0.012, 0.012), "piece": "hihat"})
+	var played := BeatFix.onsets({"tracks": {"drums": {"notes": notes}}})
+	var taps := range(80, 100).filter(func(i): return i != 87).map(func(i): return truth[i] - 0.03 + rng.randf_range(-0.03, 0.03))
+	var found := BeatFix.from_taps(taps, played, 180.0, 4)
+	var worst := 0.0
+	for b in truth:
+		worst = maxf(worst, absf(float(found["beats"][BeatFix.nearest(found["beats"], b)]) - b))
+	var within: int = found["beats"].filter(func(b): return b > truth[0] - 0.1 and b < truth[-1] + 0.1).size()
+	check(worst < 0.045 and within == truth.size(), "twenty taps in the middle find every beat of a drifting song (worst %d ms, %d of %d)" %
+		[roundi(worst * 1000.0), within, truth.size()])
+	check(absf(float(found["downbeats"][BeatFix.nearest(found["downbeats"], truth[80])]) - truth[80]) < 0.045, "bars start where the first tap was")
+	check(BeatFix.from_taps(taps.slice(0, 5), played, 180.0, 4).is_empty() and BeatFix.from_taps([1.0, 1.2, 3.0, 3.1, 5.0, 5.2, 6.9, 9.0], played, 180.0, 4).is_empty(),
+		"too few or uneven taps: nothing")
 
 
 func test_ui_sounds() -> void:

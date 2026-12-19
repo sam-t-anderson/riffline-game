@@ -375,6 +375,10 @@ func _select(index: int) -> void:
 	dots.tooltip_text = "From this song's speed, coordination, shapes, jumps and range"
 	rated.add_child(dots)
 	_details.add_child(rated)
+	if s["play_as"] != "vocals":  # (every sung note is in every difficulty)
+		var follow := UI.toggle("Follow me: more or fewer notes as I play", s["follow_me"], func(v): s["follow_me"] = v)
+		follow.tooltip_text = "Starts on the difficulty above. Four good bars step it up; a rough patch eases it off."
+		_details.add_child(follow)
 	_show_best(best_label, song)
 	var runs: Array = main.scores.history(song["id"], s["play_as"])
 	var progress := HistoryChart.new()
@@ -413,6 +417,13 @@ func _select(index: int) -> void:
 		var fix := UI.button("Fix this chart", func(): main.show_editor(song, s["play_as"]), false, Vector2(0, 44))
 		fix.tooltip_text = "Correct notes, chords or drum hits the analyser got wrong; the original is kept."
 		_details.add_child(fix)
+		var name_row := HBoxContainer.new()
+		name_row.add_theme_constant_override("separation", 8)
+		var name_label := UI.label("Title and artist", 15, D.MUTED)
+		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		name_row.add_child(name_label)
+		name_row.add_child(UI.button("Change…", _rename.bind(song), false, Vector2(110, 40)))
+		_details.add_child(name_row)
 		var bg: Dictionary = chart.get("background", {})
 		var bg_row := HBoxContainer.new()
 		bg_row.add_theme_constant_override("separation", 8)
@@ -818,6 +829,35 @@ func _ask_for_audio(folder: String) -> void:
 			_media_done.call_deferred(worker, "Song ready." if code == 0 else
 				"Couldn't attach that audio: " + Importer.readable_error(last), folder.get_file())))
 	dialog.popup_centered_ratio(0.7)
+
+
+func _rename(song: Dictionary) -> void:
+	## Files without tags come in under their file name.
+	var dialog := ConfirmationDialog.new()
+	dialog.title = "Title and artist"
+	dialog.ok_button_text = "Save"
+	var box := VBoxContainer.new()
+	box.custom_minimum_size = Vector2(480, 0)
+	var fields := []
+	for spec in [["Title", Songs.title(song)], ["Artist", str(song["chart"]["song"].get("artist", ""))]]:
+		box.add_child(UI.label(spec[0], 14, D.MUTED))
+		var edit := LineEdit.new()
+		edit.text = spec[1]
+		edit.max_length = 200
+		edit.custom_minimum_size = Vector2(0, 44)
+		box.add_child(edit)
+		fields.append(edit)
+		dialog.register_text_enter(edit)
+	dialog.add_child(box)
+	dialog.confirmed.connect(func():
+		if Songs.rename(song, fields[0].text, fields[1].text):
+			main.show_library(song["id"])
+		else:
+			main.notify("A song needs a title."))
+	add_child(dialog)
+	dialog.popup_centered()
+	fields[0].grab_focus()
+	fields[0].select_all()
 
 
 func _confirm_remove(song: Dictionary) -> void:

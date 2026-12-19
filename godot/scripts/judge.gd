@@ -343,6 +343,19 @@ func legato(time: float, midi: float, clarity: float) -> Dictionary:
 	return {}
 
 
+func replay(target: Dictionary, judgement: String, time: float) -> void:
+	## Listening back: a note judged as it was when it was played.
+	if target["state"] != "pending":
+		return
+	if judgement != "miss":
+		_complete(target, time, judgement)
+		return
+	target["state"] = "missed"
+	stats["miss"] += 1
+	stats["streak"] = 0
+	judged.emit(target, "miss", time)
+
+
 func autoplay(now: float) -> void:
 	var i := cursor
 	while i < targets.size() and targets[i]["t"] <= now:

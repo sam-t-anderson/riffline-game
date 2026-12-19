@@ -427,7 +427,7 @@ func _draw_highway() -> void:
 				continue
 			var lane: Dictionary = layout["lanes"][li]
 			if kind == "drums":
-				D.note_disc(self, _lane_disc(lane, z), color_of(parts[0]), fade)
+				D.note_disc(self, _lane_disc(lane, z), color_of(parts[0]), fade, t.has("open"))
 				continue
 			var cx := px(lane["x"] + lane["w"] / 2.0, z)
 			var gw := maxf(8.0, lane["w"] * _width * sc * (0.9 if kind == "keys" else 0.8))
@@ -910,11 +910,11 @@ func _draw_kit(rect: Rect2) -> void:
 			continue
 		if dd > KitGeometry.FAR:
 			continue
-		notes.append([dd, piece, 0.3 if t["state"] == "missed" else minf(1.0, (KitGeometry.FAR - dd) * 2.5)])
+		notes.append([dd, piece, 0.3 if t["state"] == "missed" else minf(1.0, (KitGeometry.FAR - dd) * 2.5), t.has("open")])
 	notes.sort_custom(func(a, b): return a[0] > b[0])
 	for n in notes:
 		var m: Array = Instruments.kit_map[n[1]]
-		D.note_disc(self, kv.disc(m[0], n[0], m[2] * _kit_note_size(n[1])), Instruments.drum_lane(n[1])["color"], n[2])
+		D.note_disc(self, kv.disc(m[0], n[0], m[2] * _kit_note_size(n[1])), Instruments.drum_lane(n[1])["color"], n[2], n[3])
 	for piece in order:
 		_drum_name(kv.disc(Instruments.kit_map[piece][0], Instruments.kit_map[piece][1], Instruments.kit_map[piece][2]), piece)
 	var now_usec := Time.get_ticks_usec()
@@ -1022,13 +1022,13 @@ func _draw_fan(rect: Rect2) -> void:
 		if dt > look:
 			continue
 		var fade := 0.3 if t["state"] == "missed" else minf(1.0, (look - dt) / look * 5.0)
-		notes.append([dt, piece, fan.distance_at(piece, dt), fade])
+		notes.append([dt, piece, fan.distance_at(piece, dt), fade, t.has("open")])
 	notes.sort_custom(func(a, b): return a[0] > b[0])
 	for n in notes:
 		var c := fan.along(n[1], n[2])
 		var r: float = fan.size[n[1]] * NOTE_SIZE * n[2] / fan.reach[n[1]]  # grows as it comes
 		D.note_disc(self, Rect2(c.x - r, c.y - r * FanGeometry.SQUASH, r * 2.0, r * 2.0 * FanGeometry.SQUASH),
-			Instruments.drum_lane(n[1])["color"], n[3])
+			Instruments.drum_lane(n[1])["color"], n[3], n[4])
 	for piece in Instruments.kit_map:
 		_drum_name(fan.disc(piece), piece)
 	var now_usec := Time.get_ticks_usec()
@@ -1391,6 +1391,12 @@ func _draw_hud() -> void:
 	var narrow := w < 520.0  # band mode with three or four players: only what fits
 	# Left: the score, the multiplier badge, the streak.
 	D.glow_text(self, Vector2(20, 22), _thousands(roundi(_score_shown)), 38, D.TEXT, "left", "top", D.display(), 0.6, D.ACCENT)
+	if scene.get("ahead") != null:  # against your best run at this moment
+		var after := 34.0 + D.display().get_string_size(_thousands(roundi(_score_shown)), HORIZONTAL_ALIGNMENT_LEFT, -1, 38).x
+		var ahead := int(scene["ahead"])
+		D.text(self, Vector2(after, 24), "LEVEL" if ahead == 0 else ("+" if ahead > 0 else "−") + _thousands(absi(ahead)), 19,
+			D.GOOD if ahead >= 0 else D.ACCENT_WARM, "left", "top", false, D.display())
+		D.text(self, Vector2(after, 45), "VS YOUR BEST", 12, D.MUTED, "left", "top", false, D.condensed())
 	var level: int = clampi(int(scene["multiplier"]), 1, 4)
 	var badge := Rect2(22, 66, 46, 24)
 	var bc: Color = D.MULTIPLIER_COLORS[level]

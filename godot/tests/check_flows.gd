@@ -48,6 +48,8 @@ func _run() -> void:
 	AudioServer.set_bus_mute(0, true)
 	await _songs()
 	await _hands_free()
+	await _listen_back()
+	await _follow()
 	await _daily()
 	main.queue_free()
 	await process_frame
@@ -127,6 +129,82 @@ func _hands_free() -> void:
 	await _twice(CRASH)
 	check(play._overlay != null, "switched off, it stays quiet")
 	main.settings.data["hands_free"] = true
+
+
+func _listen_back() -> void:
+	## Play the first seconds of the song, then hear them again.
+	main.show_library("mine")
+	var play: Control = main.show_play(_mine(), "drums")
+	main.transport.seek(-0.1)
+	main.transport.play()
+	var times := []
+	for t in play.targets.slice(0, 6):
+		while main.transport.now() < float(t["t"]) and main.transport.playing:
+			await process_frame
+		times.append(main.transport.now())
+		main.input_hub._emit(int(main.settings.data["drum_map"][t["parts"][0]["lane"]][0]), 0.9, true, KIT)
+	await _wait(0.3)
+	check(play.take.notes.size() == 6 and play.take.judged.size() >= 6, "the run is kept as it's played (%d notes, %d judged)" %
+		[play.take.notes.size(), play.take.judged.size()])
+	play.judge.update(Songs.duration(play.song) + 5.0)
+	main.transport.pause()
+	play._show_results()
+	var stats: Dictionary = play.judge.stats.duplicate()
+	var part: float = main.transport.part_volume
+	play._listen_back()
+	var since := Time.get_ticks_msec()
+	while not play._listening and Time.get_ticks_msec() - since < 5000:
+		await process_frame
+	check(play._listening and not play._overlay.visible and main.transport.playing, "listening back starts, with the results put aside")
+	var tracks: Array = main.transport.players.keys().filter(func(k): return str(k).begins_with("take:"))
+	check(not tracks.is_empty(), "what was played has tracks of its own: %s" % [tracks])
+	_hit(CRASH)
+	_hit(CRASH)
+	while main.transport.now() < times[-1] + 0.4 and Time.get_ticks_msec() - since < 12000:
+		await process_frame
+	var hits: int = play.judge.stats["perfect"] + play.judge.stats["great"] + play.judge.stats["good"]
+	check(hits == stats["perfect"] + stats["great"] + stats["good"] and hits == 6, "every hit shows again (%d of 6), and nothing played meanwhile counts" % hits)
+	play.toggle_pause()
+	check(not play._listening and play._overlay.visible and play.judge.stats == stats and main.transport.part_volume == part
+		and main.transport.players.keys().all(func(k): return not str(k).begins_with("take:")), "stopping brings the results back as they were")
+	await _wait(1.2)
+	check(main.current == play and play._overlay != null, "the hits meanwhile chose nothing")
+	play._listen_back()
+	play.quick_restart()
+	play.toggle_pause()
+	await _wait(1.0)
+	check(not play._listening and play.paused, "asked for, then on to something else: it doesn't start")
+	check(play.take.notes.is_empty(), "a new run forgets the last one")
+
+
+func _follow() -> void:
+	## Difficulty that follows you, on the first ten seconds played clean.
+	main.settings.data["follow_me"] = true
+	main.settings.data["difficulty"] = 1
+	main.show_library("mine")
+	var play: Control = main.show_play(_mine(), "drums")
+	await _wait(0.1)
+	var before: int = play.targets.size()
+	main.transport.silent = true  # (quicker than real time)
+	main.transport.pause()
+	var t := 0.0
+	while t < 14.0:
+		main.transport.seek(t)
+		main.transport.playing = true
+		play.judge.autoplay(t)
+		play._follow_along(t)
+		t += 0.05
+	main.transport.playing = false
+	main.transport.silent = false
+	check(play.difficulty >= 2 and play.targets.size() > before and play.judge.targets == play.targets, "clean bars step it up (to %d, %d notes from %d)" %
+		[play.difficulty, play.targets.size(), before])
+	play.judge.update(Songs.duration(play.song) + 5.0)
+	play._show_results()
+	check(main.scores.best("mine", "drums", 1).is_empty(), "it isn't a best on any one level")
+	play.quick_restart()
+	check(play.difficulty == 1 and play.targets.size() == before, "again from the start: back to the first level")
+	main.settings.data["follow_me"] = false
+	main.settings.data["difficulty"] = 2
 
 
 func _daily() -> void:

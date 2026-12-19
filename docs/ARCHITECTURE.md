@@ -205,6 +205,33 @@ song when it's finished, the bars after four times round.
 is a pause (0.8 s), two quick hits on one thing, and nothing else for 0.45 s, so playing on doesn't
 make one. Touch and the computer keyboard don't count: they have the buttons.
 
+### Listening back
+`take.gd` keeps a run in memory: MIDI notes with their velocity, or what the microphone heard, and
+every judgement. To play it back, the notes become tracks as long as the song (a plain kit from
+`kit_sounds.gd`, the pads' piano for keys) and the recording is laid along song time, and
+`Transport.set_take` plays them as more stems, so their timing doesn't depend on the frame rate. A
+second judge shows the same hits and misses. Nothing is written to disk.
+
+Arriving samples are placed on the song's clock by its average over the last frames: read at the
+moment a block arrives it can be most of a block out. The bot measures how far each note in the
+recording is from when it was judged (`listen_back_ms`).
+
+### Attacks
+`live_audio.gd` notices an attack when the level rises well above what was ringing, which takes 10 to
+30 ms over a ringing note. `_attack_age` then looks back for the first moment louder than a whole wave
+before it, and that is the time the note is judged by.
+
+### Follow me
+`follow.gd` looks at the last bars as each bar starts: 94% of at least 24 notes steps up a level, under
+70% of the last four bars eases off, and a level that proved too hard takes longer to come back. The
+change is made at the first bar line that isn't on screen yet. Such a run isn't a personal best.
+
+### Beat and bars
+`beat_fix.gd` changes a chart's tempo, moves its sections onto the new bar lines and works out the
+difficulty levels again, the same way as the engine's `difficulty_levels`. From taps it fits a straight
+line, then follows what's played from there to both ends of the song, so it keeps up with a band that
+drifts.
+
 ### Menu sounds
 `ui_sounds.gd` renders a few decaying tones when the game starts and plays them on the Effects bus for
 every button and switch, and for results (higher grades climb further). Nothing plays during a song.
