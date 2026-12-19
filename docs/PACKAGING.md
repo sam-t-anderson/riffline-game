@@ -78,6 +78,12 @@ ticked) macOS when you run it by hand: Actions > Song analyser > Run workflow
 Most of the base size is ffmpeg and numba's compiler (librosa needs it); most of the full size is
 PyTorch (CPU only) and the lyrics model (486 MB).
 
+**Code compiled on the player's computer.** numba compiles some of librosa the first time it's used and keeps the
+result. Two analysers saving the same function at the same moment can leave files that don't belong together, and
+every import after that crashes, so each running one has a numbered folder of its own with a lock
+(`engine/compiled.py`). They are with the analyser's other files (`%LOCALAPPDATA%\Riffline\cache\numba` on
+Windows) and can be deleted at any time.
+
 **What the full build is made with.** On Python 3.12 and newer `pip install ".[separation,transcription,models,lyrics]"`
 can't be followed to the letter, because basic-pitch asks for an old TensorFlow it doesn't need.
 Install its packages with `--no-deps` and leave out TensorFlow, `ncls` (training only) and `av`.

@@ -18,6 +18,9 @@ from pathlib import Path
 from . import __version__
 
 
+COMPILES = ("analyze", "notes", "voices", "attach-audio", "evaluate")  # commands that use numba
+
+
 def slugify(text: str) -> str:
     slug = re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
     return slug[:60] or "song"
@@ -216,6 +219,11 @@ def main(argv: list[str] | None = None) -> int:
         from .midi_out import main as midi_out
 
         return midi_out()
+    if args_list[:1] and args_list[0] in COMPILES:
+        from .engine import compiled
+        from .engine_main import cache_dir
+
+        compiled.set_up(cache_dir() / "numba")
     if args_list[:1] == ["evaluate"]:  # the measurement tool has its own options
         from .evaluation.run import main as evaluate
 
