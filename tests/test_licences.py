@@ -26,6 +26,12 @@ def test_lists_what_the_analyser_needs_and_what_that_needs():
     assert not [n for n in notes if any(big in n for big in ("numpy", "scipy", "librosa", "soundfile", "soxr"))]
 
 
+def test_packages_that_leave_their_licence_out():
+    """Both are in the full analyser (the lyrics model)."""
+    for name, words in (("ctranslate2", "MIT License"), ("tokenizers", "Apache License")):
+        assert words in (ROOT / "scripts" / "licences" / f"{name}.txt").read_text(encoding="utf-8")
+
+
 def test_the_game_carries_the_projects_own_licence():
     assert (ROOT / "godot/assets/LICENSE.txt").read_text(encoding="utf-8") == (ROOT / "LICENSE").read_text(encoding="utf-8")
     presets = (ROOT / "godot/export_presets.cfg").read_text(encoding="utf-8")

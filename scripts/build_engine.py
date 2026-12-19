@@ -3,7 +3,7 @@
     pip install -e ".[dev]"                      # PyInstaller
     python scripts/build_engine.py               # base build into dist/riffline-engine/
     python scripts/build_engine.py --full        # also Demucs + basic-pitch (needs them installed)
-    python scripts/build_engine.py --ffmpeg /path/to/ffmpeg   # ship an ffmpeg beside it
+    python scripts/build_engine.py --ffmpeg /path/to/bin/ffmpeg   # ship that ffmpeg with it
 
 The base build charts every song with the built-in methods. The full build adds
 stem separation and note transcription (much better drums, bass, guitar and keys)
@@ -11,8 +11,8 @@ and bundles the Demucs weights so it never downloads anything; it is far larger
 because of PyTorch.
 
 Build on each OS you ship for: PyInstaller does not cross-compile. Afterwards the
-script runs the result once (`info --json`, then a short analysis) to prove it
-works without Python.
+script runs the result once (`info --json`, then a short analysis, and an MP3; with an
+ffmpeg, the song is an M4A with a title) to prove it works without Python.
 """
 
 from __future__ import annotations
@@ -24,6 +24,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import wave
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -67,10 +68,11 @@ def pyinstaller_args(full: bool, work: Path, dist: Path) -> list[str]:
                  "--collect-submodules", "demucs", "--hidden-import", "pkg_resources",
                  "--collect-all", "beat_this", "--collect-all", "lv_chordia", "--collect-all", "transkun",
                  "--hidden-import", "moduleconf", "--hidden-import", "rotary_embedding_torch", "--hidden-import", "einops",
-                 "--collect-all", "faster_whisper", "--collect-all", "ctranslate2", "--collect-binaries", "av",
+                 "--collect-all", "faster_whisper", "--collect-all", "ctranslate2", "--exclude-module", "av",  # (lyrics.py)
                  # lv-chordia's weights are pip data files under <prefix>/share, not in the package:
                  # inside the bundle, sys.prefix is _internal, so they go to _internal/share/...
                  "--add-data", f"{Path(sys.prefix) / 'share' / 'lv-chordia' / 'cache_data'}{os.pathsep}share/lv-chordia/cache_data",
+                 "--exclude-module", "tensorboard", "--exclude-module", "grpc", "--exclude-module", "seaborn",  # for training
                  "--exclude-module", "tensorflow", "--exclude-module", "tflite_runtime",
                  "--exclude-module", "coremltools"]
     else:
@@ -108,16 +110,53 @@ def copy_models(out: Path) -> None:
         print("bundled beat model:", ", ".join(c.name for c in beat))
 
 
+def ship_ffmpeg(ffmpeg: Path, out: Path) -> list[str]:
+    """Copy an ffmpeg into out/ffmpeg/ with what it needs: ffprobe (reads titles, artists and
+    lyrics) and, for a "shared" build, its libraries. Returns the names."""
+    target = out / "ffmpeg"
+    shutil.rmtree(target, ignore_errors=True)
+    target.mkdir(parents=True)
+    wanted = [ffmpeg, ffmpeg.with_name(ffmpeg.name.replace("ffmpeg", "ffprobe"))]
+    for library in ("avcodec", "avdevice", "avfilter", "avformat", "avutil", "postproc", "swresample", "swscale"):
+        wanted += sorted(ffmpeg.parent.glob(f"{library}-*.dll"))                    # Windows: beside it
+        wanted += sorted((ffmpeg.parent.parent / "lib").glob(f"lib{library}.so.*"))  # Linux: ../lib
+    found = [p for p in wanted if p.exists()]
+    for path in found:
+        shutil.copy2(path, target / path.name)
+    for licence in (ffmpeg.parent / "LICENSE.txt", ffmpeg.parent.parent / "LICENSE.txt"):
+        if licence.exists():
+            shutil.copy2(licence, target / "LICENSE.txt")
+            break
+    return [p.name for p in found]
+
+
+def clean_env() -> dict[str, str]:
+    """This machine without its Python, ffmpeg, model caches or settings for any of them."""
+    env = {k: v for k, v in os.environ.items()
+           if not k.upper().startswith(("PYTHON", "VIRTUAL_ENV", "CONDA", "HF_", "TORCH_", "NUMBA_", "RIFFLINE_"))}
+    system = [p for p in env.get("PATH", "").split(os.pathsep)
+              if p and not any(s in p.lower() for s in ("python", "venv", "conda", "scripts", "ffmpeg"))]
+    env["PATH"] = os.pathsep.join(system)
+    return env
+
+
+def shipped_ffmpeg(out: Path) -> Path | None:
+    return next((p for p in (out / "ffmpeg").glob("ffmpeg*") if p.stem == "ffmpeg"), None)
+
+
+def make_m4a(ffmpeg: Path, target: Path) -> Path:
+    """The demo as an M4A (which only ffmpeg reads) with a title (which only ffprobe does)."""
+    subprocess.run([str(ffmpeg), "-loglevel", "error", "-i", str(ROOT / "godot" / "songs" / "demo" / "mix.ogg"), "-c:a", "aac",
+                    "-metadata", "title=Tagged", str(target)], check=True, env=clean_env(), timeout=120)
+    return target
+
+
 def smoke_test(out: Path, full: bool) -> None:
     """Run the built program the way the game does: no Python on the PATH, and no
     model caches or settings from this machine, so the full build must use its
     bundled weights offline."""
     exe = out / exe_name()
-    env = {k: v for k, v in os.environ.items()
-           if not k.upper().startswith(("PYTHON", "VIRTUAL_ENV", "CONDA", "HF_", "TORCH_", "NUMBA_", "RIFFLINE_"))}
-    system = [p for p in env.get("PATH", "").split(os.pathsep)
-              if p and not any(s in p.lower() for s in ("python", "venv", "conda", "scripts"))]
-    env["PATH"] = os.pathsep.join(system)
+    env = clean_env()
     info = subprocess.run([str(exe), "info", "--json"], capture_output=True, text=True, env=env, timeout=300)
     line = next((l for l in info.stdout.splitlines() if l.startswith("{")), "")
     if info.returncode != 0 or not line:
@@ -129,14 +168,30 @@ def smoke_test(out: Path, full: bool) -> None:
     if full and not caps.get("lyricsTranscription"):
         print("note: lyrics transcription (faster-whisper) isn't in this build")
     demo = ROOT / "godot" / "songs" / "demo" / "mix.ogg"
+    ffmpeg = shipped_ffmpeg(out)
+    if ffmpeg and not caps["ffmpeg"]:
+        sys.exit("The analyser doesn't find the ffmpeg shipped with it.")
     with tempfile.TemporaryDirectory() as tmp:
+        if ffmpeg:
+            demo = make_m4a(ffmpeg, Path(tmp) / "track 01.m4a")
         run = subprocess.run([str(exe), "analyze", str(demo), "-o", str(Path(tmp) / "song")],
                              capture_output=True, text=True, env=env, timeout=1800)
         chart = Path(tmp) / "song" / "chart.json"
         if run.returncode != 0 or not chart.exists():
             sys.exit(f"Analysing the demo failed:\n{run.stdout[-2000:]}\n{run.stderr[-4000:]}")
         data = json.loads(chart.read_text(encoding="utf-8"))
+        if ffmpeg and data["song"]["title"] != "Tagged":
+            sys.exit(f"The song's title wasn't read from its tags: {data['song']['title']}")
+        wav, mp3 = Path(tmp) / "take.wav", Path(tmp) / "take.mp3"
+        with wave.open(str(wav), "wb") as f:
+            f.setparams((2, 2, 44100, 0, "NONE", ""))
+            f.writeframes(bytes(44100 * 4))
+        done = subprocess.run([str(exe), "mp3", str(wav), str(mp3)], capture_output=True, text=True, env=env, timeout=300)
+        if done.returncode != 0 or not mp3.exists():
+            sys.exit(f"Making an MP3 failed:\n{done.stderr[-2000:]}")
         chords = sum(len(t.get("chords", [])) for t in data["tracks"].values())
+        if data["analysis"].get("failed"):
+            sys.exit(f"These models failed: {', '.join(data['analysis']['failed'])}\n{run.stderr[-4000:]}")
         if full and chords == 0:
             sys.exit("The full build found no chords in the demo: is the chord model's data bundled?")
         print("demo:", data["key"]["name"], round(data["tempo"]["bpm"]), "BPM,", chords, "chords,",
@@ -189,9 +244,7 @@ def main() -> int:
     if args.full:
         copy_models(out)
     if args.ffmpeg:
-        source = Path(args.ffmpeg)
-        shutil.copy2(source, out / ("ffmpeg.exe" if sys.platform == "win32" else "ffmpeg"))
-        print("bundled ffmpeg from", source)
+        print("bundled ffmpeg:", ", ".join(ship_ffmpeg(Path(args.ffmpeg), out)))
     write_licences(out, args.full, args.ffmpeg)
     print(f"built {out / exe_name()}  ({folder_size(out):.0f} MB)")
     if not args.no_test:

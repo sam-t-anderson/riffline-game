@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import sys
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -98,9 +99,28 @@ def halve_double_time(beats: np.ndarray, downbeats: np.ndarray | None) -> tuple[
     return kept, downs if len(downs) else downbeats
 
 
+class Helpers:
+    """Runs the trained models. One that breaks (a library that changed, too little memory, a damaged
+    file) must not cost the player the whole song: its part is done the built-in way instead, unless
+    that very model was asked for. `failed` lists them, for the chart."""
+
+    def __init__(self) -> None:
+        self.failed: list[str] = []
+
+    def run(self, name: str, asked_for: bool, call, *args, **kwargs):
+        try:
+            return call(*args, **kwargs)
+        except Exception as problem:
+            if asked_for:
+                raise
+            self.failed.append(name)
+            print(f"warning: {name} failed, so this part is done without it: {type(problem).__name__}: {problem}", file=sys.stderr)
+            return None
+
+
 def vocals_track(vnotes: list[Note], audio_path: Path, tags: dict, options: Options, duration: float,
                  vocal_signal: np.ndarray | None, beats, spoken: list[dict] = (),
-                 harmony: list[Note] = ()) -> dict | None:
+                 harmony: list[Note] = (), helpers: Helpers | None = None) -> dict | None:
     """The vocals part: notes to sing (by difficulty), syllables to rap or say in time, and
     lyrics, or None with none of them."""
     found = None
@@ -112,7 +132,7 @@ def vocals_track(vnotes: list[Note], audio_path: Path, tags: dict, options: Opti
     source = found[1] if found else ""
     if not lines and (vnotes or spoken) and options.transcribe_lyrics and vocal_signal is not None \
             and lyrics_mod.transcriber_available():
-        lines = lyrics_mod.transcribe(vocal_signal, ANALYSIS_SR)
+        lines = (helpers or Helpers()).run("faster-whisper", False, lyrics_mod.transcribe, vocal_signal, ANALYSIS_SR) or []
         source = "heard in the vocals"
     # Every sung note is in every difficulty: easier levels forgive pitch instead of dropping notes.
     notes = [note_dict(n) for n in vnotes]
@@ -151,17 +171,18 @@ def analyze(path: str | Path, out_dir: str | Path, options: Options | None = Non
     # --- Stems -----------------------------------------------------------------
     report("Separating instruments", 0.12)
     stems: dict[str, np.ndarray] = {}
+    helpers = Helpers()
+    separation = "hpss"
     if options.stems:
         for name, stem_path in options.stems.items():
             stems[name] = load_audio(stem_path, OUTPUT_SR, 2)
         separation = "provided"
     elif options.separation != "none" and demucs_available():
-        stems = _separate_cached(stereo, options.cache_dir)
-        separation = f"demucs:{DEMUCS_MODEL}"
+        stems = helpers.run("demucs", options.separation == "demucs", _separate_cached, stereo, options.cache_dir) or {}
+        if stems:
+            separation = f"demucs:{DEMUCS_MODEL}"
     elif options.separation == "demucs":
         raise RuntimeError("Demucs is not installed. Install it with: pip install riffline[separation]")
-    else:
-        separation = "hpss"
 
     mono_cache: dict[str, np.ndarray] = {}
 
@@ -200,7 +221,7 @@ def analyze(path: str | Path, out_dir: str | Path, options: Options | None = Non
     neural_downbeats = None
     beat_source = "builtin"
     if options.beats != "builtin" and beat_this_available():
-        nn_beats, nn_downbeats = track_beats_neural(y, ANALYSIS_SR)
+        nn_beats, nn_downbeats = helpers.run("beat-this", options.beats == "neural", track_beats_neural, y, ANALYSIS_SR) or ([], [])
         if len(nn_beats) >= 4:
             beats, neural_downbeats, beat_source = nn_beats, nn_downbeats, "beat-this"
             beats, neural_downbeats = halve_double_time(beats, neural_downbeats)
@@ -248,8 +269,9 @@ def analyze(path: str | Path, out_dir: str | Path, options: Options | None = Non
     bass_pcs = bass_per_beat(bass_notes, np.append(starts, duration))
     chord_source = "templates"
     if options.chords != "builtin" and chordia_available():
-        chord_segments = _neural_chords(y, beats)
-        chord_source = "lv-chordia"
+        chord_segments = helpers.run("lv-chordia", options.chords == "neural", _neural_chords, y, beats)
+        if chord_segments is not None:
+            chord_source = "lv-chordia"
     elif options.chords == "neural":
         raise RuntimeError("lv-chordia is not installed. Install it with: pip install lv-chordia")
     template_segments = recognise_chords(chroma_sync, starts, rms_sync, duration, bass=bass_pcs,
@@ -296,8 +318,8 @@ def analyze(path: str | Path, out_dir: str | Path, options: Options | None = Non
         report("Transcribing guitar", 0.75)
         notes = None
         if use_basic_pitch and stem("guitar") is not None:
-            notes = transcribe_basic_pitch(source_for("guitar"), ANALYSIS_SR, TRANSCRIBE_RANGE["guitar"],
-                                           **BASIC_PITCH_SETTINGS["guitar"])
+            notes = helpers.run("basic-pitch", options.transcription == "basic-pitch", transcribe_basic_pitch, source_for("guitar"),
+                                ANALYSIS_SR, TRANSCRIBE_RANGE["guitar"], **BASIC_PITCH_SETTINGS["guitar"])
             sources["guitar"] = "basic-pitch"
         if notes:
             notes = detect_techniques(notes, source_for("guitar"), ANALYSIS_SR, TRANSCRIBE_RANGE["guitar"], offset_cents)
@@ -330,10 +352,12 @@ def analyze(path: str | Path, out_dir: str | Path, options: Options | None = Non
         keys_present = stem("keys") is not None and energy.get("keys", 0.0) / total_energy >= KEYS_PRESENT
         if keys_present and options.transcription != "builtin" and transkun_available():
             # Transkun (piano model): BabySlakh 40 vs 33, Tiny AAM 27 vs 25 onset F1 over basic-pitch.
-            notes = transcribe_piano(source_for("keys"), ANALYSIS_SR, TRANSCRIBE_RANGE["keys"])
+            notes = helpers.run("transkun", False, transcribe_piano, source_for("keys"), ANALYSIS_SR, TRANSCRIBE_RANGE["keys"])
             keys_source = "transkun"
-        elif use_basic_pitch and stem("keys") is not None:
-            notes = transcribe_basic_pitch(source_for("keys"), ANALYSIS_SR, TRANSCRIBE_RANGE["keys"])
+        if notes is None and use_basic_pitch and stem("keys") is not None:
+            notes = helpers.run("basic-pitch", options.transcription == "basic-pitch", transcribe_basic_pitch, source_for("keys"),
+                                ANALYSIS_SR, TRANSCRIBE_RANGE["keys"])
+            keys_source = "basic-pitch"
         # Pitches stay as played; the game fits them to the player's keyboard size.
         low, high = KEYS_RANGE
         key_notes = []
@@ -390,7 +414,7 @@ def analyze(path: str | Path, out_dir: str | Path, options: Options | None = Non
             vnotes, harmony = lead_and_harmony(vocal_signal, ANALYSIS_SR, offset_cents)
             vnotes, spoken = transcribe_speech(vocal_signal, ANALYSIS_SR, vnotes)
             vnotes, harmony = join_slides(vnotes), join_slides(harmony)
-        track = vocals_track(vnotes, path, tags, options, duration, vocal_signal, beats, spoken, harmony)
+        track = vocals_track(vnotes, path, tags, options, duration, vocal_signal, beats, spoken, harmony, helpers)
         if track:
             tracks["vocals"] = track
             sources["vocals"] = track["source"]
@@ -432,6 +456,7 @@ def analyze(path: str | Path, out_dir: str | Path, options: Options | None = Non
             "beats": beat_source,
             "chords": chord_source,
             "transcription": sources,
+            **({"failed": sorted(set(helpers.failed))} if helpers.failed else {}),
         },
         "audio": {"mix": "mix.ogg", "stems": stem_files, **({"loudness": loudness} if loudness else {})},
         "tempo": {

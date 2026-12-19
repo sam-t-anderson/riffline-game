@@ -20,6 +20,7 @@ const Targets := preload("res://scripts/targets.gd")
 const MenuScreen := preload("res://scripts/screens/menu.gd")
 const LibraryScreen := preload("res://scripts/screens/library.gd")
 const PlayScreen := preload("res://scripts/screens/play.gd")
+const SelfCheck := preload("res://scripts/self_check.gd")
 const SettingsScreen := preload("res://scripts/screens/settings_screen.gd")
 const KitEditorScreen := preload("res://scripts/screens/kit_editor.gd")
 const CalibrateScreen := preload("res://scripts/screens/calibrate.gd")
@@ -128,6 +129,17 @@ func _ready() -> void:
 			Array(playtest.get("playtest-skill", "good").split(",")), playtest.get("playtest-fail", "off"),
 			playtest.get("playtest-out", ""))
 		return
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--self-check="):  # a finished build tries itself out
+			var checker := SelfCheck.new()
+			checker.main = self
+			add_child(checker)
+			var song := ""
+			for other in OS.get_cmdline_user_args():
+				if other.begins_with("--self-check-song="):
+					song = other.split("=", true, 1)[1]
+			checker.run.call_deferred(arg.split("=", true, 1)[1], song)
+			return
 	Songs.warm_index()
 	sounds = UISounds.new()
 	sounds.main = self

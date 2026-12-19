@@ -1,0 +1,136 @@
+## A finished build tries itself out: everything that can go missing between the project and a release
+## (sounds, fonts, licences, the song analyser beside the game) and one song through all of it.
+## scripts/package_game.py runs it after every export, with nothing of this computer's to lean on:
+##
+##   Riffline.exe --headless --audio-driver Dummy -- --self-check=OUT.json [--self-check-song=FILE]
+##
+## The report is {"ok", "version", "checks": [{"name", "ok", "detail"}]}. Nothing of the player's is
+## read or changed: songs go into a folder of their own, removed afterwards.
+extends Node
+
+const Credits := preload("res://scripts/credits.gd")
+const D := preload("res://scripts/draw.gd")
+const PadSampler := preload("res://scripts/pad_sampler.gd")
+const Songs := preload("res://scripts/songs.gd")
+const Take := preload("res://scripts/take.gd")
+const TakeFile := preload("res://scripts/take_file.gd")
+
+const ANALYSER_SECONDS := 60.0
+const IMPORT_SECONDS := 900.0
+
+var main: Node
+var checks: Array = []
+var _done := {}  ## what the importer said last
+
+
+func check(name: String, ok: bool, detail := "") -> bool:
+	checks.append({"name": name, "ok": ok, "detail": detail})
+	print("%s %s%s" % ["ok  " if ok else "FAIL", name, ": " + detail if detail != "" else ""])
+	return ok
+
+
+func run(out_path: String, song_path: String) -> void:
+	for kept in [main.settings, main.scores, main.achievements, main.setlists]:
+		kept.persist = false
+	Songs.library_override = "user://self-check-%d" % OS.get_process_id()
+	AudioServer.set_bus_mute(0, true)
+	_inside()
+	var engine := await _analyser()
+	if song_path != "" and engine:
+		await _song(song_path)
+	_remove(Songs.library_dir())
+	var ok := checks.all(func(c): return c["ok"])
+	var f := FileAccess.open(out_path, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify({"ok": ok, "version": ProjectSettings.get_setting("application/config/version", ""), "checks": checks}, "  "))
+		f.close()
+	get_tree().quit(0 if ok and f else 1)
+
+
+func _inside() -> void:
+	## What the export must carry.
+	var demo := Songs.load_song("res://songs/demo", "builtin")
+	if check("demo song", not demo.is_empty()):
+		var files := Songs.audio_files(demo)
+		var seconds := []
+		for name in files:
+			seconds.append(_length(files[name]))
+		var wanted: int = demo["chart"]["audio"]["stems"].size()
+		check("demo song's sound", files.size() == wanted and seconds.all(func(s): return s > 30.0), "%d of %d tracks" % [files.size(), wanted])
+		var sampler := PadSampler.new()
+		add_child(sampler)
+		var pads: Array = demo["chart"]["pads"]["sounds"]
+		var loaded := sampler.load_kit(demo["folder"], demo["chart"]["pads"])
+		check("pad sounds", loaded == pads.size(), "%d of %d" % [loaded, pads.size()])
+		sampler.queue_free()
+	var names := [D.FONT_REGULAR, D.FONT_SEMIBOLD, D.FONT_BOLD, D.FONT_CONDENSED, D.FONT_DISPLAY].map(func(font): return font.get_font_name())
+	check("fonts", names.all(func(n): return n.begins_with("Barlow")), ", ".join(names))
+	var pages := Credits.pages()
+	check("licences", "Permission is hereby granted" in pages[0]["text"] and "SIL OPEN FONT LICENSE" in pages[1]["text"].to_upper() and pages.size() > 20,
+		"%d pages" % pages.size())
+
+
+func _length(path: String) -> float:
+	var stream := AudioStreamOggVorbis.load_from_buffer(FileAccess.get_file_as_bytes(path))
+	return stream.get_length() if stream else 0.0
+
+
+func _analyser() -> bool:
+	## The one shipped with the game, not one that happens to be on this computer.
+	var importer: Node = main.importer
+	importer.custom_command = ""
+	importer.engine_checked.connect(func(info): _done = {"info": info})
+	var since := Time.get_ticks_msec()
+	importer.check_engine()
+	while _done.is_empty() and Time.get_ticks_msec() - since < ANALYSER_SECONDS * 1000.0:
+		await get_tree().process_frame
+	var command: String = importer.engine[0] if not importer.engine.is_empty() else ""
+	var ok := check("song analyser", command in importer.bundled_engine_paths(), "%s after %.1f s: %s" % [command if command != "" else "none",
+		(Time.get_ticks_msec() - since) / 1000.0, JSON.stringify(_done.get("info", {}))])
+	if ok:
+		var packages := Credits.packages(Credits.find_third_party(importer.engine))
+		check("its licences", packages.size() > 10, "%d packages" % packages.size())
+	return ok
+
+
+func _song(path: String) -> void:
+	## Import a song, start playing it, and save what was played as an MP3.
+	var importer: Node = main.importer
+	_done = {}
+	importer.imported.connect(func(id, summary): _done = {"id": id, "said": summary})
+	importer.failed.connect(func(_file, message): _done = {"said": message})
+	var since := Time.get_ticks_msec()
+	importer.add_files(PackedStringArray([path]))
+	while _done.is_empty() and Time.get_ticks_msec() - since < IMPORT_SECONDS * 1000.0:
+		await get_tree().process_frame
+	if not check("importing a song", _done.has("id"), "%s (%.0f s)" % [_done.get("said", "it never finished"), (Time.get_ticks_msec() - since) / 1000.0]):
+		return
+	var song := Songs.load_song(Songs.library_dir().path_join(_done["id"]), "library")
+	var files := Songs.audio_files(song)
+	check("the song's sound", not files.is_empty() and files.values().all(func(p): return _length(p) > 1.0), ", ".join(files.keys()))
+	var play: Control = main.show_play(song, "drums")
+	main.transport.seek(0.0)
+	main.transport.play()
+	await get_tree().create_timer(1.0).timeout
+	check("playing it", play.targets.size() > 0 and main.transport.now() > 0.5, "%d drum notes, at %.1f s after a second" % [play.targets.size(), main.transport.now()])
+	main.transport.pause()
+	var take := Take.new()
+	for i in 4:
+		take.note(i * 0.5, "kick", 1.0)
+	var mp3 := ProjectSettings.globalize_path(Songs.library_dir().path_join("played.mp3"))
+	var error := TakeFile.save_sound({"take": take, "path": mp3, "you": 0.0, "music": 0.0, "effects": 0.0, "engine": importer.engine, "title": "Self-check"})
+	var size := FileAccess.get_file_as_bytes(mp3).size()
+	check("saving an MP3", error == "" and size > 5000, error if error != "" else "%d KB" % (size / 1000))
+	main.show_menu()
+	await get_tree().process_frame
+
+
+func _remove(folder: String) -> void:
+	var dir := DirAccess.open(folder)
+	if dir == null or not "self-check-" in folder:
+		return
+	for name in dir.get_files():
+		dir.remove(name)
+	for name in dir.get_directories():
+		_remove(folder.path_join(name))
+	DirAccess.remove_absolute(folder)

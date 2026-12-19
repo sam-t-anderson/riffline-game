@@ -183,8 +183,21 @@ def align(lines: list[Line], notes: list[dict], duration: float) -> list[dict]:
     return spread
 
 
+def _install_av_shim() -> None:
+    """faster-whisper imports PyAV to open files, which it never does here: it's given the samples.
+    PyAV's wheels carry GPL libraries (x264, x265), so a shipped analyser leaves it out."""
+    import sys
+    import types
+
+    try:
+        import av  # noqa: F401
+    except ImportError:
+        sys.modules["av"] = types.ModuleType("av")
+
+
 def transcriber_available() -> bool:
     try:
+        _install_av_shim()
         import faster_whisper  # noqa: F401
         return True
     except ImportError:

@@ -153,8 +153,7 @@ and a summary when each is done (key, tempo, tunings). File names like
 
 Importing runs the analysis engine, which the game finds by itself:
 1. the `riffline-engine` program shipped inside the game, so players need no
-   Python (build it with `python scripts/build_engine.py`; see
-   [docs/PACKAGING.md](docs/PACKAGING.md)), or
+   Python (see [docs/PACKAGING.md](docs/PACKAGING.md) for making a build), or
 2. the `riffline` command, or `python -m riffline` (after `pip install -e .`
    in this folder), or
 3. any command you enter under **Settings > Song analyser**, for example
