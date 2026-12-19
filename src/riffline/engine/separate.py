@@ -33,7 +33,9 @@ def demucs_available() -> bool:
 
 
 def separate_demucs(stereo: np.ndarray, sr: int, model_name: str = DEMUCS_MODEL) -> dict[str, np.ndarray]:
-    """Return {instrument id: (2, samples) float32 at `sr`}."""
+    """Return {instrument id: (2, samples) float32 at `sr`}, the same every time for the same song."""
+    import random
+
     import librosa
     import torch
     from demucs.apply import apply_model
@@ -46,10 +48,15 @@ def separate_demucs(stereo: np.ndarray, sr: int, model_name: str = DEMUCS_MODEL)
     wav = torch.tensor(audio, dtype=torch.float32)
     ref = wav.mean(0)
     mean, std = ref.mean(), ref.std() + 1e-8
-    with torch.no_grad():
-        sources = apply_model(model, ((wav - mean) / std)[None], device=device, split=True,
-                              overlap=0.25, progress=False)[0]
-    sources = sources * std + mean
+    chance = random.getstate()
+    random.seed(0)  # Demucs starts at a random moment, so a song imported twice had slightly different notes
+    try:
+        with torch.no_grad():
+            sources = apply_model(model, ((wav - mean) / std)[None], device=device, split=True,
+                                  overlap=0.25, progress=False)[0]
+    finally:
+        random.setstate(chance)
+    sources = sources * std  # (the offset belongs to the mix: added to each part, silence wouldn't be silent)
     stems = {}
     for name, source in zip(model.sources, sources):
         data = source.cpu().numpy()

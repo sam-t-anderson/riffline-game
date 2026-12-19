@@ -274,13 +274,20 @@ imported before this are measured once in the background (`riffline loudness <li
 ### Two voices
 pYIN follows one voice, and loses it when a second one sings along: the two together repeat at a pitch
 nobody is singing. `engine/voices.py` takes the spectrum apart instead. It finds the pitch whose harmonics
-explain most of each frame, takes those away and looks again (after Klapuri, 2006). Where a second pitch
-holds up for long enough, that stretch has two voices: the louder has the tune, the other goes into
-`tracks.vocals.harmony`. Elsewhere pYIN's melody is kept as it was. An echo of the last note isn't a voice:
-it's the same pitch, dying away. On synthesized singers with a harmony 3 to 6 dB below the tune, pYIN alone
-gets 1 to 17% of the tune's time right and this 91 to 99%, with 91 to 97% of the harmony; one singer alone
-gives no harmony, up to heavy reverb. A harmony 9 dB down is only found about half the time. It hasn't been
-measured on real recordings. `riffline voices <song>` does it for a song imported before.
+explain most of each frame, takes those away and looks again (after Klapuri, 2006). pYIN's pitch is trusted
+wherever it explains nearly as much as the best one: real voices have overtones that beat their own pitch.
+Where a second pitch holds up for long enough, no further than a sixth away, that stretch has two voices: the
+louder has the tune, the other goes into `tracks.vocals.harmony`. An echo of the last note isn't a voice: it's
+the same pitch, dying away. On synthesized singers with a harmony 3 to 6 dB below the tune, pYIN alone gets 1
+to 17% of the tune's time right and this 88 to 99%, with 91 to 98% of the harmony; a harmony 9 dB down is only
+found about half the time. Real recordings: docs/EVALUATION.md. `tracks.vocals.listener` says which version
+heard a song; the game offers to listen again to older ones (`riffline voices <song>`).
+
+### Parts nobody plays
+Separation returns every part, played or not. `engine/presence.py` compares each with the song's loud
+passages: one that never comes within 30 dB is left out (no vocals; chords only for guitar and keys), and so
+is a note more than 36 dB under, which is another instrument leaking in. Drum hits are judged by the second
+either side, because a soft hi-hat between two kicks is real.
 
 `notes.py` also notes how a note is sung: vibrato, a slide into it or a fall off it (`join_slides`).
 
@@ -290,8 +297,9 @@ and so does moving more than the tune does). `guide_tone.gd` sings a part as one
 
 ### Rap
 `engine/speech.py` decides, phrase by phrase, whether the vocals are sung or spoken. Sung notes
-hold their pitch; speech slides through it, so a phrase with few, short or gliding notes, a clear
-syllable rhythm and a periodic (voiced) sound is spoken, and becomes `tracks.vocals.spoken`.
+hold their pitch; speech slides through it. So a phrase is spoken when too little of its voiced time is at a
+still pitch (the quicker the syllables, the more is asked for) and it has a clear syllable rhythm; it becomes
+`tracks.vocals.spoken`. A song with less than 8% of it spoken has none: a shout isn't a verse.
 Syllables start where the vowel band gets louder fastest. The game draws them as tall blocks and
 `Judge.speak` scores when each was said, or whether anything was said at all. The microphone side
 (`live_audio.gd`) times syllables by counting samples: sound arrives in uneven chunks, and the
@@ -372,8 +380,8 @@ passed; else again). Tests on both sides pin the same lessons; singing and the c
 
 ```
 src/riffline/
-  engine/        analysis (decode, analysis, chords, drums, fretting, notes, pipeline, separate,
-                 structure, techniques, theory)
+  engine/        analysis (decode, analysis, chords, drums, fretting, notes, pipeline, presence,
+                 separate, speech, voices, structure, techniques, theory)
   game/          the game (app, audio, midi, render, ui, targets, judge, lessons, importer, settings)
   game/assets/   built-in songs
   cli.py         `riffline` (game) and `riffline analyze|formats|info`

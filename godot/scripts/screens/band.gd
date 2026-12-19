@@ -278,7 +278,8 @@ func _start() -> void:
 			unique.append(stem)
 	stems = unique
 	_layout_fields()
-	main.input_hub.note.connect(_on_note)
+	if not main.input_hub.note.is_connected(_on_note):  # (playing again)
+		main.input_hub.note.connect(_on_note)
 	main.input_hub.keyboard_mode = "drums" if players.any(func(p): return p["input"] == "keyboard" and p["play_as"] in ["drums", "pads"]) else "keys"
 	var t: Node = main.transport
 	t.load_song(Songs.audio_files(song), Songs.duration(song), stems[0] if not stems.is_empty() else "", main.song_gain(song))

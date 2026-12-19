@@ -56,7 +56,9 @@
       the chart editor turns sung notes into rap and back, one at a time or a section at once
 - [x] Vocals: a second voice found in the song (and the tune followed under it), harmonies made up from the
       key and chords, a guide tone, two singers in band mode, vibrato and slides drawn on the notes
-- [ ] Harmonies measured on real recordings (so far only on synthesized singers); three and more voices
+- [x] Whole imports measured (docs/EVALUATION.md): no notes for parts nobody plays, tunes of real singers that
+      keep their pitch, no rap where there's singing, the same song from the same file every time
+- [ ] Harmonies measured on recordings whose two parts are known; rap by real people; three and more voices
 - [x] Lyrics heard in the vocals (faster-whisper "small", bundled in the full analyser)
 - [x] More lessons: strumming, roots and fifths, reading rhythms (keys, drums, pads),
       a first drum fill

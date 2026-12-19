@@ -99,6 +99,9 @@ def transcribe_basic_pitch(y: np.ndarray, sr: int, midi_range: tuple[int, int],
     return notes
 
 
+BASS_SURE = 0.05  # pYIN's own confidence, for a bass note to count (it's seldom sure of real ones: docs/EVALUATION.md)
+
+
 def transcribe_pyin(y: np.ndarray, sr: int, midi_range: tuple[int, int],
                     offset_cents: float = 0.0, min_duration: float = 0.06) -> list[Note]:
     """Monophonic transcription: pYIN pitch track, split at pitch changes and onsets."""
@@ -118,7 +121,7 @@ def transcribe_pyin(y: np.ndarray, sr: int, midi_range: tuple[int, int],
                                     hop_length=hop, fill_na=np.nan)
     with np.errstate(invalid="ignore"):
         midi_float = librosa.hz_to_midi(f0) - offset_cents / 100.0
-    pitch = np.where(voiced & (prob > 0.2) & np.isfinite(midi_float), np.round(midi_float), -1).astype(int)
+    pitch = np.where(voiced & (prob > BASS_SURE) & np.isfinite(midi_float), np.round(midi_float), -1).astype(int)
     pitch = median_filter(pitch, size=5, mode="nearest")
 
     rms = librosa.feature.rms(y=y, frame_length=frame_length, hop_length=hop)[0]
@@ -130,9 +133,15 @@ def transcribe_pyin(y: np.ndarray, sr: int, midi_range: tuple[int, int],
     # note, so detected starts lag the attack. Snap each start back to the attack.
     max_lag = int(0.15 * sr / hop)
 
+    def slid(a: int, b: int) -> bool:
+        """The pitch went all the way from a to b: the attack was the slide setting off, not this note."""
+        line = midi_float[a:b + 1]
+        line = line[np.isfinite(line)]
+        return len(line) > 1 and int(np.sum((line > min(line[0], line[-1]) + 0.5) & (line < max(line[0], line[-1]) - 0.5))) >= 4
+
     def attack_before(frame: int, floor: int) -> int:
         i = int(np.searchsorted(onset_frames, frame + 2, side="right")) - 1
-        if i >= 0 and frame - onset_frames[i] <= max_lag and onset_frames[i] > floor:
+        if i >= 0 and frame - onset_frames[i] <= max_lag and onset_frames[i] > floor and not slid(onset_frames[i], frame):
             return int(onset_frames[i])
         return frame
 
@@ -170,14 +179,17 @@ def follow_voice(y: np.ndarray, sr: int) -> tuple[np.ndarray, np.ndarray]:
 
     if sr != VOICE_SR:
         y = librosa.resample(y, orig_sr=sr, target_sr=VOICE_SR)
-    f0, voiced, prob = librosa.pyin(y, fmin=float(librosa.midi_to_hz(VOCAL_RANGE[0])),
-                                    fmax=float(librosa.midi_to_hz(VOCAL_RANGE[1])), sr=VOICE_SR,
-                                    frame_length=2048, hop_length=VOICE_HOP, fill_na=np.nan)
+    f0, voiced, _ = librosa.pyin(y, fmin=float(librosa.midi_to_hz(VOCAL_RANGE[0])),
+                                 fmax=float(librosa.midi_to_hz(VOCAL_RANGE[1])), sr=VOICE_SR,
+                                 frame_length=2048, hop_length=VOICE_HOP, fill_na=np.nan)
     with np.errstate(invalid="ignore"):
         pitch = librosa.hz_to_midi(f0)
     rms = librosa.feature.rms(y=y, frame_length=2048, hop_length=VOICE_HOP)[0]
     rms = rms[: len(pitch)] if len(rms) >= len(pitch) else np.pad(rms, (0, len(pitch) - len(rms)))
-    return np.where(voiced & (prob > 0.3), pitch, np.nan), rms
+    # How sure pYIN is doesn't matter: of a real voice (breath, reverb, doubled takes) it seldom is, and it's
+    # right 9 times in 10 all the same. Leave out only what's too quiet to be singing.
+    quiet = rms < 0.06 * (np.percentile(rms, 95) if len(rms) else 0.0)
+    return np.where(voiced & ~quiet, pitch, np.nan), rms
 
 
 def sung_notes(pitches: np.ndarray, rms: np.ndarray, min_duration: float = 0.08) -> list[Note]:
@@ -311,7 +323,7 @@ def join_slides(notes: list[Note]) -> list[Note]:
 
 
 def _halves(x: float) -> float:
-    return round(x * 2) / 2
+    return round(x * 2) / 2 if np.isfinite(x) else 0.0
 
 
 def _vibrato(pitch: np.ndarray, fps: float) -> float:

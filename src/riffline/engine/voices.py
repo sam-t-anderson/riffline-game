@@ -1,10 +1,14 @@
 """Two voices at once: the tune where a harmony hides it, and the harmony itself.
 
 pYIN follows one voice well and loses it as soon as a second one sings along: two voices a third
-apart repeat together at a pitch neither is singing. So where the vocals sound and pYIN has lost
-the thread, or a second voice may be under the one it follows, the spectrum is taken apart instead:
-find the pitch whose harmonics explain most of it, take those away, and look again (after Klapuri,
-"Multiple fundamental frequency estimation by summing harmonic amplitudes", 2006).
+apart repeat together at a pitch neither is singing. So its answer is checked against the spectrum:
+a pitch that somebody sings has harmonics that explain most of the sound, and the common beat of two
+voices doesn't. Where pYIN fails that, the pitch that explains most is taken instead, and the rest is
+searched for a second voice (after Klapuri, "Multiple fundamental frequency estimation by summing
+harmonic amplitudes", 2006).
+
+On real singing pYIN's pitch explains 0.77 or more of what the best pitch does nine times in ten; between
+two voices, at most 0.64. (Measured on three songs against a third, independent method: docs/EVALUATION.md.)
 """
 
 from __future__ import annotations
@@ -24,22 +28,25 @@ HARMONICS = 16
 SECOND = 0.34  # a second voice explains at least this much of what the first does (whitened)...
 SURE = 0.42  # ...and this much over a whole stretch of singing together
 QUIET = 0.08  # of the loud parts: below this nobody is singing
-NEAREST, FURTHEST = 2.4, 13.5  # semitones between the two voices
+NEAREST, FURTHEST = 2.4, 9.6  # semitones between the two voices (an octave apart, a voice sounds like its own echo)
+LISTENER = 2  # goes up when the tune comes out better than before, so the game can offer to listen again
+SUNG = 0.72  # a pitch that explains this much of what the best one does is being sung
 SHORTEST = 0.16  # seconds, of a harmony note
 TOGETHER = 0.6  # seconds the voices sing together at least, for it to be a harmony
 PAUSE = 0.5  # a longer gap starts a new stretch
-HIDDEN = 0.2  # (second to first) enough of another sound to throw pYIN off
 HOLDS = 0.2  # seconds a pitch holds still, to be singing
 
 
 @dataclass
 class Frames:
-    """Per frame: the strongest pitch (MIDI) and the next one, how strong each is, and how loud it is."""
+    """Per frame: the voice (MIDI) and the next one under or over it, how strong each is, how loud it all
+    is, and whether pYIN followed that voice (otherwise it's only the strongest pitch there is)."""
     first: np.ndarray
     second: np.ndarray
     first_power: np.ndarray
     second_power: np.ndarray
     loud: np.ndarray
+    followed: np.ndarray
 
 
 def _spectrum(y: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -87,22 +94,36 @@ def _without(spectrum: np.ndarray, pitch: np.ndarray) -> np.ndarray:
     return out
 
 
-def frames(y: np.ndarray) -> Frames:
-    """The two pitches that explain most of each frame, whether or not anybody sings them."""
+def frames(y: np.ndarray, followed: np.ndarray) -> Frames:
+    """`followed`: what pYIN makes of the same sound, VOICE_HOP apart (NaN: nothing)."""
     mag, white = _spectrum(y)
     pitches, bins, weights = _grid()
     loud = np.sqrt(np.sum(mag ** 2, axis=1))
     loud = loud / (np.percentile(loud, 95) + 1e-9)
     one = _salience(white, bins, weights)
+    rows = np.arange(len(one))
+
+    def power(table: np.ndarray, at: np.ndarray, reach: int) -> np.ndarray:
+        return np.max([table[rows, np.clip(at + d, 0, len(pitches) - 1)] for d in range(-reach, reach + 1)], axis=0)
+
     best = np.argmax(one, axis=1)
-    first = pitches[best].astype(float)
-    rows = np.arange(len(first))
-    first_power = np.max([one[rows, np.clip(best + d, 0, len(pitches) - 1)] for d in (-1, 0, 1)], axis=0)
+    step = HOP // VOICE_HOP
+    pairs = np.full((len(one), step), np.nan)
+    inside = followed[: len(one) * step]
+    pairs[: len(inside) // step] = inside[: len(inside) // step * step].reshape(-1, step)
+    steady = np.isfinite(pairs).all(axis=1)
+    steady[steady] = np.ptp(pairs[steady], axis=1) < 1.0
+    pitch = np.where(steady, np.mean(np.where(steady[:, None], pairs, 0.0), axis=1), 0.0)
+    at = np.round((pitch - LOW) / STEP).astype(int)
+    explained = power(one, at, 2) / (one[rows, best] + 1e-9)
+    trusted = steady & (pitch >= LOW) & (pitch <= HIGH) & (explained >= SUNG)
+    first = np.where(trusted, pitch, pitches[best]).astype(float)
+    first_power = np.where(trusted, power(one, at, 2), power(one, best, 1))
     two = _salience(_without(white, first), bins, weights)
     apart = np.abs(pitches[None, :] - first[:, None])
     two[(apart < NEAREST) | (apart > FURTHEST)] = 0.0
-    best = np.argmax(two, axis=1)
-    return Frames(first, pitches[best].astype(float), first_power, two[rows, best], loud)
+    other = np.argmax(two, axis=1)
+    return Frames(first, pitches[other].astype(float), first_power, two[rows, other], loud, trusted)
 
 
 def _stretches(on: np.ndarray, gap: int) -> list[tuple[int, int]]:
@@ -133,26 +154,33 @@ def _echo(f: Frames, at: np.ndarray) -> np.ndarray:
     return out
 
 
-def _rescue(lead: np.ndarray, f: Frames) -> None:
-    """Where pYIN lost a voice that's plainly singing (something too quiet to call a harmony was in
-    the way), take the strongest pitch, if it holds still like a sung note: speech doesn't."""
+def _lead(followed: np.ndarray, f: Frames) -> np.ndarray:
+    """The tune, VOICE_HOP apart: pYIN's where its pitch is really sung; where it isn't, the strongest
+    one, if it holds still like a sung note (speech doesn't)."""
     step = HOP // VOICE_HOP
-    followed = np.array([np.nanmean(p) if np.isfinite(p).any() else np.nan
-                         for p in (lead[i * step:(i + 1) * step] for i in range(len(f.first)))])
-    # Lost, or far below: two voices together repeat at a low pitch that nobody is singing.
-    lost = ~np.isfinite(followed) | (f.first - np.nan_to_num(followed, nan=0.0) > 4.5)
-    ratio = f.second_power / (f.first_power + 1e-9)
-    for a, b in _stretches(lost & (f.loud > 2 * QUIET) & (ratio > HIDDEN), 1):
-        if b - a < HOLDS * SR / HOP:
-            continue
+    out = followed.copy()
+    lost = ~f.followed & (f.loud > 2 * QUIET)
+    for a, b in _stretches(lost, 1):
         moves = np.abs(np.diff(f.first[a:b]))
-        if np.mean(moves < 0.5) > 0.85:
-            for i in range(a, b):
-                lead[i * step:(i + 1) * step] = f.first[i]
+        holds = b - a >= HOLDS * SR / HOP and np.mean(moves < 0.5) > 0.85
+        for i in range(a, b):
+            if not lost[i]:
+                continue
+            span = slice(i * step, (i + 1) * step)
+            if holds:
+                out[span] = f.first[i]
+            elif not np.isfinite(followed[span]).any() or abs(f.first[i] - np.nanmean(followed[span])) > 2.0:
+                out[span] = np.nan  # between two voices, or no voice at all
+    return out
 
 
 def lead_and_harmony(y: np.ndarray, sr: int, offset_cents: float = 0.0) -> tuple[list[Note], list[Note]]:
     """The tune of a vocals stem, and the second voice wherever somebody sings along."""
+    return listen(y, sr, offset_cents)[:2]
+
+
+def listen(y: np.ndarray, sr: int, offset_cents: float = 0.0) -> tuple[list[Note], list[Note], np.ndarray]:
+    """The same, and the voice as pYIN followed it (for telling singing from speech)."""
     import librosa
     from scipy.ndimage import median_filter
 
@@ -160,8 +188,8 @@ def lead_and_harmony(y: np.ndarray, sr: int, offset_cents: float = 0.0) -> tuple
         y = librosa.resample(y, orig_sr=sr, target_sr=SR)
     followed, rms = follow_voice(y, SR)
     if len(y) < SIZE or not np.any(y):
-        return sung_notes(followed - offset_cents / 100.0, rms), []
-    f = frames(y)
+        return sung_notes(followed - offset_cents / 100.0, rms), [], followed
+    f = frames(y, followed)
     fps = SR / HOP
     ratio = f.second_power / (f.first_power + 1e-9)
     two = (f.loud > QUIET) & (ratio > SECOND)
@@ -179,8 +207,7 @@ def lead_and_harmony(y: np.ndarray, sr: int, offset_cents: float = 0.0) -> tuple
             stretches.append((a, b, float(np.log(upper_power[a:b][on].sum() / lower_power[a:b][on].sum()))))
     # The louder voice has the tune. Where they're about even, whichever it usually is in this song.
     usual = np.sign(sum(p * (b - a) for a, b, p in stretches if abs(p) > 0.1)) or -1.0
-    lead = followed.copy()
-    _rescue(lead, f)
+    lead = _lead(followed, f)
     harmony = np.full(len(followed), np.nan)
     step = HOP // VOICE_HOP
     for a, b, power in stretches:
@@ -191,9 +218,9 @@ def lead_and_harmony(y: np.ndarray, sr: int, offset_cents: float = 0.0) -> tuple
                 lead[span] = upper[i] if tune_above else lower[i]
                 harmony[span] = lower[i] if tune_above else upper[i]
             elif f.loud[i] > QUIET:
-                lead[span] = f.first[i]  # pYIN can't be trusted next to a second voice
+                lead[span] = f.first[i]
     shift = offset_cents / 100.0
-    return sung_notes(lead - shift, rms), sung_notes(harmony - shift, rms, SHORTEST)
+    return sung_notes(lead - shift, rms), sung_notes(harmony - shift, rms, SHORTEST), followed
 
 
 def with_harmony(lead: list[Note], harmony: list[Note]) -> list[Note]:
@@ -216,34 +243,42 @@ def note_dict(n: Note) -> dict:
 
 
 def add_to_song(folder, again: bool = False) -> dict | None:
-    """Listen to an analysed song's vocals stem again: for songs analysed before harmonies were
-    looked for. Fills holes in the tune, unless it was edited by hand. Returns {"notes", "harmony"},
-    or None for a song without separated vocals or (without `again`) one that has been done."""
+    """Listen to an analysed song's vocals stem again, for songs analysed by an older LISTENER. The tune
+    is written anew unless it was edited by hand. Returns {"notes", "harmony"}, or None for a song
+    without separated vocals or (without `again`) one this LISTENER has done."""
     import json
     from pathlib import Path
 
     from .decode import load_audio
     from .notes import join_slides
+    from .presence import Presence
     from .speech import transcribe_speech
 
     folder = Path(folder)
     path = folder / "chart.json"
     chart = json.loads(path.read_text(encoding="utf-8"))
-    stem = chart.get("audio", {}).get("stems", {}).get("vocals")
+    audio = chart.get("audio", {})
+    stem = audio.get("stems", {}).get("vocals")
     track = chart.get("tracks", {}).get("vocals")
-    if not stem or not track or not (folder / stem).is_file() or (track.get("voices") and not again):
+    if not stem or not track or not (folder / stem).is_file() or (track.get("listener", 0) >= LISTENER and not again):
         return None
     y = load_audio(folder / stem, SR, 1)[0]
-    lead, harmony = lead_and_harmony(y, SR, float(chart.get("reference", {}).get("offsetCents", 0.0)))
-    lead, spoken = transcribe_speech(y, SR, lead)
-    lead = join_slides(lead)
+    lead, harmony, followed = listen(y, SR, float(chart.get("reference", {}).get("offsetCents", 0.0)))
+    lead, spoken = transcribe_speech(y, SR, lead, followed)
+    lead, harmony = join_slides(lead), join_slides(harmony)
+    mix = folder / str(audio.get("mix") or "mix.ogg")
+    if mix.is_file():
+        playing = Presence({"vocals": y}, load_audio(mix, SR, 1)[0], SR)
+        lead, harmony = playing.heard("vocals", lead), playing.heard("vocals", harmony)
+        spoken = playing.heard("vocals", spoken, lambda s: s["t"], lambda s: s["d"])
     if not chart.get("analysis", {}).get("edited"):
         track["notes"] = [note_dict(n) for n in lead]
         if spoken:
             track["spoken"] = spoken
         else:
             track.pop("spoken", None)
-    track["harmony"] = [note_dict(n) for n in with_harmony(lead, join_slides(harmony))]
+    track["harmony"] = [note_dict(n) for n in with_harmony(lead, harmony)]
     track["voices"] = 2 if track["harmony"] else 1
+    track["listener"] = LISTENER
     path.write_text(json.dumps(chart, indent=1), encoding="utf-8")
     return {"notes": len(track["notes"]), "harmony": len(track["harmony"])}

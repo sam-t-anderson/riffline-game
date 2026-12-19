@@ -139,6 +139,7 @@ pitches are **MIDI note numbers** (60 = middle C, 40 = low E on a guitar).
   "notes":  [ { "t": 2.40, "d": 0.55, "midi": 69, "vel": 0.8, "diff": 1 } ],
   "harmony": [ { "t": 9.10, "d": 0.80, "midi": 73, "vel": 0.6, "diff": 1 } ],  // a second voice, where one sings along
   "voices": 2,                               // how many were found (1: looked for, none there); optional
+  "listener": 2,                             // which version of the analyser heard the tune; optional (older: 1)
   "spoken": [ { "t": 31.2, "d": 0.14, "vel": 0.7 } ],  // rapped or spoken syllables (no pitch); optional
   "lyrics": [ { "t": 2.40, "d": 0.55, "text": "First", "line": 0 } ],    // each word, and its lyric line
   "lyricsSource": "lrc file"                 // lrc file | text file | the file's tags | provided | heard in the vocals
