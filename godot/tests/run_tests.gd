@@ -31,6 +31,8 @@ const Progress := preload("res://scripts/progress.gd")
 const Backup := preload("res://scripts/backup.gd")
 const HandsFree := preload("res://scripts/hands_free.gd")
 const Daily := preload("res://scripts/daily.gd")
+const Harmony := preload("res://scripts/harmony.gd")
+const GuideTone := preload("res://scripts/guide_tone.gd")
 const Credits := preload("res://scripts/credits.gd")
 const Follow := preload("res://scripts/follow.gd")
 const Take := preload("res://scripts/take.gd")
@@ -94,6 +96,8 @@ func _initialize() -> void:
 	test_follow()
 	test_kit_sounds()
 	test_credits()
+	test_harmony()
+	test_guide_tone()
 	test_open_hats()
 	test_rename()
 	test_setlists()
@@ -379,6 +383,10 @@ func test_lessons() -> void:
 	check(Targets.build(Lessons.find("drums-openhat")["song"], "drums", 4)["targets"].filter(func(t): return t.has("open")).size() == 4, "an open hi-hat a bar")
 	var rap: Array = Targets.build(Lessons.find("vocals-rap")["song"], "vocals", 4)["targets"]
 	check(rap.size() == 24 and rap.all(func(t): return t["kind"] == "spoken") and rap[5]["detail"] == "and", "counting out loud, a word to a block")
+	var duet: Dictionary = Lessons.find("vocals-harmony")
+	var upper := Targets.build(duet["song"], "vocals", 4, Vector2i(-1, -1), duet["tuning"])
+	check(upper["targets"].slice(0, 3).map(func(t): return int(t["parts"][0]["midi"])) == [64, 65, 67] and upper["other"].size() == 11,
+		"the harmony lesson has you sing the upper voice, with the tune beside it")
 	check(Songs.audio_files(all["keys"][0]["song"]).is_empty(), "lessons play a click, not a recording")
 
 
@@ -555,6 +563,69 @@ func test_race() -> void:
 	check(scores.best("s", "drums", 2)["curve"] == first.curve, "a worse run doesn't replace what you race")
 	second.start({"score": 5, "accuracy": 0.5})
 	check(second.best.is_empty(), "a best from before this has nothing to race")
+
+
+func test_harmony() -> void:
+	## A second voice: the one found in the song, or one made up from its key and chords.
+	var chord := func(t: float, root: int, minor := false) -> Dictionary:
+		return {"t": t, "d": 2.0, "name": "", "midi": [root, root + (3 if minor else 4), root + 7]}
+	var line := func(midis: Array) -> Array:
+		return range(midis.size()).map(func(i): return {"t": 0.5 * i, "d": 0.45, "midi": midis[i]})
+	var song := {"chart": {"song": {"title": "x", "durationSec": 8.0}, "key": {"tonic": "C", "mode": "major", "name": "C major"}, "tempo": {"beats": []},
+		"tracks": {"vocals": {"instrument": "vocals", "notes": line.call([60, 62, 64, 65, 67, 65, 64, 62, 60, 60, 62, 59])},
+			"guitar": {"instrument": "guitar", "notes": [], "chords": [chord.call(0.0, 48), chord.call(2.0, 48), chord.call(4.0, 55)]}}}}
+	check(Harmony.available(song) == ["tune", "above", "below"], "a song without a second voice can still be sung in thirds")
+	var above := Harmony.made_up(song, true)
+	var tune: Array = song["chart"]["tracks"]["vocals"]["notes"]
+	var sizes: Array = range(tune.size()).map(func(i): return int(above[i]["midi"]) - int(tune[i]["midi"]))
+	check(sizes.all(func(s): return s >= 3 and s <= 9) and sizes.filter(func(s): return s in [3, 4, 5]).size() >= 10, "mostly thirds, always above: %s" % [sizes])
+	check(above.all(func(n): return posmod(int(n["midi"]), 12) in [0, 2, 4, 5, 7, 9, 11]), "in the key")
+	check(above[8]["midi"] == above[9]["midi"], "it stays put when the tune does")
+	check(int(above[0]["midi"]) == 64 and int(above[2]["midi"]) == 67, "on the chord: C+E, E+G")
+	var below := Harmony.made_up(song, false)
+	check(range(tune.size()).all(func(i): return int(below[i]["midi"]) < int(tune[i]["midi"])), "and one below")
+	var minor: Dictionary = song.duplicate(true)
+	minor["chart"]["key"] = {"tonic": "A", "mode": "minor", "name": "A minor"}
+	minor["chart"]["tracks"]["vocals"]["notes"] = [{"t": 0.0, "d": 1.5, "midi": 64}]
+	minor["chart"]["tracks"]["guitar"]["chords"] = [chord.call(0.0, 52)]
+	check(int(Harmony.made_up(minor, true)[0]["midi"]) == 68, "E major in A minor: the harmony sings its G sharp")
+	check(Harmony.scale_of({"tonic": "Bb", "mode": "major"}) == [10, 0, 2, 3, 5, 7, 9] and Harmony.scale_of({"tonic": "F#", "mode": "minor"})[0] == 6, "flats and sharps")
+
+	var duet: Dictionary = song.duplicate(true)
+	duet["chart"]["tracks"]["vocals"]["harmony"] = [{"t": 2.0, "d": 0.95, "midi": 71}, {"t": 2.9, "d": 0.5, "midi": 69, "vib": 0.3}]
+	check("harmony" in Harmony.available(duet), "a song with a harmony offers it")
+	var sung := Targets.build(duet, "vocals", 2, Vector2i(-1, -1), "voice:harmony")
+	var midis: Array = sung["targets"].map(func(t): return int(t["parts"][0]["midi"]))
+	check(midis == [60, 62, 64, 65, 71, 69, 62, 60, 60, 62, 59], "you sing the harmony where there is one, the tune around it: %s" % [midis])
+	check(sung["targets"].all(func(t): return true) and range(1, sung["targets"].size()).all(func(i):
+		return float(sung["targets"][i]["t"]) >= float(sung["targets"][i - 1]["t"]) + float(sung["targets"][i - 1]["d"])), "one note at a time")
+	check(sung["voice"] == "harmony" and sung["other"].size() == 12 and sung["targets"][5].get("vib", 0.0) == 0.3, "with the tune beside it")
+	var lead := Targets.build(duet, "vocals", 2)
+	check(lead["voice"] == "tune" and lead["targets"].size() == 12 and lead["other"].size() == 2, "singing the tune, the harmony is beside it")
+	check(Harmony.voice_of("capo:2") == "tune" and Harmony.voice_of("voice:nonsense") == "tune" and Harmony.voice_of("") == "tune", "anything else is the tune")
+
+
+func test_guide_tone() -> void:
+	## A part sung by a steady tone: the right notes at the right times.
+	var started := Time.get_ticks_msec()
+	var wav := GuideTone.track([{"t": 0.5, "d": 0.5, "midi": 69}, {"t": 1.5, "d": 1.0, "midi": 57}])
+	var pcm := wav.data
+	var crossings := func(from: float, to: float) -> float:
+		var n := 0
+		for i in range(int(from * wav.mix_rate), int(to * wav.mix_rate)):
+			n += int(pcm.decode_s16(i * 2) < 0 and pcm.decode_s16(i * 2 + 2) >= 0)
+		return n / (to - from)
+	check(absf(crossings.call(0.6, 0.9) - 440.0) < 8.0 and absf(crossings.call(1.6, 2.4) - 220.0) < 4.0, "A4, then A3")
+	check(absi(pcm.decode_s16(int(1.2 * wav.mix_rate) * 2)) == 0 and absf(pcm.size() / 2.0 / wav.mix_rate - 2.5) < 0.01, "silent between, done at the end")
+	var loud := func(t: float) -> int:
+		return range(200).map(func(i): return absi(pcm.decode_s16((int(t * wav.mix_rate) + i) * 2))).max()
+	check(loud.call(1.7) > 5000 and absf(loud.call(2.3) - loud.call(1.7)) < 400, "a held note holds")
+	var long := []
+	for i in 400:
+		long.append({"t": i * 0.6, "d": 0.5, "midi": 55 + i % 14})
+	var t0 := Time.get_ticks_msec()
+	GuideTone.track(long)
+	print("  (a four-minute guide track takes %d ms to make)" % (Time.get_ticks_msec() - t0))
 
 
 func test_credits() -> void:
@@ -1690,8 +1761,8 @@ func test_vocals() -> void:
 	check(late["state"] == "hit", "wait mode works with a late microphone")
 	# Lessons, Tune and sharing.
 	var lessons: Array = Lessons.tutorials()["vocals"]
-	check(lessons.size() == 6 and Targets.build(lessons[1]["song"], "vocals", 4)["targets"].size() == 16
-		and lessons[1]["song"]["chart"]["tracks"]["vocals"]["lyrics"][2]["text"] == "mi", "six singing lessons; the scale sings do re mi")
+	check(lessons.size() == 7 and Targets.build(lessons[1]["song"], "vocals", 4)["targets"].size() == 16
+		and lessons[1]["song"]["chart"]["tracks"]["vocals"]["lyrics"][2]["text"] == "mi", "seven singing lessons; the scale sings do re mi")
 	check(Calibration.inputs("vocals", Vector2i.ZERO).size() == 3, "Tune asks for a low, middle and high note")
 	var settings := {"input_delay": {"vocals": 40.0}, "input_delay_detail": {"vocals": {"pitch:50": 6.0, "pitch:64": -2.0}}}
 	check(is_equal_approx(Calibration.audio_delay_seconds(settings, "vocals", 57.0), 0.042),

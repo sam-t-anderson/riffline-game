@@ -24,6 +24,7 @@ const Calibration := preload("res://scripts/calibration.gd")
 const LiveAudioScript := preload("res://scripts/live_audio.gd")
 const PadLights := preload("res://scripts/pad_lights.gd")
 const PadSampler := preload("res://scripts/pad_sampler.gd")
+const Harmony := preload("res://scripts/harmony.gd")
 const TapSounds := preload("res://scripts/tap_sounds.gd")
 const LedOut := preload("res://scripts/led_out.gd")
 
@@ -131,7 +132,12 @@ func _show_setup() -> void:
 		var inst := []
 		for part in BAND_INSTRUMENTS:
 			inst.append([part, Instruments.PLAY_AS_LABEL[part], part in playable])
-		var choose := UI.segmented(inst, p["play_as"], func(v): p["play_as"] = v)
+		var choose := UI.segmented(inst, p["play_as"], func(v):
+			var sang: bool = p["play_as"] == "vocals"
+			p["play_as"] = v
+			if sang != (v == "vocals"):  # singers choose a voice too
+				p.erase("sings")
+				_show_setup.call_deferred())
 		choose.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		first.add_child(choose)
 		rows.add_child(first)
@@ -143,13 +149,25 @@ func _show_setup() -> void:
 		var hard := UI.segmented(diffs, p["difficulty"], func(v): p["difficulty"] = v)
 		hard.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		second.add_child(hard)
+		if p["play_as"] == "vocals":
+			var voices := Harmony.available(song)
+			if not p.get("sings", "") in voices:
+				p["sings"] = _free_voice(voices, i)
+			var voice := OptionButton.new()
+			for v in voices:
+				voice.add_item(Harmony.NAMES[v] if UI.compact() else "Sings: %s" % Harmony.NAMES[v].to_lower())
+			voice.select(voices.find(p["sings"]))
+			voice.item_selected.connect(func(j): p["sings"] = voices[j])
+			voice.custom_minimum_size = Vector2(165 if UI.compact() else 230, 44)
+			voice.clip_text = true
+			second.add_child(voice)
 		var pick := OptionButton.new()
 		for j in options.size():
 			pick.add_item(options[j][1])
 			if options[j][0] == p["input"]:
 				pick.select(j)
 		pick.item_selected.connect(func(j): p["input"] = options[j][0])
-		pick.custom_minimum_size = Vector2(320, 44)
+		pick.custom_minimum_size = Vector2(190 if UI.compact() and p["play_as"] == "vocals" else 320, 44)
 		pick.clip_text = true
 		second.add_child(pick)
 		if players.size() > 2:
@@ -178,6 +196,18 @@ func _show_setup() -> void:
 	main.focus_first.call_deferred(self)
 
 
+func _free_voice(voices: Array, i: int) -> String:
+	## The first singer gets the tune, the next a harmony: the song's own if it has one.
+	var taken := []
+	for k in players.size():
+		if k != i and players[k]["play_as"] == "vocals":
+			taken.append(players[k].get("sings", ""))
+	for v in voices:
+		if not v in taken:
+			return v
+	return "tune"
+
+
 # ---- playing --------------------------------------------------------------------------------
 
 func _start() -> void:
@@ -192,7 +222,10 @@ func _start() -> void:
 		var p: Dictionary = players[i]
 		for k in ["kit", "sampler", "taps", "lights", "led", "live"]:  # from an earlier start: those nodes are gone
 			p.erase(k)
-		var built: Dictionary = Targets.build(song, p["play_as"], p["difficulty"], main.settings.keyboard(), "")
+		var sings: String = p.get("sings", "tune") if p["play_as"] == "vocals" else ""
+		var built: Dictionary = Targets.build(song, p["play_as"], p["difficulty"], main.settings.keyboard(),
+			"voice:" + sings if sings != "" else "")
+		p["other"] = built.get("other", [])
 		p["targets"] = built["targets"]
 		p["judge"] = Judge.new(p["targets"])
 		p["judge"].octave_lenient = s["vocals_any_octave"] if p["play_as"] == "vocals" else s["octave_lenient"]
@@ -216,7 +249,7 @@ func _start() -> void:
 			_setup_pads(p, kit)
 		else:
 			field.layout = Playfield.make_layout(p["play_as"], s["mode"], p["targets"], built["tuning"],
-				main.settings.keyboard(), built["flats"], "lanes", s["left_handed"])
+				main.settings.keyboard(), built["flats"], "lanes", s["left_handed"], p["other"])
 			if p["input"] == "keyboard":  # the computer's keys are silent; guitar and bass parts play like keys
 				p["taps"] = TapSounds.create(main, p["play_as"] if p["play_as"] in ["drums", "pads"] else "keys")
 				add_child(p["taps"])
@@ -232,7 +265,8 @@ func _start() -> void:
 			live.start(s["audio_input_device"])
 			p["live"] = live
 			audio_inputs += 1
-		stems.append("drums" if p["play_as"] == "pads" else p["play_as"])
+		if sings in ["", "tune"]:  # a harmony is sung against the tune, so that stays up
+			stems.append("drums" if p["play_as"] == "pads" else p["play_as"])
 		if not kit.is_empty():  # as on the play screen: bass on Hard, harmony on Expert
 			stems.append_array((["bass"] if p["difficulty"] >= 3 else []) + (["guitar", "keys", "other"] if p["difficulty"] >= 4 else []))
 	var unique := []
@@ -244,7 +278,7 @@ func _start() -> void:
 	main.input_hub.note.connect(_on_note)
 	main.input_hub.keyboard_mode = "drums" if players.any(func(p): return p["input"] == "keyboard" and p["play_as"] in ["drums", "pads"]) else "keys"
 	var t: Node = main.transport
-	t.load_song(Songs.audio_files(song), Songs.duration(song), stems[0], main.song_gain(song))
+	t.load_song(Songs.audio_files(song), Songs.duration(song), stems[0] if not stems.is_empty() else "", main.song_gain(song))
 	t.extra_parts = stems.slice(1)
 	t.set_tempo(song["chart"]["tempo"], s["count_in"], s["metronome"])
 	t.part_volume = s["part_volume"]
@@ -392,7 +426,7 @@ func _process(delta: float) -> void:
 			"play_as": p["play_as"], "mode": main.settings.data["mode"], "pressed": p["pressed"],
 			"pressed_lanes": p["pressed_lanes"], "drum_map": main.settings.data["drum_map"], "perspective": false,
 			"stats": judge.stats, "multiplier": judge.multiplier(), "accuracy": judge.accuracy(),
-			"lyrics": Songs.track(song, "vocals").get("lyrics", []) if p["play_as"] == "vocals" else [],
+			"lyrics": Songs.track(song, "vocals").get("lyrics", []) if p["play_as"] == "vocals" else [], "other_voice": p["other"],
 			"voice": p["voice"], "voice_on": p.get("voice_on", false), "meter": -1.0,
 			"duration": Songs.duration(song), "speed": t.speed,
 			"lookahead": 2.4 / clampf(float(main.settings.data["note_speed"]), 0.5, 2.5),

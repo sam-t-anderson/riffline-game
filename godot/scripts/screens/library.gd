@@ -20,6 +20,7 @@ const SendSongs := preload("res://scripts/screens/send_songs.gd")
 const GetSongs := preload("res://scripts/screens/get_songs.gd")
 const SongMedia := preload("res://scripts/song_media.gd")
 const Covers := preload("res://scripts/covers.gd")
+const Harmony := preload("res://scripts/harmony.gd")
 const ChordShapes := preload("res://scripts/chord_shapes.gd")
 const Ratings := preload("res://scripts/ratings.gd")
 const RatingDots := preload("res://scripts/rating_dots.gd")
@@ -345,6 +346,8 @@ func _select(index: int) -> void:
 		_rate_again()
 		_select(index)))
 	_tuning_choice(song, s["play_as"])
+	if s["play_as"] == "vocals":
+		_voice_choice(song)
 	if s["play_as"] == "pads" and MelodicPads.available(song):
 		_details.add_child(UI.label("The pads play", 14, D.MUTED))
 		var kit_label := "The song's pad kit" if song["chart"].has("pads") else "The drums"
@@ -456,6 +459,14 @@ func _select(index: int) -> void:
 		lyric_row.add_child(lyric_label)
 		lyric_row.add_child(UI.button("Lyrics…", _edit_lyrics.bind(song), false, Vector2(110, 40)))
 		_details.add_child(lyric_row)
+		if chart["audio"]["stems"].has("vocals") and not vocals.is_empty() and not vocals.has("voices") and not main.importer.engine.is_empty():
+			var voices_row := HBoxContainer.new()
+			voices_row.add_theme_constant_override("separation", 8)
+			var voices_label := UI.label("Harmonies: not looked for yet", 15, D.MUTED)
+			voices_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			voices_row.add_child(voices_label)
+			voices_row.add_child(UI.button("Look…", _find_voices.bind(song), false, Vector2(110, 40)))
+			_details.add_child(voices_row)
 		if s["play_as"] == "vocals" and vocals.get("notes", []).is_empty():
 			_details.add_child(UI.label("Singing needs the song's vocals separated (stem separation on when it was imported).",
 				14, D.GOLD, false, true))
@@ -602,6 +613,31 @@ func _tuning_choice(song: Dictionary, play_as: String) -> void:
 			choices[key] = v))
 
 
+func _voice_choice(song: Dictionary) -> void:
+	## Vocals: the tune, the harmony somebody sings in the song, or one the game makes up.
+	var voices := Harmony.available(song)
+	if voices.size() < 2:
+		return
+	var choices: Dictionary = main.settings.data["tuning_choice"]
+	var key := "%s:vocals" % song["id"]
+	var now := Harmony.voice_of(str(choices.get(key, "")))
+	if not now in voices:
+		now = "tune"
+	_details.add_child(UI.label("You sing", 14, D.MUTED))
+	_details.add_child(UI.segmented(voices.map(func(v): return [v, Harmony.NAMES[v], true]), now, func(v):
+		if v == "tune":
+			choices.erase(key)
+		else:
+			choices[key] = "voice:" + v))
+	var found: int = Songs.track(song, "vocals").get("harmony", []).size()
+	var about := "The thirds are made up by the game, from the song's key and chords."
+	if found > 0:
+		about = "Somebody sings along in this song: %d notes. " % found + about
+	_details.add_child(UI.label(about, 13, D.MUTED, false, true))
+	_details.add_child(UI.toggle("Guide tone (sings your part with you)", main.settings.data["guide_tone"],
+		func(v): main.settings.data["guide_tone"] = v))
+
+
 func _capo_choice(song: Dictionary, track: Dictionary) -> void:
 	## A capo turns many songs' chords into open shapes; the fret that does it best is marked.
 	var choices: Dictionary = main.settings.data["tuning_choice"]
@@ -661,22 +697,18 @@ func _choose_background(song: Dictionary) -> void:
 		"*.ogv, *.mp4, *.mov, *.webm, *.mkv, *.m4v ; Videos", "* ; All files"])
 	dialog.file_selected.connect(func(path: String):
 		main.notify("Adding the background…")
+		var host := main
+		var engine: Array = main.importer.engine
 		var worker := Thread.new()
 		worker.start(func():
-			var error := SongMedia.set_background(song, path, main.importer.engine)
-			_media_done.call_deferred(worker, error if error != "" else "Background added.", song["id"])))
+			var error := SongMedia.set_background(song, path, engine)
+			host.job_done.call_deferred(worker, error if error != "" else "Background added.", song["id"])))
 	dialog.popup_centered_ratio(0.7)
 
 
 func _remove_background(song: Dictionary) -> void:
 	SongMedia.remove_background(song)
 	main.show_library(song["id"])
-
-
-func _media_done(worker: Thread, message: String, song_id: String) -> void:
-	worker.wait_to_finish()
-	main.notify(message)
-	main.show_library(song_id)
 
 
 func _share(song: Dictionary) -> void:
@@ -799,17 +831,38 @@ func _edit_lyrics(song: Dictionary) -> void:
 		f.close()
 		var folder: String = song["folder"]
 		main.notify("Lining up the lyrics…")
+		var host := main
+		var engine: Array = main.importer.engine
 		var worker := Thread.new()
 		worker.start(func():
 			var out := []
-			var args: Array = main.importer.engine.slice(1) + ["lyrics", ProjectSettings.globalize_path(folder),
+			var args: Array = engine.slice(1) + ["lyrics", ProjectSettings.globalize_path(folder),
 				ProjectSettings.globalize_path(tmp)]
-			var code := OS.execute(main.importer.engine[0], PackedStringArray(args), out, true)
+			var code := OS.execute(engine[0], PackedStringArray(args), out, true)
 			var last: String = "".join(out).strip_edges().split("\n")[-1].trim_prefix("error: ")
-			_media_done.call_deferred(worker, "Lyrics saved." if code == 0 else
+			host.job_done.call_deferred(worker, "Lyrics saved." if code == 0 else
 				"Couldn't add those lyrics: " + Importer.readable_error(last), folder.get_file())))
 	add_child(dialog)
 	dialog.popup_centered()
+
+
+func _find_voices(song: Dictionary) -> void:
+	## Songs imported before harmonies were looked for: the analyser listens to the vocals again.
+	main.notify("Listening to the vocals again…", 8.0)
+	var folder: String = song["folder"]
+	var host := main
+	var engine: Array = main.importer.engine
+	var worker := Thread.new()
+	worker.start(func():
+		var out := []
+		var args: Array = engine.slice(1) + ["voices", ProjectSettings.globalize_path(folder)]
+		var code := OS.execute(engine[0], PackedStringArray(args), out, true)
+		var last: String = "".join(out).strip_edges().split("\n")[-1]
+		var found = JSON.parse_string(last) if code == 0 else null
+		var message := "Couldn't do that: " + Importer.readable_error(last.trim_prefix("error: "))
+		if typeof(found) == TYPE_DICTIONARY:
+			message = "Found a harmony: %d notes." % int(found["harmony"]) if int(found.get("harmony", 0)) > 0 else "One voice all through. You can still sing a third above or below."
+		host.job_done.call_deferred(worker, message, folder.get_file()))
 
 
 func _ask_for_audio(folder: String) -> void:
@@ -820,13 +873,15 @@ func _ask_for_audio(folder: String) -> void:
 	var dialog := _dialog(FileDialog.FILE_MODE_OPEN_FILE, AUDIO_FILTERS)
 	dialog.file_selected.connect(func(path: String):
 		main.notify("Attaching your copy of the song…", 10.0)
+		var host := main
+		var engine: Array = main.importer.engine
 		var worker := Thread.new()
 		worker.start(func():
 			var out := []
-			var args: Array = main.importer.engine.slice(1) + ["attach-audio", ProjectSettings.globalize_path(folder), path]
-			var code := OS.execute(main.importer.engine[0], PackedStringArray(args), out, true)
+			var args: Array = engine.slice(1) + ["attach-audio", ProjectSettings.globalize_path(folder), path]
+			var code := OS.execute(engine[0], PackedStringArray(args), out, true)
 			var last: String = "".join(out).strip_edges().split("\n")[-1].trim_prefix("error: ")
-			_media_done.call_deferred(worker, "Song ready." if code == 0 else
+			host.job_done.call_deferred(worker, "Song ready." if code == 0 else
 				"Couldn't attach that audio: " + Importer.readable_error(last), folder.get_file())))
 	dialog.popup_centered_ratio(0.7)
 

@@ -19,11 +19,12 @@ from . import drum_model, padkit
 from .drums import DrumHit, refine_times, transcribe_drums
 from .fretting import assign_frets, infer_tuning
 from .instruments import KEYS_RANGE, MAX_FRET, TRANSCRIBE_RANGE, TUNINGS
-from .notes import Note, basic_pitch_available, transcribe_basic_pitch, transcribe_pyin, transcribe_vocals
+from .notes import Note, basic_pitch_available, join_slides, transcribe_basic_pitch, transcribe_pyin
 from . import lyrics as lyrics_mod
 from .cover import save_cover
 from .loudness import measure as measure_loudness
 from .speech import transcribe_speech
+from .voices import lead_and_harmony, note_dict, with_harmony
 from .structure import structure_sections
 from .techniques import detect as detect_techniques
 from .separate import DEMUCS_MODEL, demucs_available, hpss_split, separate_demucs
@@ -98,7 +99,8 @@ def halve_double_time(beats: np.ndarray, downbeats: np.ndarray | None) -> tuple[
 
 
 def vocals_track(vnotes: list[Note], audio_path: Path, tags: dict, options: Options, duration: float,
-                 vocal_signal: np.ndarray | None, beats, spoken: list[dict] = ()) -> dict | None:
+                 vocal_signal: np.ndarray | None, beats, spoken: list[dict] = (),
+                 harmony: list[Note] = ()) -> dict | None:
     """The vocals part: notes to sing (by difficulty), syllables to rap or say in time, and
     lyrics, or None with none of them."""
     found = None
@@ -113,7 +115,7 @@ def vocals_track(vnotes: list[Note], audio_path: Path, tags: dict, options: Opti
         lines = lyrics_mod.transcribe(vocal_signal, ANALYSIS_SR)
         source = "heard in the vocals"
     # Every sung note is in every difficulty: easier levels forgive pitch instead of dropping notes.
-    notes = [{"t": n.t, "d": n.d, "midi": n.midi, "vel": n.vel, "diff": 1} for n in vnotes]
+    notes = [note_dict(n) for n in vnotes]
     words = lyrics_mod.align(lines, notes + list(spoken), duration)
     if not notes and not words and not spoken:
         return None
@@ -121,6 +123,9 @@ def vocals_track(vnotes: list[Note], audio_path: Path, tags: dict, options: Opti
              "notes": notes, "lyrics": words, "lyricsSource": source}
     if spoken:
         track["spoken"] = list(spoken)
+    if notes:
+        track["harmony"] = [note_dict(n) for n in with_harmony(vnotes, list(harmony))]
+        track["voices"] = 2 if track["harmony"] else 1
     return track
 
 
@@ -380,11 +385,12 @@ def analyze(path: str | Path, out_dir: str | Path, options: Options | None = Non
     if "vocals" in options.instruments:
         report("Following the vocals", 0.88)
         vocal_signal = source_for("vocals")
-        vnotes = transcribe_vocals(vocal_signal, ANALYSIS_SR, offset_cents) if vocal_signal is not None else []
-        spoken = []
+        vnotes, harmony, spoken = [], [], []
         if vocal_signal is not None:
+            vnotes, harmony = lead_and_harmony(vocal_signal, ANALYSIS_SR, offset_cents)
             vnotes, spoken = transcribe_speech(vocal_signal, ANALYSIS_SR, vnotes)
-        track = vocals_track(vnotes, path, tags, options, duration, vocal_signal, beats, spoken)
+            vnotes, harmony = join_slides(vnotes), join_slides(harmony)
+        track = vocals_track(vnotes, path, tags, options, duration, vocal_signal, beats, spoken, harmony)
         if track:
             tracks["vocals"] = track
             sources["vocals"] = track["source"]

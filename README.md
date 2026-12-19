@@ -21,6 +21,10 @@ you play along on the real thing.
   machine. Any octave counts, difficulty sets how close is close enough, and there
   are singing lessons, Tune for your microphone, and Learn this song. Rapped and
   spoken parts become syllables to say in time, at any pitch.
+* **Harmony:** where somebody sings along in the song, the analyser finds that voice
+  too, and you can sing it. In any other song the game makes one up, a third above or
+  below the tune, from the key and chords. A guide tone can sing your part with you, and
+  in band mode two singers can each take a voice.
 * **Setlists:** line up songs and play them straight through like a gig. Each one
   starts by itself after the last, and the whole set gets a grade.
 * **Count-in and metronome:** a bar of stick clicks at the song's own tempo brings

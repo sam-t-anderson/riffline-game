@@ -104,6 +104,9 @@ pitches are **MIDI note numbers** (60 = middle C, 40 = low E on a guitar).
   played with the fretting hand from the one before it (no pick attack: the game judges it
   by its pitch), or `"bend"` with `notes[].bend` its size in semitones (0.5 steps). A
   bend's note is the fretted pitch; it lasts until the string is released.
+* `vocals.notes[].vib`, `from`, `to` (optional): how a note is sung. `vib` is vibrato (semitones either
+  way), `from` where the voice slides into the note from and `to` where it falls to at the end (both in
+  semitones from the note). They're drawn, not scored.
 * `tempo.beatsPerBar` is the song's usual meter (in quarter-note beats: 3 or 4 from
   the built-in analysis, 2–7 when a neural tracker finds the bars). A bar of another
   length (a 2/4 bar in a 4/4 song) is simply a shorter gap between downbeats; MIDI and
@@ -133,6 +136,8 @@ pitches are **MIDI note numbers** (60 = middle C, 40 = low E on a guitar).
 "tracks": { "vocals": {                      // the sung melody (from the separated vocals) and lyrics
   "instrument": "vocals", "source": "pyin",
   "notes":  [ { "t": 2.40, "d": 0.55, "midi": 69, "vel": 0.8, "diff": 1 } ],
+  "harmony": [ { "t": 9.10, "d": 0.80, "midi": 73, "vel": 0.6, "diff": 1 } ],  // a second voice, where one sings along
+  "voices": 2,                               // how many were found (1: looked for, none there); optional
   "spoken": [ { "t": 31.2, "d": 0.14, "vel": 0.7 } ],  // rapped or spoken syllables (no pitch); optional
   "lyrics": [ { "t": 2.40, "d": 0.55, "text": "First", "line": 0 } ],    // each word, and its lyric line
   "lyricsSource": "lrc file"                 // lrc file | text file | the file's tags | provided | heard in the vocals

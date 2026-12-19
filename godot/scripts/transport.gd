@@ -127,13 +127,37 @@ func set_metronome(on: bool) -> void:
 		p.play(master.get_playback_position())
 
 
+func _take_away(prefix: String) -> void:
+	for name in _own_gain.keys():
+		if str(name).begins_with(prefix):
+			players[name].queue_free()
+			players.erase(name)
+			_own_gain.erase(name)
+
+
+func set_guides(streams: Array, gain_db := 0.0) -> void:
+	## Tones that sing a part (guide_tone.gd) along with the song, at any time; [] for none.
+	_take_away("guide:")
+	if master == null:
+		return
+	for i in streams.size():
+		var name := "guide:%d" % i
+		_add_player(name, streams[i])
+		_own_gain[name] = gain_db
+		players[name].pitch_scale = speed
+		players[name].volume_db = gain_db
+		if playing and not _preroll and not silent:
+			players[name].play(master.get_playback_position())
+
+
+func has_guides() -> bool:
+	return players.has("guide:0")
+
+
 func set_take(tracks: Dictionary) -> void:
 	## What the player played, alongside the song: {name: [stream, gain in dB, bus]} (take.gd), or {}
 	## to take it away again. Only while nothing is playing.
-	for name in _own_gain:
-		players[name].queue_free()
-		players.erase(name)
-	_own_gain = {}
+	_take_away("take:")
 	for name in tracks:
 		_add_player("take:" + name, tracks[name][0])
 		players["take:" + name].bus = tracks[name][2]

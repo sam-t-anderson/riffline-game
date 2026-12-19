@@ -29,8 +29,9 @@ var _level_since := 9.0
 # ---- layouts ------------------------------------------------------------------------------
 
 static func make_layout(play_as: String, mode: String, targets: Array, tuning: Dictionary, keyboard: Vector2i,
-		flats: bool, drum_style: String, lefty := false) -> Dictionary:
-	var l := _layout(play_as, mode, targets, tuning, keyboard, flats, drum_style)
+		flats: bool, drum_style: String, lefty := false, other := []) -> Dictionary:
+	## `other`: vocals, the notes of the voice beside yours, which need room too.
+	var l := _layout(play_as, mode, targets, tuning, keyboard, flats, drum_style, other)
 	# Left-handed: strings, frets and drum lanes mirror (the fan and kit views mirror as they're drawn).
 	# Keyboards never do: a piano is the same for everyone.
 	if lefty and l["kind"] in ["strings", "frets", "drums"]:
@@ -41,16 +42,16 @@ static func make_layout(play_as: String, mode: String, targets: Array, tuning: D
 
 
 static func _layout(play_as: String, mode: String, targets: Array, tuning: Dictionary, keyboard: Vector2i,
-		flats: bool, drum_style: String) -> Dictionary:
+		flats: bool, drum_style: String, other: Array) -> Dictionary:
 	var l := {"kind": "", "lanes": [], "allow_perspective": true, "kick_bar": false, "margin": 160, "mode": mode,
 		"flats": flats, "tuning": tuning, "index": {}}
 	if play_as == "vocals":
 		# A pitch track: the song's range with a little room, at least an octave.
 		var lo := 128
 		var hi := 0
-		for t in targets:
-			lo = mini(lo, int(t["parts"][0]["midi"]))
-			hi = maxi(hi, int(t["parts"][0]["midi"]))
+		for m in targets.map(func(t): return int(t["parts"][0]["midi"])) + other.map(func(n): return int(n["midi"])):
+			lo = mini(lo, m)
+			hi = maxi(hi, m)
 		if lo > hi:
 			lo = 57
 			hi = 69
@@ -1125,7 +1126,7 @@ func _draw_judgement(pos: Vector2) -> void:
 func _draw_vocals() -> void:
 	## Karaoke-style: time runs right to left past a line, each sung note is a bar at its pitch,
 	## the singer's voice is the dot (and its trail), and the words below light up as they're sung.
-	var w := size.x
+	var w: float = size.x - scene.get("reserve_right", 0.0)  # (a lesson's card is beside it)
 	var h := size.y
 	var now: float = scene["now"]
 	var area := Rect2(80, 100, w - 110, h * 0.52)
@@ -1148,6 +1149,13 @@ func _draw_vocals() -> void:
 		if scene["mode"] == "diagram" or is_c:
 			D.text(self, Vector2(area.position.x - 10, y), Instruments.note_with_octave(m, layout["flats"]), 14,
 				D.TEXT if is_c else D.MUTED, "right", "middle", false, D.condensed())
+	for n in scene.get("other_voice", []):  # the voice beside yours: thin and pale
+		var from: float = maxf(area.position.x + 2, x_of.call(float(n["t"])))
+		var to: float = minf(area.end.x - 2, x_of.call(float(n["t"]) + float(n["d"])))
+		if to - from >= 2.0:
+			var y: float = y_of.call(int(n["midi"]))
+			var thick := clampf(row * 0.26, 3.0, 8.0)
+			D.box(self, Rect2(from, y - thick / 2.0, to - from, thick), Color(D.TEXT, 0.26), int(thick / 2.0))
 	_word_end = [-INF, -INF]
 	for t in _visible(now - behind, now + ahead):
 		var t0: float = t["t"]
@@ -1174,6 +1182,8 @@ func _draw_vocals() -> void:
 		if sung > 0.0 and t["state"] == "pending":  # how much has been sung in tune so far
 			var fill := clampf(sung / maxf(float(t["d"]), 0.01), 0.0, 1.0)
 			D.box(self, Rect2(r.position, Vector2(maxf(r.size.y, r.size.x * fill), r.size.y)), D.judgement_color("perfect"), 6)
+		if t.has("vib") or t.has("from") or t.has("to"):
+			_draw_manner(t, area, x_of, y_of, base if t["state"] != "missed" else D.LINE)
 		if scene["mode"] == "names" and r.size.x > 40 and row > 14:
 			D.text(self, r.position + Vector2(8, r.size.y / 2.0), t["label"], 12, D.BG, "left", "middle", true)
 	D.glow_line(self, Vector2(now_x, area.position.y + 4), Vector2(now_x, area.end.y - 4), Color(1, 1, 1, 0.9), 2.0, 1.2)
@@ -1202,6 +1212,41 @@ func _draw_vocals() -> void:
 				b["judgement"], (now_usec - b["born"]) / 1e6)
 	_draw_judgement(Vector2(now_x + 90, area.position.y + 34))
 	_draw_lyrics(Rect2(40, area.end.y + 18, w - 80, h - area.end.y - 60), now)
+
+
+func _draw_manner(t: Dictionary, area: Rect2, x_of: Callable, y_of: Callable, tint: Color) -> void:
+	## How a note is sung in the song: a tail where the voice slides in or falls off, and a wave through
+	## the held part for vibrato. A hint, not something that's scored.
+	var t0 := float(t["t"])
+	var t1 := t0 + float(t["d"])
+	var m := float(t["parts"][0]["midi"])
+	var inside := func(p: Vector2) -> Vector2: return Vector2(clampf(p.x, area.position.x + 2, area.end.x - 2), clampf(p.y, area.position.y + 2, area.end.y - 2))
+	for tail in [["from", t0 - 0.16, t0 + 0.02], ["to", t1 - 0.02, t1 + 0.2]]:
+		if not t.has(tail[0]) or x_of.call(tail[1]) < area.position.x or x_of.call(tail[2]) > area.end.x:
+			continue
+		var away := float(t[tail[0]])
+		var line := PackedVector2Array()
+		for k in 9:
+			var u := k / 8.0
+			var bend := (1.0 - u) * (1.0 - u) if tail[0] == "from" else u * u
+			line.append(inside.call(Vector2(x_of.call(lerpf(tail[1], tail[2], u)), y_of.call(m + away * bend))))
+		draw_polyline(line, Color(tint, 0.75), 3.5, true)
+	if not t.has("vib") or float(t["d"]) < 0.35:
+		return
+	var wave := PackedVector2Array()
+	var at := maxf(t0 + 0.2, _time_at(area.position.x + 4, x_of))
+	var stop := minf(t1 - 0.04, _time_at(area.end.x - 4, x_of))
+	var tall := clampf(float(t["vib"]), 0.25, 0.6) * absf(y_of.call(m + 1.0) - y_of.call(m)) * 0.45
+	while at < stop:
+		wave.append(Vector2(x_of.call(at), y_of.call(m) + sin((at - t0) * TAU * 5.5) * tall))
+		at += 0.018
+	if wave.size() > 3:
+		draw_polyline(wave, Color(D.BG, 0.55), 2.0, true)
+
+
+static func _time_at(x: float, x_of: Callable) -> float:
+	var zero: float = x_of.call(0.0)
+	return (x - zero) / (float(x_of.call(1.0)) - zero)
 
 
 var _word_end := [-INF, -INF]  ## where the last word on each line above the rapped blocks ends

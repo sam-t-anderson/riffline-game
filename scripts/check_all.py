@@ -4,7 +4,8 @@
     python scripts/check_all.py --only drums,vocals          # just these test plays
     python scripts/check_all.py --skip-plays                 # only the Python, Godot, layout and walk-through tests
 
-The test plays and their skills are read from .github/workflows/ci.yml, so this runs what CI does.
+The test plays and their skills are read from .github/workflows/ci.yml, so this runs what CI does
+(and two more, HERE_ONLY).
 Exits with 1 if anything failed, and prints what. The iOS plugin's parser test needs a C++ compiler
 (g++ or clang++) and is reported as skipped without one.
 """
@@ -22,6 +23,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+HERE_ONLY = [("guitar-capo", "perfect"), ("vocals-harmony", "perfect")]  # left out of CI to save its minutes
 PLAY_SECONDS = 150  # a test play takes about 45 s; a stuck one is stopped
 
 
@@ -112,6 +114,8 @@ def main() -> int:
         instruments = [i for i in instruments if i in wanted]
     plays = [] if options.skip_plays else [
         (i, s) for i in instruments for s in (skills[:1] if i.startswith("band:") else skills)]
+    if plays and not options.only:
+        plays += HERE_ONLY
 
     started = time.time()
     failed: list[str] = []
