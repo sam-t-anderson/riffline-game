@@ -3,7 +3,7 @@
 ## Drop any number of files on the window (or pick them): they queue up and are
 ## analysed one at a time in a background thread while the game stays playable.
 ## Progress comes from the engine's own output ("[ 58.0%] Detecting key and chords").
-## MIDI files and scores (MusicXML) come in too: on their own as a song Riffline plays itself,
+## MIDI files, Guitar Pro tabs and scores (MusicXML) come in too: on their own as a song Riffline plays itself,
 ## or as the exact notes of a song that's already here (add_notes).
 ## Desktop only: phones add song folders made on a computer instead.
 extends Node
@@ -21,7 +21,7 @@ signal notes_failed(song_id: String, message: String, wrong_song: bool)
 
 const AUDIO_EXTENSIONS := ["mp3", "flac", "wav", "wave", "aif", "aiff", "aifc", "m4a", "aac", "alac", "caf", "dsf",
 	"dff", "ogg", "oga", "opus", "wma", "ape", "wv", "tta", "mpc", "ac3", "mka", "webm", "mp4", "mkv", "mov"]
-const NOTE_EXTENSIONS := ["mid", "midi", "kar", "musicxml", "mxl", "xml"]  # the same as score.py's
+const NOTE_EXTENSIONS := ["mid", "midi", "kar", "gp", "gpx", "gp5", "gp4", "gp3", "musicxml", "mxl", "xml"]  # the same as score.py's
 const WRONG_SONG := 3  # the analyser's exit code when a file's notes don't fit the recording
 
 var engine: Array = []  ## command + leading args, e.g. ["riffline"] or ["py", "-m", "riffline"]
@@ -168,7 +168,7 @@ func _level_older_songs() -> void:
 
 
 func add_files(paths: PackedStringArray) -> int:
-	## Queues the audio files, MIDI files and scores among `paths`; returns how many were added.
+	## Queues the audio files, MIDI files, tabs and scores among `paths`; returns how many were added.
 	## A score with the name of a recording beside it isn't another song: the analyser finds it.
 	var added := 0
 	var recordings := {}

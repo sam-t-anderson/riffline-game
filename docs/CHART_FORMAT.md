@@ -109,7 +109,8 @@ pitches are **MIDI note numbers** (60 = middle C, 40 = low E on a guitar).
 * `notes[].tech` (guitar and bass, optional): `"hammer"`, `"pull"` or `"slide"` for a note
   played with the fretting hand from the one before it (no pick attack: the game judges it
   by its pitch), or `"bend"` with `notes[].bend` its size in semitones (0.5 steps). A
-  bend's note is the fretted pitch; it lasts until the string is released.
+  bend's note is the fretted pitch; it lasts until the string is released. `"harmonic"`
+  is a natural harmonic: `fret` is where the string is touched, `midi` what sounds.
 * `vocals.notes[].vib`, `from`, `to` (optional): how a note is sung. `vib` is vibrato (semitones either
   way), `from` where the voice slides into the note from and `to` where it falls to at the end (both in
   semitones from the note). They're drawn, not scored.
@@ -159,7 +160,7 @@ pitches are **MIDI note numbers** (60 = middle C, 40 = low E on a guitar).
   a rhythm but no melody. `notes` and `spoken` never overlap.
 * Lyrics are the player's own (a file beside the song, its tags, or pasted in); the
   engine never fetches them. They can also come with a MIDI file or score (`lyricsSource`
-  is then `MIDI file` or `sheet music`). `riffline lyrics <song folder> <file>` adds or replaces
+  is then `MIDI file`, `sheet music` or `Guitar Pro tab`). `riffline lyrics <song folder> <file>` adds or replaces
   them. A song pack leaves them out unless its owner includes the audio.
 
 * `pads.notes[].diff` — 1 kick and snare, 2 the rest of the kit, 3 adds bass notes,
@@ -170,10 +171,11 @@ pitches are **MIDI note numbers** (60 = middle C, 40 = low E on a guitar).
   analyser's version as `chart.original.json`.
 * `analysis.from` — parts whose notes came from a MIDI file or score (`riffline notes <file>
   <song folder> --use guitar=2`): `{ "guitar": { "file": "song.mid", "part": "Lead" } }`. Their
-  `source` is `MIDI file` or `sheet music`. `analysis.separation` is `played by Riffline` when there
+  `source` is `MIDI file`, `sheet music` or `Guitar Pro tab`. `analysis.separation` is `played by Riffline` when there
   was no recording.
 * `tuning.id` is `file` for a tab in a tuning Riffline has no name for; `strings` can then be four
-  to eight long, and `name` lists their notes.
+  to eight long, and `name` lists their notes. Also for one with a capo ("E Standard, capo 3"):
+  `tuning.capo` is its fret, `strings` how they sound with it on and `named` without; frets count from it.
 * `cover.jpg` beside the chart (optional) is the album's cover.
 * A song pack (`.riffline`) is a zip of the song folder; the audio (`mix.ogg`,
   `stems/`), lyrics and cover are included only if its owner chose to.

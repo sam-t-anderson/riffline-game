@@ -165,7 +165,8 @@ and Steam. See MOBILE.md.
       as there are fingers; chosen when a song is opened, so old imports have them too
 - [x] Exact notes from a MIDI file or score (MusicXML), lined up with the recording; songs from such a file
       alone, played by a made-up band
-- [ ] Notes from files other people wrote, tried on their recordings; Guitar Pro's own files read directly
+- [x] Guitar Pro's own files read directly (.gp3, .gp4, .gp5, .gpx, .gp), with capo and natural harmonics
+- [ ] Notes from files other people wrote, tried on their recordings; drums in Guitar Pro 6 files
 - [x] Low tunings heard: open strings under E (Drop C and below) count on guitar
 - [ ] Levels tried by players of each instrument, and tuned to what they say
 - [x] Follow me: difficulty that goes up and down with how you play

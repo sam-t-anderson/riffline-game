@@ -11,11 +11,14 @@ class Tuning:
     name: str
     strings: tuple[int, ...]  # MIDI pitch of each open string, lowest first
     prior: float  # how unusual this tuning is; 0 = the default
+    capo: int = 0  # the fret a tab has one on: `strings` sound that much higher than they're called
 
     def as_dict(self, confidence: float | None = None) -> dict:
         data = {"id": self.id, "name": self.name, "strings": list(self.strings)}
         if confidence is not None:
             data["confidence"] = round(confidence, 3)
+        if self.capo:
+            data["capo"], data["named"] = self.capo, [s - self.capo for s in self.strings]
         return data
 
 

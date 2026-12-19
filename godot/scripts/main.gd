@@ -502,7 +502,7 @@ func import_files(files: PackedStringArray) -> void:
 		return  # it asks whether the file is for the song that's showing
 	var added: int = importer.add_files(files)
 	if added == 0:
-		notify(tr("Riffline can't import those. It takes audio, MIDI files and MusicXML scores."))
+		notify(tr("Riffline can't import those. It takes audio, MIDI files, Guitar Pro tabs and MusicXML scores."))
 	elif importer.engine.is_empty():
 		notify(tr("Riffline's song analyser isn't set up on this computer yet. See \"Importing songs\" in the README, or set its command in Settings."), 8.0)
 	else:

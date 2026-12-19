@@ -1,4 +1,4 @@
-"""Exact notes for a song from a MIDI file or a score.
+"""Exact notes for a song from a MIDI file, a Guitar Pro tab or a score.
 
 score.py reads the file, align.py finds it in the song's recording, and here its parts become the
 chart's tracks: in the recording's time and key, with the score's strings, frets, techniques and
@@ -31,7 +31,8 @@ from .theory import ChordName, name_to_pc, pc_name
 from .voices import LISTENER
 
 INSTRUMENTS = ("guitar", "bass", "keys", "drums", "vocals")
-SOURCE = {"midi": "MIDI file", "score": "sheet music"}
+SOURCE = {"midi": "MIDI file", "score": "sheet music", "tab": "Guitar Pro tab"}
+HIGHEST = {"guitar": 88, "bass": 69}  # MIDI: what live_audio.gd hears
 CYMBALS = {"hihat", "hihat-open", "hihat-pedal", "ride"}
 
 
@@ -121,21 +122,28 @@ def fretted(instrument: str, parts: list[Part], clock: Clock, shift: int, chords
         # Bass is written an octave above where it sounds, and not every program says so.
         while np.median([n.midi for _, _, n in played]) + shift - down > 52:
             down += 12
-    strings = next((p.strings for p in parts if p.strings), None)
-    known = tuning_of(instrument, strings, shift) if strings else None
+    tab = next((p for p in parts if p.strings), None)
+    known = tuning_of(instrument, tab.strings, shift, tab.capo) if tab else None
     notes, places = [], []
     for t, d, n in played:
+        if n.tech == "harmonic" and n.midi + shift > HIGHEST[instrument]:
+            continue  # the game doesn't listen that far up
         notes.append(Note(t, d, n.midi + shift - down, n.vel, n.tech, n.bend))
         places.append((n.string, n.fret) if known and n.string is not None and n.string < len(known.strings) else None)
     track = _fretted_track(instrument, notes, chords, np.asarray(beats), flats, known, places)
     return track
 
 
-def tuning_of(instrument: str, strings: tuple[int, ...], shift: int = 0) -> Tuning:
-    """The tuning a tablature is in, where the recording sounds: one we know, or the file's own."""
+def tuning_of(instrument: str, strings: tuple[int, ...], shift: int = 0, capo: int = 0) -> Tuning:
+    """The tuning a tablature is in, where the recording sounds: one we know, or the file's own. `strings` are
+    as they sound open, above the capo; frets count from there."""
     strings = tuple(s + shift for s in strings)
-    return next((t for t in TUNINGS[instrument] if t.strings == strings), None) or \
-        Tuning("file", " ".join(pc_name(s) for s in strings), strings, 0.0)
+    below = tuple(s - capo for s in strings)
+    known = next((t for t in TUNINGS[instrument] if t.strings == below), None)
+    if known and not capo:
+        return known
+    name = known.name if known else " ".join(pc_name(s) for s in below)
+    return Tuning("file", f"{name}, capo {capo}" if capo else name, strings, 0.0, capo)
 
 
 def keys(parts: list[Part], clock: Clock, shift: int, beats) -> list[dict]:
@@ -512,7 +520,7 @@ def make_song(path: str | Path, out_dir: str | Path, use: dict[str, list[int]] |
         s["confidence"], s["unsure"] = {}, []
     chart = {
         "format": "riffline-chart", "version": 1,
-        "song": {"title": title or score.title, "artist": artist or "", "album": "", "durationSec": round(duration, 3),
+        "song": {"title": title or score.title, "artist": artist or score.artist, "album": "", "durationSec": round(duration, 3),
                  "sourceFile": path.name},
         "analysis": {"engineVersion": __version__, "createdAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
                      "separation": "played by Riffline", "beats": SOURCE[score.kind], "chords": SOURCE[score.kind], "transcription": {}},

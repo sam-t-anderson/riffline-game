@@ -33,8 +33,8 @@ const Words := preload("res://scripts/words.gd")
 const SORTS := [["title", "Title"], ["artist", "Artist"], ["added", "Recently added"], ["played", "Recently played"],
 	["best", "Best score"], ["easiest", "Easiest first"], ["hardest", "Hardest first"]]
 const PREVIEW_SECONDS := 15.0
-const NOTE_FILTERS := ["*.mid, *.midi, *.kar, *.musicxml, *.mxl, *.xml ; MIDI files and scores", "* ; All files"]
-const IMPORT_FILTERS := ["*.mp3, *.flac, *.wav, *.aif, *.aiff, *.m4a, *.aac, *.alac, *.caf, *.dsf, *.dff, *.ogg, *.opus, *.wma, *.ape, *.wv, *.mp4, *.mkv, *.mid, *.midi, *.kar, *.musicxml, *.mxl ; Audio, MIDI files and scores", "* ; All files"]
+const NOTE_FILTERS := ["*.mid, *.midi, *.kar, *.gp, *.gpx, *.gp5, *.gp4, *.gp3, *.musicxml, *.mxl, *.xml ; MIDI files, tabs and scores", "* ; All files"]
+const IMPORT_FILTERS := ["*.mp3, *.flac, *.wav, *.aif, *.aiff, *.m4a, *.aac, *.alac, *.caf, *.dsf, *.dff, *.ogg, *.opus, *.wma, *.ape, *.wv, *.mp4, *.mkv, *.mid, *.midi, *.kar, *.gp, *.gpx, *.gp5, *.gp4, *.gp3, *.musicxml, *.mxl ; Audio, MIDI files, tabs and scores", "* ; All files"]
 const AUDIO_FILTERS := ["*.mp3, *.flac, *.wav, *.aif, *.aiff, *.m4a, *.aac, *.alac, *.caf, *.dsf, *.dff, *.ogg, *.opus, *.wma, *.ape, *.wv, *.mp4, *.mkv ; Audio files", "* ; All files"]
 
 var main: Node
@@ -114,7 +114,7 @@ func _ready() -> void:
 	_list.item_selected.connect(func(i): _select(_shown[i]))
 	_list.item_activated.connect(func(i): _play(songs[_shown[i]]))
 	left.add_child(_list)
-	_drop_hint = UI.label(tr("Drop audio files, MIDI files or scores anywhere on this window to add them."), 15, D.MUTED, true, true)
+	_drop_hint = UI.label(tr("Drop audio files, MIDI files, tabs or scores anywhere on this window to add them."), 15, D.MUTED, true, true)
 	_drop_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	left.add_child(_drop_hint)
 	var ways := []  ## ways to add songs: [text, what it does]
@@ -596,7 +596,7 @@ func _tuning_choice(song: Dictionary, play_as: String) -> void:
 	if not track.has("tuning"):
 		return
 	var own := Instruments.player_tuning(play_as) if not Instruments.owns_standard(play_as) else {}
-	if play_as == "guitar" and own.is_empty() and not track.get("chords", []).is_empty():
+	if play_as == "guitar" and own.is_empty() and not track.get("chords", []).is_empty() and not track["tuning"].has("capo"):
 		_capo_choice(song, track)
 	if track["tuning"].get("alternatives", []).is_empty() and own.is_empty():
 		_details.add_child(UI.label(tr("Tuning: %s") % track["tuning"]["name"], 15, D.TEXT))
@@ -818,7 +818,7 @@ func _notes_row(song: Dictionary) -> void:
 	UI.shorten(label)
 	row.add_child(label)
 	var use := UI.button(tr("Use a file…"), _pick_notes.bind(song), false, Vector2(130, 40))
-	use.tooltip_text = tr("The exact notes, from a MIDI file or a score (MusicXML) of this song. Riffline lines them up with your recording.")
+	use.tooltip_text = tr("The exact notes, from a MIDI file, a Guitar Pro tab or a score (MusicXML) of this song. Riffline lines them up with your recording.")
 	row.add_child(use)
 	if from != "" and FileAccess.file_exists(String(song["folder"]).path_join("chart.original.json")):
 		row.add_child(UI.button(tr("Put back"), _put_notes_back.bind(song), false, Vector2(110, 40)))

@@ -318,7 +318,13 @@ and so does moving more than the tune does). `guide_tone.gd` sings a part as one
 ### Notes from a file
 `score.py` reads MIDI files and MusicXML into one shape: parts with notes in quarter notes from the start,
 repeats, endings, D.C. and D.S. written out, ties joined, transposing parts at the pitch they sound, tab
-strings and frets, lyrics, chord symbols, tempo and meter. It needs no library.
+strings and frets, lyrics, chord symbols, tempo and meter. It needs no library. `guitarpro.py` does the same
+for Guitar Pro's own files: bytes up to version 5, XML in an archive since. Dead notes and grace notes are left
+out, tremolo picking is written out, and natural harmonics are at the pitch they sound, with the fret to touch.
+
+`order.py` works out which bars are played when, for both. It writes the repeats out first, each bar with which
+time it is and whether that's the last; a jump then goes on among the last times only, since repeats aren't
+taken again after a D.C., and a coda goes back to the whole list.
 
 `align.py` finds that in a recording. Both are cut into cells of a quarter of a beat. Each written part is
 compared with its own separated sound (bass with bass, drums with drums by kick, snare and cymbals, the rest
@@ -432,7 +438,7 @@ passed; else again). Tests on both sides pin the same lessons; singing and the c
 src/riffline/
   engine/        analysis (decode, analysis, chords, drums, fretting, notes, pipeline, presence,
                  separate, speech, voices, structure, techniques, theory); notes from files
-                 (score, align, written, band)
+                 (score, guitarpro, order, align, written, band)
   game/          the game (app, audio, midi, render, ui, targets, judge, lessons, importer, settings)
   game/assets/   built-in songs
   cli.py         `riffline` (game) and `riffline analyze|formats|info`
