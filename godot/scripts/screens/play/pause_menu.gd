@@ -4,6 +4,7 @@ extends RefCounted
 const BarStrip := preload("res://scripts/bar_strip.gd")
 const D := preload("res://scripts/draw.gd")
 const Instruments := preload("res://scripts/instruments.gd")
+const PartSound := preload("res://scripts/part_sound.gd")
 const UI := preload("res://scripts/ui.gd")
 const Words := preload("res://scripts/words.gd")
 
@@ -36,6 +37,12 @@ static func build(play: Control) -> Control:
 		left.add_child(UI.toggle(Words.t("Guide tone (sings your part)"), s["guide_tone"], func(v):
 			s["guide_tone"] = v
 			play.tone.update()))
+	if play.play_as in PartSound.PLAYED:
+		var hear := UI.toggle(Words.t("Hear your part (the game plays it)"), s["hear_part"], func(v):
+			play.main.hear_part(v, play.play_as)
+			play.tone.update())
+		hear.tooltip_text = Words.t("How it should sound, at any speed.")
+		left.add_child(hear)
 	left.add_child(UI.toggle(Words.t("Wait mode"), play.judge.wait_mode, func(v):
 		play.judge.wait_mode = v
 		play.assisted = play.assisted or v))

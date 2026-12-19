@@ -203,6 +203,19 @@ def test_another_songs_notes_are_turned_down(song, tmp_path):
     assert main(["notes", str(file), str(home)]) == 3
 
 
+def test_the_last_notes_are_on_time_when_the_recording_rings_on():
+    """Waiting at the score's last cell isn't slow playing, and neither is a beat heard in the fade-out."""
+    cells = np.concatenate([np.zeros(6), np.arange(40), np.full(20, 39)])
+    times = 1.0 + 0.1 * np.arange(len(cells))
+    for fits in (True, False):
+        piece = align._smooth(cells, times, 4.0, fits)
+        assert abs(float(piece.time(9.75)) - (1.0 + 0.1 * 45)) < 0.011 and abs(float(piece.time(0.0)) - (1.0 + 0.1 * 6)) < 0.011
+    steady = np.arange(40) * 0.5
+    assert list(align._without_strays(np.concatenate([[-3.0], steady, [21.4, 24.0]]))) == list(steady)
+    slowing = np.concatenate([steady, steady[-1] + np.cumsum([0.55, 0.6, 0.65])])  # a last bar played slower stays
+    assert len(align._without_strays(slowing)) == len(slowing)
+
+
 def test_after_a_pause_the_score_goes_on_where_it_was():
     """The same eight bars four times, with a long pause in the recording: not back to the first time."""
     rng = np.random.default_rng(1)

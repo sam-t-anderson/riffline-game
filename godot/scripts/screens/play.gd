@@ -99,7 +99,7 @@ var listening := Listening.new(self)  ## keeps this run, to hear it again afterw
 var saving := Saving.new(self)  ## ...or to keep it as a file
 var results := Results.new(self)  ## the windows at the end
 var guide := LessonGuide.new(self)  ## the lesson's steps
-var tone := VoiceTone.new(self)  ## vocals: sings your part with you
+var tone := VoiceTone.new(self)  ## sings or plays your part with you
 var race := Race.new()  ## this run against your best one
 var _resume_at := 0  ## msec when a resume countdown ends, or 0
 var _devices := 0
@@ -306,6 +306,7 @@ func restart_from(t: float) -> void:
 		_log_run(false)
 		difficulty = follow.steps[0][1]
 		rebuild()
+		tone.update()
 	var lead := _lead_in() if t <= 0.0 else LEAD_IN  # further in, the song itself counts you in
 	judge.reset(t - lead)
 	listening.restarted(t - lead if t > 0.0 else 0.0)
@@ -435,6 +436,7 @@ func _follow_along(now: float) -> void:
 	difficulty = level
 	if not pad_kit.is_empty():
 		_relayout()  # which parts of the backing are turned down goes with the level
+	tone.update()
 	say((tr("Going well: up to %s") if level > was else tr("Easing off to %s")) % Instruments.level_name(level - 1))
 
 
@@ -1006,6 +1008,7 @@ func _set_difficulty(value: int) -> void:
 	listening.restarted(0.0)  # (what it kept is about the old notes)
 	var wait := judge.wait_mode
 	rebuild()
+	tone.update()
 	judge.wait_mode = wait
 	judge.reset(main.transport.now())
 

@@ -1435,6 +1435,10 @@ msgstr ""
 msgid "Couldn't import %s: %s"
 msgstr ""
 
+#: main.gd
+msgid "Playing into a microphone? Use headphones, or the game hears itself and scores that."
+msgstr ""
+
 #: midi_export.gd
 #: take_file.gd
 #, c-format
@@ -1980,6 +1984,14 @@ msgstr ""
 
 #: screens/editor.gd
 msgid "Jump to section…"
+msgstr ""
+
+#: screens/editor.gd
+msgid "Hear the notes"
+msgstr ""
+
+#: screens/editor.gd
+msgid "The game plays the notes of this chart along with the song, so you can hear whether they're right."
 msgstr ""
 
 #: screens/editor.gd
@@ -2610,6 +2622,16 @@ msgstr ""
 #: screens/library.gd
 #: screens/play/pause_menu.gd
 msgid "Your part in the backing"
+msgstr ""
+
+#: screens/library.gd
+#: screens/play/pause_menu.gd
+msgid "Hear your part (the game plays it)"
+msgstr ""
+
+#: screens/library.gd
+#: screens/play/pause_menu.gd
+msgid "How it should sound, at any speed."
 msgstr ""
 
 #: screens/library.gd

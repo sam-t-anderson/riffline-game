@@ -130,7 +130,7 @@ is itself up to 20 ms late. The demo and the piano pieces are synthesized: their
 
 | Recording | Typical distance | Within 50 ms |
 |---|---|---|
-| Demo | 3 ms | 99% |
+| Demo | 3 ms | 100% |
 | Follow You | 7 ms | 100% |
 | Clarity | 12 ms | 100% |
 | Wake Me Up | 16 ms | 100% |

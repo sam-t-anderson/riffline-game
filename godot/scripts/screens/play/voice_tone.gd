@@ -1,15 +1,15 @@
-## The guide tone on the play screen: which notes it sings, made on a thread, and holding the note
-## the song is waiting for.
+## The player's part sung (vocals: a guide tone) or played (guitar, bass, keys, drums) by the game along with
+## the song; and, for a singer, holding the note the song is waiting for.
 extends RefCounted
 
 const GuideTone := preload("res://scripts/guide_tone.gd")
+const PartSound := preload("res://scripts/part_sound.gd")
+const PartPlayer := preload("res://scripts/part_player.gd")
 
 const LEVEL := -13.0  ## dB
 
 var play: Control  ## screens/play.gd
-var _task := -1
-var _made: Array = []  ## tracks, when the thread is done
-var _again := false  ## something changed while it was busy
+var _player: PartPlayer
 var _held: AudioStreamPlayer
 var _holding := -1  ## the note being held, or -1
 
@@ -32,26 +32,26 @@ func wanted() -> Array:
 
 
 func update() -> void:
-	## Call when the song, the part or the wish for a tone changed.
-	if _task >= 0:
-		_again = true
-		return
-	var voices := wanted()
-	if voices.is_empty() or play.listening.on:
-		play.main.transport.set_guides([])
-		return
-	_task = WorkerThreadPool.add_task(func(): _made = voices.map(func(v): return GuideTone.track(v)))
+	## Call when the song, the part or the wish for it changed.
+	if _player == null:
+		_player = PartPlayer.new(play.main.transport)
+	var what: String = play.play_as
+	if play.listening.on:
+		_player.stop()
+	elif what in PartSound.PLAYED and play.main.settings.data["hear_part"]:
+		var notes := PartSound.notes_of(play.targets, what)
+		_player.play(func(): return PartSound.tracks(notes, what), PartSound.LEVEL[what])
+	else:
+		var voices := wanted()
+		if voices.is_empty():
+			_player.stop()
+		else:
+			_player.play(func(): return voices.map(func(v): return GuideTone.track(v)), LEVEL)
 
 
 func tick() -> void:
-	if _task >= 0 and WorkerThreadPool.is_task_completed(_task):
-		WorkerThreadPool.wait_for_task_completion(_task)
-		_task = -1
-		if _again:
-			_again = false
-			update()
-		else:
-			play.main.transport.set_guides([] if play.listening.on else _made, LEVEL)
+	if _player:
+		_player.tick()
 	_hold()
 
 
@@ -80,6 +80,5 @@ func _hold() -> void:
 
 
 func leave() -> void:
-	if _task >= 0:
-		WorkerThreadPool.wait_for_task_completion(_task)
-		_task = -1
+	if _player:
+		_player.leave()
