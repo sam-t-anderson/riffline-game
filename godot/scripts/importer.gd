@@ -3,6 +3,8 @@
 ## Drop any number of files on the window (or pick them): they queue up and are
 ## analysed one at a time in a background thread while the game stays playable.
 ## Progress comes from the engine's own output ("[ 58.0%] Detecting key and chords").
+## MIDI files and scores (MusicXML) come in too: on their own as a song Riffline plays itself,
+## or as the exact notes of a song that's already here (add_notes).
 ## Desktop only: phones add song folders made on a computer instead.
 extends Node
 
@@ -14,9 +16,13 @@ signal engine_checked(info: Dictionary)  ## {} when no engine was found
 signal progress(file: String, fraction: float, stage: String, queued: int)
 signal imported(song_id: String, summary: String)
 signal failed(file: String, message: String)
+signal notes_ready(song_id: String, result: Dictionary)  ## a song got a file's notes
+signal notes_failed(song_id: String, message: String, wrong_song: bool)
 
 const AUDIO_EXTENSIONS := ["mp3", "flac", "wav", "wave", "aif", "aiff", "aifc", "m4a", "aac", "alac", "caf", "dsf",
 	"dff", "ogg", "oga", "opus", "wma", "ape", "wv", "tta", "mpc", "ac3", "mka", "webm", "mp4", "mkv", "mov"]
+const NOTE_EXTENSIONS := ["mid", "midi", "kar", "musicxml", "mxl", "xml"]  # the same as score.py's
+const WRONG_SONG := 3  # the analyser's exit code when a file's notes don't fit the recording
 
 var engine: Array = []  ## command + leading args, e.g. ["riffline"] or ["py", "-m", "riffline"]
 var engine_info := {}
@@ -25,7 +31,8 @@ var busy := false
 var current := ""
 var fraction := 0.0
 var stage := ""
-var _queue: Array[String] = []
+var notes_for := ""  ## the song getting a file's notes just now, if that's what's being done
+var _queue := []  ## files to import, and {"file", "folder", "use"} for notes to line up
 var _thread: Thread
 var _pid := -1
 var _levelling := false
@@ -38,6 +45,10 @@ func supported() -> bool:
 
 func is_audio(path: String) -> bool:
 	return path.get_extension().to_lower() in AUDIO_EXTENSIONS
+
+
+static func is_notes(path: String) -> bool:
+	return path.get_extension().to_lower() in NOTE_EXTENSIONS
 
 
 func check_engine() -> void:
@@ -86,9 +97,10 @@ static func bundled_engine_paths() -> Array:
 
 
 static func readable_error(line: String) -> String:
-	## "riffline.engine.decode.DecodeError: Decoding .m4a needs ffmpeg" -> "Decoding .m4a needs ffmpeg"
-	var m := RegEx.create_from_string("^[A-Za-z_][\\w.]*(Error|Exception): (.+)$").search(line.strip_edges())
-	return m.get_string(2) if m else line.strip_edges()
+	## "riffline.engine.decode.DecodeError: Decoding .m4a needs ffmpeg" -> "Decoding .m4a needs ffmpeg",
+	## and so for "error: There are no notes in x.mid".
+	var m := RegEx.create_from_string("^(?:[A-Za-z_][\\w.]*(?:Error|Exception)|error): (.+)$").search(line.strip_edges())
+	return m.get_string(1) if m else line.strip_edges()
 
 
 static func split_command(text: String) -> Array:
@@ -156,15 +168,34 @@ func _level_older_songs() -> void:
 
 
 func add_files(paths: PackedStringArray) -> int:
-	## Queues the audio files among `paths`; returns how many were added.
+	## Queues the audio files, MIDI files and scores among `paths`; returns how many were added.
+	## A score with the name of a recording beside it isn't another song: the analyser finds it.
 	var added := 0
+	var recordings := {}
 	for path in paths:
-		if is_audio(path) and not path in _queue and path != current:
+		if is_audio(path):
+			recordings[path.get_basename()] = true
+	for path in paths:
+		var fits := is_audio(path) or is_notes(path) and not recordings.has(path.get_basename())
+		if fits and not path in _queue and path != current:
 			_queue.append(path)
 			added += 1
 	if added and not engine.is_empty():
 		_next()
 	return added
+
+
+func add_notes(folder: String, file: String, use: Dictionary) -> void:
+	## Gives a song the notes of a MIDI file or score. `use`: {"guitar": [2], "keys": [0, 1]}.
+	_queue.append({"file": file, "folder": ProjectSettings.globalize_path(folder), "use": use})
+	_next()
+
+
+static func notes_args(job: Dictionary) -> Array:
+	var args := ["notes", job["file"], job["folder"]]
+	for name in job["use"]:
+		args += ["--use", "%s=%s" % [name, "+".join(job["use"][name].map(func(n): return str(int(n))))]]
+	return args
 
 
 func queued() -> int:
@@ -174,17 +205,27 @@ func queued() -> int:
 func _next() -> void:
 	if busy or _queue.is_empty() or engine.is_empty():
 		return
-	current = _queue.pop_front()
-	busy = true
-	fraction = 0.0
-	stage = tr("Starting the analysis engine")
-	progress.emit(current.get_file(), fraction, stage, _queue.size())
+	var next = _queue.pop_front()
+	if next is Dictionary:
+		current = next["file"]
+		notes_for = String(next["folder"]).get_file()
+		_start(engine.slice(1) + notes_args(next), next["folder"])
+		return
+	current = next
 	var out := ProjectSettings.globalize_path(Songs.library_dir()).path_join(
 		"%s-%d" % [slug(current.get_file().get_basename()), Time.get_unix_time_from_system()])
 	var tags := _title_from_name(current.get_file().get_basename())
 	var args: Array = engine.slice(1) + ["analyze", current, "-o", out]
 	if tags[0] != "":
 		args += ["--title", tags[1], "--artist", tags[0]]
+	_start(args, out)
+
+
+func _start(args: Array, out: String) -> void:
+	busy = true
+	fraction = 0.0
+	stage = tr("Starting the analysis engine")
+	progress.emit(current.get_file(), fraction, stage, _queue.size())
 	_thread = Thread.new()
 	_thread.start(_run.bind(engine[0], PackedStringArray(args), out))
 
@@ -212,7 +253,7 @@ func _title_from_name(base: String) -> Array:
 func _run(command: String, args: PackedStringArray, out: String) -> void:
 	var pipe := OS.execute_with_pipe(command, args)
 	if pipe.is_empty():
-		_finish.call_deferred(false, out, tr("Could not start the analysis engine"))
+		_finish.call_deferred(false, out, tr("Could not start the analysis engine"), -1, "")
 		return
 	_pid = pipe["pid"]
 	# Drain error output on its own thread so a chatty engine can't fill the pipe and stall.
@@ -241,7 +282,8 @@ func _run(command: String, args: PackedStringArray, out: String) -> void:
 			message = readable_error(line)  # the last real error line
 	if message == "" and not tail.is_empty():
 		message = tail[-1]
-	_finish.call_deferred(code == 0 and FileAccess.file_exists(out.path_join("chart.json")), out, message)
+	_finish.call_deferred(code == 0 and FileAccess.file_exists(out.path_join("chart.json")), out, message, code,
+		tail[-1] if not tail.is_empty() else "")
 
 
 static func _tail_lines(f: FileAccess) -> Array:
@@ -263,7 +305,7 @@ func _report(value: float, text: String) -> void:
 	progress.emit(current.get_file(), fraction, stage, _queue.size())
 
 
-func _finish(ok: bool, out: String, message: String) -> void:
+func _finish(ok: bool, out: String, message: String, code := 0, last := "") -> void:
 	if _thread:
 		_thread.wait_to_finish()
 		_thread = null
@@ -271,6 +313,16 @@ func _finish(ok: bool, out: String, message: String) -> void:
 	busy = false
 	current = ""
 	_pid = -1
+	if notes_for != "":  # (a song that's already here: whatever happened, it stays)
+		var song_id := notes_for
+		notes_for = ""
+		var result = JSON.parse_string(last) if ok else null
+		if result is Dictionary:
+			notes_ready.emit(song_id, result)
+		else:
+			notes_failed.emit(song_id, message if message != "" else tr("The analysis failed"), code == WRONG_SONG)
+		_next()
+		return
 	if ok:
 		var song := Songs.load_song(out, "library")
 		imported.emit(out.get_file(), summarize(song))

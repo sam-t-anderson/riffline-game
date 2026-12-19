@@ -80,7 +80,8 @@ class TickMap:
 			return
 		first = float(beats[1]) - float(beats[0])
 		last = float(beats[-1]) - float(beats[-2])
-		lead = roundi(float(beats[0]) / first) if float(beats[0]) > first * 0.25 else 0
+		# (Any time before the first beat needs a lead-in, or everything would start that much early.)
+		lead = maxi(1, roundi(float(beats[0]) / first)) if float(beats[0]) > 0.01 else 0
 		var downs: Array = tempo.get("downbeats", [])
 		var down_index := 0
 		if not downs.is_empty():

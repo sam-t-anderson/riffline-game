@@ -19,6 +19,7 @@ const MidiExport := preload("res://scripts/midi_export.gd")
 const MusicXmlExport := preload("res://scripts/musicxml_export.gd")
 const SendSongs := preload("res://scripts/screens/send_songs.gd")
 const GetSongs := preload("res://scripts/screens/get_songs.gd")
+const NotesDialog := preload("res://scripts/screens/notes_dialog.gd")
 const SongMedia := preload("res://scripts/song_media.gd")
 const Covers := preload("res://scripts/covers.gd")
 const Harmony := preload("res://scripts/harmony.gd")
@@ -32,6 +33,8 @@ const Words := preload("res://scripts/words.gd")
 const SORTS := [["title", "Title"], ["artist", "Artist"], ["added", "Recently added"], ["played", "Recently played"],
 	["best", "Best score"], ["easiest", "Easiest first"], ["hardest", "Hardest first"]]
 const PREVIEW_SECONDS := 15.0
+const NOTE_FILTERS := ["*.mid, *.midi, *.kar, *.musicxml, *.mxl, *.xml ; MIDI files and scores", "* ; All files"]
+const IMPORT_FILTERS := ["*.mp3, *.flac, *.wav, *.aif, *.aiff, *.m4a, *.aac, *.alac, *.caf, *.dsf, *.dff, *.ogg, *.opus, *.wma, *.ape, *.wv, *.mp4, *.mkv, *.mid, *.midi, *.kar, *.musicxml, *.mxl ; Audio, MIDI files and scores", "* ; All files"]
 const AUDIO_FILTERS := ["*.mp3, *.flac, *.wav, *.aif, *.aiff, *.m4a, *.aac, *.alac, *.caf, *.dsf, *.dff, *.ogg, *.opus, *.wma, *.ape, *.wv, *.mp4, *.mkv ; Audio files", "* ; All files"]
 
 var main: Node
@@ -111,7 +114,7 @@ func _ready() -> void:
 	_list.item_selected.connect(func(i): _select(_shown[i]))
 	_list.item_activated.connect(func(i): _play(songs[_shown[i]]))
 	left.add_child(_list)
-	_drop_hint = UI.label(tr("Drop audio files anywhere on this window to add them."), 15, D.MUTED, true, true)
+	_drop_hint = UI.label(tr("Drop audio files, MIDI files or scores anywhere on this window to add them."), 15, D.MUTED, true, true)
 	_drop_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	left.add_child(_drop_hint)
 	var ways := []  ## ways to add songs: [text, what it does]
@@ -422,6 +425,7 @@ func _select(index: int) -> void:
 		var fix := UI.button(tr("Fix this chart"), func(): main.show_editor(song, s["play_as"]), false, Vector2(0, 44))
 		fix.tooltip_text = tr("Correct notes, chords or drum hits the analyser got wrong; the original is kept.")
 		_details.add_child(fix)
+		_notes_row(song)
 		var name_row := HBoxContainer.new()
 		name_row.add_theme_constant_override("separation", 8)
 		var name_label := UI.label(tr("Title and artist"), 15, D.MUTED)
@@ -800,6 +804,102 @@ func _open_pack() -> void:
 	dialog.popup_centered_ratio(0.7)
 
 
+func _notes_row(song: Dictionary) -> void:
+	## Where the notes come from, and a file to take them from instead.
+	if main.importer.engine.is_empty():
+		return
+	var from := NotesDialog.summary(song["chart"])
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	var about := tr("Notes: heard in the recording") if from == "" else tr("Notes: from %s") % from
+	if song["chart"].get("analysis", {}).get("separation", "") == "played by Riffline":  # it came with no recording
+		about = tr("From %s, played by Riffline") % song["chart"]["song"].get("sourceFile", from)
+	var label := UI.label(about, 15, D.MUTED)
+	UI.shorten(label)
+	row.add_child(label)
+	var use := UI.button(tr("Use a file…"), _pick_notes.bind(song), false, Vector2(130, 40))
+	use.tooltip_text = tr("The exact notes, from a MIDI file or a score (MusicXML) of this song. Riffline lines them up with your recording.")
+	row.add_child(use)
+	if from != "" and FileAccess.file_exists(String(song["folder"]).path_join("chart.original.json")):
+		row.add_child(UI.button(tr("Put back"), _put_notes_back.bind(song), false, Vector2(110, 40)))
+	_details.add_child(row)
+
+
+func offer_notes(path: String) -> bool:
+	## A MIDI file or score dropped here: for the song that's showing, or a song of its own?
+	var at := _index_of(select_id)
+	var song: Dictionary = Songs.full(songs[at]) if at >= 0 and at < songs.size() else {}
+	if song.is_empty() or song["id"] != select_id or song["origin"] != "library" or main.importer.engine.is_empty():
+		return false
+	var dialog := ConfirmationDialog.new()
+	dialog.title = path.get_file()
+	dialog.dialog_text = tr("Are these the notes of \"%s\", to line up with its recording, or a song of their own?") % Songs.title(song)
+	dialog.dialog_autowrap = true
+	dialog.min_size = Vector2i(480, 0)
+	dialog.ok_button_text = tr("For this song")
+	dialog.cancel_button_text = tr("Cancel")
+	dialog.add_button(tr("A new song"), true, "new")
+	dialog.confirmed.connect(_read_notes.bind(song, path))
+	dialog.custom_action.connect(func(_a):
+		dialog.hide()
+		if main.importer.add_files(PackedStringArray([path])) > 0:
+			main.notify(tr_n("Importing %d song. Keep playing while it works.", "Importing %d songs. Keep playing while it works.", 1) % 1))
+	add_child(dialog)
+	dialog.popup_centered()
+	return true
+
+
+func _pick_notes(song: Dictionary) -> void:
+	var dialog := _dialog(FileDialog.FILE_MODE_OPEN_FILE, NOTE_FILTERS)
+	dialog.file_selected.connect(func(path: String): _read_notes(song, path))
+	dialog.popup_centered_ratio(0.7)
+
+
+func _read_notes(song: Dictionary, path: String) -> void:
+	## Asks the analyser what's in the file, then the player what each part is for.
+	var engine: Array = main.importer.engine
+	var worker := Thread.new()
+	worker.start(func():
+		var out := []
+		var args: Array = engine.slice(1) + ["notes", path]
+		var code := OS.execute(engine[0], PackedStringArray(args), out, true)
+		_choose_parts.call_deferred(worker, song, path, code, "".join(out).strip_edges().split("\n")[-1]))
+
+
+func _choose_parts(worker: Thread, song: Dictionary, path: String, code: int, said: String) -> void:
+	worker.wait_to_finish()
+	var about = JSON.parse_string(said) if code == 0 else null
+	if not about is Dictionary:
+		main.notify(tr("Couldn't use those notes: %s") % Importer.readable_error(said.trim_prefix("error: ")), 8.0)
+		return
+	var dialog := NotesDialog.new()
+	dialog.song = song
+	dialog.about = about
+	dialog.file = path
+	dialog.chosen.connect(func(use: Dictionary):
+		if use.is_empty():
+			main.notify(tr("No part was chosen, so nothing changed."))
+		else:
+			_stop_preview()
+			main.importer.add_notes(song["folder"], path, use))
+	add_child(dialog)
+	dialog.popup_centered()
+
+
+func _put_notes_back(song: Dictionary) -> void:
+	var dialog := ConfirmationDialog.new()
+	dialog.cancel_button_text = tr("Cancel")
+	dialog.ok_button_text = tr("Put back")
+	dialog.dialog_text = tr("Go back to the notes the analyser heard? Fixes you made in the chart editor go too.")
+	dialog.dialog_autowrap = true
+	dialog.min_size = Vector2i(480, 0)
+	dialog.confirmed.connect(func():
+		main.notify(tr("The analyser's notes are back.") if Songs.put_back(song) else tr("Couldn't save the chart."))
+		main.show_library(song["id"]))
+	add_child(dialog)
+	dialog.popup_centered()
+
+
 func _edit_lyrics(song: Dictionary) -> void:
 	## Paste lyrics (or load an .lrc / .txt): the analyser lines them up with the sung notes.
 	if main.importer.engine.is_empty():
@@ -961,7 +1061,7 @@ func _dialog(mode: FileDialog.FileMode, filters: Array) -> FileDialog:
 
 
 func _import_audio() -> void:
-	var dialog := _dialog(FileDialog.FILE_MODE_OPEN_FILES, AUDIO_FILTERS)
+	var dialog := _dialog(FileDialog.FILE_MODE_OPEN_FILES, IMPORT_FILTERS)
 	dialog.files_selected.connect(func(paths): main.import_files(paths))
 	dialog.popup_centered_ratio(0.7)
 

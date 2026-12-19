@@ -1362,6 +1362,16 @@ msgid "A guided walkthrough of this song."
 msgstr "Un recorrido guiado por esta canción."
 
 #: main.gd
+msgid "Those notes don't fit this recording. Is it the same song, and the same version of it?"
+msgstr "Esas notas no encajan con esta grabación. ¿Es la misma canción y la misma versión?"
+
+#: main.gd
+#: screens/library.gd
+#, c-format
+msgid "Couldn't use those notes: %s"
+msgstr "No se pudieron usar esas notas: %s"
+
+#: main.gd
 #: screens/achievements.gd
 #: screens/band.gd
 #: screens/credits_screen.gd
@@ -1381,6 +1391,7 @@ msgstr "Atrás"
 #: screens/calibrate.gd
 #: screens/editor.gd
 #: screens/library.gd
+#: screens/notes_dialog.gd
 #: screens/play/saving.gd
 #: screens/progress_screen.gd
 #: screens/setlists_screen.gd
@@ -1413,14 +1424,15 @@ msgid "Importing audio works on computers. On this device, add song folders made
 msgstr "Importar audio funciona en ordenadores. En este dispositivo, añade carpetas de canciones hechas en un ordenador."
 
 #: main.gd
-msgid "Those aren't audio files Riffline can import."
-msgstr "Esos archivos no son audio que Riffline pueda importar."
+msgid "Riffline can't import those. It takes audio, MIDI files and MusicXML scores."
+msgstr "Riffline no puede importar eso. Admite audio, archivos MIDI y partituras MusicXML."
 
 #: main.gd
 msgid "Riffline's song analyser isn't set up on this computer yet. See \"Importing songs\" in the README, or set its command in Settings."
 msgstr "El analizador de canciones de Riffline aún no está instalado en este ordenador. Consulta \"Importing songs\" en el README o indica su comando en Ajustes."
 
 #: main.gd
+#: screens/library.gd
 #, c-format
 msgid "Importing %d song. Keep playing while it works."
 msgid_plural "Importing %d songs. Keep playing while it works."
@@ -1434,6 +1446,15 @@ msgid ""
 "%s"
 msgstr ""
 "Importando %s%s\n"
+"%s"
+
+#: main.gd
+#, c-format
+msgid ""
+"Notes from %s%s\n"
+"%s"
+msgstr ""
+"Notas de %s%s\n"
 "%s"
 
 #: main.gd
@@ -2194,6 +2215,7 @@ msgid "Nothing is rapped (delete the syllables)"
 msgstr "No hay rap (eliminar las sílabas)"
 
 #: screens/editor.gd
+#: screens/library.gd
 msgid "Couldn't save the chart."
 msgstr "No se pudieron guardar las notas."
 
@@ -2418,12 +2440,20 @@ msgid "Hardest first"
 msgstr "Primero las difíciles"
 
 #: screens/library.gd
-msgid "Audio files"
-msgstr "Archivos de audio"
+msgid "MIDI files and scores"
+msgstr "Archivos MIDI y partituras"
 
 #: screens/library.gd
 msgid "All files"
 msgstr "Todos los archivos"
+
+#: screens/library.gd
+msgid "Audio, MIDI files and scores"
+msgstr "Audio, archivos MIDI y partituras"
+
+#: screens/library.gd
+msgid "Audio files"
+msgstr "Archivos de audio"
 
 #: screens/library.gd
 #: screens/setlist_results.gd
@@ -2449,8 +2479,8 @@ msgid "Only favourites"
 msgstr "Solo favoritas"
 
 #: screens/library.gd
-msgid "Drop audio files anywhere on this window to add them."
-msgstr "Suelta archivos de audio en cualquier parte de la ventana para añadirlos."
+msgid "Drop audio files, MIDI files or scores anywhere on this window to add them."
+msgstr "Suelta archivos de audio, archivos MIDI o partituras en cualquier parte de esta ventana para añadirlos."
 
 #: screens/library.gd
 msgid "Import songs…"
@@ -2924,6 +2954,57 @@ msgid "Added the song."
 msgstr "Canción añadida."
 
 #: screens/library.gd
+msgid "Notes: heard in the recording"
+msgstr "Notas: oídas en la grabación"
+
+#: screens/library.gd
+#, c-format
+msgid "Notes: from %s"
+msgstr "Notas: de %s"
+
+#: screens/library.gd
+#, c-format
+msgid "From %s, played by Riffline"
+msgstr "De %s, tocada por Riffline"
+
+#: screens/library.gd
+msgid "Use a file…"
+msgstr "Usar un archivo…"
+
+#: screens/library.gd
+msgid "The exact notes, from a MIDI file or a score (MusicXML) of this song. Riffline lines them up with your recording."
+msgstr "Las notas exactas, de un archivo MIDI o una partitura (MusicXML) de esta canción. Riffline las ajusta a tu grabación."
+
+#: screens/library.gd
+msgid "Put back"
+msgstr "Restaurar"
+
+#: screens/library.gd
+#, c-format
+msgid "Are these the notes of \"%s\", to line up with its recording, or a song of their own?"
+msgstr "¿Son las notas de \"%s\", para ajustarlas a su grabación, o una canción aparte?"
+
+#: screens/library.gd
+msgid "For this song"
+msgstr "Para esta canción"
+
+#: screens/library.gd
+msgid "A new song"
+msgstr "Una canción nueva"
+
+#: screens/library.gd
+msgid "No part was chosen, so nothing changed."
+msgstr "No has elegido ninguna parte, así que nada ha cambiado."
+
+#: screens/library.gd
+msgid "Go back to the notes the analyser heard? Fixes you made in the chart editor go too."
+msgstr "¿Volver a las notas que oyó el analizador? También se pierden los arreglos que hiciste en el editor."
+
+#: screens/library.gd
+msgid "The analyser's notes are back."
+msgstr "Han vuelto las notas del analizador."
+
+#: screens/library.gd
 msgid "Adding lyrics needs the song analyser (see Settings)."
 msgstr "Para añadir letra hace falta el analizador de canciones (mira Ajustes)."
 
@@ -3069,6 +3150,51 @@ msgstr "%d min esta semana"
 #: screens/menu.gd
 msgid "A  RHYTHM  GAME  FOR  YOUR  REAL  INSTRUMENTS"
 msgstr "UN  JUEGO  DE  RITMO  PARA  TUS  INSTRUMENTOS  DE  VERDAD"
+
+#: screens/notes_dialog.gd
+#, c-format
+msgid "Exact notes are in: %s."
+msgstr "Ya hay notas exactas: %s."
+
+#: screens/notes_dialog.gd
+#, c-format
+msgid "The file is in another key, so its notes moved %d semitone to match."
+msgid_plural "The file is in another key, so its notes moved %d semitones to match."
+msgstr[0] "El archivo está en otra tonalidad: sus notas se han movido %d semitono para encajar."
+msgstr[1] "El archivo está en otra tonalidad: sus notas se han movido %d semitonos para encajar."
+
+#: screens/notes_dialog.gd
+msgid "There were only drums to go by, so check that they line up."
+msgstr "Solo había batería para guiarse: comprueba que coincida."
+
+#: screens/notes_dialog.gd
+#, c-format
+msgid "Exact notes: %s"
+msgstr "Notas exactas: %s"
+
+#: screens/notes_dialog.gd
+msgid "Line them up"
+msgstr "Ajustarlas"
+
+#: screens/notes_dialog.gd
+#, c-format
+msgid "Which part of %s is for which instrument? Riffline finds when each note is played in your recording. Instruments you leave out stay as they are."
+msgstr "¿Qué parte de %s es para cada instrumento? Riffline encuentra cuándo suena cada nota en tu grabación. Los instrumentos que no elijas se quedan como están."
+
+#: screens/notes_dialog.gd
+msgid "You've fixed this chart by hand. The parts you choose here lose those fixes."
+msgstr "Has arreglado esta canción a mano. Las partes que elijas aquí pierden esos arreglos."
+
+#: screens/notes_dialog.gd
+msgid "Leave as it is"
+msgstr "Dejar como está"
+
+#: screens/notes_dialog.gd
+#, c-format
+msgid "%s (%d note)"
+msgid_plural "%s (%d notes)"
+msgstr[0] "%s (%d nota)"
+msgstr[1] "%s (%d notas)"
 
 #: screens/play/lesson_guide.gd
 #: screens/play.gd
@@ -4693,6 +4819,30 @@ msgid "Writing audio"
 msgstr "Escribiendo el audio"
 
 #: the_song_analyser
+msgid "Listening to the recording"
+msgstr "Escuchando la grabación"
+
+#: the_song_analyser
+msgid "Reading the notes"
+msgstr "Leyendo las notas"
+
+#: the_song_analyser
+msgid "Lining up the notes"
+msgstr "Ajustando las notas"
+
+#: the_song_analyser
+msgid "Writing the chart"
+msgstr "Escribiendo las notas"
+
+#: the_song_analyser
+msgid "Playing it"
+msgstr "Tocándola"
+
+#: the_song_analyser
+msgid "Finding the key and chords"
+msgstr "Buscando la tonalidad y los acordes"
+
+#: the_song_analyser
 msgid "provided"
 msgstr "aportada"
 
@@ -4715,6 +4865,14 @@ msgstr "oída en la voz"
 #: the_song_analyser
 msgid "written for the demo"
 msgstr "escrita para la demostración"
+
+#: screens/settings_screen.gd
+msgid "MIDI file"
+msgstr "archivo MIDI"
+
+#: the_song_analyser
+msgid "sheet music"
+msgstr "partitura"
 
 #: screens/settings_screen.gd
 msgid "Hi Hat"

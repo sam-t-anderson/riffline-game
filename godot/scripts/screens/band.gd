@@ -263,6 +263,7 @@ func _start() -> void:
 			live.bus_name = "Input" if audio_inputs == 0 else "Input%d" % (audio_inputs + 1)
 			live.channel = 0 if p["input"] == "audio1" else 1
 			live.profile = p["play_as"]
+			live.listen_for(built["tuning"].get("strings", []) if p["play_as"] != "vocals" else [])
 			live.gate = s["input_gate"]
 			add_child(live)
 			live.start(s["audio_input_device"])

@@ -13,6 +13,7 @@ const Words := preload("res://scripts/words.gd")
 const Instruments := preload("res://scripts/instruments.gd")
 const Lessons := preload("res://scripts/lessons.gd")
 const Setlists := preload("res://scripts/setlists.gd")
+const NotesDialog := preload("res://scripts/screens/notes_dialog.gd")
 
 const SIZES := [Vector2i(1280, 760), Vector2i(1280, 960), Vector2i(1126, 520), Vector2i(900, 520)]
 const MORE_SONGS := 14
@@ -27,7 +28,8 @@ var tryout := false
 var sung := {"one": 1, "two": 1, "three": 1, "four": 1, "and": 1}  ## words of the songs: they stay as they are
 var here := ""  ## the screen being looked at
 ## What charts, players and devices bring along, which stays as it is in any language.
-const NAMES := ["The Unreasonably Long Title of a Song That Goes On (Live at the Old Theatre, 2019 Remaster)",
+const NAMES := ["A score with a fairly long name of its own.musicxml", "The right hand of the grand piano", "The left hand of the grand piano", "Kit",
+	"The Unreasonably Long Title of a Song That Goes On (Live at the Old Theatre, 2019 Remaster)",
 	"Somebody & the Very Long Band Name Orchestra", "First Light (demo)", "Another song", "A setlist with a fairly long name", "A setlist", "Riffline",
 	"RIFFLINE", "Drop D", "E Standard", "E standard", "B standard", "Alesis", "Nitro Max", "Launchpad", "Godot", "Default", "English", "Español", "Language", "Tryout",
 	"standard", "Backspace", "README", "Wi-Fi", "MIDI", "Mine",
@@ -73,7 +75,7 @@ func _run() -> void:
 		root.content_scale_size = canvas
 		await _frames(2)
 		await _every_screen("%dx%d" % [canvas.x, canvas.y])
-	var made := ["own-song/chart.json", "own-song/cover.jpg", "own-song"]
+	var made := ["own-song/chart.original.json", "own-song/chart.json", "own-song/cover.jpg", "own-song"]
 	for i in MORE_SONGS:
 		made += ["other-%d/chart.json" % i, "other-%d" % i]
 	for name in made + ["song-index.json", ""]:
@@ -93,11 +95,13 @@ func _add_own_song() -> void:
 	chart["song"]["artist"] = "Somebody & the Very Long Band Name Orchestra"
 	chart["reference"] = {"a4Hz": 448.7, "offsetCents": 34.0}
 	chart["sections"][1]["unsure"] = ["drums", "guitar", "keys", "bass", "vocals"]
+	chart["analysis"]["from"] = {"keys": {"file": "A score with a fairly long name of its own.musicxml", "part": "Piano"}}
 	var folder := Songs.library_dir().path_join("own-song")
 	DirAccess.make_dir_recursive_absolute(folder)
 	var f := FileAccess.open(folder.path_join("chart.json"), FileAccess.WRITE)
 	f.store_string(JSON.stringify(chart))
 	f.close()
+	DirAccess.copy_absolute(folder.path_join("chart.json"), folder.path_join("chart.original.json"))
 	Image.create(300, 300, false, Image.FORMAT_RGB8).save_jpg(folder.path_join("cover.jpg"))
 	for i in MORE_SONGS:  # and enough others to fill any list
 		chart["song"]["title"] = "Another song %d" % (i + 1)
@@ -138,6 +142,24 @@ func _every_screen(size_name: String) -> void:
 	await _look("menu " + size_name)
 	main.show_library()
 	await _look("songs " + size_name)
+	main.importer.engine = ["an analyser"]  # with everything an analyser makes possible
+	main.show_library("own-song")
+	await _look("songs, with an analyser " + size_name)
+	main.current.offer_notes("C:/scores/A score with a fairly long name of its own.musicxml")
+	await _look("a score dropped " + size_name)
+	main.show_library("own-song")
+	var which := NotesDialog.new()
+	which.song = Songs.load_song(Songs.library_dir().path_join("own-song"), "library")
+	which.song["chart"]["analysis"]["edited"] = true
+	which.file = "C:/scores/A score with a fairly long name of its own.musicxml"
+	which.about = {"suggest": {"keys": [0, 1], "drums": [2]}, "parts": [
+		{"name": "The right hand of the grand piano", "notes": 1200, "drums": false, "role": "keys"},
+		{"name": "The left hand of the grand piano", "notes": 900, "drums": false, "role": "keys"},
+		{"name": "Kit", "notes": 1, "drums": true, "role": "drums"}]}
+	main.current.add_child(which)
+	which.popup_centered()
+	await _look("which part is for what " + size_name)
+	main.importer.engine = []
 	main.show_settings()
 	await _look("settings " + size_name)
 	main.show_achievements()

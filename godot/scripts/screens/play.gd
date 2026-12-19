@@ -231,6 +231,7 @@ func rebuild() -> void:
 	voice = result.get("voice", "tune")
 	other_voice = result.get("other", [])
 	tuning = result["tuning"]
+	main.live_audio.listen_for(tuning.get("strings", []) if play_as in ["guitar", "bass"] else [])
 	flats = result["flats"]
 	var wait: bool = judge.wait_mode if judge else s["wait_mode"]
 	judge = Judge.new(targets)

@@ -14,6 +14,7 @@ const PROFILES := {"bass": [28.0, 450.0, 6000.0], "guitar": [70.0, 1400.0, 12000
 var active := false
 var on_sound := Callable()  ## called with everything heard: (samples, when the first one was, in usec)
 var profile := "guitar"
+var lowest := 0.0  ## Hz: listen this far down, for strings below the profile's range (see listen_for)
 var gate := 0.008
 var channel := 0
 var level := 0.0
@@ -39,6 +40,19 @@ var _onset_written := -1  ## _written when the last attack began
 var _chroma := []  ## chord colour of the latest attack, worked out once...
 var _chroma_onset := -2  ## ...for the attack at this _onset_written
 const CHROMA_SECONDS := 0.128  ## enough to tell chords a semitone apart
+
+
+func listen_for(strings: Array) -> void:
+	## The open strings (MIDI) that will be played. A guitar in Drop C or with a seventh string goes
+	## lower than guitars usually do. Hearing lower takes longer, so only as low as it has to be.
+	lowest = 0.0
+	if not strings.is_empty():
+		lowest = 440.0 * pow(2.0, (float(strings.min()) - 69.0 - 1.5) / 12.0)  # with room to be flat
+
+
+func lowest_hz() -> float:
+	var usual := float(PROFILES[profile][0])
+	return minf(usual, lowest) if lowest > 0.0 else usual
 
 
 func start(device := "Default") -> void:
@@ -128,7 +142,7 @@ func _process(_delta: float) -> void:
 		# alone is shorter than a low string's period, so its level would rise and fall with the
 		# wave and a ringing note would keep looking like new attacks.
 		_peaks.append(peak)
-		var span := int(ceil(mix_rate / float(PROFILES[profile][0]) / block)) + 1
+		var span := int(ceil(mix_rate / lowest_hz() / block)) + 1
 		while _peaks.size() > span:
 			_peaks.pop_front()
 		level = float(_peaks.max()) * 0.7071  # as RMS, for a sine: the gate keeps its scale
@@ -155,7 +169,7 @@ func _attack_age() -> int:
 	## How long ago (usec) the attack just noticed began. Over a ringing note it takes a new one 10 to
 	## 30 ms to stand out, so look back for the first moment louder than a whole wave before it.
 	var hop := 64
-	var wave := int(ceil(mix_rate / float(PROFILES[profile][0]) / hop))
+	var wave := int(ceil(mix_rate / lowest_hz() / hop))
 	var look := int(0.045 * mix_rate / hop)
 	var samples := latest((wave + look) * hop)
 	var peaks := PackedFloat32Array()
@@ -277,9 +291,10 @@ func analyse(a4 := 440.0) -> Dictionary:
 	var since := _written - _onset_written if _onset_written >= 0 else RING
 	var factor := maxi(1, int(mix_rate / p[2]))
 	var rate := mix_rate / factor
-	var n := mini(RING, int(ceil(rate * 3.0 / p[0])) * factor)
+	var low := lowest_hz()
+	var n := mini(RING, int(ceil(rate * 3.0 / low)) * factor)
 	if active and level > gate and since >= n:
-		var found := Pitch.yin(Pitch.decimate(latest(n), factor), rate, p[0], p[1])
+		var found := Pitch.yin(Pitch.decimate(latest(n), factor), rate, low, p[1])
 		hz = found.x
 		clarity = found.y
 	var chroma := []

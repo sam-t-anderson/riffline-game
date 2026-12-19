@@ -48,8 +48,9 @@ TABLES = {
 # Where a lesson's words stand among the arguments of the calls that make it.
 LESSON_CALLS = {"lesson": (1, 3), "step": (0, 1), "_two_steps": (0, 1), "song": (1,)}
 # Said by the analyser (its steps, where lyrics came from) or made from an id.
-ANALYSER_STEPS = ROOT / "src" / "riffline" / "engine" / "pipeline.py"
+ANALYSER_STEPS = [ROOT / "src" / "riffline" / "engine" / name for name in ("pipeline.py", "written.py")]
 OTHERS = ["provided", "lrc file", "text file", "the file's tags", "heard in the vocals", "written for the demo",
+          "MIDI file", "sheet music",
           "Hi Hat", "Hi Hat Open", "Hi Hat Pedal",
           "Burst", "Ripple", "Spiral", "Drip", "Sparkle"]
 
@@ -174,8 +175,9 @@ def collect() -> list[Text]:
             continue
         for text in texts_in(name, path.read_text(encoding="utf-8").replace("\r\n", "\n")):
             add(text, name)
-    for stage in re.findall(r'report\("([^"]+)"', ANALYSER_STEPS.read_text(encoding="utf-8")):
-        add(Text(stage), "the song analyser")
+    for path in ANALYSER_STEPS:
+        for stage in re.findall(r'report\("([^"]+)"', path.read_text(encoding="utf-8")):
+            add(Text(stage), "the song analyser")
     for text in OTHERS:
         add(Text(text), "the song analyser" if text.islower() else "screens/settings_screen.gd")
     return list(found.values())

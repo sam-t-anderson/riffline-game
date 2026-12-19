@@ -122,6 +122,33 @@ It doesn't any more.
 
 Not measured: rap by real people, and songs with two real singers whose notes are known.
 
+### Notes from a file (December 2026)
+
+How close `align.py` puts written notes to where they're played. The scores were exported from the game (notes
+rounded to sixteenths, no times), so for the three songs "right" means the beat the analyser heard there, which
+is itself up to 20 ms late. The demo and the piano pieces are synthesized: their times are exact.
+
+| Recording | Typical distance | Within 50 ms |
+|---|---|---|
+| Demo | 3 ms | 99% |
+| Follow You | 7 ms | 100% |
+| Clarity | 12 ms | 100% |
+| Wake Me Up | 16 ms | 100% |
+| Piano, steady | 6 ms | 100% |
+| Piano, tempo drifting by a fifth either way, no drums | 8 ms | 98% |
+
+The same scores were then spoiled. In another key, at half or twice the speed, with 64 beats repeated, and with
+beats heard wrong, every song still comes out 97 to 100% within 50 ms. With a third of the notes gone and a fifth
+wrong: 100, 100, 99 and 87% (Clarity). With 64 beats missing, what the score does have lands right, and
+the gap is filled only where another part of it sounds the same. One part alone is usually enough (bass, guitar
+or vocals: 89 to 100%), except where the notes exported were mostly wrong to begin with, and those are turned down.
+
+**Telling a wrong file.** Match (0 to 1, at least 0.5 to be used): right scores 0.82 to 1.00, single parts 0.69 to
+1.00, other songs' scores 0.00 to 0.24. Drums alone can't be told from another song's drums.
+
+Not measured: scores somebody else wrote, which differ from the recording in ways these don't. The steps above
+are guesses at those.
+
 ### Tried and not kept
 
 * **Template chords on solo recordings** (GuitarSet, 40): sevenths 28.8 → 37.6 but

@@ -257,6 +257,19 @@ func test_pitch() -> void:
 		var found := Pitch.yin(x.slice(x.size() - n), sr / factor, case[2], case[3])
 		var err := absf(Pitch.hz_to_midi(found.x) - Pitch.hz_to_midi(case[0]))
 		check(err < 0.2 and found.y > 0.8, "YIN finds %.2f Hz (got %.2f, clarity %.2f)" % [case[0], found.x, found.y])
+	# Strings below the usual range: the open lowest of Drop C sharp, Drop B, a 7-string and an 8-string guitar.
+	var live: Node = load("res://scripts/live_audio.gd").new()
+	check(is_equal_approx(live.lowest_hz(), 70.0), "a guitar is listened to from 70 Hz")
+	live.listen_for([40, 45, 50, 55, 59, 64])
+	check(is_equal_approx(live.lowest_hz(), 70.0), "...in standard tuning too, so nothing gets slower")
+	for low in [37, 35, 30]:
+		live.listen_for([low, 45, 50, 55, 59, 64])
+		var hz := 440.0 * pow(2.0, (low - 69) / 12.0)
+		var x := Pitch.decimate(_pluck(hz, 48000.0), 4)
+		var n := mini(x.size(), int(ceil(12000.0 * 3.0 / live.lowest_hz())))
+		var found := Pitch.yin(x.slice(x.size() - n), 12000.0, live.lowest_hz(), 1400.0)
+		check(absf(Pitch.hz_to_midi(found.x) - low) < 0.2 and found.y > 0.8, "a guitar's low string at %.1f Hz is heard (%.1f)" % [hz, found.x])
+	live.free()
 
 
 func test_kit() -> void:
@@ -313,6 +326,7 @@ func test_importer() -> void:
 	check(Importer.split_command("") == [], "empty engine command")
 	check(Importer.readable_error("riffline.engine.decode.DecodeError: Decoding .m4a needs ffmpeg.")
 		== "Decoding .m4a needs ffmpeg.", "engine errors lose the Python class name")
+	check(Importer.readable_error("error: There are no notes in x.mid") == "There are no notes in x.mid", "...and the word error")
 	check(Importer.readable_error("Killed") == "Killed", "other error lines pass through")
 	var paths := Importer.bundled_engine_paths()
 	check(paths.any(func(p): return p.get_base_dir() == OS.get_executable_path().get_base_dir().path_join("riffline-engine")),
@@ -326,10 +340,41 @@ func test_importer() -> void:
 		check(not imp.is_audio(f), "%s is not audio" % f)
 	check(imp._title_from_name("The Band - My Song") == ["The Band", "My Song"], "artist and title from file name")
 	check(imp._title_from_name("my riff") == ["", ""], "no artist in a plain file name")
+	check(Importer.is_notes("a/b.MID") and Importer.is_notes("x.musicxml") and not Importer.is_notes("x.mp3"), "MIDI files and scores count as notes")
+	check(imp.add_files(PackedStringArray(["a/one.mp3", "a/one.mid", "a/two.mid", "b/one.mxl", "a/list.txt"])) == 3
+		and imp._queue == ["a/one.mp3", "a/two.mid", "b/one.mxl"], "a score beside its recording isn't a song of its own (%s)" % [imp._queue])
+	imp.add_notes("C:/songs/x", "a/two.mid", {"guitar": [2], "keys": [0, 1]})
+	check(Importer.notes_args(imp._queue[-1]) == ["notes", "a/two.mid", "C:/songs/x", "--use", "guitar=2", "--use", "keys=0+1"],
+		"the parts chosen go to the analyser (%s)" % [Importer.notes_args(imp._queue[-1])])
 	imp.free()
+	var source := FileAccess.get_file_as_string(ProjectSettings.globalize_path("res://").path_join("../src/riffline/engine/score.py"))
+	for ending in Importer.NOTE_EXTENSIONS:
+		check("\".%s\"" % ending in source, "the analyser reads .%s too" % ending)
+	_test_notes_dialog()
 	var demo := Songs.load_song("res://songs/demo", "builtin")
 	var summary := Importer.summarize(demo)
 	check(demo["chart"]["key"]["name"] in summary and "BPM" in summary, "import summary names key and tempo: " + summary)
+
+
+func _test_notes_dialog() -> void:
+	var NotesDialog := load("res://scripts/screens/notes_dialog.gd")
+	var box: ConfirmationDialog = NotesDialog.new()
+	box.song = demo()
+	box.file = "C:/x/My song.musicxml"
+	box.about = {"suggest": {"bass": [0.0], "keys": [1.0, 2.0]}, "parts": [  # (JSON has no whole numbers)
+		{"name": "Bass", "notes": 3.0, "drums": false, "role": "bass"}, {"name": "RH", "notes": 5.0, "drums": false, "role": "keys"},
+		{"name": "LH", "notes": 1.0, "drums": false, "role": "keys"}]}
+	box._ready()
+	check(box.use() == {"bass": [0], "keys": [1, 2]}, "the analyser's suggestions are chosen first (%s)" % box.use())
+	check(box.picks["keys"].get_item_text(box.picks["keys"].selected) == "RH + LH (6 notes)", "both hands together: " + box.picks["keys"].text)
+	check(box.picks["drums"].disabled and not box.picks["guitar"].disabled, "no drums in the file: nothing to choose for them")
+	box.picks["bass"].select(0)
+	check(box.use() == {"keys": [1, 2]}, "an instrument can be left as it is")
+	box.free()
+	check(NotesDialog.summary(demo()["chart"]) == "" and NotesDialog.summary({"analysis": {"from": {"bass": {"file": "a.mid"},
+		"keys": {"file": "a.mid"}, "drums": {"file": "b.mid"}}}}) == "a.mid, b.mid", "where a song's notes come from")
+	var said: String = NotesDialog.result_text({"shift": -1, "sure": false, "notes": {"bass": 3}})
+	check("Bass" in said and "1 semitone " in said and "only drums" in said, "what happened, in words: " + said)
 
 
 func test_alternative_tuning() -> void:
@@ -2180,6 +2225,16 @@ func test_midi_export() -> void:
 	check(read["tracks"][5]["lyrics"].is_empty(), "no lyrics unless asked for")
 	var with_words := _read_midi(MidiExport.build(chart, true))
 	check(with_words["tracks"][5]["lyrics"].size() == chart["tracks"]["vocals"]["lyrics"].size(), "lyrics when asked for")
+	# A first beat soon after the start, but not at it: the file still starts where the recording does.
+	var early: Dictionary = chart.duplicate(true)
+	for list in [early["tempo"]["beats"], early["tempo"]["downbeats"]]:
+		for i in list.size():
+			list[i] = float(list[i]) + 0.1 - float(chart["tempo"]["beats"][0])
+	for n in early["tracks"]["bass"]["notes"]:
+		n["t"] = float(n["t"]) + 0.1
+	var soon := _read_midi(MidiExport.build(early, false))
+	check(absf(_seconds(soon["tracks"][1]["ons"][0][0], soon["tracks"][0]["tempos"], 480) - float(early["tracks"]["bass"]["notes"][0]["t"])) < 0.002,
+		"a first beat at 0.1 s is at 0.1 s in the file")
 	check(read["tracks"][0]["meters"] == [[0, 4]], "4/4 from the start (%s)" % [read["tracks"][0]["meters"]])
 	# 3/4, then a 2/4 bar, then 3/4 again: a time signature wherever the bar length changes.
 	var waltz := _meter_chart([3, 3, 3, 2, 3, 3])

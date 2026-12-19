@@ -244,6 +244,9 @@ map as an exported chart (`MidiExport.TickMap`). For an MP3 the game runs `riffl
 30 ms over a ringing note. `_attack_age` then looks back for the first moment louder than a whole wave
 before it, and that is the time the note is judged by.
 
+Pitch is listened for from 70 Hz up on guitar, or from just under the lowest open string when the tuning goes
+lower (`listen_for`): hearing lower takes longer, so it only goes as low as it must.
+
 ### Follow me
 `follow.gd` looks at the last bars as each bar starts: 94% of at least 24 notes steps up a level, under
 70% of the last four bars eases off, and a level that proved too hard takes longer to come back. The
@@ -311,6 +314,36 @@ either side, because a soft hi-hat between two kicks is real.
 In the game `harmony.gd` makes up a voice for songs without one: for every note of the tune an interval is
 chosen, all together, by the cheapest way through (thirds are free; notes outside the key or the chord cost,
 and so does moving more than the tune does). `guide_tone.gd` sings a part as one track along the song.
+
+### Notes from a file
+`score.py` reads MIDI files and MusicXML into one shape: parts with notes in quarter notes from the start,
+repeats, endings, D.C. and D.S. written out, ties joined, transposing parts at the pitch they sound, tab
+strings and frets, lyrics, chord symbols, tempo and meter. It needs no library.
+
+`align.py` finds that in a recording. Both are cut into cells of a quarter of a beat. Each written part is
+compared with its own separated sound (bass with bass, drums with drums by kick, snare and cymbals, the rest
+with guitar, keys and the rest together): which notes sound, which start, how hard the attack is, and whether
+the part plays at all. The last one matters most in songs of four chords: that the bass enters in bar 24 says
+more about where you are than the chords do.
+
+* The path through the cells follows the recording's own beats, so it's nearly straight however the tempo
+  moves. Beats counted at half or twice the speed, or three in a bar of 6/8, are tried too, and so are even
+  cells for playing too free to have a beat.
+* Pausing or skipping a cell costs a little; jumping to another place in the score costs as much as a bar
+  and a half of good fit, and less close by. That finds a verse too many or too few without hopping between
+  two choruses that sound the same. Where the fit drops to half of what's usual, the recording has something the score hasn't, and
+  nothing is written there.
+* All twelve keys are tried. A tab is then tuned with the recording, not re-fingered: a score in E for a
+  recording in E flat becomes E flat tuning with the same frets.
+* Last, each beat moves by up to 70 ms (100 without beats) to where the written attacks fall on heard ones.
+
+The match is how far the result stands above the same score played backwards, which has the same notes and
+rhythms and as many chances to fit by luck. Under a half, the file is turned down. With only drums to go by
+it can't be told, and the game says so.
+
+`written.py` makes the chart's tracks from it, with the score's bars and chord symbols when it has them, and
+keeps the old chart as `chart.original.json`. A file with no recording goes the same way with its own tempo,
+and `band.py` plays it: every note from one made-up sound per pitch, nothing sampled.
 
 ### Rap
 `engine/speech.py` decides, phrase by phrase, whether the vocals are sung or spoken. Sung notes
@@ -398,7 +431,8 @@ passed; else again). Tests on both sides pin the same lessons; singing and the c
 ```
 src/riffline/
   engine/        analysis (decode, analysis, chords, drums, fretting, notes, pipeline, presence,
-                 separate, speech, voices, structure, techniques, theory)
+                 separate, speech, voices, structure, techniques, theory); notes from files
+                 (score, align, written, band)
   game/          the game (app, audio, midi, render, ui, targets, judge, lessons, importer, settings)
   game/assets/   built-in songs
   cli.py         `riffline` (game) and `riffline analyze|formats|info`
