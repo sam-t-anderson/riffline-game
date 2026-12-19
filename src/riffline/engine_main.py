@@ -31,13 +31,11 @@ def cache_dir() -> Path:
 
 
 def configure_frozen(here: Path, cache: Path) -> None:
-    """Point ffmpeg, numba and the model caches at the right places."""
+    """Point ffmpeg and the model caches at the right places. (Compiled code: engine/compiled.py.)"""
     for place in (here / "ffmpeg", here):
         for name in ("ffmpeg.exe", "ffmpeg"):
             if (place / name).is_file():
                 os.environ.setdefault("RIFFLINE_FFMPEG", str(place / name))
-    # numba caches compiled code next to the library by default: read-only in an install.
-    os.environ.setdefault("NUMBA_CACHE_DIR", str(cache / "numba"))
     bundled = here / "models" / "hf"
     if bundled.is_dir():
         os.environ.setdefault("HF_HOME", str(bundled))

@@ -29,7 +29,6 @@ def test_frozen_setup_uses_files_beside_the_program(tmp_path, monkeypatch):
     (here / "ffmpeg.exe").write_bytes(b"")
     engine_main.configure_frozen(here, cache)
     assert os.environ["RIFFLINE_FFMPEG"] == str(here / "ffmpeg.exe")
-    assert os.environ["NUMBA_CACHE_DIR"] == str(cache / "numba")
     assert os.environ["HF_HOME"] == str(here / "models" / "hf")
     assert os.environ["HF_HUB_OFFLINE"] == "1"
 
