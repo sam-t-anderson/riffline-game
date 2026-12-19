@@ -180,9 +180,9 @@ and are converted to song time, minus a player-set latency offset.
 `godot/scripts/draw.gd` holds the palette (near-black violet stage, magenta-to-coral for the
 main action, cyan and gold accents), the Barlow fonts (Barlow Condensed ExtraBold Italic for
 the logo, headings, scores and judgements) and drawing helpers (glowing text and lines,
-gradients, gems and pads). Drum notes are bars of light (`light_bar`): a bright front edge on the
-beat and a trail behind it, slim for cymbals, thicker for drums, heaviest for the kick. Circles and
-strips are cached shapes the engine stretches, because building them point by point every frame is
+gradients, gems and pads). Drum notes are flat, matte circles (`note_disc`) that land on the
+outline drawn on their drum (`note_target`): no highlights or reflections. Circles and strips are
+cached shapes the engine stretches, because building them point by point every frame is
 slow in script. `ui.gd` turns them into the theme every screen uses:
 slanted buttons that light up on hover and focus, glass panels, pill toggles and matching
 pop-up windows. `backdrop.gd` is the stage behind every screen (spotlight beams, dust, a
@@ -203,8 +203,8 @@ times a second), and callouts mark multipliers, streaks and a full combo.
     hi-hat and module left, crash at the back, two toms over the kick, ride
     right, snare and floor tom at the front, both pedals). Every piece has its
     own track running straight back from it; notes travel down the track and
-    land on the line where the track meets the piece's rim: that is the moment to
-    hit. (The Python prototype also closes a ring in on the piece.) Tracks keep a constant 3D speed, so pieces further back get slightly
+    land on the ring drawn on the piece: filling it is the moment to hit. (The
+    Python prototype closes a ring in on the piece instead.) Tracks keep a constant 3D speed, so pieces further back get slightly
     less warning (still about 1.8 s). Piece positions live in `game/kit.py`
     (`KIT_MAP`), so other kit layouts are a table away.
   * **Lanes**: straight lanes in kit order (hi-hat, crash, snare, tom 1, kick,

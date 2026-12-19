@@ -866,7 +866,7 @@ const SHORTCUTS_UNTIL := 8.0  ## song time (s) when they've faded away
 
 
 const HINTS := {
-	"drums": "Each drum and cymbal has its own track. Hit it the moment the bar of light reaches its edge. Cymbals have slim bars, drums thicker ones; the kick has the heavy bars on the middle track.",
+	"drums": "Each drum and cymbal has its own track. Hit it the moment the circle fills the ring on it. Kick notes come down the middle track.",
 	"pads": "Notes come down the lanes; hit the pad that lights up on the grid when a note reaches the line.",
 	"keys": "Notes fall onto the keys you'll play. Press each key as its note touches the keyboard. Chords show their name on the left.",
 	"guitar": "Each lane is a string; a note shows which note to play on it. Press F2 (or pause > Diagram) to see the frets on a neck instead.",

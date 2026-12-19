@@ -14,7 +14,6 @@ const HALF_SPAN := deg_to_rad(60.0)  ## the fan opens 60° to each side of strai
 const SQUASH := 0.8  ## pieces and notes are drawn as ellipses: a slightly tilted floor
 const NEAR_REACH := 0.95  ## lane length (share of the fan's radius) for the front pieces
 const FAR_REACH := 0.62  ## ... and for the back ones
-const KICK_DEPTH := 0.45  ## the bass drum's shell, front to back, as a share of its width
 const FIT := 0.9  ## a piece fills this share of its sector's width
 
 var rect: Rect2
@@ -113,18 +112,16 @@ func lane_half_angle(piece: String) -> float:
 
 
 func gate(piece: String) -> float:
-	## Where the lane meets the piece: its near rim, as a distance from the apex. Notes land here.
+	## Where the lane meets the piece: its near rim, as a distance from the apex.
 	var r: float = size[piece]
-	if piece == "kick":
-		return reach[piece] - r * KICK_DEPTH
 	var a: float = angle[piece]
 	return reach[piece] - 1.0 / sqrt((sin(a) / r) ** 2 + (cos(a) / (r * SQUASH)) ** 2)
 
 
 func distance_at(piece: String, dt: float) -> float:
-	## Where a note `dt` seconds away sits on its lane: its front edge meets the rim at 0.
+	## Where a note `dt` seconds away sits on its lane: on the middle of the piece at 0.
 	var progress := 1.0 - dt / lookahead
-	return lerpf(spawn[piece], gate(piece), progress)
+	return lerpf(spawn[piece], reach[piece], progress)
 
 
 func across(piece: String, u: float, distance: float) -> Vector2:
