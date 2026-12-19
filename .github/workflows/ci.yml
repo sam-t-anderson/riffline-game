@@ -41,6 +41,8 @@ jobs:
       - run: ./godot-bin --headless --path godot --script res://tests/run_tests.gd
       - name: Every screen at desktop, tablet and phone sizes
         run: ./godot-bin --headless --audio-driver Dummy --path godot --script res://tests/check_layout.gd
+      - name: Walk through the game as a player would
+        run: ./godot-bin --headless --audio-driver Dummy --path godot --script res://tests/check_flows.gd
 
   playtest:
     name: Test play (${{ matrix.instrument }})

@@ -187,6 +187,28 @@ sound, so judging needs no changes, while labels name the shape and the strings 
 the rate that 95% of two-second windows stay under, so one hard passage counts but one odd bar
 doesn't. Coordination, barre chords, jumps, techniques and vocal range add to it.
 
+### Song index
+A chart is close to a megabyte, so lists don't read them. `song_index.gd` keeps a summary of every
+song (title, key, parts, ratings) in `song-index.json` in the library, and reads a chart again only
+when its time or size changes, on a thread as the game opens. `Songs.list_songs()` gives summaries
+(`"summary": true`) in which each part keeps only its first note; `Songs.full(song)` reads the whole
+chart, and the play, band, editor and song-details screens call it.
+
+### Today's practice
+`daily.gd` plans up to three steps: the next unfinished lesson, the hardest bars of the latest run
+(`scores.data["trouble"]`, saved with the results), and the song closest to its next grade, or else
+one not played yet. `main.gd` keeps the day's plan in the settings and marks steps done: a lesson or
+song when it's finished, the bars after four times round.
+
+### Hands-free
+`hands_free.gd` sits under the buttons of the results, "song failed" and how-to-play windows. A choice
+is a pause (0.8 s), two quick hits on one thing, and nothing else for 0.45 s, so playing on doesn't
+make one. Touch and the computer keyboard don't count: they have the buttons.
+
+### Menu sounds
+`ui_sounds.gd` renders a few decaying tones when the game starts and plays them on the Effects bus for
+every button and switch, and for results (higher grades climb further). Nothing plays during a song.
+
 ### Count-in
 `count_in.gd` runs the song's bar lines back from its first downbeat and clicks the bar before the
 music's first full one. The clicks are one piece of sound started with the clock, and the recording

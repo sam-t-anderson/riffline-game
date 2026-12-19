@@ -5,7 +5,8 @@ extends RefCounted
 
 const PATH := "user://scores.json"
 
-var data := {"bests": {}, "favourites": {}, "played": {}, "history": {}, "days": {}}
+var data := {"bests": {}, "favourites": {}, "played": {}, "history": {}, "days": {},
+	"trouble": {}}  ## trouble: "song|instrument" -> the bars that went wrong last time (for today's practice)
 const HISTORY_KEEP := 60  ## runs kept per song and instrument
 var persist := true  ## off for screenshots, tests and the test-play bot
 
@@ -64,6 +65,16 @@ func log_run(song_id: String, play_as: String, difficulty: int, accuracy: float,
 	while runs.size() > HISTORY_KEEP:
 		runs.pop_front()
 	data["history"][k] = runs
+	save()
+
+
+func set_trouble(song_id: String, play_as: String, bars: Dictionary) -> void:
+	## Remember the hardest bars of a run ({"name", "start", "end", "diff"}), or {}: there were none.
+	var k := "%s|%s" % [song_id, play_as]
+	if bars.is_empty():
+		data["trouble"].erase(k)
+	else:
+		data["trouble"][k] = bars.merged({"when": int(Time.get_unix_time_from_system())}, true)
 	save()
 
 

@@ -240,6 +240,13 @@ func _fill_list() -> void:
 	_select(_shown[pick])
 
 
+func _index_of(id: String) -> int:
+	for i in songs.size():
+		if songs[i]["id"] == id:
+			return i
+	return 0
+
+
 func _rating_of(song: Dictionary) -> float:
 	var s: Dictionary = main.settings.data
 	return Ratings.of(song, s["play_as"], int(s["difficulty"]))
@@ -276,8 +283,11 @@ func _update_engine_status(info: Dictionary) -> void:
 func _select(index: int) -> void:
 	for child in _details.get_children() + _footer.get_children():
 		child.queue_free()
-	var song: Dictionary = songs[index]
-	select_id = song["id"]
+	var song: Dictionary = Songs.full(songs[index])
+	select_id = songs[index]["id"]
+	if song.is_empty():  # deleted while the list was open
+		_details.add_child(UI.label("This song isn't there any more.", 17, D.MUTED))
+		return
 	var chart: Dictionary = song["chart"]
 	var s: Dictionary = main.settings.data
 	var head := HBoxContainer.new()
@@ -488,7 +498,7 @@ func _setlist_menu(song: Dictionary) -> MenuButton:
 		var at: int = i if i < names.size() else main.setlists.create()
 		main.setlists.add_song(at, song["id"])
 		main.notify("Added to %s" % main.setlists.lists[at]["name"])
-		_select(songs.find(song)))
+		_select(_index_of(song["id"])))
 	return menu
 
 
@@ -599,7 +609,7 @@ func _capo_choice(song: Dictionary, track: Dictionary) -> void:
 			choices[key] = "capo:%d" % i
 		elif now > 0:
 			choices.erase(key)
-		_select(songs.find(song)))
+		_select(_index_of(song["id"])))
 	_details.add_child(UI.label("Capo" + ("  (fret %d makes this one easiest)" % best if best > 0 else ""), 14, D.MUTED))
 	_details.add_child(pick)
 

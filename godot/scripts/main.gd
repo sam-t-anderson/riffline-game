@@ -27,6 +27,9 @@ const Scores := preload("res://scripts/scores.gd")
 const Achievements := preload("res://scripts/achievements.gd")
 const Setlists := preload("res://scripts/setlists.gd")
 const SetlistsScreen := preload("res://scripts/screens/setlists_screen.gd")
+const UISounds := preload("res://scripts/ui_sounds.gd")
+const DailyScreen := preload("res://scripts/screens/daily_screen.gd")
+const Daily := preload("res://scripts/daily.gd")
 const ProgressScreen := preload("res://scripts/screens/progress_screen.gd")
 const SetlistResults := preload("res://scripts/screens/setlist_results.gd")
 const AchievementsScreen := preload("res://scripts/screens/achievements.gd")
@@ -40,6 +43,8 @@ var scores  ## personal bests and favourites (scores.gd)
 var achievements  ## achievements.gd: unlocked once, shown as a toast (and on Steam when it's there)
 var setlists  ## setlists.gd: saved lists of songs
 var setlist_run = null  ## the setlist being played (setlists.gd Run), or null
+var sounds: Node  ## ui_sounds.gd, or null for screenshots and the test bot
+var daily_step := -1  ## the step of today's practice being played, or -1
 var transport: Node
 var input_hub: Node
 var live_audio: Node
@@ -121,6 +126,10 @@ func _ready() -> void:
 			Array(playtest.get("playtest-skill", "good").split(",")), playtest.get("playtest-fail", "off"),
 			playtest.get("playtest-out", ""))
 		return
+	Songs.warm_index()
+	sounds = UISounds.new()
+	sounds.main = self
+	add_child(sounds)
 	apply_input_settings()
 	importer.progress.connect(_on_import_progress)
 	importer.imported.connect(_on_imported)
@@ -241,6 +250,7 @@ func _show(screen: Control) -> Control:
 	current = screen
 	if not screen.get_script() in [PlayScreen, SetlistResults]:
 		setlist_run = null  # left the set
+		daily_step = -1
 	if backdrop:  # the stage dims behind the highway while playing
 		backdrop.intensity = 0.3 if screen.get_script() in [PlayScreen, BandScreen, EditorScreen] else 1.0
 		backdrop.react(0.0, 0.0)
@@ -255,7 +265,7 @@ func _show(screen: Control) -> Control:
 		var tween := screen.create_tween().set_parallel(true)
 		tween.tween_property(screen, "modulate:a", 1.0, 0.22)
 		tween.tween_property(screen, "position:y", top, 0.3).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	focus_first.call_deferred(screen)
+	(func(): focus_first(current)).call_deferred()  # (this one may be gone again by then)
 	return screen
 
 
@@ -284,6 +294,16 @@ func award(ids: Array) -> void:
 		return
 	var titles := ids.map(func(id): return str(Achievements.info(id).get("title", id)))
 	notify("Achievement unlocked: %s" % ", ".join(titles), 5.0)
+	play_sound("achievement", 1.1)  # after the results' own
+
+
+func play_sound(name: String, wait := 0.0) -> void:
+	if sounds == null:
+		return
+	if wait > 0.0:
+		await get_tree().create_timer(wait).timeout
+	if is_instance_valid(sounds):
+		sounds.play(name)
 
 
 func show_settings() -> void:
@@ -298,6 +318,7 @@ func show_kit_editor() -> Control:
 
 func show_band(song: Dictionary, players := []) -> Control:
 	## Band mode; with `players` given (the test bot), it starts straight away.
+	song = Songs.full(song)
 	var screen := BandScreen.new()
 	screen.set("song", song)
 	screen.set("players", players)
@@ -308,6 +329,53 @@ func show_calibration(instrument: String) -> Control:
 	var screen := CalibrateScreen.new()
 	screen.set("instrument", instrument)
 	return _show(screen)
+
+
+func show_daily() -> void:
+	_show(DailyScreen.new())
+
+
+func todays_plan() -> Dictionary:
+	## {"day", "play_as", "steps", "done"}: today's, made the first time it's asked for.
+	var s: Dictionary = settings.data
+	var day := Time.get_date_string_from_system()
+	var made := Daily.today(s, day)
+	if made.is_empty():
+		var steps := Daily.plan(scores.data, s["lessons_done"], Lessons.tutorials(), Songs.list_songs(), s["play_as"], int(s["difficulty"]))
+		made = {"day": day, "play_as": s["play_as"], "steps": steps, "done": steps.map(func(_s): return false)}
+		s["daily"] = made
+		settings.save()
+	return made
+
+
+func start_daily_step(i: int) -> void:
+	var made := todays_plan()
+	var step: Dictionary = made["steps"][i]
+	if step["kind"] == "lesson":
+		for lesson in Lessons.tutorials()[made["play_as"]]:
+			if lesson["id"] == step["lesson"]:
+				show_play(lesson["song"], lesson["play_as"], lesson)
+	else:
+		var found := Songs.list_songs().filter(func(song): return song["id"] == step["song"])
+		if found.is_empty():
+			notify("That song isn't in your library any more, so this step is skipped.")
+			made["done"][i] = true
+			settings.save()
+			show_daily()
+			return
+		settings.data["play_as"] = made["play_as"]
+		settings.data["difficulty"] = int(step["difficulty"])
+		var play := show_play(found[0], made["play_as"])
+		if step["kind"] == "bars":
+			play.call("practise_bars", step)
+	daily_step = i
+
+
+func daily_step_done() -> void:
+	if daily_step < 0:
+		return
+	settings.data["daily"]["done"][daily_step] = true
+	settings.save()
 
 
 func show_progress() -> void:
@@ -348,6 +416,7 @@ func song_gain(song: Dictionary) -> float:
 
 
 func show_play(song: Dictionary, play_as: String, lesson := {}) -> Control:
+	song = Songs.full(song)
 	var screen := PlayScreen.new()
 	screen.set("song", song)
 	screen.set("play_as", play_as)
@@ -356,6 +425,7 @@ func show_play(song: Dictionary, play_as: String, lesson := {}) -> Control:
 
 
 func show_editor(song: Dictionary, play_as: String, at := 0.0) -> void:
+	song = Songs.full(song)
 	var screen := EditorScreen.new()
 	screen.set("song", song)
 	screen.set("play_as", play_as)
@@ -420,6 +490,10 @@ func notify(text: String, seconds := 4.0) -> void:
 	_toast_label.add_theme_color_override("font_color", D.GOLD if gold else D.TEXT)
 	_toast.visible = true
 	_toast_until = Time.get_ticks_msec() + int(seconds * 1000)
+
+
+func _exit_tree() -> void:
+	Songs.stop_index()
 
 
 func _process(_delta: float) -> void:

@@ -511,6 +511,7 @@ func _show_results() -> void:
 		return
 	state = "results"
 	main.award(main.achievements.on_band())
+	main.play_sound("grade_A")
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 10 if UI.compact() else 16)
 	var title := UI.heading(Songs.title(song), 34)

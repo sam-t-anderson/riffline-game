@@ -22,6 +22,9 @@ var data := {
 	"colour_blind": false,  ## Okabe-Ito colours for judgements and lanes
 	"left_handed": false,  ## mirror the guitar/bass neck and the drum kit
 	"previews": true,
+	"daily": {},  ## today's practice: the plan and what's done (main.gd todays_plan)
+	"menu_sounds": true,
+	"hands_free": true,  ## after a song, two quick hits on your instrument choose what's next
 	"count_in": true,  ## a bar of clicks at the song's tempo before it starts
 	"metronome": false,  ## clicks on every beat while playing
 	"even_volume": true,  ## play every song at about the same loudness

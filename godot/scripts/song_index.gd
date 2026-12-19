@@ -1,0 +1,122 @@
+## What the song lists need to know about every song, without reading every chart: title, artist,
+## key, which parts it has and how hard they are. Kept in song-index.json in the library and
+## brought up to date for songs that changed. A full chart (close to a megabyte for a whole song,
+## and many times that in memory) is only read when a song is opened: Songs.full().
+extends RefCounted
+
+const Ratings := preload("res://scripts/ratings.gd")
+const Instruments := preload("res://scripts/instruments.gd")
+
+const VERSION := 1  ## raise it when a summary or the ratings change: everything is read again
+const FILE := "song-index.json"
+
+static var _entries := {}  ## folder name -> {"stamp", "size", "chart", "ratings"}
+static var _library := ""  ## the library _entries is about
+static var _worker: Thread
+static var _stop := false  ## the game is closing: leave the rest for next time
+
+
+static func warm(library: String, load_song: Callable) -> void:
+	## Start bringing the index up to date in the background (when the game opens).
+	finish()
+	_worker = Thread.new()
+	_worker.start(_refresh.bind(library, load_song))
+
+
+static func finish(early := false) -> void:
+	## Wait for the background thread; `early` stops it after the song it's reading.
+	if _worker:
+		_stop = early
+		_worker.wait_to_finish()
+		_worker = null
+		_stop = false
+
+
+static func songs(library: String, load_song: Callable) -> Array:
+	## Every song in the library as Songs.load_song gives it, but with a summary for a chart.
+	finish()
+	_refresh(library, load_song)
+	var out := []
+	for name in _entries:
+		out.append({"id": name, "folder": library.path_join(name), "origin": "library", "summary": true,
+			"chart": _entries[name]["chart"], "ratings": _entries[name]["ratings"]})
+	return out
+
+
+static func _refresh(library: String, load_song: Callable) -> void:
+	if _library != library:
+		_library = library
+		_entries = _read(library.path_join(FILE))
+	var dir := DirAccess.open(library)
+	if dir == null:
+		_entries = {}
+		return
+	var changed := false
+	var here := {}
+	for name in dir.get_directories():
+		if _stop:
+			break
+		var path := library.path_join(name).path_join("chart.json")
+		if not FileAccess.file_exists(path):
+			continue
+		here[name] = true
+		var stamp := int(FileAccess.get_modified_time(path))
+		var file := FileAccess.open(path, FileAccess.READ)
+		var size := file.get_length() if file else 0
+		var known: Dictionary = _entries.get(name, {})
+		if not known.is_empty() and int(known["stamp"]) == stamp and int(known["size"]) == size:
+			continue
+		var song: Dictionary = load_song.call(library.path_join(name), "library")
+		changed = true
+		if song.is_empty():
+			here.erase(name)
+			continue
+		var entry := summary(song)
+		entry["stamp"] = stamp
+		entry["size"] = size
+		_entries[name] = entry
+	for name in _entries.keys():
+		if not here.has(name) and not _stop:
+			_entries.erase(name)
+			changed = true
+	if changed:
+		_write(library.path_join(FILE))
+
+
+static func summary(song: Dictionary) -> Dictionary:
+	## {"chart", "ratings"}: a chart with the same shape, but only the first note of every part.
+	var chart: Dictionary = song["chart"]
+	var tracks := {}
+	for p in chart["tracks"]:
+		var track: Dictionary = chart["tracks"][p]
+		var short := {"instrument": track.get("instrument", p)}
+		for kind in ["notes", "chords", "spoken"]:
+			if not track.get(kind, []).is_empty():
+				short[kind] = [track[kind][0]]
+		tracks[p] = short
+	var ratings := {}
+	for p in Instruments.PLAY_AS:
+		ratings[p] = Ratings.all_levels(song, p)
+	return {"ratings": ratings, "chart": {"format": chart["format"], "version": chart.get("version", 1), "song": chart["song"],
+		"key": chart.get("key", {}), "tempo": {"bpm": chart["tempo"].get("bpm", 0.0), "beatsPerBar": chart["tempo"].get("beatsPerBar", 4),
+		"beats": [], "downbeats": []}, "audio": chart["audio"], "reference": chart["reference"], "sections": [], "tracks": tracks}}
+
+
+static func _read(path: String) -> Dictionary:
+	if not FileAccess.file_exists(path):
+		return {}
+	var saved = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if typeof(saved) != TYPE_DICTIONARY or int(saved.get("version", 0)) != VERSION or typeof(saved.get("songs")) != TYPE_DICTIONARY:
+		return {}
+	var out := {}
+	for name in saved["songs"]:
+		var e = saved["songs"][name]
+		if typeof(e) == TYPE_DICTIONARY and e.has_all(["stamp", "size", "chart", "ratings"]):
+			out[name] = e
+	return out
+
+
+static func _write(path: String) -> void:
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify({"version": VERSION, "songs": _entries}))

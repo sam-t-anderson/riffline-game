@@ -29,6 +29,10 @@ const ChordShapes := preload("res://scripts/chord_shapes.gd")
 const Ratings := preload("res://scripts/ratings.gd")
 const Progress := preload("res://scripts/progress.gd")
 const Backup := preload("res://scripts/backup.gd")
+const HandsFree := preload("res://scripts/hands_free.gd")
+const Daily := preload("res://scripts/daily.gd")
+const UISounds := preload("res://scripts/ui_sounds.gd")
+const UIKit := preload("res://scripts/ui.gd")
 const SetlistsScreen := preload("res://scripts/screens/setlists_screen.gd")
 const GradeBadge := preload("res://scripts/grade_badge.gd")
 const Fretting := preload("res://scripts/fretting.gd")
@@ -75,6 +79,10 @@ func _initialize() -> void:
 	test_ratings()
 	test_progress()
 	test_backup()
+	test_song_index()
+	test_hands_free()
+	test_daily()
+	test_ui_sounds()
 	test_setlists()
 	test_rap_editing()
 	test_stage_fx()
@@ -466,6 +474,160 @@ func test_progress() -> void:
 		"gone|drums|2": {"accuracy": 0.89}, "a|keys|2": {"accuracy": 0.899}}
 	var close := Progress.within_reach(bests, [song.call("a"), song.call("b"), song.call("c")])
 	check(close.map(func(o): return [o["song"]["id"], o["difficulty"], o["grade"]]) in [[["a", 3, "A"], ["b", 2, "B"]], [["b", 2, "B"], ["a", 3, "A"]]], "a nudge from the next grade, each song once: %s" % [close.map(func(o): return o["song"]["id"])])
+
+
+func test_hands_free() -> void:
+	## Two quick hits on one thing choose what's next; noodling doesn't.
+	var did := []
+	var listen := func(instrument: String, tuning := {}) -> Label:
+		var h: Label = HandsFree.new()
+		h.play_as = instrument
+		h.spots = HandsFree.spots_for(instrument, Vector2i(36, 96), tuning)
+		h.actions = [["Play again", func(): did.append("again")], ["Practise bars 3–4", func(): did.append("bars")], ["Songs", func(): did.append("songs")]].slice(0, h.spots.size())
+		return h
+	var played := func(h: Label, hits: Array) -> int:
+		for x in hits:
+			if h.settle(x[1]) >= 0:
+				return -2  # too soon
+			h.hit(x[0], x[1])
+		return h.settle(hits[-1][1] + HandsFree.SETTLE + 0.01)
+	var h: Label = listen.call("drums")
+	check(h.legend() == "Crash twice: Play again   ·   Ride twice: practise bars 3–4   ·   Floor tom twice: songs", "the line under the buttons: %s" % h.legend())
+	check(played.call(h, [["crash", 0.2], ["crash", 0.6]]) == -1, "the song's last crashes don't count")
+	check(played.call(h, [["crash", 2.0], ["snare", 2.2], ["crash", 2.4]]) == -1, "something else in between: not twice")
+	check(played.call(h, [["ride", 4.0], ["ride", 4.25], ["ride", 4.5], ["ride", 4.75]]) == -1, "a pattern on the ride: not a choice")
+	check(played.call(h, [["tom3", 6.0], ["tom3", 7.0]]) == -1, "too slow: not twice")
+	check(played.call(h, [["kick", 9.0], ["tom3", 9.3], ["tom3", 9.6]]) == -1, "straight out of playing: not a choice")
+	check(played.call(h, [["tom3", 11.0], ["tom3", 11.4]]) == 2 and did == ["songs"], "a pause, then two on the floor tom: the third choice")
+	check(played.call(h, [["crash", 14.0], ["crash", 14.2]]) == -1 and did.size() == 1, "one choice only")
+	h.free()
+	var keys: Label = listen.call("keys")
+	check(played.call(keys, [[96, 2.0], [96, 2.3]]) == 0, "the keyboard's highest key")
+	keys.free()
+	var pads: Label = listen.call("pads")
+	check(played.call(pads, [[Vector2i(0, 7), 2.0], [Vector2i(0, 7), 2.3]]) == 1, "a corner pad")
+	pads.free()
+	var bass: Label = listen.call("bass", {"strings": [28, 33, 38, 43]})
+	check(played.call(bass, [[28, 2.0], [28, 2.5]]) == 0 and bass.spots[1][0] == 43, "an open string")
+	bass.free()
+	check(HandsFree.spots_for("vocals", Vector2i(0, 0), {}).is_empty(), "not for singers")
+
+
+func test_ui_sounds() -> void:
+	## Menu sounds: soft, short, starting and ending in silence, and quiet while a song plays.
+	for name in UISounds.SCORES:
+		var pcm: PackedByteArray = UISounds.render(UISounds.SCORES[name]).data
+		var n := pcm.size() / 2
+		var peak := 0
+		for i in n:
+			peak = maxi(peak, absi(pcm.decode_s16(i * 2)))
+		check(peak > 1500 and peak < 20000 and absi(pcm.decode_s16(0)) < 200 and absi(pcm.decode_s16((n - 1) * 2)) < 200
+			and n < (0.25 if name in ["tap", "main", "back", "on", "off"] else 2.0) * UISounds.RATE,
+			"%s: %.2f s, peak %d%%" % [name, n / float(UISounds.RATE), peak * 100 / 32767])
+	for grade in ["S", "A", "B", "C", "D"]:
+		check(UISounds.SCORES.has("grade_" + grade), "a sound for %s" % grade)
+	var b := UIKit.button("Play", func(): pass, true)
+	var back := UIKit.button("Back", func(): pass)
+	var other := UIKit.button("Tutorials", func(): pass)
+	check([b, back, other].map(func(x): return UISounds.sound_for(x)) == ["main", "back", "tap"], "main buttons, ways back, and the rest")
+	for x in [b, back, other]:
+		x.free()
+
+
+func test_daily() -> void:
+	## Today's practice: a lesson, the bars that went wrong, a song close to a better grade.
+	var song := func(id: String, notes := 40) -> Dictionary:
+		return {"id": id, "chart": {"song": {"title": id.to_upper(), "durationSec": 60.0}, "tempo": {"beats": []}, "tracks": {"drums": {"instrument": "drums",
+			"notes": range(notes).map(func(i): return {"t": i * 60.0 / notes, "piece": "snare", "diff": 1})}}}}
+	var songs := [song.call("a"), song.call("b"), song.call("c", 400)]
+	var tutorials := {"drums": [{"id": "d1", "title": "First"}, {"id": "d2", "title": "Second"}]}
+	var scores: Dictionary = load("res://scripts/scores.gd").new().data
+	var plan := Daily.plan(scores, {}, tutorials, songs, "drums", 2)
+	check(plan.map(func(p): return p["kind"]) == ["lesson", "song"] and plan[0]["title"] == "First" and plan[1]["title"] in ["A", "B"],
+		"a new player: the first lesson and the gentlest song")
+	scores["trouble"] = {"a|drums": {"name": "bars 5–8", "start": 8.0, "end": 16.0, "diff": 3, "when": 50}, "b|drums": {"name": "bar 2", "start": 2.0, "end": 4.0, "diff": 2, "when": 90},
+		"gone|drums": {"name": "bar 1", "start": 0.0, "end": 2.0, "diff": 2, "when": 999}, "a|keys": {"name": "bar 1", "start": 0.0, "end": 2.0, "diff": 2, "when": 999}}
+	scores["bests"] = {"a|drums|2": {"accuracy": 0.88}, "b|drums|2": {"accuracy": 0.895}}
+	plan = Daily.plan(scores, {"d1": true}, tutorials, songs, "drums", 2)
+	check(plan.map(func(p): return p["kind"]) == ["lesson", "bars", "song"] and plan[0]["title"] == "Second", "then all three, with the next lesson")
+	check(plan[1]["song"] == "b" and plan[1]["name"] == "bar 2", "the bars that went wrong most recently, on this instrument")
+	check(plan[2]["song"] == "a" and "an A" in plan[2]["why"], "and another song that's nearly an A: %s" % plan[2]["why"])
+	scores["bests"] = {}
+	scores["played"] = {"a": 5, "b": 9, "c": 7}
+	check(Daily.plan(scores, {"d1": true, "d2": true}, tutorials, songs, "drums", 2)[-1]["song"] == "a", "otherwise the one left longest")
+	check(Daily.plan(scores, {}, {}, [], "drums", 2).is_empty(), "nothing to play: nothing planned")
+	var made := {"day": "2026-12-19", "play_as": "drums", "steps": plan, "done": [true, false, false]}
+	check(Daily.today({"daily": made, "play_as": "keys"}, "2026-12-19") == made and Daily.next_step(made) == 1, "a started plan stays for the day")
+	check(Daily.today({"daily": made, "play_as": "drums"}, "2026-12-20").is_empty(), "tomorrow there's a new one")
+	made["done"] = [false, false, false]
+	check(Daily.today({"daily": made, "play_as": "keys"}, "2026-12-19").is_empty(), "changing instrument before starting plans again")
+
+
+func test_song_index() -> void:
+	## Lists use summaries that say the same as the full charts, and notice what changes.
+	var Index := load("res://scripts/song_index.gd")
+	var library := "user://test_index"
+	var demo := Songs.load_song("res://songs/demo", "builtin")
+	var put := func(name: String, title: String, parts: Array) -> void:
+		var chart: Dictionary = demo["chart"].duplicate(true)
+		chart["song"]["title"] = title
+		for p in chart["tracks"].keys():
+			if not p in parts:
+				chart["tracks"].erase(p)
+		_write(library.path_join(name).path_join("chart.json"), JSON.stringify(chart))
+	put.call("one", "One", ["drums", "guitar", "vocals"])
+	put.call("two", "Two", ["keys"])
+	DirAccess.make_dir_recursive_absolute(library.path_join("not-a-song"))
+	_write(library.path_join("broken/chart.json"), "not json")
+	var before: String = Songs.library_override
+	Songs.library_override = library
+	var list := Songs.list_songs().filter(func(s): return s["origin"] == "library")
+	check(list.map(func(s): return Songs.title(s)) == ["One", "Two"], "the library's songs, and nothing that isn't one")
+	for s in list:
+		var full := Songs.full(s)
+		check(Songs.playable(s) == Songs.playable(full) and Songs.duration(s) == Songs.duration(full) and s["chart"]["key"] == full["chart"]["key"],
+			"%s: the summary has the same parts, length and key" % Songs.title(s))
+		check(Instruments.PLAY_AS.all(func(p): return is_equal_approx(snappedf(Ratings.of(full, p, 3), 0.01), Ratings.of(s, p, 3))), "...and the same ratings")
+		check(s["chart"]["tracks"].values().all(func(t): return t.get("notes", []).size() <= 1) and full["chart"]["tempo"]["beats"].size() > 20,
+			"...but not the notes, which the full song has")
+	Index._library = ""  # as if the game had been restarted
+	var reads := [0]
+	var counting := func(folder: String, origin: String) -> Dictionary:
+		reads[0] += 1
+		return Songs.load_song(folder, origin)
+	check(Index.songs(library, counting).size() == 2 and reads[0] == 1, "next time only the broken one is tried again (%d read)" % reads[0])
+	put.call("two", "Two, renamed", ["keys", "bass"])
+	_remove(library.path_join("one"))
+	reads[0] = 0
+	var now: Array = Index.songs(library, counting)
+	check(now.size() == 1 and Songs.title(now[0]) == "Two, renamed" and "bass" in Songs.playable(now[0]), "a changed song is read again, a deleted one goes")
+	_write(library.path_join("song-index.json"), "{\"version\": 1, \"songs\": {\"two\": 5}}")
+	Index._library = ""
+	check(Index.songs(library, counting).size() == 1, "a damaged index is rebuilt")
+	Index._library = ""
+	_write(library.path_join("song-index.json"), "{}")
+	Index.warm(library, func(folder: String, origin: String) -> Dictionary:
+		OS.delay_msec(60)
+		return Songs.load_song(folder, origin))
+	Index.finish(true)
+	check(Index._entries.size() <= 1 and Index.songs(library, counting).size() == 1, "closing the game stops it early, and nothing is lost")
+	Index.warm(library, counting)
+	check(Songs.list_songs().size() == 2, "asking while it's being brought up to date waits for it")
+	check(Songs.full(demo) == demo, "a full song stays as it is")
+	_remove(library)
+	Songs.library_override = before
+	Index._library = ""
+
+
+func _remove(path: String) -> void:
+	var dir := DirAccess.open(path)
+	if dir == null:
+		return
+	for f in dir.get_files():
+		dir.remove(f)
+	for d in dir.get_directories():
+		_remove(path.path_join(d))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 
 
 func test_backup() -> void:

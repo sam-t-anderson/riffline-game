@@ -26,6 +26,7 @@ func _ready() -> void:
 	row.add_theme_constant_override("separation", 26)
 	var badge := GradeBadge.new()
 	badge.grade = GradeBadge.of(total["accuracy"])
+	main.play_sound("grade_" + badge.grade)
 	badge.full_combo = total["full_combo"]
 	badge.custom_minimum_size = Vector2(110, 110) if not small else Vector2(84, 84)
 	row.add_child(badge)

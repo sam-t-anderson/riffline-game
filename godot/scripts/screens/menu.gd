@@ -15,15 +15,17 @@ var _chips := ""  ## the status line, redrawn when it changes
 
 
 func _ready() -> void:
-	var small := UI.compact()  # phones: Play on top, the rest in two columns
+	var small := UI.compact()
 	_menu = VBoxContainer.new()
 	_menu.add_theme_constant_override("separation", 12)
 	var rest := GridContainer.new()
-	rest.columns = 2 if small else 1
+	rest.columns = 2
 	rest.add_theme_constant_override("h_separation", 16)
 	rest.add_theme_constant_override("v_separation", 12)
-	_buttons = [UI.button("Play", func(): main.show_library(), true, Vector2(0, 64))]
-	_menu.add_child(_buttons[0])
+	_buttons = [UI.button("Play", func(): main.show_library(), true, Vector2(0, 56 if small else 64)),
+		UI.button("Today's practice", func(): main.show_daily(), false, Vector2(0, 46 if small else 58))]
+	for b in _buttons:
+		_menu.add_child(b)
 	_menu.add_child(rest)
 	var more := [["Tutorials", func(): main.show_lessons()], ["Set up my instrument", func(): main.show_welcome()],
 		["Progress", func(): main.show_progress()],
@@ -33,7 +35,7 @@ func _ready() -> void:
 			main.settings.save()
 			get_tree().quit()])
 	for item in more:
-		var b := UI.button(item[0], item[1], false, Vector2(0, 54))
+		var b := UI.button(item[0], item[1], false, Vector2(0, 46 if small else 54))
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		rest.add_child(b)
 		_buttons.append(b)
@@ -47,9 +49,9 @@ func _ready() -> void:
 
 
 func _place() -> void:
-	var top := clampf(size.y * 0.40, 230.0, 320.0)
+	var top := 212.0 if UI.compact() else clampf(size.y * 0.40, 230.0, 320.0)
 	_menu.position = Vector2(clampf(size.x * 0.07, 40.0, 110.0), top)
-	_menu.size = Vector2(minf(460.0 if UI.compact() else 380.0, size.x * 0.46), 0)
+	_menu.size = Vector2(minf(460.0, size.x * 0.46), 0)
 
 
 func _intro() -> void:

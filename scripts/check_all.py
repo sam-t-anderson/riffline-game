@@ -2,7 +2,7 @@
 
     python scripts/check_all.py --godot path/to/godot        # or set GODOT, or have godot on the PATH
     python scripts/check_all.py --only drums,vocals          # just these test plays
-    python scripts/check_all.py --skip-plays                 # only the Python, Godot and layout tests
+    python scripts/check_all.py --skip-plays                 # only the Python, Godot, layout and walk-through tests
 
 The test plays and their skills are read from .github/workflows/ci.yml, so this runs what CI does.
 Exits with 1 if anything failed, and prints what. The iOS plugin's parser test needs a C++ compiler
@@ -65,6 +65,13 @@ def layouts(godot: str) -> tuple[bool, str]:
     return code == 0 and "SCRIPT ERROR" not in out and "0 problems" in out, "\n".join(found[-40:]) or out[-1500:]
 
 
+def flows(godot: str) -> tuple[bool, str]:
+    code, out = run([godot, "--headless", "--audio-driver", "Dummy", "--path", "godot", "--script",
+                     "res://tests/check_flows.gd"], 120)
+    found = [line for line in out.splitlines() if line.startswith(("FAIL", "flows")) or "SCRIPT ERROR" in line]
+    return code == 0 and "SCRIPT ERROR" not in out and " 0 failed" in out, "\n".join(found[-20:]) or out[-1500:]
+
+
 def parser_test() -> tuple[bool | None, str]:
     compiler = shutil.which("g++") or shutil.which("clang++")
     if compiler is None:
@@ -109,9 +116,9 @@ def main() -> int:
     started = time.time()
     failed: list[str] = []
     skipped: list[str] = []
-    with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(4) as tests, ThreadPoolExecutor(options.jobs) as pool:
+    with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(5) as tests, ThreadPoolExecutor(options.jobs) as pool:
         jobs = {tests.submit(python_tests): "Python tests", tests.submit(godot_tests, options.godot): "Godot tests",
-                tests.submit(layouts, options.godot): "Screen layouts", tests.submit(parser_test): "iOS MIDI parser"}
+                tests.submit(layouts, options.godot): "Screen layouts", tests.submit(flows, options.godot): "Walk-throughs", tests.submit(parser_test): "iOS MIDI parser"}
         jobs.update({pool.submit(play, options.godot, i, s, Path(tmp)): f"play {i} ({s})" for i, s in plays})
         for job in as_completed(jobs):
             name = jobs[job]

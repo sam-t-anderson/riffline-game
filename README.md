@@ -27,6 +27,11 @@ you play along on the real thing.
   you in on the beat, and a metronome can play along if you want one.
 * **Practise the hard part:** after a song, see how every bar went and loop the
   few that gave you trouble, slower at first.
+* **Today's practice:** about ten minutes in three steps: your next lesson, the bars
+  that went wrong last time, and a song that's close to a better grade.
+* **Hands-free:** choose what's next from your instrument. After a song, pause, then
+  hit the crash twice to play it again, or use the highest key, a corner pad or an
+  open string.
 * **Capo:** for songs full of barre chords, the game suggests where to put a capo
   and shows the open shapes to play; it still listens for the notes that sound.
 * **How hard is it?** Every song has a rating from one to five for your instrument
@@ -38,6 +43,7 @@ you play along on the real thing.
   pick your own. They stay on your machine unless you share a song's audio too.
 * **Even volume:** every song plays at about the same loudness, however it was
   mastered (you can turn this off in Settings).
+* **Big libraries:** lists open at once however many songs you have.
 * **Any audio file:** MP3, FLAC, WAV, AIFF, AAC/M4A, ALAC, DSD (DSF/DFF), Ogg,
   Opus, WMA, APE, WavPack and anything else ffmpeg decodes. What you import is
   up to you; the game doesn't filter it.
