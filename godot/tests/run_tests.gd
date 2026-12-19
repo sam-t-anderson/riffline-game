@@ -21,6 +21,9 @@ const SongMedia := preload("res://scripts/song_media.gd")
 const Playfield := preload("res://scripts/playfield.gd")
 const DeviceScale := preload("res://scripts/device_scale.gd")
 const StageFx := preload("res://scripts/stage_fx.gd")
+const Setlists := preload("res://scripts/setlists.gd")
+const SetlistsScreen := preload("res://scripts/screens/setlists_screen.gd")
+const GradeBadge := preload("res://scripts/grade_badge.gd")
 const Fretting := preload("res://scripts/fretting.gd")
 const MelodicPads := preload("res://scripts/melodic_pads.gd")
 const Achievements := preload("res://scripts/achievements.gd")
@@ -57,6 +60,9 @@ func _initialize() -> void:
 	test_fan()
 	test_visible_notes()
 	test_device_scale()
+	test_even_volume()
+	test_setlists()
+	test_rap_editing()
 	test_stage_fx()
 	test_editor_shapes()
 	test_pad_mapping()
@@ -425,6 +431,74 @@ func test_visible_notes() -> void:
 	field.scene["targets"] = [{"t": 0.0, "d": 30.0}]
 	check(field._visible(29.0, 31.0).size() == 1, "a new list of notes is measured again")
 	field.free()
+
+
+func test_setlists() -> void:
+	## Making setlists, and playing one through.
+	var sets := Setlists.new()
+	sets.persist = false
+	var a := sets.create("Gig")
+	check(sets.create("Gig") == 1 and sets.lists[1]["name"] == "Gig 2", "two setlists never share a name")
+	sets.rename(1, "  ")
+	check(sets.lists[1]["name"] == "My setlist", "an empty name gets a default")
+	sets.rename(a, "Gig")
+	check(sets.lists[a]["name"] == "Gig", "a setlist can keep its own name")
+	for id in ["one", "two", "three"]:
+		sets.add_song(a, id)
+	sets.move_song(a, 2, -1)
+	check(sets.lists[a]["songs"] == ["one", "three", "two"], "songs move up")
+	sets.move_song(a, 0, -1)
+	sets.move_song(a, 2, 1)
+	check(sets.lists[a]["songs"] == ["one", "three", "two"], "...but not off either end")
+	sets.remove_song(a, 1)
+	var again := Setlists.new()
+	again.read(JSON.stringify(sets.lists))
+	check(again.lists == sets.lists, "saved and read back")
+	again.read("not json")
+	check(again.lists.is_empty(), "a broken file is no setlists, not a crash")
+	var song := func(id: String, parts: Array) -> Dictionary:
+		var tracks := {}
+		for p in parts:
+			tracks[p] = {"instrument": p, "notes": [{"t": 0.0}]}
+		return {"id": id, "chart": {"tracks": tracks}}
+	var run = SetlistsScreen.playable_run("Gig", [song.call("one", ["drums", "bass"]), song.call("two", ["bass"]),
+		song.call("three", ["drums"])], "drums")
+	check(run.songs.map(func(s): return s["id"]) == ["one", "three"], "songs without the chosen part are skipped")
+	check(run.upcoming()["id"] == "three", "the next song is known while one plays")
+	run.record({"accuracy": 0.5, "notes": 10, "score": 100, "miss": 5})
+	run.record({"accuracy": 1.0, "notes": 100, "score": 900, "miss": 0})  # played it again: better
+	run.index = 1
+	check(run.upcoming().is_empty(), "nothing after the last song")
+	run.record({"accuracy": 0.7, "notes": 300, "score": 1000, "miss": 60, "failed": true})
+	var total: Dictionary = run.total()
+	check(is_equal_approx(total["accuracy"], 0.775) and total["score"] == 1900 and total["songs"] == 2 and not total["full_combo"],
+		"the set's result counts every note the same, and a replay once")
+	check(run.again().results.is_empty() and run.again().songs == run.songs, "playing the set again starts clean")
+	check(GradeBadge.of(0.95) == "S" and GradeBadge.of(0.899) == "B" and GradeBadge.of(0.0) == "D", "grades")
+
+
+func test_rap_editing() -> void:
+	## The chart editor can turn sung notes into rapped syllables and back.
+	var track := {"notes": [{"t": 1.0, "d": 0.2, "midi": 60}, {"t": 2.0, "d": 1.5, "midi": 64}, {"t": 9.0, "d": 0.5, "midi": 70}]}
+	check(Editor.rap_between(track, 0.5, 5.0) == 2 and track["notes"].size() == 1, "a section becomes rap")
+	check(track["spoken"].map(func(n): return [n["t"], n["d"]]) == [[1.0, 0.2], [2.0, 0.35]], "long notes become short syllables")
+	Editor.to_sung(track, track["spoken"][0], 50)
+	check(track["spoken"].size() == 1 and track["notes"][-1]["midi"] == 70, "a syllable becomes a note at the nearest pitch")
+	var alone := {"notes": [], "spoken": [{"t": 1.0, "d": 0.1}]}
+	Editor.to_sung(alone, alone["spoken"][0], 57)
+	check(alone["notes"][0]["midi"] == 57, "...or at the last one used")
+
+
+func test_even_volume() -> void:
+	## Songs play at about the same loudness: loud ones come down, quiet ones up as far as their peaks allow.
+	var gain := func(audio: Dictionary) -> float: return Songs.gain_db({"chart": {"audio": audio}})
+	check(is_equal_approx(gain.call({"loudness": {"lufs": -8.0, "peakDb": 0.0}}), -6.0), "a loud song comes down")
+	check(is_equal_approx(gain.call({"loudness": {"lufs": -20.0, "peakDb": -8.0}}), 6.0), "a quiet one comes up")
+	check(is_equal_approx(gain.call({"loudness": {"lufs": -20.0, "peakDb": -2.0}}), 1.5), "...but never past its peaks")
+	check(gain.call({"loudness": {"lufs": -20.0, "peakDb": 0.0}}) == 0.0, "...so not at all when they're at the top")
+	check(gain.call({}) == 0.0 and gain.call({"loudness": null}) == 0.0, "unknown loudness: left alone")
+	var demo := Songs.load_song("res://songs/demo", "builtin")
+	check(demo["chart"]["audio"].get("loudness", {}).has("lufs"), "the demo's loudness is noted")
 
 
 func test_device_scale() -> void:

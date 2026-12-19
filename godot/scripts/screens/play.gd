@@ -15,6 +15,8 @@ const Tuner := preload("res://scripts/tuner.gd")
 const FanGeometry := preload("res://scripts/fan_geometry.gd")
 const StageFx := preload("res://scripts/stage_fx.gd")
 const VoiceInput := preload("res://scripts/voice_input.gd")
+const GradeBadge := preload("res://scripts/grade_badge.gd")
+const IntroCard := preload("res://scripts/intro_card.gd")
 const PadLights := preload("res://scripts/pad_lights.gd")
 const PadSampler := preload("res://scripts/pad_sampler.gd")
 const LedOut := preload("res://scripts/led_out.gd")
@@ -142,7 +144,7 @@ func _ready() -> void:
 		var tempo: Dictionary = song["chart"]["tempo"]
 		transport.load_click(tempo["beats"], tempo["downbeats"], Songs.duration(song))
 	else:
-		transport.load_song(files, Songs.duration(song), "keys" if melodic else STEM_FOR[play_as])
+		transport.load_song(files, Songs.duration(song), "keys" if melodic else STEM_FOR[play_as], main.song_gain(song))
 	transport.part_volume = s["part_volume"]
 	transport.apply_volumes()
 	transport.ended.connect(_on_ended)
@@ -642,7 +644,7 @@ func _draw_front() -> void:
 			D.text(_front, Vector2(16, size.y - 30), "hearing %s %+dc" % [Instruments.note_with_octave(roundi(m)),
 				roundi((m - roundf(m)) * 100.0)], 13, D.TEXT)
 	var now: float = main.transport.now()
-	if main.transport.playing and now < 0.2 and not paused:
+	if main.transport.playing and now < IntroCard.GONE and not paused:
 		_draw_intro(now)
 	if _resume_at > 0:
 		var left := ceili((_resume_at - Time.get_ticks_msec()) / float(RESUME_MS / 3))
@@ -654,30 +656,15 @@ func _draw_front() -> void:
 
 
 func _draw_intro(now: float) -> void:
-	## The song's title card over the count-in, gone just after the music starts.
-	var alpha := clampf((0.2 - now) / 0.5, 0.0, 1.0)
-	var c := Vector2(size.x / 2.0, size.y * 0.34)
-	_front.draw_rect(Rect2(Vector2.ZERO, size), Color(D.BG, 0.45 * alpha))
-	D.gradient_rect(_front, Rect2(0, c.y - 80, size.x / 2.0, 160), Color(D.BG, 0.0), Color(D.BG, 0.75 * alpha), true)
-	D.gradient_rect(_front, Rect2(size.x / 2.0, c.y - 80, size.x / 2.0, 160), Color(D.BG, 0.75 * alpha), Color(D.BG, 0.0), true)
-	var title: String = str(lesson["title"] if not lesson.is_empty() else Songs.title(song)).to_upper()
-	var title_size := 64
-	var wide := D.display().get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size).x
-	title_size = int(title_size * minf(1.0, size.x * 0.8 / maxf(1.0, wide)))
-	D.glow_text(_front, c - Vector2(0, 18), title, title_size, Color(D.TEXT, alpha), "center", "middle", D.display(), 1.4, D.ACCENT)
 	var about := [Instruments.PLAY_AS_LABEL[play_as]]
 	if lesson.is_empty():
 		about.append(Instruments.DIFFICULTIES[difficulty - 1])
 	var artist := str(song["chart"]["song"].get("artist", ""))
 	if artist != "":
 		about.push_front(artist)
-	D.text(_front, c + Vector2(0, title_size * 0.5 + 10), "   ·   ".join(about).to_upper(), 20, Color(D.MUTED, alpha), "center",
-		"middle", false, D.condensed())
-	if now < 0.0:  # 3, 2, 1: each number lands big and settles
-		var left := ceili(-now)
-		var into := float(left) + now
-		D.glow_text(_front, Vector2(size.x / 2.0, size.y * 0.62), str(left), int(92.0 * (1.0 + 0.6 * (1.0 - D.ease_out(into / 0.25)))),
-			Color(D.TEXT, clampf((1.0 - into) / 0.3, 0.0, 1.0)), "center", "middle", D.display(), 1.2, D.ACCENT2)
+	if main.setlist_run != null and lesson.is_empty():
+		about.append("Song %d of %d" % [main.setlist_run.index + 1, main.setlist_run.songs.size()])
+	IntroCard.draw(_front, size, now, str(lesson["title"] if not lesson.is_empty() else Songs.title(song)), about)
 
 
 func _finish_loop() -> void:
@@ -746,7 +733,8 @@ func _on_devices_changed() -> void:
 	_devices = n
 
 
-func _open_overlay(content: Control, tall := true) -> void:
+func _open_overlay(content: Control, tall := true, footer: Control = null) -> void:
+	## `footer`: buttons kept in sight under the content, which scrolls on small screens.
 	_close_overlay()
 	var shade := ColorRect.new()
 	shade.color = Color(D.BG, 0.84)
@@ -771,7 +759,18 @@ func _open_overlay(content: Control, tall := true) -> void:
 		var fit := func(): scroll.custom_minimum_size.y = minf(room.get_combined_minimum_size().y, box_size.y - 40.0)
 		room.minimum_size_changed.connect(fit)
 		fit.call()
-	panel.add_child(UI.margin(scroll, 20))
+	if footer:
+		var column := VBoxContainer.new()
+		column.add_theme_constant_override("separation", 10)
+		var under := UI.slant_room(footer)
+		column.add_child(scroll)
+		column.add_child(under)
+		scroll.custom_minimum_size.y -= under.get_combined_minimum_size().y + 10.0
+		content.custom_minimum_size.y = 0.0
+		scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		panel.add_child(UI.margin(column, 20))
+	else:
+		panel.add_child(UI.margin(scroll, 20))
 	center.add_child(panel)
 	shade.add_child(center)
 	_overlay = shade
@@ -868,6 +867,9 @@ const SHORTCUTS := "Esc pause   Backspace restart   F2 names/diagram   F3 3D   F
 const SHORTCUTS_UNTIL := 8.0  ## song time (s) when they've faded away
 
 
+const SETLIST_BREAK := 12  ## seconds between the songs of a setlist
+
+
 const HINTS := {
 	"drums": "Each drum and cymbal has its own track. Hit it the moment the circle fills the ring on it. Kick notes come down the middle track.",
 	"pads": "Notes come down the lanes; hit the pad that lights up on the grid when a note reaches the line.",
@@ -906,41 +908,6 @@ func _play_loop() -> void:
 		restart_from(loop.x)
 
 
-static func grade_of(accuracy: float) -> String:
-	## The letter for a run: S from 95 %, then A, B, C (90, 80, 70) and D.
-	for g in [[0.95, "S"], [0.9, "A"], [0.8, "B"], [0.7, "C"]]:
-		if accuracy >= g[0]:
-			return g[1]
-	return "D"
-
-
-class GradeBadge:
-	## The run's letter in a glowing, slanted frame; "FULL COMBO" under it when nothing was missed.
-	extends Control
-	const DR := preload("res://scripts/draw.gd")
-	const COLORS := {"S": Color8(255, 196, 70), "A": Color8(124, 242, 192), "B": Color8(56, 216, 255),
-		"C": Color8(255, 122, 69), "D": Color8(165, 154, 200)}
-	var grade := "D"
-	var full_combo := false
-
-	func _draw() -> void:
-		var c: Color = COLORS.get(grade, DR.MUTED)
-		var r := Rect2(Vector2.ZERO, size)
-		var lean := size.y * 0.14
-		var frame := PackedVector2Array([r.position + Vector2(lean, 0), Vector2(r.end.x, r.position.y),
-			r.end - Vector2(lean, 0), Vector2(r.position.x, r.end.y)])
-		draw_colored_polygon(frame, Color(c, 0.14))
-		var outline := frame.duplicate()
-		outline.append(frame[0])
-		draw_polyline(outline, Color(c, 0.25), 9.0, true)
-		draw_polyline(outline, c, 2.5, true)
-		DR.glow_text(self, r.get_center() + Vector2(0, -4), grade, int(size.y * 0.78), Color.WHITE, "center", "middle",
-			DR.display(), 1.4, c)
-		if full_combo:
-			DR.text(self, Vector2(r.get_center().x, r.end.y + 6), "FULL COMBO", 14, DR.GOLD, "center", "top", false,
-				DR.condensed())
-
-
 func _show_results() -> void:
 	paused = true
 	_log_run(true)
@@ -974,13 +941,17 @@ func _show_results() -> void:
 	var grade_row := HBoxContainer.new()
 	grade_row.add_theme_constant_override("separation", 18)
 	var grade := GradeBadge.new()
-	grade.grade = grade_of(acc)
+	grade.grade = GradeBadge.of(acc)
 	grade.full_combo = int(stats["miss"]) == 0 and lesson.is_empty()
 	grade.custom_minimum_size = Vector2(96, 96)
 	grade_row.add_child(grade)
 	var big := UI.heading("%d%%" % roundi(acc * 100), 72, D.GOOD)
 	grade_row.add_child(big)
 	left.add_child(grade_row)
+	if grade.full_combo:  # its words go under the badge
+		var gap := Control.new()
+		gap.custom_minimum_size = Vector2(0, 14)
+		left.add_child(gap)
 	for item in [["Score %s" % Playfield._thousands(stats["score"]), 22, D.TEXT],
 			["Best streak %d" % stats["best_streak"], 17, D.TEXT],
 			["Perfect %d   Great %d   Good %d   Missed %d" % [stats["perfect"], stats["great"], stats["good"], stats["miss"]], 15, D.MUTED]]:
@@ -1052,6 +1023,11 @@ func _show_results() -> void:
 
 	var buttons := HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 10)
+	var run = main.setlist_run if lesson.is_empty() else null
+	if run != null:
+		_record_in_set(false)
+		_open_overlay(box, true, _setlist_buttons(run))
+		return
 	var again := UI.button("Play again  (Backspace)", quick_restart, true, Vector2(0, 52))
 	again.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	buttons.add_child(again)
@@ -1062,8 +1038,56 @@ func _show_results() -> void:
 	var back := UI.button("Songs", func(): main.show_library(song["id"]), false, Vector2(0, 52))
 	back.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	buttons.add_child(back)
-	box.add_child(buttons)
-	_open_overlay(box)
+	_open_overlay(box, true, buttons)
+
+
+func _record_in_set(failed: bool) -> void:
+	var stats: Dictionary = judge.stats
+	main.setlist_run.record({"title": Songs.title(song), "accuracy": judge.accuracy(), "score": stats["score"], "miss": stats["miss"],
+		"notes": stats["perfect"] + stats["great"] + stats["good"] + stats["miss"], "failed": failed})
+
+
+func _setlist_buttons(run) -> VBoxContainer:
+	## After a song in a setlist: the next one starts by itself, so you can stay at your instrument.
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 8)
+	var upcoming: Dictionary = run.upcoming()
+	var buttons := HBoxContainer.new()
+	buttons.add_theme_constant_override("separation", 10)
+	var next := UI.button("", main.next_in_setlist, true, Vector2(0, 56))
+	next.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	next.size_flags_stretch_ratio = 2.0
+	next.clip_text = true
+	next.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	next.text = "Setlist results" if upcoming.is_empty() else "Next: %s" % Songs.title(upcoming)
+	buttons.add_child(next)
+	var where := "%s  ·  song %d of %d" % [run.name, run.index + 1, run.songs.size()]
+	var status := UI.label(where, 16, D.MUTED)
+	if not upcoming.is_empty():
+		var countdown := Timer.new()
+		var left := [SETLIST_BREAK]
+		status.text = "%s  ·  the next one starts in %d" % [where, left[0]]
+		countdown.wait_time = 1.0
+		countdown.autostart = true
+		countdown.timeout.connect(func():
+			left[0] -= 1
+			status.text = "%s  ·  the next one starts in %d" % [where, left[0]]
+			if left[0] <= 0:
+				countdown.stop()
+				main.next_in_setlist.call_deferred())
+		column.add_child(countdown)
+		var stay := UI.button("Take a break", func():
+			countdown.stop()
+			status.text = where, false, Vector2(0, 56))
+		stay.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		buttons.add_child(stay)
+	for spec in [["Play it again", quick_restart], ["End the set", main.end_setlist]]:
+		var b := UI.button(spec[0], spec[1], false, Vector2(0, 56))
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		buttons.add_child(b)
+	column.add_child(status)
+	column.add_child(buttons)
+	return column
 
 
 func _show_failed() -> void:
@@ -1097,6 +1121,11 @@ func _show_failed() -> void:
 		paused = false
 		_close_overlay()
 		restart_from(at), false, Vector2(0, 50)))
+	if main.setlist_run != null and lesson.is_empty():
+		_record_in_set(true)
+		var upcoming: Dictionary = main.setlist_run.upcoming()
+		box.add_child(UI.button("Setlist results" if upcoming.is_empty() else "Next: %s" % Songs.title(upcoming), main.next_in_setlist,
+			false, Vector2(0, 50)))
 	box.add_child(UI.button("Back to songs", _quit, false, Vector2(0, 50)))
 	_open_overlay(box)
 

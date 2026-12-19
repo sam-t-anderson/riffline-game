@@ -176,6 +176,12 @@ and are converted to song time, minus a player-set latency offset.
   neck (strings sharing a fret share a striped gem); keys light up on a
   keyboard; drums light up on a kit; pads light up on the 8x8 grid.
 
+### Even volume
+`engine/loudness.py` measures each mix's integrated loudness and peak, kept in the chart as
+`audio.loudness`. The game plays every song at -14 LUFS (`Songs.gain_db`): loud ones come down,
+quiet ones come up only as far as their peaks allow, so nothing is squashed or distorts. Songs
+imported before this are measured once in the background (`riffline loudness <library>`).
+
 ### Rap
 `engine/speech.py` decides, phrase by phrase, whether the vocals are sung or spoken. Sung notes
 hold their pitch; speech slides through it, so a phrase with few, short or gliding notes, a clear

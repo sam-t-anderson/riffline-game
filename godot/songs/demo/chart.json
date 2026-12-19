@@ -27,6 +27,10 @@
    "keys": "stems/keys.ogg",
    "drums": "stems/drums.ogg",
    "vocals": "stems/vocals.ogg"
+  },
+  "loudness": {
+   "lufs": -21.2,
+   "peakDb": -4.5
   }
  },
  "tempo": {

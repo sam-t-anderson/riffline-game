@@ -27,6 +27,8 @@ var stage := ""
 var _queue: Array[String] = []
 var _thread: Thread
 var _pid := -1
+var _levelling := false
+var _level_pid := -1
 
 
 func supported() -> bool:
@@ -136,6 +138,20 @@ func _on_engine_found(command: Array, info: Dictionary) -> void:
 	engine_info = info
 	engine_checked.emit(info)
 	_next()
+	_level_older_songs()
+
+
+func _level_older_songs() -> void:
+	## Songs imported before the game evened out volumes have no loudness noted: the analyser adds
+	## it in the background, about a second a song, once per session.
+	if engine.is_empty() or _levelling:
+		return
+	var missing := Songs.list_songs().filter(func(s): return s["origin"] == "library" and not s["chart"]["audio"].get("loudness"))
+	if missing.is_empty():
+		return
+	_levelling = true
+	var args: Array = engine.slice(1) + ["loudness", ProjectSettings.globalize_path(Songs.library_dir())]
+	_level_pid = OS.create_process(engine[0], PackedStringArray(args))
 
 
 func add_files(paths: PackedStringArray) -> int:

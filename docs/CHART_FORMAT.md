@@ -32,7 +32,8 @@ pitches are **MIDI note numbers** (60 = middle C, 40 = low E on a guitar).
   },
   "audio": {
     "mix": "mix.ogg",
-    "stems": { "bass": "stems/bass.ogg" }   // instrument id → file; may be empty
+    "stems": { "bass": "stems/bass.ogg" },  // instrument id → file; may be empty
+    "loudness": { "lufs": -9.3, "peakDb": -0.2 }  // of the mix (ITU-R BS.1770-4); optional
   },
   "tempo": {
     "bpm": 120.0,

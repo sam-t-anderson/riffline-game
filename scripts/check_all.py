@@ -1,0 +1,122 @@
+"""Run everything CI runs, on this computer, several at a time (about three minutes on 16+ threads).
+
+    python scripts/check_all.py --godot path/to/godot        # or set GODOT, or have godot on the PATH
+    python scripts/check_all.py --only drums,vocals          # just these test plays
+    python scripts/check_all.py --skip-plays                 # only the Python and Godot tests
+
+The test plays and their skills are read from .github/workflows/ci.yml, so this runs what CI does.
+Exits with 1 if anything failed, and prints what. The iOS plugin's parser test needs a C++ compiler
+(g++ or clang++) and is reported as skipped without one.
+"""
+from __future__ import annotations
+
+import argparse
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+PLAY_SECONDS = 150  # a test play takes about 45 s; a stuck one is stopped
+
+
+def ci_plays(workflow: str) -> tuple[list[str], list[str]]:
+    """(instruments, skills) of the test-play job in ci.yml."""
+    matrix = re.search(r"instrument:\s*\[(.*?)\]", workflow, re.S)
+    skills = re.search(r"--playtest-skill=([\w,]+)", workflow)
+    if not matrix or not skills:
+        raise SystemExit("Couldn't find the test plays in .github/workflows/ci.yml")
+    return [name.strip().strip("\"'") for name in matrix.group(1).split(",")], skills.group(1).split(",")
+
+
+def run(command: list[str], seconds: float, env: dict | None = None) -> tuple[int, str]:
+    try:
+        done = subprocess.run(command, cwd=ROOT, env=env, timeout=seconds, stdout=subprocess.PIPE,
+                              stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
+        return done.returncode, done.stdout.decode("utf-8", "replace")
+    except subprocess.TimeoutExpired as late:
+        return 124, (late.stdout or b"").decode("utf-8", "replace") + f"\nstopped after {seconds:.0f} s"
+
+
+def python_tests() -> tuple[bool, str]:
+    env = dict(os.environ, PYTHONPATH=str(ROOT / "src"))
+    code, out = run([sys.executable, "-m", "pytest", "-q"], 600, env)
+    return code == 0, out.strip().splitlines()[-1] if code == 0 else out[-3000:]
+
+
+def godot_tests(godot: str) -> tuple[bool, str]:
+    code, out = run([godot, "--headless", "--path", "godot", "--script", "res://tests/run_tests.gd"], 300)
+    bad = [line for line in out.splitlines() if line.startswith("FAIL") or "SCRIPT ERROR" in line]
+    last = next((line for line in reversed(out.splitlines()) if "passed" in line), "no result")
+    return code == 0 and not bad and "passed" in last, "\n".join([last] + bad[:20])
+
+
+def parser_test() -> tuple[bool | None, str]:
+    compiler = shutil.which("g++") or shutil.which("clang++")
+    if compiler is None:
+        return None, "no C++ compiler here"
+    with tempfile.TemporaryDirectory() as tmp:
+        program = str(Path(tmp) / "test_ump.exe")
+        code, out = run([compiler, "-std=c++17", "-Wall", "-Wextra", "-Werror", "-Iplugins/apple/src",
+                         "plugins/apple/tests/test_ump.cpp", "-o", program], 120)
+        if code == 0:
+            code, out = run([program], 30)
+        return code == 0, out.strip()[-1500:]
+
+
+def play(godot: str, instrument: str, skill: str, folder: Path) -> tuple[bool, str]:
+    report = folder / (re.sub(r"\W", "_", f"{instrument}_{skill}") + ".json")
+    _, out = run([godot, "--headless", "--audio-driver", "Dummy", "--path", "godot", "--", f"--playtest={instrument}",
+                  f"--playtest-skill={skill}", "--playtest-fail=normal", f"--playtest-out={report}"], PLAY_SECONDS)
+    errors = [line for line in out.splitlines() if "SCRIPT ERROR" in line][:3]
+    if not report.exists():
+        return False, "\n".join(["no report"] + errors + out.splitlines()[-5:])
+    code, checked = run([sys.executable, "scripts/check_playtest.py", str(report), instrument, skill], 30)
+    return code == 0 and not errors, "\n".join(checked.strip().splitlines() + errors)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--godot", default=os.environ.get("GODOT") or shutil.which("godot") or "")
+    parser.add_argument("--only", default="", help="test plays to run, comma-separated")
+    parser.add_argument("--skip-plays", action="store_true")
+    parser.add_argument("--jobs", type=int, default=max(2, min(10, (os.cpu_count() or 4) // 3)),
+                        help="test plays at once (too many, and the sound falls behind)")
+    options = parser.parse_args()
+    if not options.godot:
+        raise SystemExit("Where is Godot 4.8? Pass --godot, or set GODOT.")
+    instruments, skills = ci_plays((ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8"))
+    if options.only:
+        wanted = options.only.split(",")
+        instruments = [i for i in instruments if i in wanted]
+    plays = [] if options.skip_plays else [
+        (i, s) for i in instruments for s in (skills[:1] if i.startswith("band:") else skills)]
+
+    started = time.time()
+    failed: list[str] = []
+    skipped: list[str] = []
+    with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(3) as tests, ThreadPoolExecutor(options.jobs) as pool:
+        jobs = {tests.submit(python_tests): "Python tests", tests.submit(godot_tests, options.godot): "Godot tests",
+                tests.submit(parser_test): "iOS MIDI parser"}
+        jobs.update({pool.submit(play, options.godot, i, s, Path(tmp)): f"play {i} ({s})" for i, s in plays})
+        for job in as_completed(jobs):
+            name = jobs[job]
+            ok, detail = job.result()
+            mark = "skip" if ok is None else ("ok" if ok else "FAIL")
+            (skipped if ok is None else failed if not ok else []).append(name)
+            print(f"{mark:5s}{name}: {detail if not ok or len(detail) < 160 else detail.splitlines()[0]}", flush=True)
+    total = len(plays) + 3
+    print(f"\n{total - len(failed) - len(skipped)} of {total} passed in {time.time() - started:.0f} s"
+          + (f"; skipped: {', '.join(skipped)}" if skipped else ""))
+    if failed:
+        print("FAILED: " + ", ".join(failed))
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

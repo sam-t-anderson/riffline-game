@@ -52,7 +52,8 @@
       a pitch track with word-by-word lyrics, pitch judging by difficulty, singing
       lessons, Tune for the microphone, the test bot sings
 - [x] Rap: spoken phrases become syllables to say in time, at any pitch (found by how the pitch
-      glides; tuned on synthesized speech, not yet tried on real rap recordings); bot mode `vocals-rap`
+      glides; tuned on synthesized speech, not yet tried on real rap recordings); bot mode `vocals-rap`;
+      the chart editor turns sung notes into rap and back, one at a time or a section at once
 - [ ] Vocals: harmonies and backing vocals, vibrato/slide notation
 - [x] Lyrics heard in the vocals (faster-whisper "small", bundled in the full analyser)
 - [x] More lessons: strumming, roots and fifths, reading rhythms (keys, drums, pads),
@@ -130,6 +131,12 @@ and Steam. See MOBILE.md.
       folder) in the first version; an on-device analyser (native DSP + small
       ONNX/Core ML models) later. No server-side analysis of players' music
 - [ ] USB audio interfaces for guitar/bass on phones; low-latency audio on Android via Oboe
+- [x] Flat, matte notes on every instrument, matching the drums' circles
+- [x] Setlists: songs in a row, each starting by itself, with results for the whole set
+- [x] Even volume between songs (integrated loudness, ITU-R BS.1770-4; `riffline loudness` adds it to
+      songs analysed earlier, and the game runs that by itself)
+- [x] Band mode in the new look: title card, count-in, a graded card per player
+- [x] `scripts/check_all.py`: everything CI runs, on your own computer
 - [x] Phone-size screens: bigger text and buttons from the screen's real size, menus that fold up on
       short screens, margins for the camera notch; checked at phone, tablet and desktop sizes with
       `--screenshots=DIR --view=1126x520 --notch=36` (not yet on a real phone)

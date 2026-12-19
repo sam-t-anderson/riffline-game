@@ -435,16 +435,15 @@ func _draw_highway() -> void:
 			var rect := Rect2(cx - gw / 2.0, y - gh / 2.0, gw, gh)
 			var radius := int(6 * sc) + 2
 			parts.sort_custom(func(a, b): return a["string"] < b["string"] if a["string"] >= 0 else a["midi"] < b["midi"])
-			var near := clampf(1.0 - z * 4.0, 0.0, 1.0)  # gems light up as they reach the line
 			if parts.size() == 1:
-				D.gem(self, rect, color_of(parts[0]), radius, fade, near)
+				D.gem(self, rect, color_of(parts[0]), radius, fade)
 			else:  # strings sharing a fret: one gem striped in each string's colour
-				D.gem(self, rect, Color.WHITE, radius, fade * 0.35, near)
+				D.box(self, rect.grow(1.5), Color(D.BG, 0.9 * fade), radius + 1)
 				var stripe := rect.size.x / parts.size()
 				for k in parts.size():
 					draw_rect(Rect2(rect.position.x + k * stripe + 1, rect.position.y + 2, stripe - 2, rect.size.y - 4),
-						D.mix(D.ROAD, color_of(parts[k]), fade))
-				D.box(self, rect, Color(0, 0, 0, 0), radius, D.mix(D.ROAD, Color.WHITE, 0.6 * fade), 2)
+						D.mix(D.ROAD, color_of(parts[k]), fade * 0.94))
+				D.box(self, rect, Color(0, 0, 0, 0), radius, Color(D.mix(color_of(parts[0]), D.BG, 0.45), fade), 2)
 			var label := text_of(parts[0]) if parts.size() == 1 else ""
 			if label != "" and gh > 12.0:
 				D.text(self, rect.get_center(), label, maxi(10, int(15 * sc + 4)), Color8(16, 19, 31), "center", "middle", true)
@@ -1167,7 +1166,7 @@ func _draw_vocals() -> void:
 		elif t["state"] == "missed":
 			base = D.LINE
 		var coming := clampf(1.0 - (t0 - now) / 1.0, 0.0, 1.0) if t["state"] == "pending" else 0.0
-		D.gem(self, r, base, int(minf(8.0, r.size.y * 0.5)), 0.75 if t["state"] != "missed" else 0.5, coming * 0.8)
+		D.gem(self, r, base, int(minf(8.0, r.size.y * 0.5)), 0.65 + 0.35 * coming if t["state"] != "missed" else 0.5)
 		var sung: float = t.get("sung", 0.0)
 		if sung > 0.0 and t["state"] == "pending":  # how much has been sung in tune so far
 			var fill := clampf(sung / maxf(float(t["d"]), 0.01), 0.0, 1.0)
@@ -1386,6 +1385,7 @@ func _draw_hud() -> void:
 		var x: float = bar.position.x + bar.size.x * sec["start"] / duration
 		draw_line(Vector2(x, bar.position.y - 2), Vector2(x, bar.end.y + 2), Color(D.TEXT, 0.45), 1.0)
 	var stats: Dictionary = scene["stats"]
+	var narrow := w < 520.0  # band mode with three or four players: only what fits
 	# Left: the score, the multiplier badge, the streak.
 	D.glow_text(self, Vector2(20, 22), _thousands(roundi(_score_shown)), 38, D.TEXT, "left", "top", D.display(), 0.6, D.ACCENT)
 	var level: int = clampi(int(scene["multiplier"]), 1, 4)
@@ -1396,7 +1396,8 @@ func _draw_hud() -> void:
 	if level >= 2:
 		D.box(self, badge.grow(4), Color(bc, 0.12), 16)
 	D.text(self, badge.get_center(), "×%d" % level, 18, D.TEXT, "center", "middle", false, D.display())
-	D.text(self, Vector2(badge.end.x + 10, badge.get_center().y), "STREAK %d   ·   BEST %d" % [stats["streak"], stats["best_streak"]],
+	D.text(self, Vector2(badge.end.x + 10, badge.get_center().y), "STREAK %d" % stats["streak"] if narrow
+		else "STREAK %d   ·   BEST %d" % [stats["streak"], stats["best_streak"]],
 		15, D.MUTED, "left", "middle", false, D.condensed())
 	if scene.get("meter", -1.0) >= 0.0:
 		_draw_meter(Rect2(22, 100, 190, 10), scene["meter"])
@@ -1412,7 +1413,10 @@ func _draw_hud() -> void:
 	# Right: accuracy and time.
 	D.glow_text(self, Vector2(w - 76, 22), "%d%%" % roundi(scene["accuracy"] * 100.0), 36, D.TEXT, "right", "top",
 		D.display(), 0.5, D.ACCENT2)
-	D.text(self, Vector2(w - 76, 66), "%s / %s   ·   SPEED %d%%" % [_mmss(scene["now"]), _mmss(duration), roundi(scene["speed"] * 100.0)],
+	var clock := "%s / %s" % [_mmss(scene["now"]), _mmss(duration)]
+	if not narrow:
+		clock += "   ·   SPEED %d%%" % roundi(scene["speed"] * 100.0)
+	D.text(self, Vector2(w - 76, 66), clock,
 		15, D.MUTED, "right", "top", false, D.condensed())
 
 

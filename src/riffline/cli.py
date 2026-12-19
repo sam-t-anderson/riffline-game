@@ -66,6 +66,23 @@ def cmd_analyze(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_loudness(args) -> int:
+    from .engine.loudness import add_to_song
+
+    songs = []
+    for folder in map(Path, args.folders):
+        songs += [folder] if (folder / "chart.json").is_file() else sorted(p.parent for p in folder.glob("*/chart.json"))
+    for song in songs:
+        try:
+            found = add_to_song(song, args.again)
+        except Exception as problem:  # one unreadable song doesn't stop the rest
+            print(f"{song.name}: {problem}", file=sys.stderr)
+            continue
+        if found:
+            print(f"{song.name}: {found['lufs']} LUFS, peak {found['peakDb']} dB")
+    return 0
+
+
 def cmd_lyrics(args: argparse.Namespace) -> int:
     from .engine.lyrics import attach
 
@@ -174,6 +191,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("file")
     p.add_argument("--source", default="provided", help="where they came from (shown in the game)")
     p.set_defaults(func=cmd_lyrics)
+
+    p = sub.add_parser("loudness", help="note how loud analysed songs are, so the game can even them out")
+    p.add_argument("folders", nargs="+", help="song folders, or a library folder holding them")
+    p.add_argument("--again", action="store_true", help="measure songs that already have it")
+    p.set_defaults(func=cmd_loudness)
 
     p = sub.add_parser("formats", help="list importable audio formats")
     p.set_defaults(func=cmd_formats)
