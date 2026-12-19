@@ -89,6 +89,8 @@
 - [x] Visual design: a stage look throughout (Barlow type, slanted glowing buttons, an animated
       backdrop with spotlight beams, lit highways and glossy notes, a new title screen, grades on
       the results screen, screen transitions, "Reduce motion")
+- [x] Drum notes as bars of light that land on the drum's rim, in all three drum views; faster
+      drawing (the highway only looks at nearby notes, however long the song)
 - [ ] Steamworks: cloud saves for settings and scores; the GodotSteam add-on in release builds
 - [x] Chart editor: fix notes and chords, snap, undo, restore; unsure sections marked
 - [x] Controller-friendly menus, fullscreen and display options, UI scale

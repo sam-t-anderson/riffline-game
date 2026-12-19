@@ -269,13 +269,34 @@ func key_spot(midi: int) -> Vector2:
 
 
 func _visible(start: float, end: float) -> Array:
+	## The notes sounding between two times. Only looks near them: songs have thousands of notes.
+	var targets: Array = scene["targets"]
 	var out := []
-	for t in scene["targets"]:
-		if t["t"] > end:
-			break
-		if t["t"] + t["d"] >= start:
-			out.append(t)
+	var i := targets.bsearch_custom(start - _longest(targets), func(t, time) -> bool: return t["t"] < time)
+	while i < targets.size() and targets[i]["t"] <= end:
+		if targets[i]["t"] + targets[i]["d"] >= start:
+			out.append(targets[i])
+		i += 1
 	return out
+
+
+var _measured := []  ## the targets _longest was worked out for
+var _longest_note := 0.0
+
+
+func _longest(targets: Array) -> float:
+	## The longest note's length: how far back a note still sounding now can have started.
+	if not is_same(_measured, targets):
+		_measured = targets
+		_longest_note = 0.0
+		for t in targets:
+			_longest_note = maxf(_longest_note, t["d"])
+	return _longest_note
+
+
+func _beats_between(start: float, end: float) -> Array:
+	var beats: Array = scene["beats"]
+	return beats.slice(beats.bsearch(start, true), beats.bsearch(end, false))
 
 
 func _draw_highway() -> void:
@@ -318,7 +339,7 @@ func _draw_highway() -> void:
 		var z1 := minf(1.0, depth(scene["loop"].y - now))
 		if z1 > 0.0 and z0 < 1.0:
 			draw_colored_polygon(pquad(0, 1, z0, z1), Color(D.GOOD, 0.06))
-	for b in scene["beats"]:
+	for b in _beats_between(now, now + _lookahead):
 		var z := depth(b - now)
 		if z >= 0.0 and z <= 1.0:
 			var strong: bool = scene["downbeats"].has(b)
@@ -350,7 +371,11 @@ func _draw_highway() -> void:
 					Color(c, 0.02))
 				D.gradient_quad(self, pquad(u - half, u + half, z0, z1), D.mix(D.ROAD, c, 0.85 if held else 0.55),
 					D.mix(D.ROAD, c, 0.3))
-	for i in range(visible.size() - 1, -1, -1):  # gems, far to near
+	var order := range(visible.size() - 1, -1, -1)  # gems, far to near
+	if layout["kick_bar"]:  # full-width kick bars go under everything else
+		var kick_first := func(i: int) -> bool: return lane_of(visible[i]["parts"][0]) == -1
+		order = order.filter(kick_first) + order.filter(func(i: int) -> bool: return not kick_first.call(i))
+	for i in order:
 		var t: Dictionary = visible[i]
 		if t["state"] == "hit":
 			continue
@@ -374,13 +399,14 @@ func _draw_highway() -> void:
 		for li in by_lane:
 			var parts: Array = by_lane[li]
 			if li == -1:  # kick bar
-				var x0 := px(0.02, z)
-				var x1 := px(0.98, z)
-				D.box(self, Rect2(x0, y - 4 * sc, x1 - x0, maxf(3.0, 8 * sc)), D.mix(D.ROAD, color_of(parts[0]), fade), 4)
+				_lane_bar(0.0, 1.0, z, "kick", color_of(parts[0]), fade, 0.45)
 				continue
 			if li < 0:
 				continue
 			var lane: Dictionary = layout["lanes"][li]
+			if kind == "drums":
+				_lane_bar(lane["x"], lane["w"], z, _bar_shape(lane["key"]), color_of(parts[0]), fade)
+				continue
 			var cx := px(lane["x"] + lane["w"] / 2.0, z)
 			var gw := maxf(8.0, lane["w"] * _width * sc * (0.9 if kind == "keys" else 0.8))
 			var gh := maxf(9.0, 26.0 * sc)
@@ -412,7 +438,12 @@ func _draw_highway() -> void:
 	if scene["waiting"]:
 		pulse = 0.6 + 0.4 * absf(fmod(Time.get_ticks_msec() / 250.0, 2.0) - 1.0)
 	D.glow_line(self, Vector2(px(0, 0), _hit_y), Vector2(px(1, 0), _hit_y), Color(1, 1, 1, 0.95 * pulse), 3.0, 1.3)
-	if kind == "strings" or kind == "drums":
+	if kind == "drums":
+		for lane in layout["lanes"]:
+			var inset: float = lane["w"] * 0.06
+			D.glow_line(self, Vector2(px(lane["x"] + inset, 0), _hit_y), Vector2(px(lane["x"] + lane["w"] - inset, 0), _hit_y),
+				lane["color"], 5.0, 1.0)
+	elif kind == "strings":
 		for lane in layout["lanes"]:
 			var at := Vector2(px(lane["x"] + lane["w"] / 2.0, 0), _hit_y)
 			draw_circle(at, 22.0, Color(lane["color"], 0.10))
@@ -421,6 +452,18 @@ func _draw_highway() -> void:
 	_draw_bursts_on_line()
 	if scene["waiting"]:
 		D.text(self, Vector2(_cx, _hit_y - 64), "Waiting for you: play the highlighted note", 16, D.TEXT, "center", "top", true)
+
+
+func _lane_bar(x: float, w: float, z: float, shape: String, color: Color, fade: float, weight := 1.0) -> void:
+	## A drum note on the straight highway: a bar of light across its lane, leaning with the lane.
+	var thick := maxf(5.0, 20.0 * scale_at(z)) * weight
+	var front := py(z) + thick / 2.0
+	var rise := maxf(0.5, py(z) - py(z + 0.02))
+	var lean := func(u: float) -> float: return (px(u, z + 0.02) - px(u, z)) / rise
+	D.light_bar(self, func(u: float, s: float) -> Vector2:
+		var at := x + w * (0.5 + u * 0.5)
+		return Vector2(px(at, z) + (s - thick / 2.0) * float(lean.call(at)), front - s),
+		shape, color, thick, fade, clampf(1.0 - z * 4.0, 0.0, 1.0))
 
 
 func _draw_bursts_on_line() -> void:
@@ -759,36 +802,50 @@ func _lanes_kit(rect: Rect2) -> void:
 		var cy: float = rect.position.y + style[0] * rect.size.y
 		var width: float = lane["w"] * _width * style[1]
 		var lit: float = glow[key][0] if glow.has(key) else 0.0
-		var base := D.mix(Color8(24, 28, 44), lane["color"], 0.22)
-		var fill := D.mix(base, lane["color"], lit)
-		var edge: Color = Color.WHITE if _pressed_recently(key) else lane["color"]
 		var label_y := cy
 		if kind == "cymbal" or kind == "hihat":
-			draw_line(Vector2(cx, cy), Vector2(cx, rect.end.y - 4), Color8(110, 116, 140), 3.0)
+			draw_line(Vector2(cx, cy), Vector2(cx, rect.end.y - 4), Color8(70, 62, 92), 4.0, true)
+			draw_line(Vector2(cx - 1, cy), Vector2(cx - 1, rect.end.y - 4), Color8(150, 144, 176), 1.0, true)
 			var ys := [cy - width * 0.05, cy + width * 0.05] if kind == "hihat" else [cy]
+			ys.reverse()
 			for yy in ys:
-				var disc := Rect2(cx - width / 2, yy - width * 0.1, width, width * 0.2)
-				D.fill_ellipse(self, disc, fill)
-				D.stroke_ellipse(self, disc, edge, 2.0)
-			label_y = ys.max() + width * 0.1 + 8
-		elif kind == "kick":
-			draw_circle(Vector2(cx, cy), width * 0.42, fill)
-			draw_arc(Vector2(cx, cy), width * 0.42, 0, TAU, 40, edge, 2.0)
+				_drum(Rect2(cx - width / 2, yy - width * 0.13, width, width * 0.26), key, glow, false, false)
+			label_y = float(ys.max()) + width * 0.13 + 12
+		elif kind == "kick":  # facing you
+			_drum(Rect2(cx - width * 0.42, cy - width * 0.42, width * 0.84, width * 0.84), key, glow, false, false)
 		else:
-			var shell_h: float = width * {"tom": 0.22, "snare": 0.16, "floor": 0.34}[kind]
-			var head := Rect2(cx - width * 0.43, cy - width * 0.15, width * 0.86, width * 0.3)
-			draw_rect(Rect2(head.position.x, cy, head.size.x, shell_h), D.mix(base, Color.BLACK, 0.3))
-			D.fill_ellipse(self, head, fill)
-			D.stroke_ellipse(self, head, edge, 2.0)
-		D.text(self, Vector2(cx, label_y), lane["label"], 13, Color8(16, 19, 31) if lit > 0.0 and kind != "cymbal" and kind != "hihat" else D.TEXT,
-			"center", "middle", true)
+			var shell_h: float = width * {"tom": 0.26, "snare": 0.18, "floor": 0.36}[kind]
+			var head := Rect2(cx - width * 0.43, cy - width * 0.17, width * 0.86, width * 0.34)
+			var tint := D.mix(RIM, lane["color"], 0.35 + 0.25 * lit)
+			_shell(head, shell_h, tint)
+			_drum(head, key, glow, false, false)
+		var dark := kind in ["tom", "snare", "floor"] or (kind == "kick" and lit > 0.6)
+		D.text(self, Vector2(cx, label_y), str(lane["label"]).to_upper(), 15, Color8(16, 12, 24) if dark else D.TEXT,
+			"center", "middle", false, D.condensed())
+
+
+func _shell(head: Rect2, height: float, color: Color) -> void:
+	## A drum's side below its head, shaded like a cylinder: darker towards the edges.
+	var pts := PackedVector2Array()
+	var low := PackedVector2Array()
+	var c := head.get_center()
+	for i in 25:
+		var a := PI - PI * i / 24.0
+		var p := c + Vector2(cos(a) * head.size.x, sin(a) * head.size.y) / 2.0
+		pts.append(p)
+		low.append(p + Vector2(0, height))
+	for i in 24:
+		var u := (i + 0.5) / 12.0 - 1.0
+		var shade := D.mix(D.mix(color, Color.WHITE, 0.18), Color.BLACK, 0.15 + 0.6 * (u + 0.25) * (u + 0.25))
+		draw_colored_polygon(PackedVector2Array([pts[i], pts[i + 1], low[i + 1], low[i]]), shade)
+	draw_polyline(low, D.mix(color, Color.WHITE, 0.35), 2.0, true)
 
 
 # ---- the kit view ----------------------------------------------------------------------------------
 
 const RIM := Color8(36, 30, 50)  ## drum shells: dark chrome with a violet cast
 const HEAD := Color8(214, 218, 228)
-const CYMBAL := Color8(86, 70, 48)  ## cymbals: dark bronze
+const CYMBAL := Color8(112, 88, 50)  ## cymbals: bronze
 const HARDWARE := Color8(52, 56, 68)
 
 
@@ -800,29 +857,21 @@ func _draw_kit(rect: Rect2) -> void:
 	KitGeometry.mirrored = layout.get("lefty", false)
 	var kv := KitGeometry.new(rect, scene["lookahead"])
 	var now: float = scene["now"]
-	var glow := {}
-	var nearest := {}
-	for entry in _upcoming():
-		var piece: String = entry[0]["parts"][0]["lane"]
-		if not Instruments.kit_map.has(piece):
-			continue
-		if not glow.has(piece) or glow[piece][0] < entry[1]:
-			glow[piece] = [entry[1], entry[2]]
-		if not nearest.has(piece):
-			nearest[piece] = entry[0]["t"] - now
+	var glow := _lane_glow()
 	# Tracks running straight back from every piece, with beat ticks.
+	var beats := _beats_between(now, now + scene["lookahead"] * 1.2)
 	for piece in Instruments.kit_map:
 		var m: Array = Instruments.kit_map[piece]
 		var color: Color = Instruments.drum_lane(piece)["color"]
-		var half: float = 0.075 if m[3] == "kick" else m[2] * 0.62
+		var half := _kit_half(piece)
 		var lit: float = glow[piece][0] if glow.has(piece) else 0.0
 		draw_colored_polygon(_kit_quad(kv, m[0] - half, m[0] + half, m[1], KitGeometry.FAR), D.mix(D.BG, color, 0.09 + 0.12 * lit))
 		var edge := D.mix(D.BG, color, 0.28)
 		draw_line(kv.point(m[0] - half, m[1]), kv.point(m[0] - half, KitGeometry.FAR), edge, 1.0)
 		draw_line(kv.point(m[0] + half, m[1]), kv.point(m[0] + half, KitGeometry.FAR), edge, 1.0)
-		for beat in scene["beats"]:
-			var dd: float = m[1] + (beat - now) * kv.speed
-			if dd > m[1] and dd < KitGeometry.FAR:
+		for beat in beats:
+			var dd: float = m[1] + _kit_rim(piece) + (beat - now) * kv.speed
+			if dd > m[1] + _kit_rim(piece) and dd < KitGeometry.FAR:
 				var strong: bool = scene["downbeats"].has(beat)
 				draw_line(kv.point(m[0] - half, dd), kv.point(m[0] + half, dd), D.mix(D.BG, color, 0.45 if strong else 0.22),
 					2.0 if strong else 1.0)
@@ -830,15 +879,18 @@ func _draw_kit(rect: Rect2) -> void:
 	var order: Array = Instruments.kit_map.keys()
 	order.sort_custom(func(a, b): return Instruments.kit_map[a][1] > Instruments.kit_map[b][1])
 	for piece in order:
-		_kit_piece(kv, piece, glow)
+		var u: float = Instruments.kit_map[piece][0]
+		var rim: float = Instruments.kit_map[piece][1] + _kit_rim(piece)
+		_drum(kv.disc(u, Instruments.kit_map[piece][1], Instruments.kit_map[piece][2]), piece, glow)
+		_gate(PackedVector2Array([kv.point(u - _kit_half(piece), rim), kv.point(u + _kit_half(piece), rim)]), piece, glow)
 	# Notes on their tracks, far ones first.
 	var notes := []
 	for t in _visible(now - 0.3, now + scene["lookahead"] * 1.2):
 		var piece: String = t["parts"][0]["lane"]
 		if t["state"] == "hit" or not Instruments.kit_map.has(piece):
 			continue
-		var home: float = Instruments.kit_map[piece][1]
-		var dd := kv.depth_of(piece, t["t"], now)
+		var home: float = Instruments.kit_map[piece][1] + _kit_rim(piece)
+		var dd := kv.depth_of(piece, t["t"], now) + _kit_rim(piece)
 		if t["state"] == "pending":
 			dd = maxf(dd, home)
 		elif dd < home - 0.15:
@@ -849,18 +901,16 @@ func _draw_kit(rect: Rect2) -> void:
 	notes.sort_custom(func(a, b): return a[0] > b[0])
 	for n in notes:
 		_kit_note(kv, n[1], n[0], n[2])
-	# Closing rings: hit when the ring meets the edge of the piece.
-	for piece in nearest:
-		var dt: float = nearest[piece]
-		if dt >= 0.0 and dt <= 0.7:
-			var m: Array = Instruments.kit_map[piece]
-			D.stroke_ellipse(self, kv.disc(m[0], m[1], m[2] * (1.0 + 1.3 * dt / 0.7)),
-				D.mix(D.BG, Instruments.drum_lane(piece)["color"], 1.0 - dt / 0.9), 3.0)
 	var now_usec := Time.get_ticks_usec()
 	for b in scene["bursts"]:
 		if Instruments.kit_map.has(b["key"]):
 			var m: Array = Instruments.kit_map[b["key"]]
-			D.hit_effect(self, kv.disc(m[0], m[1], m[2]), b["color"], b["judgement"], (now_usec - b["born"]) / 1e6)
+			var age: float = (now_usec - b["born"]) / 1e6
+			var half := _kit_half(b["key"])
+			var rim: float = m[1] + _kit_rim(b["key"])
+			_lane_flash(PackedVector2Array([kv.point(m[0] - half, rim), kv.point(m[0] + half, rim)]),
+				PackedVector2Array([kv.point(m[0] - half, rim + 0.7), kv.point(m[0] + half, rim + 0.7)]), b, age)
+			D.hit_effect(self, kv.disc(m[0], m[1], m[2]), b["color"], b["judgement"], age)
 	_draw_judgement(Vector2(kv.cx, rect.position.y + rect.size.y * 0.3))
 	_drum_footer(rect, kv.cx)
 
@@ -879,66 +929,40 @@ func _kit_hardware(kv, glow: Dictionary) -> void:
 	var module := Rect2(kv.point(0.015, 0.2), kv.point(0.15, 0.08) - kv.point(0.015, 0.2))
 	D.box(self, module, Color8(30, 32, 40), 4, HARDWARE, 2)
 	D.box(self, Rect2(module.position + module.size * Vector2(0.1, 0.15), module.size * Vector2(0.5, 0.4)), Color8(60, 90, 140), 2)
-	for pedal in [[0.17, "hihat"], [0.52, "kick"]]:
+	for pedal in [[0.17, "hihat"], [0.52, "kick"]]:  # footboards: ribbed steel, lit when the foot plays
 		var u: float = pedal[0]
 		var lit: float = glow[pedal[1]][0] if pedal[1] == "kick" and glow.has("kick") else 0.0
-		draw_colored_polygon(_kit_quad(kv, u - 0.026, u + 0.026, -0.22, -0.07),
-			D.mix(Color8(150, 156, 170), Instruments.drum_lane(pedal[1])["color"], lit))
-		draw_colored_polygon(_kit_quad(kv, u - 0.028, u + 0.028, -0.07, -0.04), Color8(40, 42, 50))
+		var color: Color = Instruments.drum_lane(pedal[1])["color"]
+		var near := PackedVector2Array([kv.point(u - 0.026, -0.22), kv.point(u + 0.026, -0.22)])
+		var far := PackedVector2Array([kv.point(u - 0.024, -0.07), kv.point(u + 0.024, -0.07)])
+		D.band(self, near, far, D.mix(Color8(96, 92, 116), color, lit), D.mix(Color8(58, 54, 76), color, 0.7 * lit))
+		for k in 6:
+			var d := -0.205 + k * 0.022
+			draw_line(kv.point(u - 0.018, d), kv.point(u + 0.018, d), Color(0, 0, 0, 0.35), 3.0, true)
+		draw_polyline(PackedVector2Array([near[0], far[0], far[1], near[1], near[0]]),
+			D.mix(Color8(150, 144, 176), color, lit), 1.5, true)
+		draw_colored_polygon(_kit_quad(kv, u - 0.028, u + 0.028, -0.07, -0.04), Color8(40, 34, 56))
 	_kit_line(kv, Vector2(0.52, -0.04), Vector2(0.52, 0.06), 6.0)
 
 
-func _kit_piece(kv, piece: String, glow: Dictionary) -> void:
+func _kit_rim(piece: String) -> float:
+	## From a piece's centre to the back of its rim, where its notes land.
+	return Instruments.kit_map[piece][2]
+
+
+func _kit_half(piece: String) -> float:
 	var m: Array = Instruments.kit_map[piece]
-	var u: float = m[0]
-	var d: float = m[1]
-	var r: float = m[2]
-	var shape: String = m[3]
-	var color: Color = Instruments.drum_lane(piece)["color"]
-	var lit: float = glow[piece][0] if glow.has(piece) else 0.0
-	var pressed := _pressed_recently(piece)
-	var edge: Color = Color.WHITE if pressed else color
-	var edge_w := 4.0 if pressed else (3.0 if glow.has(piece) and glow[piece][1] else 2.0)
-	var outer: Rect2 = kv.disc(u, d, r)
-	var text_color := D.TEXT
-	if shape == "cymbal":
-		D.fill_ellipse(self, outer, D.mix(CYMBAL, color, 0.15 + 0.7 * lit))
-		D.stroke_ellipse(self, outer, edge, edge_w)
-		D.stroke_ellipse(self, kv.disc(u, d, r * 0.62), D.mix(CYMBAL, Color.WHITE, 0.12 + 0.3 * lit), 1.0)
-		D.fill_ellipse(self, kv.disc(u, d, r * 0.16), D.mix(CYMBAL, Color8(230, 230, 230), 0.5))
-	else:
-		D.fill_ellipse(self, outer, RIM)
-		var head_color := HEAD if shape == "drum" else Color8(70, 74, 86)
-		D.fill_ellipse(self, kv.disc(u, d, r * (0.84 if shape == "drum" else 0.7)), D.mix(head_color, color, 0.12 + 0.75 * lit))
-		D.stroke_ellipse(self, outer, edge, edge_w)
-		for k in 6:  # tuning lugs
-			var a := k * PI / 3.0 + 0.5
-			D.fill_ellipse(self, kv.disc(u + cos(a) * r * 0.92, d + sin(a) * r * 0.92, r * 0.07), Color8(120, 124, 136))
-		if shape == "drum":
-			text_color = Color8(16, 19, 31)
-	D.text(self, outer.get_center(), Instruments.drum_lane(piece)["label"], 13 if outer.size.x > 70 else 11, text_color,
-		"center", "middle", true)
+	return 0.075 if m[3] == "kick" else m[2] * 0.62
 
 
 func _kit_note(kv, piece: String, dd: float, fade: float) -> void:
-	var m: Array = Instruments.kit_map[piece]
-	var color := D.mix(D.BG, Instruments.drum_lane(piece)["color"], fade)
-	var rim := D.mix(D.BG, Color.WHITE, 0.8 * fade)
-	if m[3] == "kick":
-		var y: float = kv.y(dd)
-		var half_h := maxf(3.0, (kv.y(dd - 0.018) - kv.y(dd + 0.018)) / 2.0)
-		var x0: float = kv.x(m[0] - 0.075, dd)
-		var bar := Rect2(x0, y - half_h, kv.x(m[0] + 0.075, dd) - x0, half_h * 2.0)
-		D.box(self, bar, color, int(half_h), rim, 2)
-		return
-	var shape_rect: Rect2 = kv.disc(m[0], dd, m[2] * (0.62 if m[3] == "drum" else 0.7))
-	if m[3] == "cymbal":
-		shape_rect = shape_rect.grow_individual(0, -shape_rect.size.y * 0.175, 0, -shape_rect.size.y * 0.175)
-	D.fill_ellipse(self, shape_rect, color)
-	D.stroke_ellipse(self, shape_rect, rim, 2.0)
-	if m[3] == "cymbal":
-		D.fill_ellipse(self, shape_rect.grow_individual(-shape_rect.size.x * 0.3, -shape_rect.size.y * 0.25,
-			-shape_rect.size.x * 0.3, -shape_rect.size.y * 0.25), D.mix(color, Color.WHITE, 0.5))
+	## A note lying on the floor of its lane, its front edge at depth `dd`.
+	var u0: float = Instruments.kit_map[piece][0]
+	var half := _kit_half(piece)
+	var near := clampf(1.0 - (dd - Instruments.kit_map[piece][1] - _kit_rim(piece)) / 0.6, 0.0, 1.0)
+	D.light_bar(self, func(u: float, s: float) -> Vector2: return kv.point(u0 + u * half, dd + s),
+		_bar_shape(piece), Instruments.drum_lane(piece)["color"], 0.05, fade, near)
+
 
 # ---- fan drum view ---------------------------------------------------------------------------------
 
@@ -952,37 +976,30 @@ func _draw_fan(rect: Rect2) -> void:
 	var fan := FanGeometry.new(rect, scene["lookahead"])
 	var now: float = scene["now"]
 	var look: float = scene["lookahead"]
-	var glow := {}
-	var nearest := {}
-	for entry in _upcoming():
-		var piece: String = entry[0]["parts"][0]["lane"]
-		if not Instruments.kit_map.has(piece):
-			continue
-		if not glow.has(piece) or glow[piece][0] < entry[1]:
-			glow[piece] = [entry[1], entry[2]]
-		if not nearest.has(piece):
-			nearest[piece] = entry[0]["t"] - now
+	var glow := _lane_glow()
 	# Lanes: wedges that fade in towards their piece, with beat lines across them.
+	var beats := _beats_between(now, now + look)
 	for piece in Instruments.kit_map:
 		var color: Color = Instruments.drum_lane(piece)["color"]
 		var lit: float = glow[piece][0] if glow.has(piece) else 0.0
-		var pts := fan.lane(piece)
-		draw_polygon(pts, PackedColorArray([Color(D.ROAD, 0.25), Color(D.ROAD, 0.85), Color(D.ROAD, 0.85), Color(D.ROAD, 0.25)]))
-		var far := Color(color, 0.02)
-		var near := Color(color, 0.16 + 0.22 * lit)
-		draw_polygon(pts, PackedColorArray([far, near, near, far]))
-		draw_polyline_colors(PackedVector2Array([pts[0], pts[1]]), PackedColorArray([Color(color, 0.0), Color(color, 0.45 + 0.4 * lit)]), 1.5, true)
-		draw_polyline_colors(PackedVector2Array([pts[3], pts[2]]), PackedColorArray([Color(color, 0.0), Color(color, 0.45 + 0.4 * lit)]), 1.5, true)
-		for beat in scene["beats"]:
+		var gate := fan.arc(piece, fan.gate(piece))
+		var top := fan.arc(piece, fan.spawn[piece])
+		D.band(self, gate, top, Color(D.ROAD, 0.85), Color(D.ROAD, 0.25))
+		D.band(self, gate, top, Color(color, 0.13 + 0.15 * lit), Color(color, 0.02))
+		for side in [0, gate.size() - 1]:
+			draw_polyline_colors(PackedVector2Array([top[side], gate[side]]),
+				PackedColorArray([Color(color, 0.0), Color(color, 0.4 + 0.4 * lit)]), 1.5, true)
+		for beat in beats:
 			var dt: float = beat - now
 			if dt <= 0.0 or dt >= look:
 				continue
 			var dist := fan.distance_at(piece, dt)
 			var strong: bool = scene["downbeats"].has(beat)
-			draw_line(fan.edge(piece, dist, -1.0), fan.edge(piece, dist, 1.0),
-				Color(color, (0.4 if strong else 0.18) * minf(1.0, (look - dt) * 2.0)), 2.0 if strong else 1.0, true)
+			draw_polyline(fan.arc(piece, dist), Color(color, (0.3 if strong else 0.13) * minf(1.0, (look - dt) * 2.0)),
+				2.0 if strong else 1.0, true)
 	for piece in Instruments.kit_map:
 		_fan_piece(fan, piece, glow)
+		_gate(fan.arc(piece, fan.gate(piece)), piece, glow)
 	# Notes, far ones first.
 	var notes := []
 	for t in _visible(now - 0.3, now + look):
@@ -1001,97 +1018,114 @@ func _draw_fan(rect: Rect2) -> void:
 	notes.sort_custom(func(a, b): return a[0] > b[0])
 	for n in notes:
 		_fan_note(fan, n[1], n[2], n[3])
-	# Closing rings: hit when the ring meets the edge of the piece.
-	for piece in nearest:
-		var dt: float = nearest[piece]
-		if dt >= 0.0 and dt <= 0.7:
-			D.stroke_ellipse(self, fan.disc(piece, 1.0 + 1.2 * dt / 0.7),
-				Color(Instruments.drum_lane(piece)["color"], 1.0 - dt / 0.9), 3.0)
 	var now_usec := Time.get_ticks_usec()
 	for b in scene["bursts"]:
 		if Instruments.kit_map.has(b["key"]):
-			D.hit_effect(self, fan.disc(b["key"]), b["color"], b["judgement"], (now_usec - b["born"]) / 1e6)
+			var age: float = (now_usec - b["born"]) / 1e6
+			var gate := fan.gate(b["key"])
+			_lane_flash(fan.arc(b["key"], gate), fan.arc(b["key"], lerpf(gate, fan.spawn[b["key"]], 0.45)), b, age)
+			D.hit_effect(self, fan.disc(b["key"]), b["color"], b["judgement"], age)
 	_draw_judgement(Vector2(fan.apex.x, rect.position.y + rect.size.y * 0.36))
 	_drum_footer(rect, fan.apex.x)
 
 
 func _fan_piece(fan: FanGeometry, piece: String, glow: Dictionary) -> void:
-	## A drum seen from above: a polished shell, a head that lights up in the piece's colour
-	## as its note comes, a halo when it's next. Cymbals: bronze with lathe rings and a bell.
-	var m: Array = Instruments.kit_map[piece]
-	var shape: String = m[3]
+	_drum(fan.disc(piece), piece, glow, true)
+
+
+func _scaled(rect: Rect2, k: float) -> Rect2:
+	return Rect2(rect.get_center() - rect.size * k / 2.0, rect.size * k)
+
+
+func _drum(outer: Rect2, piece: String, glow: Dictionary, kick_box := false, label := true) -> void:
+	## A drum or cymbal filling `outer` (a circle lying on the floor, so an ellipse): a polished
+	## shell, a head that lights up in the piece's colour as its note comes, a halo when it's
+	## next. Cymbals: bronze with lathe rings and a bell. `kick_box`: the bass drum seen from above.
+	var shape: String = Instruments.kit_map[piece][3]
 	var color: Color = Instruments.drum_lane(piece)["color"]
 	var lit: float = glow[piece][0] if glow.has(piece) else 0.0
 	var next: bool = glow.has(piece) and glow[piece][1]
 	var pressed := _pressed_recently(piece)
-	var outer := fan.disc(piece)
 	var c := outer.get_center()
 	var r := outer.size.x / 2.0
+	var flat := outer.size.y / maxf(1.0, outer.size.x)  # how tilted the circle is
 	var text_color := D.TEXT
 	if next or pressed:
-		D.fill_ellipse(self, outer.grow(r * 0.22), Color(color, 0.16 + (0.2 if pressed else 0.0)))
-	if shape == "kick":  # the bass drum seen from above: its shell, beater side towards you
-		var shell := Rect2(c.x - r, c.y - r * 0.45, r * 2.0, r * 0.9)
+		D.fill_ellipse(self, _scaled(outer, 1.22), Color(color, 0.16 + (0.2 if pressed else 0.0)))
+	if shape == "kick" and kick_box:  # its shell, beater side towards you
+		var shell := Rect2(c.x - r, c.y - r * FanGeometry.KICK_DEPTH, r * 2.0, r * FanGeometry.KICK_DEPTH * 2.0)
 		D.box(self, shell.grow(3), Color(0, 0, 0, 0.45), 10)
 		D.gradient_rect(self, shell, D.mix(RIM, Color.WHITE, 0.08), D.mix(RIM, Color.BLACK, 0.3))
 		D.box(self, shell, Color(0, 0, 0, 0), 8, D.mix(RIM, Color.WHITE, 0.25), 2)
 		var head := shell.grow(-6)
 		D.gradient_rect(self, head, D.mix(Color8(78, 70, 96), color, 0.2 + 0.7 * lit), D.mix(Color8(40, 34, 54), color, 0.15 + 0.6 * lit))
 		D.box(self, head, Color(0, 0, 0, 0), 6, Color.WHITE if pressed else Color(color, 0.6 + 0.4 * lit), 3 if pressed or next else 2)
-		if lit > 0.4:
+		if lit > 0.6:
 			text_color = Color8(16, 12, 24)
 	elif shape == "cymbal":
-		var bronze := D.mix(CYMBAL, color, 0.12 + 0.65 * lit)
+		var bronze := D.mix(CYMBAL, color, 0.75 * lit)
 		D.fill_ellipse(self, outer.grow(2), Color(0, 0, 0, 0.35))
 		D.fill_ellipse(self, outer, bronze)
 		for k in [0.86, 0.7, 0.54, 0.38]:  # lathe rings
-			D.stroke_ellipse(self, fan.disc(piece, k), Color(1, 1, 1, 0.07 + 0.05 * lit), 1.0)
-		D.fill_ellipse(self, fan.disc(piece, 0.6).grow_individual(0, 0, 0, -r * 0.15), Color(1, 1, 1, 0.06))
-		D.fill_ellipse(self, fan.disc(piece, 0.2), D.mix(bronze, Color.WHITE, 0.45))
-		D.stroke_ellipse(self, outer, Color.WHITE if pressed else D.mix(bronze, Color.WHITE, 0.4), 4.0 if pressed else 2.0)
+			D.stroke_ellipse(self, _scaled(outer, k), Color(1, 1, 1, 0.07 + 0.05 * lit), 1.0)
+		for side in [-1.0, 1.0]:  # light catching the bow, left and right of the bell
+			var glint := PackedVector2Array([c])
+			for k in 7:
+				var a: float = (0.0 if side > 0.0 else PI) - 0.5 + (k - 3) * 0.1
+				glint.append(c + Vector2(cos(a) * r, sin(a) * r * flat) * 0.96)
+			draw_colored_polygon(glint, Color(1, 0.95, 0.8, 0.10 + 0.08 * lit))
+		D.fill_ellipse(self, _scaled(outer, 0.2), D.mix(bronze, Color.WHITE, 0.45))
+		D.stroke_ellipse(self, outer, Color.WHITE if pressed else Color(color, 0.75 + 0.25 * lit), 4.0 if pressed else (3.0 if next else 2.0))
 	else:
 		D.fill_ellipse(self, outer.grow(3), Color(0, 0, 0, 0.45))
 		D.fill_ellipse(self, outer, D.mix(RIM, Color.WHITE, 0.12))
-		D.fill_ellipse(self, fan.disc(piece, 0.9), D.mix(RIM, Color.BLACK, 0.25))
-		var head := fan.disc(piece, 0.84)
-		D.fill_ellipse(self, head, D.mix(HEAD, color, 0.15 + 0.75 * lit))
-		D.fill_ellipse(self, head.grow_individual(-r * 0.25, -r * 0.18 * FanGeometry.SQUASH, -r * 0.25, r * 0.1),
-			Color(1, 1, 1, 0.16))
+		D.fill_ellipse(self, _scaled(outer, 0.9), D.mix(RIM, Color.BLACK, 0.25))
+		var head := _scaled(outer, 0.84)
+		# Drum heads are white and light up; the bass drum's (the round one in the kit view) is dark.
+		D.fill_ellipse(self, head, D.mix(HEAD if shape == "drum" else Color8(78, 70, 96), color, 0.15 + 0.75 * lit))
+		for k in [0.8, 0.6, 0.4]:  # the head glows towards its middle
+			D.fill_ellipse(self, _scaled(head, k), Color(1, 1, 1, 0.07))
 		D.stroke_ellipse(self, outer, Color.WHITE if pressed else Color(color, 0.7 + 0.3 * lit), 4.0 if pressed else (3.0 if next else 2.0))
+		var lug_r := clampf(r * 0.05, 1.5, 3.0)
 		for k in 6:  # tuning lugs
 			var a := k * PI / 3.0 + 0.5
-			var lug := c + Vector2(cos(a) * r * 0.92, sin(a) * r * 0.92 * FanGeometry.SQUASH)
-			D.fill_ellipse(self, Rect2(lug - Vector2(3, 3), Vector2(6, 6)), Color8(196, 198, 210))
-		text_color = Color8(16, 12, 24)
-	D.text(self, c, Instruments.drum_lane(piece)["label"].to_upper(), 16 if r > 45 else 13, text_color, "center", "middle",
-		false, D.condensed())
+			var lug := c + Vector2(cos(a) * r, sin(a) * r * flat) * 0.95
+			D.fill_ellipse(self, Rect2(lug - Vector2(lug_r, lug_r * flat), Vector2(lug_r * 2.0, lug_r * 2.0 * flat)), Color8(196, 198, 210))
+		if shape == "drum" or lit > 0.6:
+			text_color = Color8(16, 12, 24)
+	if label:
+		D.text(self, c, Instruments.drum_lane(piece)["label"].to_upper(), 16 if r > 45 else 13, text_color, "center", "middle",
+			false, D.condensed())
+
+
+func _lane_flash(near: PackedVector2Array, far: PackedVector2Array, burst: Dictionary, age: float) -> void:
+	## A hit sends light back up its lane.
+	if burst["judgement"] != "miss" and age < 0.3:
+		D.band(self, near, far, Color(burst["color"], 0.55 * (1.0 - age / 0.3)), Color(burst["color"], 0.0))
+
+
+func _gate(line: PackedVector2Array, piece: String, glow: Dictionary) -> void:
+	## Where a lane meets its drum: the line notes land on, brighter as one comes in.
+	var color: Color = Instruments.drum_lane(piece)["color"]
+	var lit: float = glow[piece][0] if glow.has(piece) else 0.0
+	var pressed := _pressed_recently(piece)
+	var tint := Color.WHITE if pressed else D.mix(color, Color.WHITE, 0.15 + 0.35 * lit)
+	draw_polyline(line, Color(color, 0.12 + 0.2 * lit), 10.0, true)
+	draw_polyline(line, Color(tint, 0.65 + 0.35 * maxf(lit, 1.0 if pressed else 0.0)), 3.0, true)
 
 
 func _fan_note(fan: FanGeometry, piece: String, dist: float, fade: float) -> void:
-	## A note on its way to its piece: a lit, raised disc (or a bar for the kick).
-	var m: Array = Instruments.kit_map[piece]
-	var lane_color: Color = Instruments.drum_lane(piece)["color"]
-	var color := D.mix(D.ROAD, lane_color, fade)
+	## A note on its way to its drum, curved with the fan.
 	var half := dist * sin(fan.lane_half_angle(piece))  # the lane's half-width here
-	var c := fan.along(piece, dist)
-	if m[3] == "kick":
-		var w := half * 1.8
-		var h := maxf(6.0, half * 0.34)
-		D.gem(self, Rect2(c.x - w / 2.0, c.y - h / 2.0, w, h), lane_color, int(h / 2.0), fade, 0.4 * fade)
-		return
-	var r := half * (0.8 if m[3] == "drum" else 0.88)
-	var squash := FanGeometry.SQUASH * (0.75 if m[3] == "cymbal" else 1.0)
-	var shape := Rect2(c.x - r, c.y - r * squash, r * 2.0, r * 2.0 * squash)
-	D.fill_ellipse(self, shape.grow(r * 0.3), Color(lane_color, 0.12 * fade))
-	D.fill_ellipse(self, Rect2(shape.position + Vector2(0, r * squash * 0.18), shape.size), Color(0, 0, 0, 0.35 * fade))
-	D.fill_ellipse(self, shape, D.mix(color, Color.BLACK, 0.2))
-	D.fill_ellipse(self, shape.grow_individual(-r * 0.12, -r * squash * 0.12, -r * 0.12, -r * squash * 0.5), color)
-	D.fill_ellipse(self, shape.grow_individual(-r * 0.45, -r * squash * 0.22, -r * 0.45, -r * squash * 1.2),
-		Color(1, 1, 1, 0.35 * fade))
-	D.stroke_ellipse(self, shape, D.mix(D.ROAD, Color.WHITE, 0.75 * fade), 2.0)
-	if m[3] == "cymbal":
-		D.fill_ellipse(self, shape.grow_individual(-r * 0.62, -r * squash * 0.55, -r * 0.62, -r * squash * 0.55),
-			D.mix(color, Color.WHITE, 0.55))
+	var near := clampf(1.0 - (fan.gate(piece) - dist) / (fan.gate(piece) * 0.35), 0.0, 1.0)
+	D.light_bar(self, func(u: float, s: float) -> Vector2: return fan.across(piece, u, dist - s),
+		_bar_shape(piece), Instruments.drum_lane(piece)["color"], clampf(half * 0.27, 5.0, 24.0), fade, near)
+
+
+func _bar_shape(piece: String) -> String:
+	if piece == "kick":
+		return "kick"
+	return "cymbal" if piece in ["hihat", "crash", "ride"] else "drum"
 
 
 func _drum_footer(rect: Rect2, cx: float) -> void:
@@ -1151,7 +1185,7 @@ func _draw_vocals() -> void:
 		if scene["mode"] == "diagram" or is_c:
 			D.text(self, Vector2(area.position.x - 10, y), Instruments.note_with_octave(m, layout["flats"]), 14,
 				D.TEXT if is_c else D.MUTED, "right", "middle", false, D.condensed())
-	for t in scene["targets"]:
+	for t in _visible(now - behind, now + ahead):
 		var t0: float = t["t"]
 		var t1: float = t0 + float(t["d"])
 		if t1 < now - behind or t0 > now + ahead:

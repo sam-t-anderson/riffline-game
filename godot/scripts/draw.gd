@@ -34,6 +34,9 @@ const FONT_DISPLAY := preload("res://assets/fonts/BarlowCondensed-ExtraBoldItali
 
 static var colour_blind := false
 static var _box: StyleBoxFlat
+static var _circles := {}  ## unit circles by number of points
+static var _fans := {}  ## triangle indices for filling them
+static var _strips := {}  ## triangle indices for band(), by length
 
 
 static func judgement_color(judgement: String) -> Color:
@@ -140,6 +143,63 @@ static func gem(ci: CanvasItem, rect: Rect2, color: Color, radius: int, fade := 
 	box(ci, rect, Color(0, 0, 0, 0), radius, Color(mix(base, Color.WHITE, 0.55), 0.9 * fade), 2)
 
 
+static func band(ci: CanvasItem, near: PackedVector2Array, far: PackedVector2Array, near_color: Color,
+		far_color: Color) -> void:
+	## A strip of light between two lines of points, shaded from one to the other. Drawn as
+	## triangles, so a curved or V-shaped strip shades evenly along its whole length.
+	var n := mini(near.size(), far.size())
+	if n < 2:
+		return
+	if not _strips.has(n):  # near points first, then far ones
+		var made := PackedInt32Array()
+		for i in range(1, n):
+			made.append_array(PackedInt32Array([i - 1, n + i - 1, i, n + i - 1, n + i, i]))
+		_strips[n] = made
+	var indices: PackedInt32Array = _strips[n]
+	var pts := near.slice(0, n)
+	pts.append_array(far.slice(0, n))
+	var colors := PackedColorArray()
+	colors.resize(n)
+	colors.fill(near_color)
+	var ends := PackedColorArray()
+	ends.resize(n)
+	ends.fill(far_color)
+	colors.append_array(ends)
+	RenderingServer.canvas_item_add_triangle_array(ci.get_canvas_item(), indices, pts, colors)
+
+
+const BAR_SHAPES := {  ## drum notes: [share of the lane's width, thickness, trail's length, trail's width]
+	"drum": [0.84, 1.0, 2.8, 0.82], "cymbal": [0.84, 0.5, 2.2, 0.82], "kick": [0.94, 1.25, 2.2, 0.94]}
+
+
+static func light_bar(ci: CanvasItem, at: Callable, shape: String, color: Color, thick: float, fade := 1.0,
+		near := 0.0) -> void:
+	## A drum note: a bar of light lying across its lane, its bright front edge on the beat and a
+	## trail fading out behind it. Cymbals are slim bars, drums thicker and the kick the heaviest,
+	## so weight tells them apart as well as colour. `at.call(u, s)` is the screen point `u`
+	## across the lane (-1..1) and `s` behind the front edge; `near` (0..1): how close it is
+	## to being played.
+	var style: Array = BAR_SHAPES[shape]
+	var half: float = style[0]
+	var t: float = thick * style[1]
+	var rows := []
+	# Front edge, back of the body, end of the trail, and the shadow's front and back.
+	for row in [[0.0, 1.0], [t, 0.965], [t + thick * float(style[2]), float(style[3])], [-t * 0.25, 1.04], [t * 0.5, 1.02]]:
+		var pts := PackedVector2Array()
+		for i in 13:
+			var u := (i - 6) / 6.0
+			pts.append(at.call(u * half * float(row[1]), float(row[0])))
+		rows.append(pts)
+	band(ci, rows[3], rows[4], Color(0, 0, 0, 0.45 * fade), Color(0, 0, 0, 0.45 * fade))
+	band(ci, rows[1], rows[2], Color(color, (0.42 + 0.2 * near) * fade), Color(color, 0.0))
+	var lit := mix(color, Color.WHITE, 0.12 + 0.2 * near)
+	band(ci, rows[0], rows[1], Color(lit, fade), Color(mix(color, Color.BLACK, 0.25), fade))
+	var edge: PackedVector2Array = rows[0]
+	if near > 0.01:
+		ci.draw_polyline(edge, Color(color, 0.3 * near * fade), maxf(5.0, edge[0].distance_to(rows[1][0]) * 0.9), true)
+	ci.draw_polyline(edge, Color(mix(color, Color.WHITE, 0.78), fade), clampf(edge[0].distance_to(edge[12]) * 0.026, 1.5, 3.5), true)
+
+
 static func pad(ci: CanvasItem, rect: Rect2, color: Color, lit: float, pressed := false, radius := 8) -> void:
 	## A silicone pad: a dark well, the pad lit in `color` by `lit` (0..1), a soft sheen.
 	box(ci, rect.grow(2), Color(0, 0, 0, 0.5), radius + 2)
@@ -155,32 +215,43 @@ static func pad(ci: CanvasItem, rect: Rect2, color: Color, lit: float, pressed :
 
 static func ellipse(rect: Rect2, segments := 0) -> PackedVector2Array:
 	## Points around an ellipse; enough of them that big ones stay round.
+	return _ring(rect, segments, false)
+
+
+static func _ring(rect: Rect2, segments: int, closed: bool) -> PackedVector2Array:
+	## The unit circle (made once per size) stretched into `rect` by the engine: several drawn
+	## every frame for each drum, so building them point by point in script is too slow on phones.
 	if segments <= 0:
-		segments = clampi(int((rect.size.x + rect.size.y) * 0.45), 28, 160)
-	var pts := PackedVector2Array()
-	var c := rect.get_center()
-	var r := rect.size / 2.0
-	for i in segments:
-		var a := TAU * i / segments
-		pts.append(c + Vector2(cos(a) * r.x, sin(a) * r.y))
-	return pts
+		segments = snappedi(clampi(int((rect.size.x + rect.size.y) * 0.3), 12, 96), 4)  # within 0.1 px of round
+	var key := segments * 2 + int(closed)
+	if not _circles.has(key):
+		var pts := PackedVector2Array()
+		for i in segments + int(closed):
+			pts.append(Vector2.from_angle(TAU * (i % segments) / segments))
+		_circles[key] = pts
+	return Transform2D(Vector2(rect.size.x / 2.0, 0), Vector2(0, rect.size.y / 2.0), rect.get_center()) \
+		* (_circles[key] as PackedVector2Array)
 
 
 static func fill_ellipse(ci: CanvasItem, rect: Rect2, color: Color) -> void:
 	if rect.size.x < 1.0 or rect.size.y < 1.0:
 		return
-	var pts := ellipse(rect)
-	ci.draw_colored_polygon(pts, color)
-	pts.append(pts[0])
-	ci.draw_polyline(pts, color, 1.0, true)  # an anti-aliased edge: polygons alone are jagged
+	var pts := _ring(rect, 0, false)
+	var n := pts.size()
+	if not _fans.has(n):  # ready-made triangles: draw_colored_polygon would work them out every time
+		var made := PackedInt32Array()
+		for i in range(1, n - 1):
+			made.append_array(PackedInt32Array([0, i, i + 1]))
+		_fans[n] = made
+	RenderingServer.canvas_item_add_triangle_array(ci.get_canvas_item(), _fans[n], pts, PackedColorArray([color]))
+	if color.a > 0.25:
+		ci.draw_polyline(_ring(rect, 0, true), color, 1.0, true)  # an anti-aliased edge: polygons alone are jagged
 
 
 static func stroke_ellipse(ci: CanvasItem, rect: Rect2, color: Color, width := 2.0) -> void:
 	if rect.size.x < 1.0 or rect.size.y < 1.0:
 		return
-	var pts := ellipse(rect)
-	pts.append(pts[0])
-	ci.draw_polyline(pts, color, width, true)
+	ci.draw_polyline(_ring(rect, 0, true), color, width, true)
 
 
 static func box(ci: CanvasItem, rect: Rect2, color: Color, radius := 6, border := Color(0, 0, 0, 0),
@@ -244,19 +315,19 @@ static func hit_effect(ci: CanvasItem, shape: Rect2, color: Color, judgement: St
 		fill_ellipse(ci, Rect2(c - r * 1.25, r * 2.5), Color(tint, 0.18 * flash))
 		fill_ellipse(ci, Rect2(c - r * 0.85, r * 1.7), Color(tint, 0.3 * flash))
 	# Ring.
-	var grow := 1.0 + ease_out(t) * (0.9 if best else 0.6)
+	var grow := 1.0 + ease_out(t) * minf(0.9 if best else 0.6, 34.0 / maxf(1.0, r.x))
 	var ring := Rect2(c - r * grow, r * 2.0 * grow)
 	stroke_ellipse(ci, ring, Color(tint, 1.0 - t), lerpf(5.0 if best else 3.5, 1.0, t))
-	# Sparks.
+	# Sparks: thrown outwards at uneven angles and speeds, burning out as they go.
 	if judgement != "good":
-		var count := 10 if best else 6
 		var reach := ease_out(t)
-		for i in count:
-			var a := TAU * i / count + 0.3
-			var dir := Vector2(cos(a), sin(a))
-			var from := c + dir * r * (1.05 + 0.5 * reach)
-			var to := c + dir * r * (1.25 + 0.9 * reach)
-			ci.draw_line(from, to, Color(tint, 0.9 * (1.0 - t)), 2.0, true)
+		for i in (14 if best else 8):
+			var a := i * 2.39996  # the golden angle: evenly scattered, never in rows
+			var speed := 0.55 + 0.45 * absf(sin(i * 12.9898))
+			var dir := Vector2(cos(a), sin(a) * r.y / maxf(1.0, r.x))
+			var tip := r.x + reach * speed * 62.0
+			var tail := lerpf(16.0, 3.0, reach) * speed
+			ci.draw_line(c + dir * (tip - tail), c + dir * tip, Color(tint, 0.95 * (1.0 - t) * speed), 2.0, true)
 
 
 static func judgement_label(ci: CanvasItem, pos: Vector2, judgement: String, age: float, base_size := 30) -> void:
