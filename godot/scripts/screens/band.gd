@@ -15,6 +15,8 @@ const Targets := preload("res://scripts/targets.gd")
 const Judge := preload("res://scripts/judge.gd")
 const Playfield := preload("res://scripts/playfield.gd")
 const StageFx := preload("res://scripts/stage_fx.gd")
+const GradeBadge := preload("res://scripts/grade_badge.gd")
+const IntroCard := preload("res://scripts/intro_card.gd")
 const VoiceInput := preload("res://scripts/voice_input.gd")
 const Calibration := preload("res://scripts/calibration.gd")
 const LiveAudioScript := preload("res://scripts/live_audio.gd")
@@ -32,6 +34,7 @@ var players: Array = []  ## {play_as, difficulty, input} from setup (or the test
 var state := "setup"  ## setup | playing | results
 var paused := false
 var _overlay: Control
+var _front: Control  ## over the players' highways: the title card and the lines between them
 var _setup_box: VBoxContainer
 
 
@@ -108,32 +111,55 @@ func _show_setup() -> void:
 	box.add_child(UI.label("Each player picks an instrument and where it comes in. Everyone hears the song; "
 		+ "your parts are turned down in it.", 16, D.MUTED, false, true))
 	var options := input_options(main.input_hub.devices())
+	var cards := VBoxContainer.new()
+	cards.add_theme_constant_override("separation", 12)
 	for i in players.size():
 		var p: Dictionary = players[i]
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 10)
-		row.add_child(UI.label("Player %d" % (i + 1), 18, COLORS[i], true))
+		var card := PanelContainer.new()
+		card.add_theme_stylebox_override("panel", UI._style(Color(D.SURFACE_HI, 0.55), 14, Color(COLORS[i], 0.5), 2))
+		var rows := VBoxContainer.new()
+		rows.add_theme_constant_override("separation", 8)
+		var first := HBoxContainer.new()
+		first.add_theme_constant_override("separation", 14)
+		var name := UI.heading("Player %d" % (i + 1), 24, COLORS[i])
+		name.custom_minimum_size = Vector2(110, 0)
+		first.add_child(name)
 		var inst := []
-		for name in BAND_INSTRUMENTS:
-			inst.append([name, Instruments.PLAY_AS_LABEL[name], name in playable])
-		row.add_child(UI.segmented(inst, p["play_as"], func(v): p["play_as"] = v))
+		for part in BAND_INSTRUMENTS:
+			inst.append([part, Instruments.PLAY_AS_LABEL[part], part in playable])
+		var choose := UI.segmented(inst, p["play_as"], func(v): p["play_as"] = v)
+		choose.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		first.add_child(choose)
+		rows.add_child(first)
+		var second := HBoxContainer.new()
+		second.add_theme_constant_override("separation", 14)
 		var diffs := []
 		for d in Instruments.DIFFICULTIES.size():
 			diffs.append([d + 1, Instruments.DIFFICULTIES[d], true])
-		row.add_child(UI.segmented(diffs, p["difficulty"], func(v): p["difficulty"] = v))
+		var hard := UI.segmented(diffs, p["difficulty"], func(v): p["difficulty"] = v)
+		hard.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		second.add_child(hard)
 		var pick := OptionButton.new()
 		for j in options.size():
 			pick.add_item(options[j][1])
 			if options[j][0] == p["input"]:
 				pick.select(j)
 		pick.item_selected.connect(func(j): p["input"] = options[j][0])
-		pick.custom_minimum_size = Vector2(300, 44)
-		row.add_child(pick)
+		pick.custom_minimum_size = Vector2(320, 44)
+		pick.clip_text = true
+		second.add_child(pick)
 		if players.size() > 2:
-			row.add_child(UI.button("Remove", func():
+			second.add_child(UI.button("Remove", func():
 				players.remove_at(i)
 				_show_setup(), false, Vector2(110, 44)))
-		box.add_child(row)
+		rows.add_child(second)
+		card.add_child(UI.margin(rows, 12))
+		cards.add_child(card)
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.add_child(UI.slant_room(cards))
+	box.add_child(scroll)
 	var buttons := HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 10)
 	if players.size() < 4:
@@ -144,7 +170,7 @@ func _show_setup() -> void:
 	go.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	buttons.add_child(go)
 	box.add_child(buttons)
-	add_child(UI.margin(box, 24))
+	add_child(UI.margin(box, 14 if UI.compact() else 24))
 	main.focus_first.call_deferred(self)
 
 
@@ -211,13 +237,18 @@ func _start() -> void:
 	main.input_hub.note.connect(_on_note)
 	main.input_hub.keyboard_mode = "drums" if players.any(func(p): return p["input"] == "keyboard" and p["play_as"] in ["drums", "pads"]) else "keys"
 	var t: Node = main.transport
-	t.load_song(Songs.audio_files(song), Songs.duration(song), stems[0])
+	t.load_song(Songs.audio_files(song), Songs.duration(song), stems[0], main.song_gain(song))
 	t.extra_parts = stems.slice(1)
 	t.part_volume = s["part_volume"]
 	t.apply_volumes()
 	if not t.ended.is_connected(_show_results):
 		t.ended.connect(_show_results)
 	t.set_speed(1.0)
+	_front = Control.new()
+	_front.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_front.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_front.draw.connect(_draw_front)
+	add_child(_front)
 	t.seek(-LEAD_IN)
 	t.play()
 
@@ -333,6 +364,8 @@ func _process(delta: float) -> void:
 			together += StageFx.heat(p["judge"].multiplier()) / players.size()
 		var live: bool = t.playing and not paused
 		main.backdrop.react(together if live else 0.0, StageFx.pulse(now, tempo["beats"], downbeats) if live else 0.0)
+	if _front:
+		_front.queue_redraw()
 	for i in players.size():
 		var p: Dictionary = players[i]
 		var judge: Judge = p["judge"]
@@ -441,6 +474,17 @@ func toggle_pause() -> void:
 		main.transport.play()
 
 
+func _draw_front() -> void:
+	for i in range(1, players.size()):  # a thin line between players, fading at both ends
+		var x := size.x * i / players.size() - 2.0
+		for half in [[0.0, 0.5], [1.0, 0.5]]:
+			_front.draw_polyline_colors(PackedVector2Array([Vector2(x, size.y * half[0]), Vector2(x, size.y * half[1])]),
+				PackedColorArray([Color(D.LINE, 0.0), Color(D.LINE, 0.9)]), 2.0)
+	var now: float = main.transport.now()
+	if main.transport.playing and not paused and now < IntroCard.GONE:
+		IntroCard.draw(_front, size, now, Songs.title(song), players.map(func(p): return Instruments.PLAY_AS_LABEL[p["play_as"]]))
+
+
 func _restart() -> void:
 	for p in players:
 		p["judge"].reset(-LEAD_IN)
@@ -460,8 +504,8 @@ func _show_results() -> void:
 	state = "results"
 	main.award(main.achievements.on_band())
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 10)
-	var title := UI.label("%s: the band" % Songs.title(song), 24, D.TEXT, true)
+	box.add_theme_constant_override("separation", 10 if UI.compact() else 16)
+	var title := UI.heading(Songs.title(song), 34)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(title)
 	var total := 0
@@ -475,15 +519,12 @@ func _show_results() -> void:
 			best_acc = judge.accuracy()
 			best = i
 		main.scores.log_run(song["id"], p["play_as"], p["difficulty"], judge.accuracy(), int(judge.stats["score"]), 1.0, true)
+	var cards := HBoxContainer.new()
+	cards.add_theme_constant_override("separation", 14)
 	for i in players.size():
-		var p: Dictionary = players[i]
-		var judge: Judge = p["judge"]
-		var line := UI.label("Player %d  ·  %s %s:  %d%%   score %s   best streak %d%s" % [i + 1,
-			Instruments.PLAY_AS_LABEL[p["play_as"]], Instruments.DIFFICULTIES[p["difficulty"] - 1],
-			roundi(judge.accuracy() * 100.0), Playfield._thousands(int(judge.stats["score"])), judge.stats["best_streak"],
-			"   ★ top of the band" if i == best and players.size() > 1 else ""], 18, COLORS[i], true)
-		box.add_child(line)
-	var sum := UI.label("Band score %s" % Playfield._thousands(total), 30, D.GOOD, true)
+		cards.add_child(_player_card(i, i == best and players.size() > 1))
+	box.add_child(cards)
+	var sum := UI.heading("Band score  %s" % Playfield._thousands(total), 40, D.GOLD)
 	sum.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(sum)
 	var buttons := HBoxContainer.new()
@@ -499,16 +540,51 @@ func _show_results() -> void:
 	_open_overlay(box)
 
 
+func _player_card(i: int, top: bool) -> PanelContainer:
+	var p: Dictionary = players[i]
+	var judge: Judge = p["judge"]
+	var card := PanelContainer.new()
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.add_theme_stylebox_override("panel", UI._style(Color(D.SURFACE_HI, 0.7), 14, Color(COLORS[i], 1.0 if top else 0.45), 2))
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 4)
+	var name := UI.heading("Player %d" % (i + 1), 24, COLORS[i])
+	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(name)
+	var badge := GradeBadge.new()
+	badge.grade = GradeBadge.of(judge.accuracy())
+	badge.full_combo = int(judge.stats["miss"]) == 0
+	badge.custom_minimum_size = Vector2(72, 72)
+	badge.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	box.add_child(badge)
+	var gap := Control.new()  # room for "FULL COMBO" under the badge
+	gap.custom_minimum_size = Vector2(0, 18)
+	box.add_child(gap)
+	var lines := [["%d%%" % roundi(judge.accuracy() * 100.0), 30, D.TEXT],
+			["%s  ·  %s" % [Instruments.PLAY_AS_LABEL[p["play_as"]], Instruments.DIFFICULTIES[p["difficulty"] - 1]], 15, D.MUTED],
+			["Score %s" % Playfield._thousands(int(judge.stats["score"])), 16, D.TEXT],
+			["Best streak %d" % judge.stats["best_streak"], 15, D.MUTED],
+			["★ Top of the band" if top else " ", 16, D.GOLD]]
+	if UI.compact():
+		lines.remove_at(3)
+	for line in lines:
+		var l := UI.label(line[0], line[1], line[2], line[1] > 15)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		box.add_child(l)
+	card.add_child(UI.margin(box, 8 if UI.compact() else 14))
+	return card
+
+
 func _open_overlay(content: Control) -> void:
 	_close_overlay()
 	var shade := ColorRect.new()
-	shade.color = Color(0.03, 0.04, 0.07, 0.85)
+	shade.color = Color(D.BG, 0.84)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = Vector2(minf(900.0, get_viewport_rect().size.x - 40.0), 0)
-	panel.add_child(UI.margin(content, 24))
+	panel.add_child(UI.margin(content, 12 if UI.compact() else 24))
 	center.add_child(panel)
 	shade.add_child(center)
 	add_child(shade)

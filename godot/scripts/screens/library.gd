@@ -51,6 +51,8 @@ func _ready() -> void:
 	var heading := UI.heading("Songs", 40)
 	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(heading)
+	top.add_child(UI.button("Setlists", func(): main.show_setlists(), false, Vector2(140, 46)))
+	top.add_theme_constant_override("separation", 16)
 	top.add_child(UI.button("Back", func(): main.show_menu(), false, Vector2(120, 46)))
 	root.add_child(top)
 	var body := HBoxContainer.new()
@@ -272,6 +274,7 @@ func _select(index: int) -> void:
 		main.scores.set_favourite(song["id"], on)
 		_fill_list())
 	fav_row.add_child(fav)
+	fav_row.add_child(_setlist_menu(song))
 	var best_label := UI.label("", 15, D.TEXT)
 	best_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	fav_row.add_child(best_label)
@@ -403,6 +406,27 @@ func _show_best(label: Label, song: Dictionary) -> void:
 
 # ---- previews -----------------------------------------------------------------------------------
 
+func _setlist_menu(song: Dictionary) -> MenuButton:
+	var menu := MenuButton.new()
+	menu.text = "Add to setlist…"
+	menu.flat = false
+	menu.custom_minimum_size = Vector2(150, 40)
+	for state in ["normal", "hover", "pressed"]:
+		menu.add_theme_stylebox_override(state, UI._button_style(state))
+	menu.add_theme_font_override("font", D.condensed())
+	menu.add_theme_font_size_override("font_size", 18)
+	var names: Array = main.setlists.lists.map(func(l): return l["name"])
+	for name in names:
+		menu.get_popup().add_item(name)
+	menu.get_popup().add_item("A new setlist")
+	menu.get_popup().index_pressed.connect(func(i):
+		var at: int = i if i < names.size() else main.setlists.create()
+		main.setlists.add_song(at, song["id"])
+		main.notify("Added to %s" % main.setlists.lists[at]["name"])
+		_select(songs.find(song)))
+	return menu
+
+
 func _start_preview(song: Dictionary) -> void:
 	## A snippet of the selected song (from its first chorus, or a third of the way in), faded in.
 	if not main.settings.data["previews"] or song["id"] == _preview_id or main.screenshot_dir != "":
@@ -419,7 +443,7 @@ func _start_preview(song: Dictionary) -> void:
 		if "chorus" in str(sec["name"]).to_lower():
 			start = sec["start"]
 			break
-	var level := linear_to_db(maxf(0.0001, float(main.settings.data["volume"]["music"]) * 0.8))
+	var level: float = linear_to_db(maxf(0.0001, float(main.settings.data["volume"]["music"]) * 0.8)) + main.song_gain(song)
 	for name in files:
 		var stream := AudioStreamOggVorbis.load_from_buffer(FileAccess.get_file_as_bytes(files[name]))
 		if stream == null:
@@ -461,7 +485,7 @@ static func cover_tile(id: String) -> ImageTexture:
 	## hues picked from the song's id, with a record's grooves and label.
 	if _covers.has(id):
 		return _covers[id]
-	var h := id.hash()
+	var h := posmod(id.hash() * 2654435761, 4294967296) >> 8  # (names that differ by a letter get different colours)
 	var a := Color.from_hsv(float(h & 1023) / 1024.0, 0.75, 0.95)
 	var b := Color.from_hsv(fposmod(float(h & 1023) / 1024.0 + 0.18 + float((h >> 10) & 255) / 1024.0, 1.0), 0.8, 0.55)
 	var size := 44

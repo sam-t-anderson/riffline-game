@@ -21,6 +21,7 @@ from .fretting import assign_frets, infer_tuning
 from .instruments import KEYS_RANGE, MAX_FRET, TRANSCRIBE_RANGE, TUNINGS
 from .notes import Note, basic_pitch_available, transcribe_basic_pitch, transcribe_pyin, transcribe_vocals
 from . import lyrics as lyrics_mod
+from .loudness import measure as measure_loudness
 from .speech import transcribe_speech
 from .structure import structure_sections
 from .techniques import detect as detect_techniques
@@ -399,6 +400,7 @@ def analyze(path: str | Path, out_dir: str | Path, options: Options | None = Non
 
     # --- Audio + chart --------------------------------------------------------------
     stem_files = {name: f"stems/{name}.ogg" for name in stems}
+    loudness = measure_loudness(stereo, OUTPUT_SR)
     if options.write_audio:
         report("Writing audio", 0.93)
         write_ogg(out_dir / "mix.ogg", stereo, OUTPUT_SR)
@@ -423,7 +425,7 @@ def analyze(path: str | Path, out_dir: str | Path, options: Options | None = Non
             "chords": chord_source,
             "transcription": sources,
         },
-        "audio": {"mix": "mix.ogg", "stems": stem_files},
+        "audio": {"mix": "mix.ogg", "stems": stem_files, **({"loudness": loudness} if loudness else {})},
         "tempo": {
             "bpm": round(bpm, 2),
             "beats": [round(float(b), 4) for b in beats],

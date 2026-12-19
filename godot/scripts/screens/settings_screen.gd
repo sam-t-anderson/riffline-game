@@ -141,6 +141,7 @@ func _ready() -> void:
 			func(x):
 				s["volume"][v[0]] = x
 				main.apply_look_and_sound()))
+	left.add_child(UI.toggle("Even volume between songs", s["even_volume"], func(v): s["even_volume"] = v))
 	left.add_child(UI.toggle("Song previews in the song list", s["previews"], func(v): s["previews"] = v))
 	left.add_child(UI.toggle("Reduce motion (a still background, quick screen changes)", s["reduce_motion"], func(v):
 		s["reduce_motion"] = v

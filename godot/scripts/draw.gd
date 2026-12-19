@@ -129,20 +129,12 @@ static func glow_line(ci: CanvasItem, a: Vector2, b: Vector2, color: Color, widt
 	ci.draw_line(a, b, color, width, true)
 
 
-static func gem(ci: CanvasItem, rect: Rect2, color: Color, radius: int, fade := 1.0, glow := 0.0) -> void:
-	## A note: a soft glow under it when it's close, a body darker at the bottom, a bright
-	## band across the top and a light rim, so it reads as a lit, raised object.
-	var base := mix(ROAD, color, fade)
-	if glow > 0.01:
-		box(ci, rect.grow(rect.size.y * 0.35), Color(color, 0.16 * glow * fade), radius + int(rect.size.y * 0.35))
-	box(ci, Rect2(rect.position + Vector2(0, rect.size.y * 0.14), rect.size), Color(0, 0, 0, 0.35 * fade), radius)
-	box(ci, rect, mix(base, Color.BLACK, 0.28), radius)
-	var top := Rect2(rect.position, Vector2(rect.size.x, rect.size.y * 0.62))
-	box(ci, top, base, radius)
-	var shine := Rect2(rect.position + Vector2(rect.size.x * 0.12, rect.size.y * 0.12),
-		Vector2(rect.size.x * 0.76, maxf(1.5, rect.size.y * 0.16)))
-	box(ci, shine, Color(1, 1, 1, 0.32 * fade), int(shine.size.y))
-	box(ci, rect, Color(0, 0, 0, 0), radius, Color(mix(base, Color.WHITE, 0.55), 0.9 * fade), 2)
+static func gem(ci: CanvasItem, rect: Rect2, color: Color, radius: int, fade := 1.0) -> void:
+	## A note on a highway: flat and matte like the drums' circles (note_disc). One solid colour
+	## inside a darker edge of the same colour, no highlights, and a thin dark gap round it.
+	var rim := clampf(rect.size.y * 0.13, 1.5, 3.5)
+	box(ci, rect.grow(1.5), Color(BG, 0.9 * fade), radius + 1)
+	box(ci, rect, Color(mix(color, BG, 0.06), fade), radius, Color(mix(color, BG, 0.45), fade), roundi(rim))
 
 
 static func band(ci: CanvasItem, near: PackedVector2Array, far: PackedVector2Array, near_color: Color,
@@ -185,15 +177,13 @@ static func note_target(ci: CanvasItem, rect: Rect2, color: Color, lit := 0.0) -
 
 
 static func pad(ci: CanvasItem, rect: Rect2, color: Color, lit: float, pressed := false, radius := 8) -> void:
-	## A silicone pad: a dark well, the pad lit in `color` by `lit` (0..1), a soft sheen.
+	## A silicone pad: a dark well and the pad, matte, lit in `color` by `lit` (0..1).
 	box(ci, rect.grow(2), Color(0, 0, 0, 0.5), radius + 2)
 	if lit > 0.05:
 		box(ci, rect.grow(rect.size.x * 0.14), Color(color, 0.2 * lit), radius + 8)
 	var body := mix(Color8(30, 26, 46), color, lit)
 	box(ci, rect, mix(body, Color.BLACK, 0.3), radius)
 	box(ci, Rect2(rect.position, Vector2(rect.size.x, rect.size.y * 0.9)), body, radius)
-	box(ci, Rect2(rect.position + Vector2(rect.size.x * 0.12, rect.size.y * 0.08), Vector2(rect.size.x * 0.76, rect.size.y * 0.14)),
-		Color(1, 1, 1, 0.07 + 0.13 * lit), radius)
 	box(ci, rect, Color(0, 0, 0, 0), radius, Color.WHITE if pressed else Color(mix(body, Color.WHITE, 0.4), 0.7), 3 if pressed else 1)
 
 

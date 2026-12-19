@@ -60,6 +60,19 @@ static func duration(song: Dictionary) -> float:
 	return float(song["chart"]["song"]["durationSec"])
 
 
+const EVEN_LUFS := -14.0  ## every song plays at this loudness, as streaming services do
+
+
+static func gain_db(song: Dictionary) -> float:
+	## How much to turn this song up or down so it's as loud as the others. Quiet songs only come
+	## up as far as their peaks allow: nothing distorts. 0 when its loudness isn't known.
+	var loud: Dictionary = song["chart"]["audio"].get("loudness", {}) if song["chart"]["audio"].get("loudness") else {}
+	if not loud.has("lufs"):
+		return 0.0
+	var room := maxf(0.0, -0.5 - float(loud.get("peakDb", 0.0)))
+	return clampf(EVEN_LUFS - float(loud["lufs"]), -15.0, minf(9.0, room))
+
+
 static func uses_flats(song: Dictionary) -> bool:
 	var key: Dictionary = song["chart"].get("key", {})
 	var tonic: String = key.get("tonic", "C")

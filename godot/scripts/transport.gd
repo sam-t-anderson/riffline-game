@@ -19,6 +19,7 @@ var playing := false
 var silent := false  ## no audio device output (tests, screenshots)
 var part_stem := ""
 var part_volume := 1.0
+var song_gain_db := 0.0  ## evens out the volume between songs
 
 var _paused_at := 0.0
 var _start_usec := 0
@@ -59,8 +60,8 @@ func _add_player(name: String, stream: AudioStream) -> void:
 		master = p
 
 
-func load_song(files: Dictionary, song_duration: float, part: String) -> void:
-	## files: stem name -> path of an .ogg (res://, user:// or absolute).
+func load_song(files: Dictionary, song_duration: float, part: String, gain_db := 0.0) -> void:
+	## files: stem name -> path of an .ogg (res://, user:// or absolute). `gain_db`: Songs.gain_db.
 	_clear()
 	for name in files:
 		var stream := AudioStreamOggVorbis.load_from_buffer(FileAccess.get_file_as_bytes(files[name]))
@@ -70,6 +71,7 @@ func load_song(files: Dictionary, song_duration: float, part: String) -> void:
 	if master and master.stream:
 		duration = maxf(duration, master.stream.get_length())
 	part_stem = part if players.has(part) else ""
+	song_gain_db = gain_db
 	_reset()
 
 
@@ -99,6 +101,7 @@ func load_click(beats: Array, downbeats: Array, song_duration: float) -> void:
 	players["click"].bus = "Click"  # its own volume slider
 	duration = song_duration
 	part_stem = ""
+	song_gain_db = 0.0
 	_reset()
 
 
@@ -117,7 +120,7 @@ var extra_parts: Array = []  ## more stems the player performs (pads: bass, harm
 func apply_volumes() -> void:
 	for name in players:
 		var vol := part_volume if name == part_stem or name in extra_parts else 1.0
-		players[name].volume_db = linear_to_db(maxf(vol, 0.0001))
+		players[name].volume_db = linear_to_db(maxf(vol, 0.0001)) + song_gain_db
 
 
 func _apply_speed() -> void:

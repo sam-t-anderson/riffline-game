@@ -41,6 +41,7 @@ var _status: Label
 var _shown_key := "-"  ## what the item list shows; "-" = nothing drawn yet
 var _last_pitch := 60
 var _last_piece := "snare"
+const LONGEST_SYLLABLE := 0.35  ## a held note turned into rap gets no longer than this (s)
 
 
 func _ready() -> void:
@@ -78,7 +79,7 @@ func _ready() -> void:
 	box.add_child(scroll)
 	box.add_child(_bottom_row())
 	var files := Songs.audio_files(song)
-	main.transport.load_song(files, Songs.duration(song), "")
+	main.transport.load_song(files, Songs.duration(song), "", main.song_gain(song))
 	main.transport.set_speed(1.0)
 	_rebuild()
 	_seek(playhead)
@@ -127,6 +128,9 @@ func _bottom_row() -> HBoxContainer:
 	row.add_theme_constant_override("separation", 8)
 	row.add_child(_sections_menu())
 	row.add_child(UI.button("+ Note here", _add_item, false, Vector2(120, 44)))
+	if play_as == "vocals":
+		row.add_child(UI.button("+ Rapped here", _add_rapped, false, Vector2(130, 44)))
+		row.add_child(_rap_menu())
 	if _track().has("chords") and play_as in ["guitar", "keys"]:
 		row.add_child(UI.button("+ Chord here", _add_chord, false, Vector2(130, 44)))
 	_status = UI.label("", 14, D.MUTED)
@@ -181,6 +185,9 @@ func _items_near() -> Array:
 	for n in track.get("notes", []):
 		if float(n["t"]) >= lo and float(n["t"]) < hi:
 			out.append(["note", n])
+	for n in track.get("spoken", []) if play_as == "vocals" else []:
+		if float(n["t"]) >= lo and float(n["t"]) < hi:
+			out.append(["rap", n])
 	out.sort_custom(func(a, b): return a[1]["t"] < b[1]["t"])
 	return out
 
@@ -256,6 +263,7 @@ func _process(_delta: float) -> void:
 		"stats": {"score": 0, "streak": 0, "best_streak": 0}, "multiplier": 1, "accuracy": 0.0,
 		"duration": Songs.duration(song), "speed": main.transport.speed,
 		"title": "Editing  ·  %s" % Songs.title(song), "key_labels": true, "reserve_right": 0.0, "no_hud": true,
+		"lyrics": _track().get("lyrics", []) if play_as == "vocals" else [],
 	}
 	_status.text = "Unsaved changes" if dirty else "Saved" if not undo.is_empty() else ""
 
@@ -294,7 +302,13 @@ func _refresh_list(force: bool) -> void:
 	if items.is_empty():
 		_list.add_child(UI.label("Nothing here. Step through the song, or add a note at the playhead.", 15, D.MUTED))
 	for it in items:
-		_list.add_child(_chord_row(it[1]) if it[0] == "chord" else _note_row(it[1]))
+		match it[0]:
+			"chord":
+				_list.add_child(_chord_row(it[1]))
+			"rap":
+				_list.add_child(_rap_row(it[1]))
+			_:
+				_list.add_child(_note_row(it[1]))
 
 
 func _row(text: String) -> HBoxContainer:
@@ -333,6 +347,8 @@ func _note_row(n: Dictionary) -> HBoxContainer:
 			row.add_child(_small("−8va", func(): _edit(n, func(): _set_pitch(n, int(n["midi"]) - 12))))
 		row.add_child(_small("− ½", func(): _edit(n, func(): _set_pitch(n, int(n["midi"]) - 1))))
 		row.add_child(_small("+ ½", func(): _edit(n, func(): _set_pitch(n, int(n["midi"]) + 1))))
+		if play_as == "vocals":
+			row.add_child(_small("Make it rapped", func(): _edit(n, func(): to_rapped(_track(), n))))
 		if play_as in ["keys", "vocals"]:
 			row.add_child(_small("+8va", func(): _edit(n, func(): _set_pitch(n, int(n["midi"]) + 12))))
 		if n.has("string") and int(n["string"]) >= 0:
@@ -342,6 +358,17 @@ func _note_row(n: Dictionary) -> HBoxContainer:
 	row.add_child(_small("10 ms ▶", func(): _edit(n, func(): n["t"] = t + 0.01)))
 	row.add_child(_small("Snap to beat", func(): _edit(n, func(): n["t"] = _snap(t))))
 	row.add_child(_small("Delete", func(): _edit(n, func(): _track()["notes"].erase(n))))
+	return row
+
+
+func _rap_row(n: Dictionary) -> HBoxContainer:
+	var t := float(n["t"])
+	var row := _row(_clock(t, true) + "   rapped")
+	row.add_child(_small("Make it sung", func(): _edit(n, func(): to_sung(_track(), n, _last_pitch))))
+	row.add_child(_small("◀ 10 ms", func(): _edit(n, func(): n["t"] = maxf(0.0, t - 0.01))))
+	row.add_child(_small("10 ms ▶", func(): _edit(n, func(): n["t"] = t + 0.01)))
+	row.add_child(_small("Snap to beat", func(): _edit(n, func(): n["t"] = _snap(t))))
+	row.add_child(_small("Delete", func(): _edit(n, func(): _track()["spoken"].erase(n))))
 	return row
 
 
@@ -367,6 +394,67 @@ func _edit(_item: Dictionary, change: Callable) -> void:
 	change.call()
 	_track().get("notes", []).sort_custom(func(a, b): return a["t"] < b["t"])
 	_track().get("chords", []).sort_custom(func(a, b): return a["t"] < b["t"])
+	_track().get("spoken", []).sort_custom(func(a, b): return a["t"] < b["t"])
+	_changed()
+
+
+# Vocals: what the analyser took for singing can be rap, and the other way round.
+
+static func to_rapped(track: Dictionary, n: Dictionary) -> void:
+	track["notes"].erase(n)
+	track.get_or_add("spoken", []).append({"t": n["t"], "d": minf(float(n["d"]), LONGEST_SYLLABLE), "vel": n.get("vel", 0.8)})
+
+
+static func to_sung(track: Dictionary, n: Dictionary, otherwise: int) -> void:
+	## At the pitch of the nearest sung note, or `otherwise` when there is none: the place to start from.
+	var pitch := otherwise
+	var nearest := INF
+	for other in track.get("notes", []):
+		var away := absf(float(other["t"]) - float(n["t"]))
+		if away < nearest:
+			nearest = away
+			pitch = int(other["midi"])
+	track["spoken"].erase(n)
+	track.get_or_add("notes", []).append({"t": n["t"], "d": n["d"], "midi": pitch, "vel": n.get("vel", 0.8), "diff": 1})
+
+
+static func rap_between(track: Dictionary, start: float, end: float) -> int:
+	## Everything sung from `start` to `end` becomes rapped. Returns how many notes changed.
+	var inside: Array = track.get("notes", []).filter(func(n): return float(n["t"]) >= start and float(n["t"]) < end)
+	for n in inside:
+		to_rapped(track, n)
+	track.get("spoken", []).sort_custom(func(a, b): return a["t"] < b["t"])
+	return inside.size()
+
+
+func _rap_menu() -> MenuButton:
+	var menu := MenuButton.new()
+	menu.text = "This section…"
+	menu.flat = false
+	menu.custom_minimum_size = Vector2(130, 44)
+	for state in ["normal", "hover", "pressed"]:
+		menu.add_theme_stylebox_override(state, UI._button_style(state))
+	menu.add_theme_font_override("font", D.condensed())
+	menu.add_theme_font_size_override("font_size", 19)
+	menu.get_popup().add_item("It's all rapped")
+	menu.get_popup().add_item("Nothing is rapped (delete the syllables)")
+	menu.get_popup().index_pressed.connect(func(i):
+		for sec in chart["sections"]:
+			if playhead >= float(sec["start"]) and playhead < float(sec["end"]):
+				_remember()
+				if i == 0:
+					rap_between(_track(), float(sec["start"]), float(sec["end"]))
+				else:
+					_track()["spoken"] = _track().get("spoken", []).filter(func(n): return float(n["t"]) < float(sec["start"]) or float(n["t"]) >= float(sec["end"]))
+				_changed()
+				return)
+	return menu
+
+
+func _add_rapped() -> void:
+	_remember()
+	_track().get_or_add("spoken", []).append({"t": _snap(playhead), "d": 0.15, "vel": 0.8})
+	_track()["spoken"].sort_custom(func(a, b): return a["t"] < b["t"])
 	_changed()
 
 

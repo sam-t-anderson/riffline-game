@@ -21,6 +21,10 @@ you play along on the real thing.
   machine. Any octave counts, difficulty sets how close is close enough, and there
   are singing lessons, Tune for your microphone, and Learn this song. Rapped and
   spoken parts become syllables to say in time, at any pitch.
+* **Setlists:** line up songs and play them straight through like a gig. Each one
+  starts by itself after the last, and the whole set gets a grade.
+* **Even volume:** every song plays at about the same loudness, however it was
+  mastered (you can turn this off in Settings).
 * **Any audio file:** MP3, FLAC, WAV, AIFF, AAC/M4A, ALAC, DSD (DSF/DFF), Ogg,
   Opus, WMA, APE, WavPack and anything else ffmpeg decodes. What you import is
   up to you; the game doesn't filter it.
@@ -193,6 +197,8 @@ python scripts/make_demo_song.py out/  # the synthesized demo song, with ground 
 * [docs/MOBILE.md](docs/MOBILE.md): the Godot client on iPhone, iPad and Android
 
 Godot tests: `godot --headless --path godot --script res://tests/run_tests.gd`
+
+Everything CI runs, on your own computer (about three minutes): `python scripts/check_all.py --godot path/to/godot`
 
 Test play: a simulated player plays whole songs through the game's real input paths and
 reports how the game judged it, input delay, frame times and clock drift (sound muted):

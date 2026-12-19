@@ -175,8 +175,7 @@ func _draw_highway(area: Rect2, t: float) -> void:
 		var gw := near_w / lane_count * 0.62 * (s - 1.0 / 4.2) / (1.0 - 1.0 / 4.2) + 6.0
 		var gh := maxf(5.0, 24.0 * s)
 		var fade := clampf((1.0 - z) * 2.2, 0.0, 1.0)
-		D.gem(self, Rect2(c - Vector2(gw / 2.0, gh / 2.0), Vector2(gw, gh)), LANE_COLORS[lane], int(5 + 6 * s), fade,
-			clampf(1.0 - z * 3.0, 0.0, 1.0))
+		D.gem(self, Rect2(c - Vector2(gw / 2.0, gh / 2.0), Vector2(gw, gh)), LANE_COLORS[lane], int(5 + 6 * s), fade)
 	# The strike line with its receptors, pulsing on the beat.
 	var pulse := 0.75 + 0.25 * pow(1.0 - fposmod(t * 1.4, 1.0), 3.0)
 	D.glow_line(self, proj.call(0.0, 0.0), proj.call(1.0, 0.0), Color(1, 1, 1, 0.9 * pulse), 3.0, 1.2)

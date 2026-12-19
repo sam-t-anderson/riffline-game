@@ -25,6 +25,9 @@ const CalibrateScreen := preload("res://scripts/screens/calibrate.gd")
 const BandScreen := preload("res://scripts/screens/band.gd")
 const Scores := preload("res://scripts/scores.gd")
 const Achievements := preload("res://scripts/achievements.gd")
+const Setlists := preload("res://scripts/setlists.gd")
+const SetlistsScreen := preload("res://scripts/screens/setlists_screen.gd")
+const SetlistResults := preload("res://scripts/screens/setlist_results.gd")
 const AchievementsScreen := preload("res://scripts/screens/achievements.gd")
 const Mixer := preload("res://scripts/mixer.gd")
 const Instruments := preload("res://scripts/instruments.gd")
@@ -34,6 +37,8 @@ const DeviceScale := preload("res://scripts/device_scale.gd")
 var settings: Settings
 var scores  ## personal bests and favourites (scores.gd)
 var achievements  ## achievements.gd: unlocked once, shown as a toast (and on Steam when it's there)
+var setlists  ## setlists.gd: saved lists of songs
+var setlist_run = null  ## the setlist being played (setlists.gd Run), or null
 var transport: Node
 var input_hub: Node
 var live_audio: Node
@@ -73,14 +78,17 @@ func _ready() -> void:
 		get_window().size = Vector2i(pretend_view)
 	scores = Scores.new()
 	achievements = Achievements.new()
+	setlists = Setlists.new()
 	if screenshot_dir.is_empty():
 		settings.load_file()
 		scores.load_file()
 		achievements.load_file()
+		setlists.load_file()
 	else:
 		settings.persist = false
 		scores.persist = false
 		achievements.persist = false
+		setlists.persist = false
 	transport = TransportScript.new()
 	add_child(transport)
 	apply_look_and_sound()
@@ -230,6 +238,8 @@ func _show(screen: Control) -> Control:
 		remove_child(current)
 		current.queue_free()
 	current = screen
+	if not screen.get_script() in [PlayScreen, SetlistResults]:
+		setlist_run = null  # left the set
 	if backdrop:  # the stage dims behind the highway while playing
 		backdrop.intensity = 0.3 if screen.get_script() in [PlayScreen, BandScreen, EditorScreen] else 1.0
 		backdrop.react(0.0, 0.0)
@@ -297,6 +307,39 @@ func show_calibration(instrument: String) -> Control:
 	var screen := CalibrateScreen.new()
 	screen.set("instrument", instrument)
 	return _show(screen)
+
+
+func show_setlists() -> void:
+	_show(SetlistsScreen.new())
+
+
+func start_setlist(run) -> void:
+	setlist_run = run
+	show_play(run.current(), run.play_as)
+
+
+func next_in_setlist() -> void:
+	## The next song, or the results of the set after the last one.
+	if setlist_run == null:
+		return
+	if setlist_run.upcoming().is_empty():
+		end_setlist()
+		return
+	setlist_run.index += 1
+	show_play(setlist_run.current(), setlist_run.play_as)
+
+
+func end_setlist() -> void:
+	if setlist_run == null or setlist_run.results.is_empty():
+		show_setlists()
+		return
+	var screen := SetlistResults.new()
+	screen.set("run", setlist_run)
+	_show(screen)
+
+
+func song_gain(song: Dictionary) -> float:
+	return Songs.gain_db(song) if settings.data["even_volume"] else 0.0
 
 
 func show_play(song: Dictionary, play_as: String, lesson := {}) -> Control:
@@ -401,7 +444,21 @@ func _build_overlay() -> void:
 	_toast.visible = false
 	_toast.add_theme_stylebox_override("panel", UI._glow(UI._style(Color(D.SURFACE_HI, 0.96), 12, Color(D.ACCENT, 0.8), 1),
 		Color(0, 0, 0, 0.5), 18))
-	bottom.add_child(_toast)
+	# Messages show at the top, and clicks go through them: they come just as results and menus
+	# do, and must never cover or block a button.
+	var top := VBoxContainer.new()
+	top.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	top.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	top.offset_left = -260
+	top.offset_right = 260
+	top.offset_top = 12
+	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top.theme = theme
+	for part in [_toast, _toast.get_child(0), _toast_label]:
+		part.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	top.add_child(_toast)
+	_overlay.add_child(top)
 	_import_panel = PanelContainer.new()
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 8)
