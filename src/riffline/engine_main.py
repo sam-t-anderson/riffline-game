@@ -15,7 +15,8 @@ import os
 import sys
 from pathlib import Path
 
-ENGINE_COMMANDS = ("analyze", "info", "formats", "midi-out", "video", "attach-audio", "lyrics")
+ENGINE_COMMANDS = ("analyze", "info", "formats", "midi-out", "video", "attach-audio", "lyrics", "loudness",
+                   "voices")
 
 
 def cache_dir() -> Path:

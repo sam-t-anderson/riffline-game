@@ -20,8 +20,10 @@ const CountIn := preload("res://scripts/count_in.gd")
 const BarStrip := preload("res://scripts/bar_strip.gd")
 const Listening := preload("res://scripts/screens/play/listening.gd")
 const Results := preload("res://scripts/screens/play/results.gd")
+const VoiceTone := preload("res://scripts/screens/play/voice_tone.gd")
 const PauseMenu := preload("res://scripts/screens/play/pause_menu.gd")
 const LessonGuide := preload("res://scripts/screens/play/lesson_guide.gd")
+const Harmony := preload("res://scripts/harmony.gd")
 const TapSounds := preload("res://scripts/tap_sounds.gd")
 const Follow := preload("res://scripts/follow.gd")
 const Race := preload("res://scripts/race.gd")
@@ -75,6 +77,8 @@ var pad_kit: Dictionary = {}  ## the song's own pad kit (finger drumming), when 
 var melodic := false  ## pads play the keys part, laid out in fourths (Settings: what the pads play)
 var lights: PadLights
 var sampler: Node
+var voice := "tune"  ## vocals: which voice you sing (harmony.gd)...
+var other_voice: Array = []  ## ...and the notes of the one beside it
 var taps: Node  ## sounds for drums and keys on the screen (tap_sounds.gd), or null
 var led: Node
 var _banner := ""
@@ -90,6 +94,7 @@ var follow: Follow  ## the difficulty goes with how you play, or null
 var listening := Listening.new(self)  ## keeps this run, to hear it again afterwards
 var results := Results.new(self)  ## the windows at the end
 var guide := LessonGuide.new(self)  ## the lesson's steps
+var tone := VoiceTone.new(self)  ## vocals: sings your part with you
 var race := Race.new()  ## this run against your best one
 var _resume_at := 0  ## msec when a resume countdown ends, or 0
 var _devices := 0
@@ -159,8 +164,11 @@ func _ready() -> void:
 		var tempo: Dictionary = song["chart"]["tempo"]
 		transport.load_click(tempo["beats"], tempo["downbeats"], Songs.duration(song))
 	else:
-		transport.load_song(files, Songs.duration(song), "keys" if melodic else STEM_FOR[play_as], main.song_gain(song))
+		# In harmony the tune stays up in the song: it's what you sing against.
+		transport.load_song(files, Songs.duration(song), "keys" if melodic else (STEM_FOR[play_as] if voice == "tune" else ""),
+			main.song_gain(song))
 	transport.set_tempo(song["chart"]["tempo"], s["count_in"], s["metronome"])
+	tone.update()
 	transport.part_volume = s["part_volume"]
 	transport.apply_volumes()
 	transport.ended.connect(_on_ended)
@@ -182,6 +190,7 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	listening.leave()
+	tone.leave()
 	main.live_audio.on_sound = Callable()
 	main.transport.pause()
 	if led:
@@ -211,6 +220,8 @@ func rebuild() -> void:
 	follow = null
 	if s["follow_me"] and lesson.is_empty() and play_as != "vocals":
 		follow = Follow.new(range(1, 5).map(func(l): return build.call(l)["targets"]), difficulty, song["chart"]["tempo"]["downbeats"])
+	voice = result.get("voice", "tune")
+	other_voice = result.get("other", [])
 	tuning = result["tuning"]
 	flats = result["flats"]
 	var wait: bool = judge.wait_mode if judge else s["wait_mode"]
@@ -235,7 +246,7 @@ func _relayout() -> void:
 		return
 	var shown: Array = follow.levels[-1] if follow else targets  # room for every note that may come
 	playfield.layout = Playfield.make_layout(play_as, mode, shown, tuning, main.settings.keyboard(), flats,
-		main.settings.data["drum_style"], main.settings.data["left_handed"])
+		main.settings.data["drum_style"], main.settings.data["left_handed"], other_voice)
 
 
 func _setup_pads() -> void:
@@ -294,7 +305,7 @@ func restart_from(t: float) -> void:
 		judge.reset_stats()
 		fx.reset()
 		offsets.clear()
-		assisted = judge.wait_mode or autoplay or main.transport.speed < 0.999 or one_hand() or follow != null
+		assisted = judge.wait_mode or autoplay or main.transport.speed < 0.999 or one_hand() or follow != null or voice != "tune"
 		race.start(main.scores.best(song["id"], play_as, difficulty) if lesson.is_empty() else {})
 		if meter:
 			meter.reset()
@@ -608,6 +619,7 @@ func _process(_delta: float) -> void:
 	var transport: Node = main.transport
 	var now: float = transport.now()
 	listening.start_if_ready()
+	tone.tick()
 	if listening.on:
 		listening.replay(now)
 		_show_scene(now)
@@ -695,7 +707,7 @@ func _show_scene(now: float) -> void:
 		"drum_map": main.settings.data["drum_map"], "perspective": perspective,
 		"stats": judge.stats, "multiplier": judge.multiplier(), "accuracy": judge.accuracy(),
 		"lyrics": Songs.track(song, "vocals").get("lyrics", []) if play_as == "vocals" else [],
-		"voice": _voice, "voice_on": _voice_on,
+		"voice": _voice, "voice_on": _voice_on, "other_voice": other_voice,
 		"meter": meter.health if meter and (_meter_live() or meter.failed) else -1.0,
 		"duration": Songs.duration(song), "speed": transport.speed,
 		"lookahead": BASE_LOOKAHEAD / clampf(float(main.settings.data["note_speed"]), 0.5, 2.5),
@@ -703,7 +715,7 @@ func _show_scene(now: float) -> void:
 		"ahead": race.ahead(now, int(judge.stats["score"])) if main.settings.data["race_best"] and not race.best.is_empty() \
 			and not assisted and not listening.on and loop == Vector2.ZERO and now > Race.STEP else null,
 		"pad_grid": _pad_picture(now, transport.speed),
-		"reserve_right": 410.0 if guide.panel and play_as in ["drums", "pads"] else 0.0,
+		"reserve_right": 410.0 if guide.panel and play_as in ["drums", "pads", "vocals"] else 0.0,
 		"title": "%s  ·  %s" % [lesson["title"] if not lesson.is_empty() else Songs.title(song),
 			Instruments.PLAY_AS_LABEL[play_as]],
 	}

@@ -39,3 +39,15 @@ def test_frozen_setup_without_bundled_models_caches_downloads(tmp_path, monkeypa
     engine_main.configure_frozen(tmp_path / "app", tmp_path / "cache")
     assert os.environ["HF_HOME"] == str(tmp_path / "cache" / "hf")
     assert "HF_HUB_OFFLINE" not in os.environ and "RIFFLINE_FFMPEG" not in os.environ
+
+
+def test_the_shipped_analyser_has_every_command_the_game_uses():
+    import re
+    from pathlib import Path
+
+    scripts = Path(__file__).resolve().parent.parent / "godot" / "scripts"
+    used = set()
+    for script in scripts.rglob("*.gd"):
+        used |= set(re.findall(r'engine\.slice\(1\) \+ \["([a-z-]+)"', script.read_text(encoding="utf-8")))
+    assert {"analyze", "loudness", "lyrics"} <= used
+    assert used <= set(engine_main.ENGINE_COMMANDS), used - set(engine_main.ENGINE_COMMANDS)

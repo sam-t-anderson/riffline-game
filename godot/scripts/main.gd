@@ -298,6 +298,15 @@ func award(ids: Array) -> void:
 	play_sound("achievement", 1.1)  # after the results' own
 
 
+func job_done(worker: Thread, message: String, song_id: String) -> void:
+	## A slow job on a song is finished (lyrics, harmonies, a background...). The song list shows the
+	## song as it is now; anybody who has gone on to something else is only told.
+	worker.wait_to_finish()
+	notify(message)
+	if current and current.get_script() == LibraryScreen:
+		show_library(song_id)
+
+
 func play_sound(name: String, wait := 0.0) -> void:
 	if sounds == null:
 		return

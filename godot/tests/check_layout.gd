@@ -156,7 +156,7 @@ func _every_screen(size_name: String) -> void:
 		var lesson: Dictionary = Lessons.tutorials()[instrument][0]
 		main.show_play(lesson["song"], lesson["play_as"], lesson)
 		await _look("lesson " + place)
-		for id in ["guitar-capo", "%s-hammer" % instrument, "%s-openhat" % instrument, "vocals-rap"]:
+		for id in ["guitar-capo", "%s-hammer" % instrument, "%s-openhat" % instrument, "vocals-rap", "vocals-harmony"]:
 			lesson = Lessons.find(id)
 			if lesson.is_empty() or lesson["play_as"] != instrument:
 				continue

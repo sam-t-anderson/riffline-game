@@ -52,6 +52,8 @@ func _run() -> void:
 	await _listen_back()
 	await _follow()
 	await _lesson()
+	await _harmony()
+	_jobs()
 	await _daily()
 	main.queue_free()
 	await process_frame
@@ -252,6 +254,65 @@ func _lesson() -> void:
 	play.guide.next_step()
 	check(main.settings.data["lessons_done"].get("guitar-capo", false), "and the lesson is done")
 	own["guitar"] = "6"
+
+
+func _harmony() -> void:
+	## Singing a third above a song, with the guide tone; the harmony lesson; two singers in a band.
+	main.settings.data["seen_hint"]["vocals"] = true
+	main.settings.data["guide_tone"] = true
+	main.settings.data["tuning_choice"]["mine:vocals"] = "voice:above"
+	main.show_library("mine")
+	var play: Control = main.show_play(_mine(), "vocals")
+	await _wait(1.0)
+	var tune: Array = play.song["chart"]["tracks"]["vocals"]["notes"]
+	check(play.voice == "above" and int(play.targets[0]["parts"][0]["midi"]) > int(tune[0]["midi"]) and play.other_voice.size() == tune.size(),
+		"a third above the tune, with the tune beside it")
+	check(main.transport.has_guides() and play.playfield.layout["low"] < int(tune[0]["midi"]), "the guide tone is on, and there's room for both")
+	play._restart()
+	play.judge.wait_mode = true
+	main.transport.seek(float(play.targets[0]["t"]) - 0.05)
+	await _wait(0.4)
+	check(play.waiting and play.tone._holding == int(play.targets[0]["parts"][0]["midi"]) and play.tone._held.playing, "while the song waits, the tone holds your note")
+	play.judge.update(Songs.duration(play.song) + 5.0)
+	play.results.show()
+	check(main.scores.best("mine", "vocals", 2).is_empty(), "harmony isn't counted as a best on the tune")
+	main.settings.data["tuning_choice"].erase("mine:vocals")
+	main.settings.data["guide_tone"] = false
+	var lesson: Dictionary = load("res://scripts/lessons.gd").find("vocals-harmony")
+	play = main.show_play(lesson["song"], "vocals", lesson)
+	for want in [1, 2, 1]:
+		await _wait(0.5)
+		var guides: int = main.transport.players.keys().filter(func(k): return str(k).begins_with("guide:")).size()
+		check(guides == want, "harmony lesson, step %d: %d voice%s in the tone (%d)" % [play.guide.index + 1, want, "" if want == 1 else "s", guides])
+		if play.guide.index < 2:
+			play.guide.next_step()
+	main.show_band(_mine())
+	main.current.players = [{"play_as": "vocals", "difficulty": 2, "input": "any-midi"}, {"play_as": "vocals", "difficulty": 2, "input": "keyboard"}]
+	main.current._show_setup()
+	check(main.current.players.map(func(p): return p["sings"]) == ["tune", "above"], "two singers get a voice each")
+	main.current._start()
+	await _wait(0.3)
+	var low: Array = main.current.players[0]["targets"]
+	var high: Array = main.current.players[1]["targets"]
+	check(low.size() == high.size() and int(high[0]["parts"][0]["midi"]) > int(low[0]["parts"][0]["midi"]), "and sing different notes")
+	main.current._start()
+	await _wait(0.3)
+	check(main.current.players[1]["targets"].size() == high.size() and int(main.current.players[1]["targets"][0]["parts"][0]["midi"]) == int(high[0]["parts"][0]["midi"]), "a second time through too")
+
+
+func _jobs() -> void:
+	## A slow job that finishes while you're playing doesn't pull you out of the song.
+	var worker := Thread.new()
+	worker.start(func(): pass)
+	var play: Control = main.show_play(_mine(), "drums")
+	main.job_done(worker, "Done.", "mine")
+	check(main.current == play, "a job done while playing only says so")
+	worker = Thread.new()
+	worker.start(func(): pass)
+	main.show_library()
+	var list: Control = main.current
+	main.job_done(worker, "Done.", "mine")
+	check(main.current != list and main.current.select_id == "mine", "in the song list it shows the song again")
 
 
 func _daily() -> void:

@@ -87,6 +87,8 @@ func show() -> void:
 	elif counted:
 		var b: Dictionary = record["previous"]
 		best_text = "Your best: %d%%, %s" % [roundi(float(b["accuracy"]) * 100.0), Playfield._thousands(int(b["score"]))]
+	elif play.voice != "tune":
+		best_text = "Sung in harmony, so it isn't counted for your best on the tune."
 	elif play.follow:
 		best_text = "Mostly on %s. It followed how you played, so it isn't counted for your best." % Instruments.DIFFICULTIES[play._level() - 1]
 	else:

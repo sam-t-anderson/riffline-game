@@ -8,7 +8,8 @@
 ## you reach the step's accuracy.
 ##
 ##   step   {title, text, kind: "play"|"info"|"tune", start, end (-1 = whole chart),
-##           speed, wait, trainer, pass_accuracy}
+##           speed, wait, trainer, pass_accuracy, tone (singing: what the guide tone sings, "mine",
+##           "tune" or "both")}
 ##   lesson {id, title, play_as, description, song, steps, tuning (optional: "capo:2")}
 extends RefCounted
 
@@ -464,6 +465,21 @@ static func _vocal_lessons() -> Array:
 		"Rap is rhythm: count out loud, first on the beat, then twice as fast. Rapped words are drawn as tall blocks.",
 		c.song("vocals-rap", "Say it in time", "vocals", {"spoken": spoken, "lyrics": said}),
 		_two_steps("Say each word as its block reaches the line. Any pitch will do.", "Now in time. Start each word sharply, right on its block.")))
+	c = ChartBuilder.new(72)
+	# The tune, and the voice a third above it in C major.
+	for n in [[60, 2], [62, 2], [64, 4], [64, 2], [62, 2], [60, 4], [67, 2], [65, 2], [64, 2], [62, 2], [60, 4]]:
+		c.note(n[0], n[1])
+	var third := {60: 64, 62: 65, 64: 67, 65: 69, 67: 71}
+	var upper: Array = c.notes.map(func(n): return n.merged({"midi": third[n["midi"]]}, true))
+	out.append(lesson("vocals-harmony", "Sing in harmony", "vocals",
+		"Harmony is a second tune that fits the first. Here you sing a third above: learn your part, then hold it against the other one.",
+		c.song("vocals-harmony", "Sing in harmony", "vocals", {"harmony": upper, "lyrics": _sung(c.notes, ["oo"], 4)}),
+		[step("Learn your part", "The tone sings your part, and the song waits for you. The thin line below is the tune.",
+			{"wait": true, "speed": 0.75, "pass_accuracy": 1.0, "tone": "mine"}),
+		step("With the tune", "Now the tone sings both. Listen for how your notes sit on top.", {"speed": 0.85, "pass_accuracy": 0.8, "tone": "both"}),
+		step("On your own", "The tone sings only the tune. Hold your own line. If you slide onto the tune, find your first note again.",
+			{"pass_accuracy": 0.8, "tone": "tune"})]))
+	out[-1]["tuning"] = "voice:harmony"
 	return out
 
 

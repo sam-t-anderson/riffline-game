@@ -32,6 +32,7 @@ func start_step(number: int) -> void:
 	play.paused = false
 	play._close_overlay()
 	var st := step()
+	play.tone.update()
 	if st["kind"] != "play":
 		play.main.transport.pause()
 		play.loop = Vector2.ZERO

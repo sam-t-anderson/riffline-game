@@ -262,6 +262,23 @@ few milliseconds whatever the frame rate. The metronome is another stem, kept to
 quiet ones come up only as far as their peaks allow, so nothing is squashed or distorts. Songs
 imported before this are measured once in the background (`riffline loudness <library>`).
 
+### Two voices
+pYIN follows one voice, and loses it when a second one sings along: the two together repeat at a pitch
+nobody is singing. `engine/voices.py` takes the spectrum apart instead. It finds the pitch whose harmonics
+explain most of each frame, takes those away and looks again (after Klapuri, 2006). Where a second pitch
+holds up for long enough, that stretch has two voices: the louder has the tune, the other goes into
+`tracks.vocals.harmony`. Elsewhere pYIN's melody is kept as it was. An echo of the last note isn't a voice:
+it's the same pitch, dying away. On synthesized singers with a harmony 3 to 6 dB below the tune, pYIN alone
+gets 1 to 17% of the tune's time right and this 91 to 99%, with 91 to 97% of the harmony; one singer alone
+gives no harmony, up to heavy reverb. A harmony 9 dB down is only found about half the time. It hasn't been
+measured on real recordings. `riffline voices <song>` does it for a song imported before.
+
+`notes.py` also notes how a note is sung: vibrato, a slide into it or a fall off it (`join_slides`).
+
+In the game `harmony.gd` makes up a voice for songs without one: for every note of the tune an interval is
+chosen, all together, by the cheapest way through (thirds are free; notes outside the key or the chord cost,
+and so does moving more than the tune does). `guide_tone.gd` sings a part as one track along the song.
+
 ### Rap
 `engine/speech.py` decides, phrase by phrase, whether the vocals are sung or spoken. Sung notes
 hold their pitch; speech slides through it, so a phrase with few, short or gliding notes, a clear

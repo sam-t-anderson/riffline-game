@@ -117,6 +117,7 @@ func start() -> void:
 	_clear_marks()
 	transport.part_volume = 0.0
 	transport.count_in = []
+	transport.set_guides([])
 	transport.set_take(_made)
 	transport.set_speed(take.speed())
 	transport.seek(-1.0)
@@ -173,6 +174,7 @@ func stop() -> void:
 	transport.apply_volumes()
 	_clear_marks()
 	_made = {}
+	play.tone.update()
 	play._banner_until = 0
 	_stop_button.visible = false
 	if play._overlay:

@@ -11,6 +11,7 @@ const Songs := preload("res://scripts/songs.gd")
 const Hands := preload("res://scripts/hands.gd")
 const Fretting := preload("res://scripts/fretting.gd")
 const ChordShapes := preload("res://scripts/chord_shapes.gd")
+const Harmony := preload("res://scripts/harmony.gd")
 
 const GROUP_WINDOW := 0.035
 ## Notes played with the fretting hand (no new pick attack) and bends.
@@ -93,6 +94,8 @@ static func build(song: Dictionary, play_as: String, difficulty: int, keyboard :
 	## tuning_id "capo:3": standard tuning with a capo there, in open shapes where there are any.
 	## tuning_id "own": the part re-placed on the player's own guitar or bass (a 7-string,
 	## a ukulele, a 5-string bass...; Instruments.player_tuning).
+	## Vocals: tuning_id "voice:harmony" (or above, below) is another voice than the tune (harmony.gd);
+	## the result then has "other", the notes of the voice beside it.
 	## Keys: every part gets a "hand" ("L"/"R"); hand "L" or "R" keeps that hand's notes only.
 	var flats := Songs.uses_flats(song)
 	if play_as == "pads" and song["chart"].has("pads"):
@@ -103,7 +106,7 @@ static func build(song: Dictionary, play_as: String, difficulty: int, keyboard :
 		return {"targets": out, "tuning": {}, "pitches": [], "flats": flats}
 
 	if track["instrument"] == "vocals":
-		return _vocal_targets(track, flats)
+		return _vocal_targets(track, flats, song, Harmony.voice_of(tuning_id))
 
 	if track["instrument"] == "drums":
 		var notes: Array = track["notes"].duplicate()
@@ -317,7 +320,7 @@ static func _pad_targets(kit: Dictionary, difficulty: int, flats: bool) -> Dicti
 	return {"targets": out, "tuning": {}, "pitches": [], "flats": flats, "pads": kit}
 
 
-static func _vocal_targets(track: Dictionary, flats: bool) -> Dictionary:
+static func _vocal_targets(track: Dictionary, flats: bool, song := {}, voice := "tune") -> Dictionary:
 	## Sung notes and rapped syllables: every one at every difficulty (easier levels forgive pitch
 	## and timing instead of dropping notes). Each carries the words on it, and what's been heard:
 	## how long it's been sung in tune ("sung"), or sounding ("voiced") for a rapped one.
@@ -325,12 +328,16 @@ static func _vocal_targets(track: Dictionary, flats: bool) -> Dictionary:
 	var out := []
 	var lo := 127
 	var hi := 0
-	for n in track.get("notes", []):
+	var voices: Dictionary = Harmony.notes_for(song, voice) if not song.is_empty() else {"mine": track.get("notes", []), "other": []}
+	for n in voices["mine"]:
 		lo = mini(lo, int(n["midi"]))
 		hi = maxi(hi, int(n["midi"]))
 		var target := _target(float(n["t"]), float(n["d"]), "sung", [_part(int(n["midi"]))],
 			Instruments.note_with_octave(int(n["midi"]), flats), _words_on(words, n))
 		target["sung"] = 0.0
+		for how in ["vib", "from", "to"]:  # drawn, not scored
+			if n.has(how):
+				target[how] = float(n[how])
 		out.append(target)
 	var middle := roundi((lo + hi) / 2.0) if lo <= hi else 63  # rap has no pitch: drawn mid-track
 	var spoken: Array = track.get("spoken", [])
@@ -344,7 +351,7 @@ static func _vocal_targets(track: Dictionary, flats: bool) -> Dictionary:
 		out.append(target)
 	out.sort_custom(func(a, b): return a["t"] < b["t"])
 	_number(out)
-	return {"targets": out, "tuning": {}, "pitches": [], "flats": flats}
+	return {"targets": out, "tuning": {}, "pitches": [], "flats": flats, "other": voices["other"], "voice": voice}
 
 
 static func _until_next(spoken: Array, i: int) -> float:

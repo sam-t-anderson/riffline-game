@@ -31,6 +31,10 @@ static func build(play: Control) -> Control:
 			s["metronome"] = v
 			play.main.transport.set_metronome(v)
 			play.main.transport.apply_volumes()))
+	if play.play_as == "vocals" and play.lesson.is_empty():
+		left.add_child(UI.toggle("Guide tone (sings your part)", s["guide_tone"], func(v):
+			s["guide_tone"] = v
+			play.tone.update()))
 	left.add_child(UI.toggle("Wait mode", play.judge.wait_mode, func(v):
 		play.judge.wait_mode = v
 		play.assisted = play.assisted or v))
@@ -39,7 +43,7 @@ static func build(play: Control) -> Control:
 		play.assisted = play.assisted or v))
 	left.add_child(UI.toggle("Any octave counts", play.judge.octave_lenient, func(v):
 		play.judge.octave_lenient = v
-		s["octave_lenient"] = v))
+		s["vocals_any_octave" if play.play_as == "vocals" else "octave_lenient"] = v))
 	left.add_child(UI.slider("Speed", play.main.transport.speed, 0.25, 1.5, 0.05, func(v): return "%d%%" % roundi(v * 100.0),
 		func(v):
 			play.main.transport.set_speed(v)

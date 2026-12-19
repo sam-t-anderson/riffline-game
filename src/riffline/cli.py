@@ -83,6 +83,18 @@ def cmd_loudness(args) -> int:
     return 0
 
 
+def cmd_voices(args: argparse.Namespace) -> int:
+    from .engine.voices import add_to_song
+
+    try:
+        result = add_to_song(args.folder, args.again)
+    except (OSError, ValueError, KeyError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    print(json.dumps(result or {"notes": 0, "harmony": 0, "skipped": True}))
+    return 0
+
+
 def cmd_lyrics(args: argparse.Namespace) -> int:
     from .engine.lyrics import attach
 
@@ -196,6 +208,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("folders", nargs="+", help="song folders, or a library folder holding them")
     p.add_argument("--again", action="store_true", help="measure songs that already have it")
     p.set_defaults(func=cmd_loudness)
+
+    p = sub.add_parser("voices", help="look for harmonies in an analysed song's separated vocals")
+    p.add_argument("folder")
+    p.add_argument("--again", action="store_true", help="even if it has been done")
+    p.set_defaults(func=cmd_voices)
 
     p = sub.add_parser("formats", help="list importable audio formats")
     p.set_defaults(func=cmd_formats)
