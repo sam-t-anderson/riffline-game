@@ -4,6 +4,7 @@ extends Node
 
 const VOICES := 12
 
+var gain_db := 0.0  ## louder or quieter than usual, while listening back
 var _streams := {}
 var _scale := {}  ## id -> pitch scale (melodic pads share one tone per octave)
 var _players: Array = []
@@ -55,6 +56,14 @@ static func tone(midi: int, seconds := 1.1, rate := 22050) -> AudioStreamWAV:
 	return wav
 
 
+func sounds() -> Dictionary:
+	## id -> [stream, speed]
+	var out := {}
+	for id in _streams:
+		out[id] = [_streams[id], _scale.get(id, 1.0)]
+	return out
+
+
 func _make_players() -> void:
 	if _players.is_empty():
 		for i in VOICES:
@@ -75,5 +84,5 @@ func play_stream(stream: AudioStream, pitch: float, velocity := 1.0) -> void:
 	_next = (_next + 1) % _players.size()
 	p.stream = stream
 	p.pitch_scale = pitch
-	p.volume_db = linear_to_db(0.35 + 0.65 * clampf(velocity, 0.0, 1.0))
+	p.volume_db = linear_to_db(0.35 + 0.65 * clampf(velocity, 0.0, 1.0)) + gain_db
 	p.play()

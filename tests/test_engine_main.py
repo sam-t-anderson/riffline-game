@@ -48,6 +48,6 @@ def test_the_shipped_analyser_has_every_command_the_game_uses():
     scripts = Path(__file__).resolve().parent.parent / "godot" / "scripts"
     used = set()
     for script in scripts.rglob("*.gd"):
-        used |= set(re.findall(r'engine\.slice\(1\) \+ \["([a-z-]+)"', script.read_text(encoding="utf-8")))
-    assert {"analyze", "loudness", "lyrics"} <= used
+        used |= set(re.findall(r'engine\.slice\(1\) \+ \["([a-z0-9-]+)"', script.read_text(encoding="utf-8")))
+    assert {"analyze", "loudness", "lyrics", "mp3"} <= used
     assert used <= set(engine_main.ENGINE_COMMANDS), used - set(engine_main.ENGINE_COMMANDS)

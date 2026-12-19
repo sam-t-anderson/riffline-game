@@ -762,8 +762,7 @@ func _export_midi(song: Dictionary, format := "mid") -> void:
 		var save := _dialog(FileDialog.FILE_MODE_SAVE_FILE, ["*.musicxml ; MusicXML scores"] if xml else ["*.mid ; MIDI files"])
 		save.current_file = Importer.slug(Songs.title(song)) + ext
 		save.file_selected.connect(func(path: String):
-			if not path.to_lower().ends_with(ext):
-				path += ext
+			path = UI.with_ending(path, ext)
 			var error: String = MusicXmlExport.save(song["chart"], path, words.button_pressed) if xml else \
 				MidiExport.save(song["chart"], path, words.button_pressed)
 			if error == "":
@@ -945,13 +944,7 @@ func _mmss(t: float) -> String:
 # ---- adding songs ---------------------------------------------------------------------------------
 
 func _dialog(mode: FileDialog.FileMode, filters: Array) -> FileDialog:
-	var dialog := FileDialog.new()
-	dialog.file_mode = mode
-	dialog.access = FileDialog.ACCESS_FILESYSTEM
-	dialog.use_native_dialog = true
-	dialog.filters = PackedStringArray(filters)
-	add_child(dialog)
-	return dialog
+	return UI.file_dialog(self, mode, filters)
 
 
 func _import_audio() -> void:

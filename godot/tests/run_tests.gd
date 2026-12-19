@@ -36,6 +36,7 @@ const GuideTone := preload("res://scripts/guide_tone.gd")
 const Credits := preload("res://scripts/credits.gd")
 const Follow := preload("res://scripts/follow.gd")
 const Take := preload("res://scripts/take.gd")
+const TakeFile := preload("res://scripts/take_file.gd")
 const Race := preload("res://scripts/race.gd")
 const BeatFix := preload("res://scripts/beat_fix.gd")
 const UISounds := preload("res://scripts/ui_sounds.gd")
@@ -93,6 +94,8 @@ func _initialize() -> void:
 	test_beat_fix()
 	test_race()
 	test_take()
+	test_saved_sound()
+	test_saved_notes()
 	test_follow()
 	test_kit_sounds()
 	test_credits()
@@ -751,6 +754,171 @@ func test_take() -> void:
 	check(worst < 0.004, "every click at its time in the song, through jitter and a pause (worst %.1f ms)" % (worst * 1000.0))
 	sung.sound(PackedVector2Array([Vector2.ZERO]), 0, rate, 9.0, 1.0)
 	check(sung.microphone() == null, "a speed changed halfway: no sound (the notes still show)")
+
+
+func _read_wav(path: String) -> Dictionary:
+	## Every time the sound starts up after a quiet moment, and how loud it gets.
+	var bytes := FileAccess.get_file_as_bytes(path)
+	var rate := bytes.decode_u32(24)
+	var frames := (bytes.size() - 44) / 4
+	var starts := []
+	var quiet := 1000
+	var top := 0
+	var same := true
+	for i in frames:
+		var v := absi(bytes.decode_s16(44 + i * 4))
+		top = maxi(top, v)
+		same = same and v == absi(bytes.decode_s16(46 + i * 4))
+		if v > 1200:
+			if quiet > 400:
+				starts.append(i / float(rate))
+			quiet = 0
+		else:
+			quiet += 1
+	return {"rate": rate, "seconds": frames / float(rate), "starts": starts, "peak": top / 32768.0, "both": same,
+		"honest": bytes.slice(0, 4).get_string_from_ascii() == "RIFF" and bytes.decode_u32(4) == bytes.size() - 8
+			and bytes.decode_u32(40) == bytes.size() - 44 and bytes.decode_u16(20) == 1 and bytes.decode_u16(22) == 2 and bytes.decode_u16(34) == 16}
+
+
+func test_saved_sound() -> void:
+	## A performance mixed into a file: everything at its time, as loud as fits.
+	var path := "user://saved-%d.wav" % OS.get_process_id()
+	var blip := func(rate: int, level: float) -> PackedByteArray:  # 20 ms
+		var pcm := PackedByteArray()
+		pcm.resize(int(rate * 0.02) * 2)
+		for i in pcm.size() / 2:
+			pcm.encode_s16(i * 2, int(level * 32767.0 * (1.0 if i % 20 < 10 else -1.0)))
+		return pcm
+	var close := func(found: Array, wanted: Array) -> bool:
+		return found.size() == wanted.size() and range(wanted.size()).all(func(i): return absf(found[i] - wanted[i]) < 0.0005)
+	var bed: AudioStreamWAV = Take.lay([[0.5, blip.call(22050, 0.4)], [2.0, blip.call(22050, 0.4)], [12.5, blip.call(22050, 0.4)]])
+	var pad: AudioStreamWAV = Take._wav(blip.call(32000, 0.5), 32000)
+	var started := Time.get_ticks_msec()
+	check(TakeFile.mix([[bed, 0.0, 1.0]], [[11.0, pad, -6.0, 1.0], [1.0, pad, 0.0, 1.0], [1.0333, pad, 0.0, 2.0]], 14.0, path) == "", "a file is made")
+	var read := _read_wav(path)
+	check(read["honest"] and is_equal_approx(read["seconds"], 14.0) and read["both"], "an ordinary stereo WAV, 14 seconds long")
+	check(close.call(read["starts"], [0.5, 1.0, 1.0333, 2.0, 11.0, 12.5]), "every sound at its own time, to half a millisecond: %s" % [read["starts"]])
+	check(absf(read["peak"] - TakeFile.PEAK) < 0.003, "as loud as it can be without distorting (%.3f)" % read["peak"])
+	TakeFile.mix([[bed, 12.0, 1.0], [bed, 12.0, 1.0]], [], 3.0, path)
+	check(absf(_read_wav(path)["peak"] - TakeFile.PEAK) < 0.003, "and turned down when it's too much")
+	TakeFile.mix([[bed, -40.0, 1.0]], [], 3.0, path)
+	check(absf(_read_wav(path)["peak"] - 0.4 * 0.01 * TakeFile.MOST_BOOST) < 0.002, "a whisper isn't made a shout")
+	check(TakeFile.mix([], [], 1.0, path) != "" and TakeFile.mix([], [], 0.0, path) != "", "nothing to hear: it says so")
+	check(not FileAccess.file_exists(TakeFile.SCRATCH + ".raw"), "nothing is left behind")
+
+	# What goes into the mix.
+	var take := Take.new()
+	for n in [[-0.4, "kick", 1.0], [0.0, "kick", 1.0], [1.5, "pad-1", 0.5]]:
+		take.note(n[0], n[1], n[2])
+	var job := {"take": take, "you": 3.0, "music": -2.0, "effects": -6.0, "sounds": {"pad-1": [pad, 2.0]}}
+	var alone := TakeFile.parts_of(job)
+	check(alone["beds"].size() == 1 and is_equal_approx(alone["beds"][0][1], -3.0 + 3.0 - 2.0) and alone["hits"].size() == 1, "a track for the kick, and the pad when it was hit")
+	check(absf(alone["hits"][0][2] - (linear_to_db(0.675) + 3.0 - 6.0)) < 0.01 and alone["hits"][0][3] == 2.0, "as loud as it's heard in the game")
+	check(absf(alone["seconds"] - 1.51) < 0.001, "it ends with the last sound (%.3f)" % alone["seconds"])
+	check(alone["beds"][0][0].get_length() < 0.4, "a hit during the count-in isn't in it")
+	var both := TakeFile.parts_of(job.merged({"backing": [[bed, 1.0]], "length": 20.0}))
+	check(both["beds"].size() == 2 and both["beds"][0] == [bed, -1.0, 1.0] and both["seconds"] == 20.0, "with the song, it's as long as the song")
+
+	# Sung at 80% or 125%: alone it's saved as it sounded. (With the song, the game doesn't offer it.)
+	var rate := 8000
+	for speed in [0.8, 1.25]:
+		var sung := Take.new()
+		for c in 50:
+			var samples := PackedVector2Array()
+			samples.resize(400)
+			if c % 10 == 0:
+				for i in 100:
+					samples[i] = Vector2(0.5, 0.0)
+			sung.sound(samples, 0, rate, c * 0.05 * speed, speed)
+		sung.note(1.0, 60, 0.8)  # (a key touched meanwhile would be out of tune)
+		var parts := TakeFile.parts_of({"take": sung, "you": 0.0, "music": 0.0, "effects": 0.0})
+		TakeFile.mix(parts["beds"], parts["hits"], parts["seconds"], path)
+		read = _read_wav(path)
+		check(parts["beds"].size() == 1 and absf(read["seconds"] - 2.5) < 0.01 and read["starts"].size() == 5 and absf(read["starts"][4] - 2.0) < 0.005,
+			"two and a half seconds of singing at %d%% stay that long: %s" % [roundi(speed * 100.0), read["starts"]])
+	print("  (the sound files take %d ms to make)" % (Time.get_ticks_msec() - started))
+	DirAccess.remove_absolute(path)
+
+
+func test_saved_notes() -> void:
+	## A performance as MIDI: on the song's own tempo map, so it lines up with the chart's.
+	var song := demo()
+	var chart: Dictionary = song["chart"]
+	var take := Take.new()
+	var played := [[-0.5, "kick", 1.0], [2.013, "kick", 1.0], [2.5, "hihat-open", 0.5], [3.3, "tom3", 0.25]]
+	for n in played:
+		take.note(n[0], n[1], n[2])
+	var job := {"take": take, "chart": chart, "play_as": "drums", "targets": []}
+	var read := _read_midi(TakeFile.midi(job))
+	var tempos: Array = read["tracks"][0]["tempos"]
+	var ons: Array = read["tracks"][1]["ons"]
+	check(read["tracks"].size() == 2 and read["tracks"][1]["name"] == "Drums" and tempos == _read_midi(load("res://scripts/midi_export.gd").build(chart))["tracks"][0]["tempos"],
+		"the song's tempo map, and one track of drums")
+	check(ons.map(func(o): return o[1]) == [36, 46, 43] and ons.all(func(o): return o[2] == 9) and ons.map(func(o): return o[3]) == [127, 64, 32],
+		"General MIDI drums, as hard as they were hit, none from the count-in: %s" % [ons])
+	check(range(3).all(func(i): return absf(_seconds(ons[i][0], tempos, 480) - played[i + 1][0]) < 0.002), "when they were played, not when they should have been")
+
+	# Keys, with the pedal.
+	take = Take.new()
+	take.pedal(0.5, false)
+	check(take.pedals.is_empty(), "a pedal that was never down isn't worth a mention")
+	take.note(1.0, 60, 0.8)
+	take.pedal(1.1, true)
+	take.release(60, 1.2)
+	take.note(1.5, 64, 0.8)
+	take.release(64, 1.6)
+	take.pedal(2.0, false)
+	take.note(2.5, 67, 0.8)
+	take.release(67, 2.7)
+	check(absf(take.rings(take.notes[0]) - 1.0) < 0.001 and absf(take.rings(take.notes[1]) - 0.5) < 0.001 and absf(take.rings(take.notes[2]) - 0.2) < 0.001,
+		"keys ring on until the pedal comes up")
+	var track: Dictionary = _read_midi(TakeFile.midi(job.merged({"take": take, "play_as": "keys"}, true)))["tracks"][1]
+	check(track["name"] == "Keys" and track["controls"].map(func(c): return [c[1], c[2]]) == [[64, 127], [64, 0]] and absf(_seconds(track["offs"][0][0], tempos, 480) - 1.2) < 0.002,
+		"the pedal is in the file, and keys end when they were let go")
+	var kept: RefCounted = take.copy()
+	take.rewind(0.0)
+	take.note(9.0, 72, 0.8)
+	check(kept.notes.size() == 3 and kept.pedals.size() == 2, "a copy stays as it was")
+
+	# Pads: drums, bass notes and chords, each on its own track.
+	take = Take.new()
+	var kit: Dictionary = chart["pads"]
+	var first := func(group: String) -> Dictionary: return kit["sounds"].filter(func(s): return s["group"] == group)[0]
+	for s in [first.call("drums"), first.call("bass"), first.call("chords")]:
+		take.note(4.0, s["id"], 1.0)
+	read = _read_midi(TakeFile.midi(job.merged({"take": take, "play_as": "pads", "kit": kit}, true)))
+	check(read["tracks"].slice(1).map(func(t): return t["name"]) == ["Bass", "Keys", "Drums"] and read["tracks"][1]["ons"][0][1] == int(first.call("bass")["key"].get_slice(":", 1))
+		and read["tracks"][2]["ons"].size() >= 3, "pads: a bass note, a whole chord and a drum")
+
+	# A guitar heard through an audio input: the notes that were hit.
+	var targets: Array = Targets.build(song, "guitar", 4)["targets"]
+	take = Take.new()
+	take.judged = [[1.0, 0, "perfect", 1.01], [2.0, 1, "miss", 0.0], [3.0, 2, "good", 3.04]]
+	read = _read_midi(TakeFile.midi(job.merged({"take": take, "play_as": "guitar", "targets": targets}, true)))
+	check(read["tracks"][1]["ons"].size() == targets[0]["parts"].size() + targets[2]["parts"].size() and absf(_seconds(read["tracks"][1]["ons"][0][0], tempos, 480) - 1.01) < 0.002,
+		"a guitar: the notes hit, when they were hit")
+
+	# A voice: steady notes with vibrato, a slide, a breath and a wobble too short to be a note.
+	take = Take.new()
+	var t := 1.0
+	while t < 4.0:
+		var m := NAN
+		if t < 1.6:
+			m = 60.1 + 0.4 * sin(t * 35.0)
+		elif t < 1.75:
+			m = lerpf(60.0, 64.0, (t - 1.6) / 0.15)
+		elif t < 2.4:
+			m = 64.0 + (2.0 if t > 2.1 and t < 2.14 else 0.0)
+		elif t > 2.7 and t < 3.4:
+			m = 63.9
+		take.voice.append([t, m])
+		t += 1.0 / 60.0
+	var sung := TakeFile.sung_notes(take.voice)
+	check(sung.map(func(n): return n[2]) == [60, 64, 64], "sung notes to the nearest semitone: %s" % [sung])
+	check(absf(sung[0][0] - 1.0) < 0.02 and absf(sung[1][1] - 2.4) < 0.04 and absf(sung[2][0] - 2.7) < 0.03 and absf(sung[2][1] - 3.4) < 0.03, "from where each starts to where it ends")
+	check(_read_midi(TakeFile.midi(job.merged({"take": take, "play_as": "vocals"}, true)))["tracks"][1]["name"] == "Vocals", "and as a track of its own")
+	take.voice = [[1.0, NAN], [2.0, NAN]]
+	check(TakeFile.notes_of(job.merged({"take": take, "play_as": "vocals"}, true)).is_empty(), "nothing sung, no notes")
 
 
 func test_open_hats() -> void:
@@ -2034,7 +2202,7 @@ func _read_midi(bytes: PackedByteArray) -> Dictionary:
 		var i := at + 8
 		var end := i + length
 		var tick := 0
-		var track := {"name": "", "ons": [], "texts": [], "lyrics": [], "tempos": [], "key": [], "meters": []}
+		var track := {"name": "", "ons": [], "offs": [], "controls": [], "texts": [], "lyrics": [], "tempos": [], "key": [], "meters": []}
 		while i < end:
 			var delta := 0
 			while true:
@@ -2066,7 +2234,11 @@ func _read_midi(bytes: PackedByteArray) -> Dictionary:
 				i += 2
 			else:
 				if status & 0xF0 == 0x90 and bytes[i + 2] > 0:
-					track["ons"].append([tick, bytes[i + 1], status & 0x0F])
+					track["ons"].append([tick, bytes[i + 1], status & 0x0F, bytes[i + 2]])
+				elif status & 0xF0 == 0x80:
+					track["offs"].append([tick, bytes[i + 1]])
+				elif status & 0xF0 == 0xB0:
+					track["controls"].append([tick, bytes[i + 1], bytes[i + 2]])
 				i += 3
 		out["tracks"].append(track)
 		at = end

@@ -14,10 +14,12 @@
 extends Node
 
 signal note(midi: int, velocity: float, on: bool, time_usec: int, source: String)
+signal pedal(down: bool, time_usec: int)  ## a keyboard's sustain pedal (not through the phone plugin)
 signal devices_changed
 
 const PIANO_KEYS := {KEY_A: 0, KEY_W: 1, KEY_S: 2, KEY_E: 3, KEY_D: 4, KEY_F: 5, KEY_T: 6, KEY_G: 7,
 	KEY_Y: 8, KEY_H: 9, KEY_U: 10, KEY_J: 11, KEY_K: 12, KEY_O: 13, KEY_L: 14, KEY_P: 15, KEY_SEMICOLON: 16}
+const SUSTAIN := 64  ## the pedal's controller number
 const DRUM_KEYS := {KEY_SPACE: 36, KEY_F: 38, KEY_J: 42, KEY_G: 48, KEY_H: 45, KEY_V: 43, KEY_K: 49, KEY_L: 51}
 
 var keyboard_enabled := false
@@ -133,6 +135,9 @@ func _input(event: InputEvent) -> void:
 			var names := devices()
 			var device: String = names[e.device] if e.device >= 0 and e.device < names.size() else ""
 			_emit(e.pitch, e.velocity / 127.0, on, "MIDI|%s|%d" % [device, e.channel + 1])
+		elif e.message == MIDI_MESSAGE_CONTROL_CHANGE and e.controller_number == SUSTAIN:
+			_last_note_usec = Time.get_ticks_usec()
+			pedal.emit(e.controller_value >= 64, _last_note_usec)
 		return
 	if keyboard_enabled and event is InputEventKey and not event.echo:
 		var k := event as InputEventKey

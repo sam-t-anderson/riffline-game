@@ -20,6 +20,7 @@ const CountIn := preload("res://scripts/count_in.gd")
 const BarStrip := preload("res://scripts/bar_strip.gd")
 const Listening := preload("res://scripts/screens/play/listening.gd")
 const Results := preload("res://scripts/screens/play/results.gd")
+const Saving := preload("res://scripts/screens/play/saving.gd")
 const VoiceTone := preload("res://scripts/screens/play/voice_tone.gd")
 const PauseMenu := preload("res://scripts/screens/play/pause_menu.gd")
 const LessonGuide := preload("res://scripts/screens/play/lesson_guide.gd")
@@ -92,6 +93,7 @@ var offsets: Array = []  ## hit time minus note time, for every hit this run (th
 var assisted := false  ## autoplay, wait mode or a slower speed was used: not a personal best
 var follow: Follow  ## the difficulty goes with how you play, or null
 var listening := Listening.new(self)  ## keeps this run, to hear it again afterwards
+var saving := Saving.new(self)  ## ...or to keep it as a file
 var results := Results.new(self)  ## the windows at the end
 var guide := LessonGuide.new(self)  ## the lesson's steps
 var tone := VoiceTone.new(self)  ## vocals: sings your part with you
@@ -144,7 +146,7 @@ func _ready() -> void:
 	pause_button.offset_top = 14
 	pause_button.offset_bottom = 60
 	add_child(pause_button)
-	listening.add_button()
+	listening.add_controls()
 	_flags = UI.label("", 13, D.GOOD, true)  # above the highway, which would cover a drawn label
 	_flags.position = Vector2(250, 62)
 	add_child(_flags)
@@ -173,6 +175,7 @@ func _ready() -> void:
 	transport.apply_volumes()
 	transport.ended.connect(_on_ended)
 	main.input_hub.note.connect(_on_note)
+	main.input_hub.pedal.connect(_on_pedal)
 	main.input_hub.keyboard_mode = "keys" if play_as == "keys" else "drums"
 	if play_as in ["guitar", "bass", "vocals"]:
 		main.live_audio.on_sound = listening.keep_sound
@@ -200,6 +203,7 @@ func _exit_tree() -> void:
 		main.transport.ended.disconnect(_on_ended)
 	if main.input_hub.note.is_connected(_on_note):
 		main.input_hub.note.disconnect(_on_note)
+		main.input_hub.pedal.disconnect(_on_pedal)
 	if main.input_hub.devices_changed.is_connected(_on_devices_changed):
 		main.input_hub.devices_changed.disconnect(_on_devices_changed)
 	_log_run(false)
@@ -385,6 +389,11 @@ func _on_note(midi: int, _velocity: float, on: bool, time_usec: int, source: Str
 		pressed[midi] = Time.get_ticks_usec()
 		if judge.note(midi, t).is_empty():
 			_stray(t)
+
+
+func _on_pedal(down: bool, time_usec: int) -> void:
+	if play_as == "keys" and listening.taking():
+		listening.take.pedal(_song_time(time_usec) - _delay(), down)
 
 
 func _listen_to_voice(now: float, delta: float) -> void:
@@ -743,7 +752,7 @@ func _draw_front() -> void:
 	if follow and not listening.on:
 		flags.append("FOLLOWING YOU: %s" % Instruments.DIFFICULTIES[difficulty - 1].to_upper())
 	_flags.text = "   ".join(flags)
-	if play_as in ["guitar", "bass", "vocals"]:
+	if play_as in ["guitar", "bass", "vocals"] and not listening.on:
 		if not main.live_audio.active:
 			D.text(_front, Vector2(16, size.y - 30), "No audio input: turn it on in Settings", 13, D.MUTED)
 		elif heard.get("clarity", 0.0) > 0.8 and not is_nan(heard.get("midi", NAN)):

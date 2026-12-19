@@ -34,7 +34,10 @@ you play along on the real thing.
 * **Today's practice:** about ten minutes in three steps: your next lesson, the bars
   that went wrong last time, and a song that's close to a better grade.
 * **Listen back:** after a song, hear and watch what you played, with your part in the
-  song turned down. It's kept in memory until the next song and never saved.
+  song turned down. It's kept in memory until the next song, unless you save it.
+* **Save what you played:** as a sound file (WAV, or MP3 on a computer), just you or with
+  the song behind you, or as MIDI on the song's own tempo. Every file starts where the
+  song starts, so it lines up with the recording in a music program.
 * **Follow me:** let the difficulty go with how you play. Good bars bring more notes, a
   rough patch fewer, and it tells you which level suited you.
 * **Race your best:** see while you play how far ahead of your best run you are.
@@ -87,7 +90,7 @@ you play along on the real thing.
   play its pitch, without picking it.
 * **Songs to your phone:** "Send to a phone" on the computer and "Get songs from a
   computer" on the phone or tablet move songs over your Wi-Fi with a six-digit code.
-* **Achievements:** 21 of them, from your first song to a full combo on Expert; on Steam
+* **Achievements:** 22 of them, from your first song to a full combo on Expert; on Steam
   they show there too.
 * **Song structure:** the analyser names the parts of a song (Intro, Verse 1,
   Chorus 1, Bridge, Outro) from what repeats, finds 3/4 time, and follows tempo

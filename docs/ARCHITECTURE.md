@@ -224,11 +224,20 @@ make one. Touch and the computer keyboard don't count: they have the buttons.
 every judgement. To play it back, the notes become tracks as long as the song (a plain kit from
 `kit_sounds.gd`, the pads' piano for keys) and the recording is laid along song time, and
 `Transport.set_take` plays them as more stems, so their timing doesn't depend on the frame rate. A
-second judge shows the same hits and misses. Nothing is written to disk.
+second judge shows the same hits and misses. Nothing is written to disk unless it's saved.
 
 Arriving samples are placed on the song's clock by its average over the last frames: read at the
 moment a block arrives it can be most of a block out. The bot measures how far each note in the
 recording is from when it was judged (`listen_back_ms`).
+
+`take_file.gd` saves it. The same tracks, the pads' sounds and (if asked for) the song without the
+player's part are voices of one `AudioStreamPolyphonic`, whose `mix_audio` is called directly, stopping
+at each pad hit: nothing is played, a whole song takes a few seconds, and a pad lands on its sample. The
+mix goes to a scratch file first, because how loud to make it is known only at the end. GDScript is far
+too slow to touch every sample, so the engine does it: a sort finds the peak, a `Transform2D` is the
+volume, and loading a floating-point WAV turns it into 16 bits. Sound recorded at less than full speed
+keeps its pitch only at that speed, so it can't have the song behind it. MIDI files use the same tempo
+map as an exported chart (`MidiExport.TickMap`). For an MP3 the game runs `riffline mp3`.
 
 ### Attacks
 `live_audio.gd` notices an attack when the level rises well above what was ringing, which takes 10 to

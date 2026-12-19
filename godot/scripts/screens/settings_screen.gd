@@ -128,7 +128,7 @@ func _ready() -> void:
 		func(v): return "%.1f×" % v, func(v): s["note_speed"] = v))
 	left.add_child(UI.toggle("Count-in: a bar of clicks before a song", s["count_in"], func(v): s["count_in"] = v))
 	left.add_child(UI.toggle("Pick what's next by playing (hands-free)", s["hands_free"], func(v): s["hands_free"] = v))
-	left.add_child(UI.toggle("Listen back after a song", s["listen_back"], func(v): s["listen_back"] = v))
+	left.add_child(UI.toggle("Listen back or save it after a song", s["listen_back"], func(v): s["listen_back"] = v))
 	left.add_child(UI.label("What you play or sing is kept in memory until the next song, and never saved.", 13, D.MUTED, false, true))
 	left.add_child(UI.toggle("Race your best: show if you're ahead", s["race_best"], func(v): s["race_best"] = v))
 	left.add_child(UI.toggle("Metronome while playing", s["metronome"], func(v): s["metronome"] = v))

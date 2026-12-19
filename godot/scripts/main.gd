@@ -6,6 +6,7 @@ const D := preload("res://scripts/draw.gd")
 const UI := preload("res://scripts/ui.gd")
 const Settings := preload("res://scripts/settings.gd")
 const Songs := preload("res://scripts/songs.gd")
+const TakeFile := preload("res://scripts/take_file.gd")
 const TransportScript := preload("res://scripts/transport.gd")
 const InputHubScript := preload("res://scripts/input_hub.gd")
 const LiveAudioScript := preload("res://scripts/live_audio.gd")
@@ -510,6 +511,7 @@ func notify(text: String, seconds := 4.0) -> void:
 
 func _exit_tree() -> void:
 	Songs.stop_index()
+	TakeFile.finish()
 
 
 func _process(_delta: float) -> void:

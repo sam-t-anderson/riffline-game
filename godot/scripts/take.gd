@@ -3,7 +3,8 @@
 ## memory, until the next run. Times are song time, with the instrument's input delay taken off.
 ##
 ## Listening back, all of it becomes tracks as long as the song that play along with its stems
-## (Transport.set_take), so the timing heard is the timing played, whatever the frame rate.
+## (Transport.set_take), so the timing heard is the timing played, whatever the frame rate. Saving
+## it as a file is up to take_file.gd.
 extends RefCounted
 
 const KitSounds := preload("res://scripts/kit_sounds.gd")
@@ -19,6 +20,7 @@ const KIT_TRACKS := {"kick": "kick", "snare": "snare", "tom1": "toms", "tom2": "
 var judged: Array = []  ## [when it showed, target id, judgement, hit time]
 var notes: Array = []  ## [time, MIDI note (int) or drum/pad (String), velocity, seconds held]
 var voice: Array = []  ## vocals: [time, pitch shown]
+var pedals: Array = []  ## the sustain pedal: [time, down]
 var peak := 0.0  ## the loudest the sound got
 var _held := {}  ## MIDI note -> its entry in `notes`
 var _pcm := PackedByteArray()
@@ -46,6 +48,40 @@ func release(midi: int, t: float) -> void:
 	if _held.has(midi):
 		_held[midi][3] = maxf(0.08, t - float(_held[midi][0]))
 		_held.erase(midi)
+
+
+func pedal(t: float, down: bool) -> void:
+	if down or not pedals.is_empty():
+		pedals.append([t, down])
+
+
+func rings(n: Array) -> float:
+	## Seconds a key sounds: while it's held, and on until the pedal comes up.
+	var end: float = float(n[0]) + float(n[3])
+	var down := false
+	for p in pedals:
+		if p[0] > end:
+			if down and not p[1]:
+				return p[0] - float(n[0])
+		else:
+			down = p[1]
+	return INF if down else float(n[3])
+
+
+func copy() -> RefCounted:
+	## As it is now, for saving while the game goes on.
+	var other: RefCounted = get_script().new()
+	for name in ["judged", "notes", "voice", "pedals", "_pieces"]:
+		other.set(name, get(name).duplicate(true))
+	for name in ["peak", "_pcm", "_rate"]:
+		other.set(name, get(name))
+	return other
+
+
+func has_sound() -> bool:
+	## Sound from a microphone or audio input that can be heard again: not a mix of speeds.
+	return _pcm.size() / 2.0 / _rate > 2.0 and not _pieces.is_empty() \
+		and _pieces.all(func(p): return is_equal_approx(p["speed"], speed()))
 
 
 func sound(samples: PackedVector2Array, channel: int, rate: float, t: float, at_speed: float) -> void:
@@ -77,6 +113,7 @@ func rewind(t: float) -> void:
 	judged = judged.filter(func(j): return j[0] < t)
 	notes = notes.filter(func(n): return n[0] < t)
 	voice = voice.filter(func(v): return v[0] < t)
+	pedals = pedals.filter(func(p): return p[0] < t)
 	_pieces = _pieces.filter(func(p): return p["t"] < t)
 	_held.clear()
 
@@ -96,13 +133,15 @@ func tracks() -> Dictionary:
 	for i in KEY_VOICES:
 		keys.append([])
 	for n in notes:
+		if n[0] < -0.02:  # played during the count-in
+			continue
 		var level := 1.0 if float(n[2]) > 0.75 else (0.65 if float(n[2]) > 0.4 else 0.35)
 		if typeof(n[1]) == TYPE_INT:
 			var free := 0
 			for i in KEY_VOICES:  # the one that has been quiet longest
 				if _ends(keys[i]) < _ends(keys[free]):
 					free = i
-			keys[free].append([n[0], _key(n[1], level, minf(1.1, float(n[3]) + 0.06))])
+			keys[free].append([n[0], _key(n[1], level, minf(1.1, rings(n) + 0.06))])
 		elif KIT_TRACKS.has(n[1]):
 			kit.get_or_add(KIT_TRACKS[n[1]], []).append([n[0], KitSounds.sound(n[1], level)])
 	for name in kit:
@@ -164,7 +203,7 @@ static func lay(events: Array) -> AudioStreamWAV:
 func microphone() -> AudioStreamWAV:
 	## The sound laid along the song: at half speed two seconds of it make one second of song, so
 	## played back at half speed it sounds as it did. Null for none, or a mix of speeds.
-	if _pieces.is_empty() or _pcm.size() / 2.0 / _rate <= 2.0 or _pieces.any(func(p): return not is_equal_approx(p["speed"], speed())):
+	if not has_sound():
 		return null
 	var rate := roundi(_rate / speed())
 	var pcm := PackedByteArray()
