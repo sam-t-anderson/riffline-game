@@ -91,6 +91,8 @@
       the results screen, screen transitions, "Reduce motion")
 - [x] Drum notes as bars of light that land on the drum's rim, in all three drum views; faster
       drawing (the highway only looks at nearby notes, however long the song)
+- [x] A stage that plays along: the lights rise with the multiplier and swell on the beat; callouts
+      for multipliers, streaks and full combos; a title card with the count-in; a rolling score
 - [ ] Steamworks: cloud saves for settings and scores; the GodotSteam add-on in release builds
 - [x] Chart editor: fix notes and chords, snap, undo, restore; unsure sections marked
 - [x] Controller-friendly menus, fullscreen and display options, UI scale
@@ -126,7 +128,10 @@ and Steam. See MOBILE.md.
       folder) in the first version; an on-device analyser (native DSP + small
       ONNX/Core ML models) later. No server-side analysis of players' music
 - [ ] USB audio interfaces for guitar/bass on phones; low-latency audio on Android via Oboe
-- [ ] Tablet-first layouts; Apple ($99/yr) and Google Play ($25) developer accounts
+- [x] Phone-size screens: bigger text and buttons from the screen's real size, menus that fold up on
+      short screens, margins for the camera notch; checked at phone, tablet and desktop sizes with
+      `--screenshots=DIR --view=1126x520 --notch=36` (not yet on a real phone)
+- [ ] Apple ($99/yr) and Google Play ($25) developer accounts
 
 ## Later
 - [x] Kit layout editor (presets for the Nitro Max, an acoustic 5-piece and a compact

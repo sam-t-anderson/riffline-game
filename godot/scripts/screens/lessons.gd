@@ -20,6 +20,7 @@ var select_id := ""
 var all: Dictionary = {}
 var _list: ItemList
 var _details: VBoxContainer
+var _footer: HBoxContainer  ## the Start button, always in reach under the details
 var _picker: Control
 
 
@@ -44,7 +45,7 @@ func _ready() -> void:
 	body.add_theme_constant_override("separation", 20)
 	root.add_child(body)
 	_list = ItemList.new()
-	_list.custom_minimum_size = Vector2(420, 0)
+	_list.custom_minimum_size = Vector2(350 if UI.compact() else 420, 0)
 	_list.add_theme_font_size_override("font_size", 18)
 	_list.item_selected.connect(_show)
 	_list.item_activated.connect(func(i): _start(all[instrument][i]))
@@ -57,7 +58,13 @@ func _ready() -> void:
 	_details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_details.add_theme_constant_override("separation", 10)
 	scroll.add_child(UI.slant_room(_details))
-	panel.add_child(UI.margin(scroll, 20))
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 12)
+	column.add_child(scroll)
+	_footer = HBoxContainer.new()
+	column.add_child(UI.slant_room(_footer))
+	panel.add_child(UI.margin(column, 12 if UI.compact() else 20))
 	body.add_child(panel)
 	add_child(UI.margin(root, 20))
 	_fill()
@@ -89,13 +96,13 @@ func _fill() -> void:
 
 
 func _show(index: int) -> void:
-	for child in _details.get_children():
+	for child in _details.get_children() + _footer.get_children():
 		child.queue_free()
 	var l: Dictionary = all[instrument][index]
 	select_id = l["id"]
 	var done: bool = main.settings.data["lessons_done"].get(l["id"], false)
 	_details.add_child(UI.label(l["title"] + ("   ✓ done" if done else ""), 26, D.TEXT, true))
-	_details.add_child(UI.label(l["description"], 17, Color8(200, 210, 255), false, true))
+	_details.add_child(UI.label(l["description"], 17, D.TEXT, false, true))
 	for i in l["steps"].size():
 		var s: Dictionary = l["steps"][i]
 		_details.add_child(UI.label("%d. %s" % [i + 1, s["title"]], 16, D.TEXT, true))
@@ -108,7 +115,9 @@ func _show(index: int) -> void:
 	spacer.custom_minimum_size = Vector2(0, 8)
 	_details.add_child(spacer)
 	_details.add_child(UI.label(HOW_TO_CONNECT[instrument], 14, D.MUTED, false, true))
-	_details.add_child(UI.button("Start lesson" if not done else "Play it again", _start.bind(l), true, Vector2(0, 56)))
+	var start := UI.button("Start lesson" if not done else "Play it again", _start.bind(l), true, Vector2(0, 56))
+	start.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_footer.add_child(start)
 
 
 func _start(l: Dictionary) -> void:

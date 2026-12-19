@@ -7,3 +7,7 @@ var current: Control = null
 
 func notify(text: String, _seconds := 4.0) -> void:
 	notes.append(text)
+
+
+func handheld() -> bool:
+	return false

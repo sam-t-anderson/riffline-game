@@ -186,7 +186,9 @@ strips are cached shapes the engine stretches, because building them point by po
 slow in script. `ui.gd` turns them into the theme every screen uses:
 slanted buttons that light up on hover and focus, glass panels, pill toggles and matching
 pop-up windows. `backdrop.gd` is the stage behind every screen (spotlight beams, dust, a
-vignette), dimmed while playing and still with "Reduce motion".
+vignette), dimmed while playing and still with "Reduce motion". While you play it follows
+`stage_fx.gd`: the beams rise with the multiplier and swell on the beat (never more than three
+times a second), and callouts mark multipliers, streaks and a full combo.
 
 ### Instruments of different sizes
 * **Keyboards**: 25, 32, 37, 49, 61, 76 or 88 keys. The highway always shows the

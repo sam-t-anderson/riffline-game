@@ -14,11 +14,13 @@ const TILES := [
 	["keys", "Keys", "A USB MIDI keyboard, from 25 to 88 keys"],
 	["drums", "Drums", "An electronic kit over USB"],
 	["pads", "Pads", "A Launchpad or other pad controller"],
+	["vocals", "Vocals", "Any microphone: USB, headset or audio interface"],
 ]
 
 var main: Node
 var step := 0
 var _body: VBoxContainer
+var _nav: HBoxContainer  ## Back and Next, always in reach under the step
 var _status: Label
 var _devices: Label
 var _level: ProgressBar
@@ -38,10 +40,22 @@ func _ready() -> void:
 	var panel := PanelContainer.new()
 	panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_body = VBoxContainer.new()
-	_body.add_theme_constant_override("separation", 14)
-	panel.add_child(UI.margin(_body, 28))
+	_body.add_theme_constant_override("separation", 10 if UI.compact() else 14)
+	_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var room := UI.slant_room(_body)
+	room.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.add_child(room)
+	var column := VBoxContainer.new()
+	column.add_child(scroll)
+	_nav = HBoxContainer.new()
+	column.add_child(UI.slant_room(_nav))
+	panel.add_child(UI.margin(column, 14 if UI.compact() else 24))
 	root.add_child(panel)
-	add_child(UI.margin(root, 24))
+	add_child(UI.margin(root, 16 if UI.compact() else 24))
 	main.input_hub.note.connect(_on_note)
 	_build()
 
@@ -52,7 +66,7 @@ func _exit_tree() -> void:
 
 
 func _clear() -> void:
-	for child in _body.get_children():
+	for child in _body.get_children() + _nav.get_children():
 		child.queue_free()
 	_status = null
 	_devices = null
@@ -85,13 +99,24 @@ func _step_instrument() -> void:
 	grid.add_theme_constant_override("h_separation", 14)
 	grid.add_theme_constant_override("v_separation", 14)
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	for tile in TILES:
 		var b := Button.new()
-		b.text = "%s\n%s" % [tile[1], tile[2]]
-		b.custom_minimum_size = Vector2(0, 110)
+		b.custom_minimum_size = Vector2(0, 96 if UI.compact() else 130)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		b.add_theme_font_size_override("font_size", 17)
+		b.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		b.tooltip_text = tile[2]
+		var words := VBoxContainer.new()
+		words.alignment = BoxContainer.ALIGNMENT_CENTER
+		words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var name := UI.heading(tile[1], 26 if UI.compact() else 36)
+		name.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		words.add_child(name)
+		var about := UI.label(tile[2], 15 if UI.compact() else 17, D.MUTED, false, true)
+		about.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		words.add_child(about)
+		b.add_child(UI.margin(words, 16))
+		b.get_child(0).mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var look := UI.card_style(tile[0] == main.settings.data["play_as"])
 		for state in look:
 			b.add_theme_stylebox_override(state, look[state])
@@ -163,16 +188,15 @@ func _step_connect() -> void:
 			main.apply_input_settings()
 			main.input_hub.keyboard_mode = "keys" if play_as == "keys" else "drums"))
 		main.input_hub.keyboard_mode = "keys" if play_as == "keys" else "drums"
-	var spacer := Control.new()
-	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_body.add_child(spacer)
-	var nav := HBoxContainer.new()
-	nav.add_child(UI.button("Back", _go.bind(0), false, Vector2(140, 50)))
+	_nav.add_child(UI.button("Back", _go.bind(0), false, Vector2(140, 50)))
+	_nav.add_child(_gap())
+	_nav.add_child(UI.button("Next", _go.bind(2), true, Vector2(200, 50)))
+
+
+func _gap() -> Control:
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	nav.add_child(gap)
-	nav.add_child(UI.button("Next", _go.bind(2), true, Vector2(200, 50)))
-	_body.add_child(nav)
+	return gap
 
 
 func _on_note(midi: int, _velocity: float, on: bool, _t: int, _source: String) -> void:
@@ -217,16 +241,18 @@ func _step_song() -> void:
 	_dots("Get a song")
 	_body.add_child(UI.label("Start with the built-in demo, or bring your own music: any MP3, FLAC, WAV, AAC, ALAC, DSD or other audio file.", 17, D.TEXT, false, true))
 	var first: Dictionary = Lessons.tutorials()[main.settings.data["play_as"]][0]
-	_body.add_child(UI.button("Start with a lesson: %s" % first["title"], _first_lesson.bind(first), true, Vector2(0, 60)))
+	_body.add_child(UI.button("Start with a lesson: %s" % first["title"], _first_lesson.bind(first), true, Vector2(0, 50 if UI.compact() else 60)))
 	var demo := Songs.load_song("res://songs/demo", "builtin")
 	if not demo.is_empty():
-		_body.add_child(UI.button("Play the demo song", _play_demo.bind(demo), false, Vector2(0, 60)))
+		_body.add_child(UI.button("Play the demo song", _play_demo.bind(demo), false, Vector2(0, 50 if UI.compact() else 60)))
 	if main.importer.supported():
-		_body.add_child(UI.button("Import a song from this computer…", _import, false, Vector2(0, 60)))
+		_body.add_child(UI.button("Import a song from this computer…", _import, false, Vector2(0, 50 if UI.compact() else 60)))
 		_body.add_child(UI.label("Tip: you can drag audio files onto the Riffline window at any time.", 15, D.MUTED, false, true))
 	else:
 		_body.add_child(UI.label("On phones and tablets, add songs prepared on a computer (see the song screen).", 15, D.MUTED, false, true))
-	_body.add_child(UI.button("Go to my songs", _songs, false, Vector2(0, 52)))
+	_nav.add_child(UI.button("Back", _go.bind(1), false, Vector2(140, 50)))
+	_nav.add_child(_gap())
+	_nav.add_child(UI.button("Go to my songs", _songs, false, Vector2(200, 50)))
 
 
 func _go(to: int) -> void:

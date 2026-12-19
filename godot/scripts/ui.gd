@@ -333,7 +333,7 @@ static func segmented(options: Array, current, on_change: Callable) -> HBoxConta
 		b.clip_text = true  # a long option shortens with "…" rather than widening the screen
 		b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		b.tooltip_text = opt[1]
-		b.add_theme_font_size_override("font_size", 18)
+		b.add_theme_font_size_override("font_size", 16 if compact() else 18)
 		var value = opt[0]
 		b.pressed.connect(func(): on_change.call(value))
 		row.add_child(b)
@@ -373,6 +373,29 @@ static func toggle(text: String, value: bool, on_change: Callable) -> CheckButto
 	c.tooltip_text = text
 	c.toggled.connect(on_change)
 	return c
+
+
+static func view_size() -> Vector2:
+	return (Engine.get_main_loop() as SceneTree).root.get_visible_rect().size
+
+
+static func compact() -> bool:
+	## True on a phone-sized canvas: short screens fold their extra buttons away.
+	return view_size().y < 640.0
+
+
+static func dialog_column(width: float) -> VBoxContainer:
+	## The contents of a pop-up window, `width` across if the screen has room. Labels added to it
+	## are told that width: a window measures itself before it lays them out, and would otherwise
+	## make room for text wrapped into a narrow, very tall column.
+	var v := VBoxContainer.new()
+	v.custom_minimum_size = Vector2(minf(width, view_size().x - 80.0), 0)
+	v.add_theme_constant_override("separation", 10)
+	v.child_entered_tree.connect(func(c):
+		if c is Label:
+			c.custom_minimum_size.x = v.custom_minimum_size.x
+			c.size = Vector2(v.custom_minimum_size.x, 0))
+	return v
 
 
 static func slant_room(child: Control) -> MarginContainer:

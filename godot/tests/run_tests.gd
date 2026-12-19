@@ -19,6 +19,8 @@ const PadLights := preload("res://scripts/pad_lights.gd")
 const LedOut := preload("res://scripts/led_out.gd")
 const SongMedia := preload("res://scripts/song_media.gd")
 const Playfield := preload("res://scripts/playfield.gd")
+const DeviceScale := preload("res://scripts/device_scale.gd")
+const StageFx := preload("res://scripts/stage_fx.gd")
 const Fretting := preload("res://scripts/fretting.gd")
 const MelodicPads := preload("res://scripts/melodic_pads.gd")
 const Achievements := preload("res://scripts/achievements.gd")
@@ -54,6 +56,8 @@ func _initialize() -> void:
 	test_step_passing()
 	test_fan()
 	test_visible_notes()
+	test_device_scale()
+	test_stage_fx()
 	test_editor_shapes()
 	test_pad_mapping()
 	test_pad_lights()
@@ -422,6 +426,57 @@ func test_visible_notes() -> void:
 	field.scene["targets"] = [{"t": 0.0, "d": 30.0}]
 	check(field._visible(29.0, 31.0).size() == 1, "a new list of notes is measured again")
 	field.free()
+
+
+func test_device_scale() -> void:
+	## Phones get bigger text and buttons; tablets and handheld PCs keep the normal canvas.
+	for phone in [["big Android", Vector2(2400, 1080), 420.0], ["iPhone 15", Vector2(2556, 1179), 460.0],
+			["iPhone SE", Vector2(1334, 750), 326.0], ["tall Android", Vector2(2340, 1080), 440.0]]:
+		var window: Vector2 = phone[1]
+		var f := DeviceScale.factor(window, phone[2])
+		var stretch := minf(window.x / 1280.0, window.y / 760.0) * f
+		var view := window / stretch
+		check(f > 1.2 and view.x >= 899.0 and view.y >= 519.0, "%s: bigger than a monitor's, and every screen still fits (%.0fx%.0f)"
+			% [phone[0], view.x, view.y])
+		check(14.0 * stretch * 160.0 / phone[2] >= 9.5, "%s: the small text is readable (%.1f dp)"
+			% [phone[0], 14.0 * stretch * 160.0 / phone[2]])
+	check(DeviceScale.factor(Vector2(2388, 1668), 264.0) < 1.25, "an 11-inch tablet stays close to the normal size")
+	check(is_equal_approx(DeviceScale.limit(Vector2(1280, 760), 1.5), 1280.0 / 900.0),
+		"the size setting can't make the canvas smaller than the screens are made for")
+	check(DeviceScale.factor(Vector2.ZERO, 0.0) == 1.0, "an unknown screen is left alone")
+	var insets := DeviceScale.insets(Rect2(0, 0, 2400, 1080), Rect2(120, 0, 2220, 1040), Vector2(1200, 540))
+	check(insets.is_equal_approx(Vector4(60, 0, 30, 20)), "notch and rounded corners become margins")
+	check(DeviceScale.insets(Rect2(0, 0, 100, 100), Rect2(), Vector2(100, 100)) == Vector4.ZERO, "no safe area: no margins")
+
+
+func test_stage_fx() -> void:
+	## Callouts for multipliers, streaks and a full combo; lights that swell on the beat.
+	var fx := StageFx.new()
+	var stats := {"perfect": 0, "great": 0, "good": 0, "miss": 0, "streak": 0}
+	var said := []
+	for i in 120:
+		stats["perfect"] += 1
+		stats["streak"] += 1
+		fx.callout = {}
+		fx.judged("perfect", stats, mini(4, 1 + stats["streak"] / 10), 120)
+		if not fx.callout.is_empty():
+			said.append(fx.callout["text"])
+	check(said == ["×2", "×3", "×4", "50 IN A ROW", "100 IN A ROW", "FULL COMBO"], "callouts as a perfect run climbs: %s" % [said])
+	fx.reset()
+	stats = {"perfect": 119, "great": 0, "good": 0, "miss": 1, "streak": 1}
+	fx.judged("perfect", stats, 1, 120)
+	check(fx.callout.is_empty(), "no full combo after a miss")
+	check(StageFx.heat(1) == 0.0 and StageFx.heat(4) == 1.0, "the lights are up at x4")
+	var beats := [0.0, 0.5, 1.0, 1.5, 2.0]
+	var strong := {0.0: true, 2.0: true}
+	check(is_equal_approx(StageFx.pulse(0.0, beats, strong), 1.0) and StageFx.pulse(0.5, beats, strong) < 0.7
+		and StageFx.pulse(0.45, beats, strong) < 0.01, "the pulse lands on the beat, hardest on the downbeat")
+	check(StageFx.pulse(-1.0, beats, strong) == 0.0 and StageFx.pulse(9.0, beats, strong) == 0.0, "no pulse outside the song")
+	var fast := range(40).map(func(i): return i * 0.25)  # 240 BPM
+	var flashes := 0
+	for i in fast.size() - 1:
+		flashes += int(StageFx.pulse(fast[i], fast, {}) > 0.1)
+	check(flashes / (39 * 0.25) <= 3.0, "fast songs never flash more than three times a second")
 
 
 func test_editor_shapes() -> void:

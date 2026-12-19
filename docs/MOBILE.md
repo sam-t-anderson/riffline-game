@@ -22,6 +22,20 @@ The preset adds the local-network prompt (`NSLocalNetworkUsageDescription`); And
 the internet and network-state permissions. On the computer, Windows or macOS asks once to
 let Riffline accept connections on the local network.
 
+## Screen sizes
+The game is laid out on a 1280 x 760 canvas stretched to the window. On phones that would make
+text about half the usual size, so `godot/scripts/device_scale.gd` enlarges everything until one
+unit is 0.75 dp, but never past a 900 x 520 canvas: every screen has to fit that. Screens shorter
+than 640 units (`UI.compact()`) fold things away: two columns on the title screen, one "Add songs…"
+button, smaller margins. Screens stay inside the system's safe area (camera notch, rounded corners)
+while the stage behind them fills the display.
+
+To see every screen as a phone shows it, on a computer:
+
+```
+godot --path godot -- --screenshots=shots --view=1126x520 --notch=36
+```
+
 ## USB MIDI on phones: the RifflineMidi plugin
 
 Godot has no MIDI input on iOS or Android, so Riffline brings its own, in

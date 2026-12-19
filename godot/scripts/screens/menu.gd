@@ -11,25 +11,34 @@ const LANE_COLORS := [Color8(255, 93, 93), Color8(255, 178, 56), Color8(123, 211
 
 var main: Node
 var _menu: VBoxContainer
+var _buttons: Array = []
 var _chips := ""  ## the status line, redrawn when it changes
 
 
 func _ready() -> void:
+	var small := UI.compact()  # phones: Play on top, the rest in two columns
 	_menu = VBoxContainer.new()
 	_menu.add_theme_constant_override("separation", 12)
-	_menu.custom_minimum_size = Vector2(380, 0)
-	var play := UI.button("Play", func(): main.show_library(), true, Vector2(0, 64))
-	_menu.add_child(play)
-	_menu.add_child(UI.button("Tutorials", func(): main.show_lessons(), false, Vector2(0, 54)))
-	_menu.add_child(UI.button("Set up my instrument", func(): main.show_welcome(), false, Vector2(0, 54)))
-	_menu.add_child(UI.button("Achievements   %d / %d" % [main.achievements.count(), Achievements.LIST.size()],
-		func(): main.show_achievements(), false, Vector2(0, 54)))
-	_menu.add_child(UI.button("Settings", func(): main.show_settings(), false, Vector2(0, 54)))
-	if not OS.get_name() in ["iOS", "Android", "Web"]:  # phones close apps themselves
-		_menu.add_child(UI.button("Quit", func():
+	var rest := GridContainer.new()
+	rest.columns = 2 if small else 1
+	rest.add_theme_constant_override("h_separation", 16)
+	rest.add_theme_constant_override("v_separation", 12)
+	_buttons = [UI.button("Play", func(): main.show_library(), true, Vector2(0, 64))]
+	_menu.add_child(_buttons[0])
+	_menu.add_child(rest)
+	var more := [["Tutorials", func(): main.show_lessons()], ["Set up my instrument", func(): main.show_welcome()],
+		["Achievements   %d / %d" % [main.achievements.count(), Achievements.LIST.size()], func(): main.show_achievements()],
+		["Settings", func(): main.show_settings()]]
+	if not main.handheld() and OS.get_name() != "Web":  # phones close apps themselves
+		more.append(["Quit", func():
 			main.settings.save()
-			get_tree().quit(), false, Vector2(0, 54)))
-	for b in _menu.get_children():
+			get_tree().quit()])
+	for item in more:
+		var b := UI.button(item[0], item[1], false, Vector2(0, 54))
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		rest.add_child(b)
+		_buttons.append(b)
+	for b in _buttons:
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.add_theme_constant_override("h_separation", 14)
 	add_child(_menu)
@@ -41,7 +50,7 @@ func _ready() -> void:
 func _place() -> void:
 	var top := clampf(size.y * 0.40, 230.0, 320.0)
 	_menu.position = Vector2(clampf(size.x * 0.07, 40.0, 110.0), top)
-	_menu.size = Vector2(minf(380.0, size.x * 0.42), 0)
+	_menu.size = Vector2(minf(460.0 if UI.compact() else 380.0, size.x * 0.46), 0)
 
 
 func _intro() -> void:
@@ -49,16 +58,15 @@ func _intro() -> void:
 	if main.settings.data.get("reduce_motion", false) or not main.screenshot_dir.is_empty():
 		return
 	var k := 0
-	for b in _menu.get_children():
+	for b in _buttons:
 		b.modulate.a = 0.0
 		var tween := create_tween()
 		tween.tween_interval(0.05 * k)
 		tween.tween_property(b, "modulate:a", 1.0, 0.25)
-		var shift := create_tween()
-		b.position.x -= 40.0
-		shift.tween_interval(0.05 * k)
-		shift.tween_property(b, "position:x", b.position.x + 40.0, 0.35).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		k += 1
+	var to := _menu.position.x
+	_menu.position.x = to - 40.0
+	create_tween().tween_property(_menu, "position:x", to, 0.4).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
 
 func _process(_delta: float) -> void:
