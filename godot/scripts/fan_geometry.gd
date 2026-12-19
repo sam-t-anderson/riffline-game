@@ -14,6 +14,7 @@ const HALF_SPAN := deg_to_rad(60.0)  ## the fan opens 60° to each side of strai
 const SQUASH := 0.8  ## pieces and notes are drawn as ellipses: a slightly tilted floor
 const NEAR_REACH := 0.95  ## lane length (share of the fan's radius) for the front pieces
 const FAR_REACH := 0.62  ## ... and for the back ones
+const KICK_DEPTH := 0.45  ## the bass drum's shell, front to back, as a share of its width
 const FIT := 0.9  ## a piece fills this share of its sector's width
 
 var rect: Rect2
@@ -111,23 +112,33 @@ func lane_half_angle(piece: String) -> float:
 	return asin(clampf(size[piece] * 0.95 / reach[piece], 0.0, 0.99))
 
 
+func gate(piece: String) -> float:
+	## Where the lane meets the piece: its near rim, as a distance from the apex. Notes land here.
+	var r: float = size[piece]
+	if piece == "kick":
+		return reach[piece] - r * KICK_DEPTH
+	var a: float = angle[piece]
+	return reach[piece] - 1.0 / sqrt((sin(a) / r) ** 2 + (cos(a) / (r * SQUASH)) ** 2)
+
+
 func distance_at(piece: String, dt: float) -> float:
-	## Where a note `dt` seconds away sits on its lane (past the piece when late).
+	## Where a note `dt` seconds away sits on its lane: its front edge meets the rim at 0.
 	var progress := 1.0 - dt / lookahead
-	return lerpf(spawn[piece], reach[piece], progress)
+	return lerpf(spawn[piece], gate(piece), progress)
 
 
-func edge(piece: String, distance: float, side: float) -> Vector2:
-	## A point on the lane's left (side -1) or right (+1) edge.
-	var a: float = angle[piece] + side * lane_half_angle(piece)
+func across(piece: String, u: float, distance: float) -> Vector2:
+	## The point `u` of the way from the middle of the lane to its edge (-1..1), on an arc round the apex.
+	var a: float = angle[piece] + u * lane_half_angle(piece)
 	return apex + Vector2(sin(a), cos(a)) * distance
 
 
-func lane(piece: String) -> PackedVector2Array:
-	## The wedge from where notes appear to just past the piece.
-	var near: float = reach[piece] + size[piece] * 0.4
-	return PackedVector2Array([edge(piece, spawn[piece], -1.0), edge(piece, near, -1.0),
-		edge(piece, near, 1.0), edge(piece, spawn[piece], 1.0)])
+func arc(piece: String, distance: float, width := 1.0) -> PackedVector2Array:
+	## A line across the lane, curved so every point is `distance` from the apex.
+	var pts := PackedVector2Array()
+	for i in 13:
+		pts.append(across(piece, (i - 6) / 6.0 * width, distance))
+	return pts
 
 
 func piece_at(point: Vector2) -> String:

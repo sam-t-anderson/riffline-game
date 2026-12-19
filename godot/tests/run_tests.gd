@@ -53,6 +53,7 @@ func _initialize() -> void:
 	test_learn_song()
 	test_step_passing()
 	test_fan()
+	test_visible_notes()
 	test_editor_shapes()
 	test_pad_mapping()
 	test_pad_lights()
@@ -387,8 +388,40 @@ func test_fan() -> void:
 			"fan %s: cymbals sit further back (higher) than drums" % tag)
 		check(fan.size["snare"] > 30.0, "fan %s: pieces are big enough to read (snare %.0f px)" % [tag, fan.size["snare"]])
 	var fan := FanGeometry.new(Rect2(0, 74, 1600, 800), 2.4)
-	check(is_equal_approx(fan.distance_at("snare", 0.0), fan.reach["snare"])
-		and is_equal_approx(fan.distance_at("snare", 2.4), fan.spawn["snare"]), "fan notes travel from the top to the piece")
+	var landed := true
+	for piece in order:
+		landed = landed and is_equal_approx(fan.distance_at(piece, 0.0), fan.gate(piece)) \
+			and is_equal_approx(fan.distance_at(piece, 2.4), fan.spawn[piece])
+		# The gate touches the rim: just inside it is the piece, just outside isn't.
+		var disc := fan.disc(piece)
+		var p := fan.along(piece, fan.gate(piece)) - disc.get_center()
+		var on_rim: float = p.length() / (disc.size.x / 2.0) if piece == "kick" \
+			else sqrt((p.x / disc.size.x) ** 2 + (p.y / disc.size.y) ** 2) * 2.0
+		landed = landed and is_equal_approx(on_rim, FanGeometry.KICK_DEPTH if piece == "kick" else 1.0)
+	check(landed, "fan notes travel from the top and land on the rim of their piece")
+
+
+func test_visible_notes() -> void:
+	## The highway looks only at the notes and beats near the playhead, wherever that is in the song,
+	## and still finds a long note that started well before it.
+	var field := Playfield.new()
+	var notes := []
+	for i in 4000:
+		notes.append({"t": i * 0.1, "d": 6.0 if i == 1000 else 0.05})
+	var beats := []
+	for i in 800:
+		beats.append(i * 0.5)
+	field.scene = {"targets": notes, "beats": beats}
+	var same := true
+	for now in [-1.0, 0.0, 103.3, 105.97, 399.9, 500.0]:
+		var slow := notes.filter(func(n): return n["t"] <= now + 2.0 and n["t"] + n["d"] >= now)
+		same = same and field._visible(now, now + 2.0) == slow
+		same = same and field._beats_between(now, now + 2.0) == beats.filter(func(b): return b >= now and b <= now + 2.0)
+	check(same, "the highway finds the same notes and beats as a search of the whole song")
+	check(field._visible(105.0, 105.01).has(notes[1000]), "a six-second note is still there five seconds in")
+	field.scene["targets"] = [{"t": 0.0, "d": 30.0}]
+	check(field._visible(29.0, 31.0).size() == 1, "a new list of notes is measured again")
+	field.free()
 
 
 func test_editor_shapes() -> void:
