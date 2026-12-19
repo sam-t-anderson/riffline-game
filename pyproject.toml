@@ -15,7 +15,7 @@ dependencies = [
     "numpy>=1.24",
     "scipy>=1.10",
     "librosa>=0.10",
-    "soundfile>=0.12",
+    "soundfile>=0.13",
     # game
     "pygame-ce>=2.4",       # window, rendering, input (LGPL-2.1, dynamically linked)
     "sounddevice>=0.4.6",   # low-latency audio in/out via PortAudio (MIT)

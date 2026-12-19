@@ -154,16 +154,31 @@ func has_guides() -> bool:
 	return players.has("guide:0")
 
 
-func set_take(tracks: Dictionary) -> void:
+func set_take(tracks: Dictionary, louder_db := 0.0) -> void:
 	## What the player played, alongside the song: {name: [stream, gain in dB, bus]} (take.gd), or {}
 	## to take it away again. Only while nothing is playing.
 	_take_away("take:")
 	for name in tracks:
 		_add_player("take:" + name, tracks[name][0])
 		players["take:" + name].bus = tracks[name][2]
-		_own_gain["take:" + name] = float(tracks[name][1])
 	_apply_speed()
+	set_take_level(tracks, louder_db)
+
+
+func set_take_level(tracks: Dictionary, louder_db: float) -> void:
+	## Turn what the player played up or down against the song.
+	for name in tracks:
+		_own_gain["take:" + name] = float(tracks[name][1]) + louder_db
 	apply_volumes()
+
+
+func backing() -> Array:
+	## The recording without the player's part, as Listen back plays it: [[stream, gain in dB], ...]
+	var out := []
+	for name in players:
+		if not _own_gain.has(name) and not name in ["metronome", "click", part_stem] and not name in extra_parts:
+			out.append([players[name].stream, song_gain_db])
+	return out
 
 
 func _play_count() -> void:

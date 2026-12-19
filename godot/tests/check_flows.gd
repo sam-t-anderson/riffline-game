@@ -50,6 +50,7 @@ func _run() -> void:
 	await _taps()
 	await _hands_free()
 	await _listen_back()
+	await _save()
 	await _follow()
 	await _lesson()
 	await _harmony()
@@ -198,6 +199,82 @@ func _listen_back() -> void:
 	await _wait(1.0)
 	check(not play.listening.on and play.paused, "asked for, then on to something else: it doesn't start")
 	check(play.listening.take.notes.is_empty(), "a new run forgets the last one")
+
+
+func _save() -> void:
+	## What was played, kept: alone, with the song behind it and as MIDI.
+	var path := ProjectSettings.globalize_path("user://flow-save-%d" % OS.get_process_id())
+	var demo: Dictionary = Songs.load_song("res://songs/demo", "builtin")
+	main.show_library("demo")
+	main.importer.engine = []
+	var play: Control = main.show_play(demo, "drums")
+	await _wait(0.1)
+	main.transport.pause()
+	for t in [1.0, 2.0, 3.0]:
+		play.listening.take.note(t, "kick", 1.0)
+	play.judge.update(Songs.duration(demo) + 5.0)
+	play.results.show()
+	play.saving.open()
+	await process_frame
+	var box: ConfirmationDialog = play.get_children().filter(func(c): return c is ConfirmationDialog)[0]
+	check(box.visible and not play._overlay.can_process(), "the save window opens, and the results wait")
+	_twice(CRASH)
+	await _wait(2.2)
+	check(main.current == play and play._overlay != null, "hits meanwhile choose nothing")
+	box.canceled.emit()
+	check(play._overlay.can_process(), "closed, they carry on")
+	main.settings.data["take_level"] = 6.0
+	play.saving.save(path + "-1.wav")
+	play.saving.open()
+	check(play.get_children().filter(func(c): return c is ConfirmationDialog and not c.is_queued_for_deletion()).is_empty(), "one at a time")
+	play.quick_restart()  # on to the next run while it's being made
+	await _saved()
+	play.listening.take = play.listening.Take.new()
+	var alone := AudioStreamWAV.load_from_file(path + "-1.wav")
+	check(absf(alone.get_length() - 3.28) < 0.05 and main.achievements.data["unlocked"].has("ON_TAPE"), "just the drums: up to the last one (%.2f s)" % alone.get_length())
+	main.transport.pause()
+	play.listening.take.note(1.0, "kick", 1.0)
+	play.results.show()
+	check(play.saving.song_fits() and main.transport.backing().size() == 4, "the song without its own drums: %d of 5 tracks" % main.transport.backing().size())
+	play.listening.take._pieces = [{"t": 0.0, "from": 0, "speed": 1.2, "off": 0.0, "n": 1}]
+	check(not play.saving.song_fits(), "a recording made at another speed can't have the song behind it")
+	play.listening.take._pieces = []
+	play.saving.with_song = true
+	play.saving.save(path + "-2.wav")
+	await _saved()
+	var both := AudioStreamWAV.load_from_file(path + "-2.wav")
+	check(absf(both.get_length() - main.transport.duration) < 0.01, "with the song, all of it (%.1f s)" % both.get_length())
+	play.saving.as_midi = true
+	play.saving.save(path + "-3.mid")
+	check(FileAccess.get_file_as_bytes(path + "-3.mid").slice(0, 4).get_string_from_ascii() == "MThd", "and its notes")
+	play.saving.as_midi = false
+	play.saving.save(path + "-no-such-folder/x.wav")
+	await _saved()
+	check("Couldn't write" in main._toast_label.text, "somewhere it can't be written, it says so: %s" % main._toast_label.text)
+	main.show_library("demo")
+	play = main.show_play(demo, "pads")
+	await _wait(0.1)
+	main.transport.pause()
+	play.listening.take.note(2.0, play.pad_kit["sounds"][0]["id"], 1.0)
+	play.results.show()
+	play.saving.save(path + "-4.wav")
+	main.show_library("demo")  # (leaving doesn't stop it)
+	await _saved()
+	var pads := AudioStreamWAV.load_from_file(path + "-4.wav")
+	var pcm := pads.data if pads else PackedByteArray()
+	var first := 0
+	while first < pcm.size() / 4 and absi(pcm.decode_s16(first * 4)) < 1000:
+		first += 1
+	check(pads and absf(first / float(pads.mix_rate) - 2.0) < 0.03, "a pad's own sound, when it was hit (%.3f s)" % (first / float(pads.mix_rate) if pads else 0.0))
+	for ending in ["-1.wav", "-2.wav", "-3.mid", "-4.wav"]:
+		DirAccess.remove_absolute(path + ending)
+	main.settings.data["take_level"] = 0.0
+
+
+func _saved() -> void:
+	var since := Time.get_ticks_msec()
+	while load("res://scripts/take_file.gd").worker and Time.get_ticks_msec() - since < 20000:
+		await process_frame
 
 
 func _follow() -> void:

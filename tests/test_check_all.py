@@ -13,3 +13,7 @@ def test_reads_the_plays_from_ci():
     assert skills == ["perfect", "good", "bad"]
     assert {"keys", "drums", "vocals-rap", "band:keys+drums+pads"} <= set(instruments)
     assert len(instruments) == len(set(instruments)) >= 12
+
+
+def test_knows_the_screen_sizes():
+    assert len(check_all.screen_sizes()) == 4 and "1280x760" in check_all.screen_sizes()

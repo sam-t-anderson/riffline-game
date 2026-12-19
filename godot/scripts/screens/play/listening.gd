@@ -15,22 +15,41 @@ var _making := -1  ## the thread task turning the take into sound
 var _made := {}
 var _asked_from: Control  ## the results window it was asked for on
 var _next := Vector3i.ZERO  ## the next judgement, note and voice point of the take to show
-var _stop_button: Button
+var _controls: Array = []  ## while it plays: the way back, and how loud you are
 
 
 func _init(screen: Control) -> void:
 	play = screen
 
 
-func add_button() -> void:
-	_stop_button = UI.button("Back to the results", stop, true, Vector2(230, 52))
-	_stop_button.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	_stop_button.offset_left = 22
-	_stop_button.offset_top = -74
-	_stop_button.offset_bottom = -22
-	_stop_button.offset_right = 252
-	_stop_button.visible = false
-	play.add_child(_stop_button)
+func add_controls() -> void:
+	var back := UI.button("Back to the results", stop, true, Vector2(230, 52))
+	back.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	back.offset_left = 22
+	back.offset_top = -74
+	back.offset_bottom = -22
+	back.offset_right = 252
+	var level := UI.slider("Your volume", play.main.settings.data["take_level"], -12.0, 12.0, 1.0,
+		func(v): return "as usual" if v == 0.0 else "%+d dB" % int(v), _set_level)
+	level.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	level.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	level.offset_left = -212
+	level.offset_right = -22
+	level.offset_top = -14
+	level.offset_bottom = -14
+	level.tooltip_text = "How loud you are against the song"
+	_controls = [back, level]
+	for c in _controls:
+		c.visible = false
+		play.add_child(c)
+
+
+func _set_level(db: float) -> void:
+	## Kept for next time, and for a file of it (saving.gd).
+	play.main.settings.data["take_level"] = db
+	play.main.transport.set_take_level(_made, db)
+	if play.sampler:
+		play.sampler.gain_db = db
 
 
 func leave() -> void:
@@ -118,11 +137,14 @@ func start() -> void:
 	transport.part_volume = 0.0
 	transport.count_in = []
 	transport.set_guides([])
-	transport.set_take(_made)
+	transport.set_take(_made, play.main.settings.data["take_level"])
+	if play.sampler:
+		play.sampler.gain_db = play.main.settings.data["take_level"]
 	transport.set_speed(take.speed())
 	transport.seek(-1.0)
 	transport.play()
-	_stop_button.visible = true
+	for c in _controls:
+		c.visible = true
 	play.say("Listening back to what you played")
 
 
@@ -176,7 +198,10 @@ func stop() -> void:
 	_made = {}
 	play.tone.update()
 	play._banner_until = 0
-	_stop_button.visible = false
+	for c in _controls:
+		c.visible = false
+	if play.sampler:
+		play.sampler.gain_db = 0.0
 	if play._overlay:
 		play._overlay.process_mode = Node.PROCESS_MODE_INHERIT
 		play._overlay.visible = true

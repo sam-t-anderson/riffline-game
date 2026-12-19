@@ -2,7 +2,7 @@
 ## unusable: buttons too narrow for their words, controls off the edge, contents spilling out of
 ## their box, text squeezed into a tall thin column. Run:
 ##   godot --headless --path godot --script res://tests/check_layout.gd
-## Exits with 1 and lists what's wrong, if anything.
+## Exits with 1 and lists what's wrong, if anything. Add `-- --size=1280x760` for just one of the sizes.
 extends SceneTree
 
 const Songs := preload("res://scripts/songs.gd")
@@ -41,7 +41,13 @@ func _run() -> void:
 	main.settings.data["reduce_motion"] = true
 	AudioServer.set_bus_mute(0, true)
 	demo = Songs.load_song("res://songs/demo", "builtin")
+	var only := ""
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--size="):
+			only = a.trim_prefix("--size=")
 	for canvas in SIZES:
+		if only != "" and only != "%dx%d" % [canvas.x, canvas.y]:
+			continue
 		root.content_scale_size = canvas
 		await _frames(2)
 		await _every_screen("%dx%d" % [canvas.x, canvas.y])
@@ -91,9 +97,16 @@ func _look(where: String) -> void:
 	opened += 1
 	var top: Control = main.current
 	var shade: Control = main.current.get("_overlay") if main.current.get("_overlay") is Control else null
-	if shade != null and is_instance_valid(shade):
+	if shade != null and is_instance_valid(shade) and shade.visible:
 		top = shade
 	_examine(top, where, main.get_viewport_rect(), false)
+	for box in main.current.get_children():  # a window over it
+		if box is AcceptDialog and box.visible:
+			if box.size.x > main.get_viewport_rect().size.x or box.size.y > main.get_viewport_rect().size.y:
+				_report("the window \"%s\" is bigger than the screen" % box.title, where)
+			for c in box.get_children(true):
+				if c is Control:
+					_examine(c, where, Rect2(Vector2.ZERO, box.size), false)
 
 
 func _every_screen(size_name: String) -> void:
@@ -199,7 +212,7 @@ func _practised() -> Dictionary:
 func _play(instrument: String, place: String) -> void:
 	## The play screen's windows: how to play, paused, failed, results, results in a setlist.
 	main.settings.data["fail_mode"] = "normal"
-	for window in ["hint", "pause", "failed", "results", "set", "follow", "listen"]:
+	for window in ["hint", "pause", "failed", "results", "set", "follow", "listen", "save"]:
 		main.settings.data["follow_me"] = window == "follow"
 		main.settings.data["seen_hint"] = {instrument: window != "hint"}
 		if window == "set":
@@ -214,7 +227,7 @@ func _play(instrument: String, place: String) -> void:
 			"failed":
 				play.meter.failed_at = 20.0
 				play.results.failed()
-			"results", "set", "follow", "listen":
+			"results", "set", "follow", "listen", "save":
 				if play.follow:
 					play.follow.steps.append([2.0, 4])
 				play.listening.take.note(1.0, 60, 0.8)
@@ -223,6 +236,11 @@ func _play(instrument: String, place: String) -> void:
 				play.results.show()
 				if window == "listen":
 					play.listening.start()
+				if window == "save":
+					main.importer.engine = ["an analyser"]  # every choice there is
+					play.saving.open()
+					play.saving.with_song = true
+					play.saving._describe()
 		await _look("%s %s" % [window, place])
 	main.settings.data["fail_mode"] = "off"
 	main.settings.data["follow_me"] = false

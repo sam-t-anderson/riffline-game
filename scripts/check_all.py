@@ -58,13 +58,19 @@ def godot_tests(godot: str) -> tuple[bool, str]:
     return code == 0 and not bad and "passed" in last, "\n".join([last] + bad[:20])
 
 
-def layouts(godot: str) -> tuple[bool, str]:
+def screen_sizes() -> list[str]:
+    """The sizes check_layout.gd knows, each checked by a Godot of its own."""
+    sizes = re.search(r"const SIZES := \[(.*)\]", (ROOT / "godot/tests/check_layout.gd").read_text(encoding="utf-8"))
+    return [f"{w}x{h}" for w, h in re.findall(r"Vector2i\((\d+), (\d+)\)", sizes.group(1) if sizes else "")]
+
+
+def layouts(godot: str, size: str) -> tuple[bool, str]:
     code, out = run([godot, "--headless", "--audio-driver", "Dummy", "--path", "godot", "--script",
-                     "res://tests/check_layout.gd"], 300)
+                     "res://tests/check_layout.gd", "--", f"--size={size}"], 300)
     lines = out.splitlines()
     found = [line for i, line in enumerate(lines)
              if line.startswith(("LAYOUT", "layout")) or "SCRIPT ERROR" in line or (i and lines[i - 1].startswith("LAYOUT"))]
-    return code == 0 and "SCRIPT ERROR" not in out and "0 problems" in out, "\n".join(found[-40:]) or out[-1500:]
+    return code == 0 and "SCRIPT ERROR" not in out and ", 0 problems" in out and "layout: 0 " not in out, "\n".join(found[-40:]) or out[-1500:]
 
 
 def flows(godot: str) -> tuple[bool, str]:
@@ -120,9 +126,10 @@ def main() -> int:
     started = time.time()
     failed: list[str] = []
     skipped: list[str] = []
-    with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(5) as tests, ThreadPoolExecutor(options.jobs) as pool:
+    with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(8) as tests, ThreadPoolExecutor(options.jobs) as pool:
         jobs = {tests.submit(python_tests): "Python tests", tests.submit(godot_tests, options.godot): "Godot tests",
-                tests.submit(layouts, options.godot): "Screen layouts", tests.submit(flows, options.godot): "Walk-throughs", tests.submit(parser_test): "iOS MIDI parser"}
+                tests.submit(flows, options.godot): "Walk-throughs", tests.submit(parser_test): "iOS MIDI parser"}
+        jobs.update({tests.submit(layouts, options.godot, size): f"Screen layouts at {size}" for size in screen_sizes()})
         jobs.update({pool.submit(play, options.godot, i, s, Path(tmp)): f"play {i} ({s})" for i, s in plays})
         for job in as_completed(jobs):
             name = jobs[job]

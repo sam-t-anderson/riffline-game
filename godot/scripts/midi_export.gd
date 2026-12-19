@@ -31,12 +31,17 @@ static func save(chart: Dictionary, path: String, include_lyrics := false) -> St
 
 static func build(chart: Dictionary, include_lyrics := false) -> PackedByteArray:
 	var clock := TickMap.new(chart.get("tempo", {}))
-	var tracks: Array = [_conductor(chart, clock)]
+	var tracks: Array = [conductor(chart, clock)]
 	for part in PARTS:
 		var track: Dictionary = chart.get("tracks", {}).get(part, {})
 		if track.get("notes", []).is_empty() and track.get("chords", []).is_empty():
 			continue
 		tracks.append(_part(part, track, clock, include_lyrics))
+	return file(tracks)
+
+
+static func file(tracks: Array) -> PackedByteArray:
+	## `tracks`: lists of [tick, order at that tick, bytes].
 	var out := PackedByteArray()
 	out.append_array("MThd".to_ascii_buffer())
 	out.append_array(_u32(6))
@@ -158,7 +163,7 @@ class TickMap:
 		return out
 
 
-static func _conductor(chart: Dictionary, clock: TickMap) -> Array:
+static func conductor(chart: Dictionary, clock: TickMap) -> Array:
 	## [tick, order, bytes]: the tempo map, time and key signatures, and section markers.
 	var events := []
 	var title: String = chart.get("song", {}).get("title", "")
@@ -184,14 +189,16 @@ static func _conductor(chart: Dictionary, clock: TickMap) -> Array:
 	return events
 
 
-static func _part(part: String, track: Dictionary, clock: TickMap, include_lyrics: bool) -> Array:
-	var ch: int = CHANNEL[part]
+static func part_start(part: String, acoustic := false) -> Array:
+	## A track's name and sound.
 	var events := [[0, 0, _meta(0x03, NAME[part].to_utf8_buffer())]]
 	if PROGRAM.has(part):
-		var program: int = PROGRAM[part]
-		if part == "guitar" and str(track.get("instrument", "")).contains("acoustic"):
-			program = 25
-		events.append([0, 1, PackedByteArray([0xC0 | ch, program])])
+		events.append([0, 1, PackedByteArray([0xC0 | int(CHANNEL[part]), 25 if part == "guitar" and acoustic else PROGRAM[part]])])
+	return events
+
+
+static func _part(part: String, track: Dictionary, clock: TickMap, include_lyrics: bool) -> Array:
+	var events := part_start(part, str(track.get("instrument", "")).contains("acoustic"))
 	var notes := []  # [start s, end s, midi, velocity 1..127]
 	for n in track.get("notes", []):
 		var end := float(n["t"]) + (float(n["d"]) if n.has("d") else 0.1)
@@ -205,7 +212,14 @@ static func _part(part: String, track: Dictionary, clock: TickMap, include_lyric
 	if part == "vocals" and include_lyrics:
 		for w in track.get("lyrics", []):
 			events.append([clock.tick(float(w["t"])), 2, _meta(0x05, str(w["text"]).to_utf8_buffer())])
-	# A note ends before the next one of the same pitch starts (or that one would be cut off).
+	events.append_array(note_events(notes, CHANNEL[part], clock))
+	return events
+
+
+static func note_events(notes: Array, ch: int, clock: TickMap) -> Array:
+	## `notes`: [start s, end s, midi, velocity 1..127]. A note ends before the next one of the same
+	## pitch starts (or that one would be cut off).
+	var events := []
 	notes.sort_custom(func(a, b): return a[0] < b[0])
 	var next_start := {}
 	for i in range(notes.size() - 1, -1, -1):

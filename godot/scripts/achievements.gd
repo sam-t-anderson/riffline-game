@@ -28,6 +28,7 @@ const LIST := [
 	{"id": "SONGS_10", "title": "Collection", "text": "Have ten songs in your library."},
 	{"id": "TUNED", "title": "Dialled in", "text": "Run Tune for an instrument."},
 	{"id": "SHEET_MUSIC", "title": "On paper", "text": "Export a song as MIDI or sheet music."},
+	{"id": "ON_TAPE", "title": "On tape", "text": "Save one of your performances as a file."},
 	{"id": "DAYS_7", "title": "Habit", "text": "Practise seven days in a row."},
 	{"id": "HOURS_10", "title": "Ten hours", "text": "Practise for ten hours in all."},
 ]
@@ -179,3 +180,7 @@ func on_tune() -> Array:
 
 func on_export() -> Array:
 	return _award(["SHEET_MUSIC"])
+
+
+func on_saved_take() -> Array:
+	return _award(["ON_TAPE"])

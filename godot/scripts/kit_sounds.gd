@@ -17,13 +17,17 @@ const PIECES := {
 }
 
 static var _made := {}
+static var _lock := Mutex.new()  ## a run can be turned into sound and into a file at once, on threads
 
 
 static func sound(piece: String, level := 1.0) -> PackedByteArray:
 	var key := "%s %.2f" % [piece, level]
+	_lock.lock()
 	if not _made.has(key):
 		_made[key] = render(piece, level)
-	return _made[key]
+	var pcm: PackedByteArray = _made[key]
+	_lock.unlock()
+	return pcm
 
 
 static func render(piece: String, level := 1.0) -> PackedByteArray:

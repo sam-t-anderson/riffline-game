@@ -409,6 +409,22 @@ static func dialog_column(width: float) -> VBoxContainer:
 	return v
 
 
+static func file_dialog(parent: Node, mode: FileDialog.FileMode, filters: Array) -> FileDialog:
+	var dialog := FileDialog.new()
+	dialog.file_mode = mode
+	dialog.access = FileDialog.ACCESS_FILESYSTEM
+	dialog.use_native_dialog = true
+	dialog.filters = PackedStringArray(filters)
+	parent.add_child(dialog)
+	return dialog
+
+
+static func with_ending(path: String, ending: String) -> String:
+	## The file somebody chose, with its ending if they left it off. (Android's "content://" names
+	## aren't paths: they're used as they are.)
+	return path if path.to_lower().ends_with(ending) or path.begins_with("content://") else path + ending
+
+
 static func slant_room(child: Control) -> MarginContainer:
 	## A little room at the sides of a scrolled column, so slanted buttons aren't clipped.
 	var m := MarginContainer.new()

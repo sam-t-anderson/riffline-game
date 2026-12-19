@@ -5,6 +5,7 @@
 * `attach_audio`: a shared song pack without audio gets the player's own copy of the
   song: decoded, separated into stems when possible, written next to the chart, and the
   pad sounds cut again from it.
+* `write_mp3`: a performance the game saved as a WAV, as a small file to send to somebody.
 """
 
 from __future__ import annotations
@@ -26,6 +27,31 @@ def convert_video(source: str | Path, out: str | Path, height: int = 720) -> Pat
     cmd = [ffmpeg, "-y", "-loglevel", "error", "-i", str(source), "-an", "-vf", f"scale=-2:'min({height},ih)'",
            "-c:v", "libtheora", "-q:v", "6", str(out)]
     subprocess.run(cmd, check=True)
+    return out
+
+
+MP3_RATES = (32000, 44100, 48000)
+
+
+def write_mp3(source: str | Path, out: str | Path, title: str = "") -> Path:
+    """A WAV as an MP3 at 224 kbit/s: about a sixth of the size, and no difference most ears notice."""
+    import soundfile as sf
+
+    out = Path(out)
+    with sf.SoundFile(str(source)) as wav:
+        rate = wav.samplerate if wav.samplerate in MP3_RATES else 48000
+        with sf.SoundFile(str(out), "w", samplerate=rate, channels=wav.channels, format="MP3",
+                          subtype="MPEG_LAYER_III", compression_level=0.3, bitrate_mode="CONSTANT") as mp3:
+            if title:
+                mp3.title = title
+            if rate == wav.samplerate:
+                for block in wav.blocks(blocksize=rate * 10, dtype="float32", always_2d=True):
+                    mp3.write(block)
+            else:  # a sound card running at a rate MP3s don't have
+                import librosa
+
+                samples = wav.read(dtype="float32", always_2d=True)
+                mp3.write(np.clip(librosa.resample(samples, orig_sr=wav.samplerate, target_sr=rate, axis=0), -1.0, 1.0))
     return out
 
 

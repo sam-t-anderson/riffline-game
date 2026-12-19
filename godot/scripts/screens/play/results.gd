@@ -99,7 +99,14 @@ func show() -> void:
 	if play.listening.take.heard() and play.lesson.is_empty():
 		var listen := UI.button("Listen back", play.listening.ask, false, Vector2(0, 44))
 		listen.tooltip_text = "Hear and watch what you played, with your part in the song turned down"
-		left.add_child(listen)
+		var again := HBoxContainer.new()
+		again.add_theme_constant_override("separation", 12)
+		var keep := UI.button("Save it…", play.saving.open, false, Vector2(0, 44))
+		keep.tooltip_text = "Keep what you played as a sound file or as MIDI"
+		for b in [listen, keep]:
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			again.add_child(b)
+		left.add_child(again)
 	if play.follow and play.follow.steps.size() > 1 and play._level() != play.follow.steps[0][1]:
 		var level: int = play._level()
 		left.add_child(UI.button("Play it on %s" % Instruments.DIFFICULTIES[level - 1], func():

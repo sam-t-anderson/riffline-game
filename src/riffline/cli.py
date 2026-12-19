@@ -119,6 +119,17 @@ def cmd_attach_audio(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_mp3(args: argparse.Namespace) -> int:
+    from .engine.media import write_mp3
+
+    try:
+        write_mp3(args.source, args.out, args.title)
+    except (OSError, RuntimeError, ValueError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    return 0
+
+
 def cmd_formats(_: argparse.Namespace) -> int:
     from .engine.decode import AUDIO_EXTENSIONS, find_ffmpeg
 
@@ -216,6 +227,12 @@ def main(argv: list[str] | None = None) -> int:
 
     p = sub.add_parser("formats", help="list importable audio formats")
     p.set_defaults(func=cmd_formats)
+
+    p = sub.add_parser("mp3", help="turn a WAV into an MP3 (the game does this with a saved performance)")
+    p.add_argument("source")
+    p.add_argument("out")
+    p.add_argument("--title", default="", help="the title a music player shows")
+    p.set_defaults(func=cmd_mp3)
 
     p = sub.add_parser("info", help="show which optional backends are installed")
     p.add_argument("--json", action="store_true", help="machine-readable output")
