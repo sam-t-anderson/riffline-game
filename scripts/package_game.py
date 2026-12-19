@@ -38,11 +38,36 @@ PRESETS = {"win32": ("Windows Desktop", "windows", "Riffline.exe"),
            "darwin": ("macOS", "macos", "Riffline.zip")}
 
 
+EXPORT_SECONDS = 240  # it takes about 30
+
+
+def run_for(cmd: list[str], seconds: float) -> bool:
+    """Run to the end (True), or stop it and everything it started after `seconds` (False)."""
+    started = subprocess.Popen(cmd)
+    try:
+        code = started.wait(seconds)
+    except subprocess.TimeoutExpired:
+        if sys.platform == "win32":  # Godot's console program starts the real one
+            subprocess.run(["taskkill", "/F", "/T", "/PID", str(started.pid)], capture_output=True)
+        else:
+            started.kill()
+        started.wait()
+        return False
+    if code != 0:
+        sys.exit(f"Godot stopped with exit code {code}.")
+    return True
+
+
 def export(godot: str, preset: str, target: Path) -> None:
     target.parent.mkdir(parents=True, exist_ok=True)
     cmd = [godot, "--headless", "--path", str(ROOT / "godot"), "--export-release", preset, str(target)]
-    print("$", " ".join(cmd))
-    subprocess.run(cmd, check=True)
+    print("$", " ".join(cmd), flush=True)
+    for attempt in (1, 2):  # it can get stuck starting up, waiting for Windows; that passes
+        if run_for(cmd, EXPORT_SECONDS):
+            break
+        print(f"Godot was still going after {EXPORT_SECONDS} s" + (": trying once more" if attempt == 1 else ""), flush=True)
+    else:
+        sys.exit("The export never finished.")
     if not target.exists():
         sys.exit(f"Godot didn't write {target}. Are the 4.8 export templates installed?")
 
