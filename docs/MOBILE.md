@@ -73,10 +73,11 @@ analyser's MIDI bridge instead, because Godot itself can't send MIDI.
 * **The editor plugin** `godot/addons/riffline_midi` (enabled in the project)
   adds the Android library to Android exports and links CoreMIDI into iOS
   exports. Without the built plugins, exports still work, just without phone MIDI.
-* **CI** (`.github/workflows/plugins.yml`) builds both whenever the plugins
-  change (or on demand from the Actions tab), runs their unit tests, and
-  attaches the built plugins to the run. The parser tests also run on every push
-  (`ci.yml`).
+* **CI** (`.github/workflows/plugins.yml`) builds the Android plugin
+  when the plugins change on `main`, runs its unit tests and attaches it to the
+  run. The iOS/macOS plugin is built only by hand (Actions > Phone MIDI plugins >
+  Run workflow, with its box ticked): macOS minutes cost a private repository ten
+  times as much. Its parser tests run on every pull request (`ci.yml`).
 
 Status: the game's side is tested against a stand-in plugin with the same
 signals and methods (`godot/tests/fake_midi.gd`), including the Launchpad's

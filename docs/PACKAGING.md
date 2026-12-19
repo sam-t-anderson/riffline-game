@@ -44,8 +44,9 @@ python scripts/package_game.py --godot PATH    # export the game with the analys
 
 `build_engine.py` finishes by running the result with Python removed from the
 PATH (`info --json`, then a full analysis of the demo song). CI builds the base
-analyser on Windows, macOS and Linux whenever the engine changes
-(`.github/workflows/engine.yml`) and attaches it to the run.
+analyser on Linux whenever the engine changes on `main`, and on Windows and (if
+ticked) macOS when you run it by hand: Actions > Song analyser > Run workflow
+(`.github/workflows/engine.yml`). Each build is attached to its run.
 
 | | Size (Windows) | What it does |
 |---|---|---|

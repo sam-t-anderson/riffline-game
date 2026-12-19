@@ -1,17 +1,24 @@
-# Builds riffline-engine, the standalone song analyser, on Windows, macOS and Linux,
-# when the engine changes (or by hand: Actions > Song analyser > Run workflow).
+# Builds riffline-engine, the standalone song analyser. On Linux when the engine changes
+# on main; on Windows, and on macOS if you tick it, only by hand: Actions > Song analyser >
+# Run workflow. (A private repository pays 10x for macOS minutes: about 20 a build.)
 # Each build is attached to the run: unpack riffline-engine-<OS>.tar.gz into dist/,
 # then scripts/package_game.py puts it in the game.
 name: Song analyser
 
 on:
   push:
+    branches: [main]
     paths:
       - "src/riffline/**"
       - "pyproject.toml"
       - "scripts/build_engine.py"
       - ".github/workflows/engine.yml"
   workflow_dispatch:
+    inputs:
+      macos:
+        description: "Build for macOS too (10x minutes)"
+        type: boolean
+        default: false
 
 jobs:
   engine:
@@ -19,7 +26,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest, ubuntu-latest]
+        os: ${{ fromJSON(github.event_name != 'workflow_dispatch' && '["ubuntu-latest"]' || inputs.macos && '["ubuntu-latest","windows-latest","macos-latest"]' || '["ubuntu-latest","windows-latest"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7  # v6.0.3+ can check out SHA-256 repositories
