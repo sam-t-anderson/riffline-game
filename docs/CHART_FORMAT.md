@@ -154,8 +154,9 @@ pitches are **MIDI note numbers** (60 = middle C, 40 = low E on a guitar).
   two chord methods agreeing, notes fitting the chords, and clear drum hits.
 * A song folder fixed in the game's chart editor keeps the analyser's version as
   `chart.original.json`.
+* `cover.jpg` beside the chart (optional) is the album's cover.
 * A song pack (`.riffline`) is a zip of the song folder; the audio (`mix.ogg`,
-  `stems/`) is included only if its owner chose to.
+  `stems/`), lyrics and cover are included only if its owner chose to.
 
 ## Compatibility
 

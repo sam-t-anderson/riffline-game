@@ -2,7 +2,7 @@
 
     python scripts/check_all.py --godot path/to/godot        # or set GODOT, or have godot on the PATH
     python scripts/check_all.py --only drums,vocals          # just these test plays
-    python scripts/check_all.py --skip-plays                 # only the Python and Godot tests
+    python scripts/check_all.py --skip-plays                 # only the Python, Godot and layout tests
 
 The test plays and their skills are read from .github/workflows/ci.yml, so this runs what CI does.
 Exits with 1 if anything failed, and prints what. The iOS plugin's parser test needs a C++ compiler
@@ -56,6 +56,15 @@ def godot_tests(godot: str) -> tuple[bool, str]:
     return code == 0 and not bad and "passed" in last, "\n".join([last] + bad[:20])
 
 
+def layouts(godot: str) -> tuple[bool, str]:
+    code, out = run([godot, "--headless", "--audio-driver", "Dummy", "--path", "godot", "--script",
+                     "res://tests/check_layout.gd"], 300)
+    lines = out.splitlines()
+    found = [line for i, line in enumerate(lines)
+             if line.startswith(("LAYOUT", "layout")) or "SCRIPT ERROR" in line or (i and lines[i - 1].startswith("LAYOUT"))]
+    return code == 0 and "SCRIPT ERROR" not in out and "0 problems" in out, "\n".join(found[-40:]) or out[-1500:]
+
+
 def parser_test() -> tuple[bool | None, str]:
     compiler = shutil.which("g++") or shutil.which("clang++")
     if compiler is None:
@@ -100,9 +109,9 @@ def main() -> int:
     started = time.time()
     failed: list[str] = []
     skipped: list[str] = []
-    with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(3) as tests, ThreadPoolExecutor(options.jobs) as pool:
+    with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(4) as tests, ThreadPoolExecutor(options.jobs) as pool:
         jobs = {tests.submit(python_tests): "Python tests", tests.submit(godot_tests, options.godot): "Godot tests",
-                tests.submit(parser_test): "iOS MIDI parser"}
+                tests.submit(layouts, options.godot): "Screen layouts", tests.submit(parser_test): "iOS MIDI parser"}
         jobs.update({pool.submit(play, options.godot, i, s, Path(tmp)): f"play {i} ({s})" for i, s in plays})
         for job in as_completed(jobs):
             name = jobs[job]
@@ -110,7 +119,7 @@ def main() -> int:
             mark = "skip" if ok is None else ("ok" if ok else "FAIL")
             (skipped if ok is None else failed if not ok else []).append(name)
             print(f"{mark:5s}{name}: {detail if not ok or len(detail) < 160 else detail.splitlines()[0]}", flush=True)
-    total = len(plays) + 3
+    total = len(jobs)
     print(f"\n{total - len(failed) - len(skipped)} of {total} passed in {time.time() - started:.0f} s"
           + (f"; skipped: {', '.join(skipped)}" if skipped else ""))
     if failed:

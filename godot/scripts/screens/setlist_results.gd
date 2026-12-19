@@ -7,6 +7,7 @@ const Songs := preload("res://scripts/songs.gd")
 const Instruments := preload("res://scripts/instruments.gd")
 const Playfield := preload("res://scripts/playfield.gd")
 const GradeBadge := preload("res://scripts/grade_badge.gd")
+const Covers := preload("res://scripts/covers.gd")
 
 var main: Node
 var run  ## setlists.gd's Run
@@ -64,6 +65,10 @@ func _line(i: int) -> HBoxContainer:
 	var number := UI.label(str(i + 1), 20, D.MUTED, true)
 	number.custom_minimum_size = Vector2(28, 0)
 	line.add_child(number)
+	var cover := TextureRect.new()
+	cover.texture = Covers.of(run.songs[i], 36)
+	cover.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	line.add_child(cover)
 	var name := UI.label(Songs.title(run.songs[i]), 20, D.TEXT, true)
 	name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name.clip_text = true

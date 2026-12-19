@@ -23,6 +23,12 @@ you play along on the real thing.
   spoken parts become syllables to say in time, at any pitch.
 * **Setlists:** line up songs and play them straight through like a gig. Each one
   starts by itself after the last, and the whole set gets a grade.
+* **Count-in and metronome:** a bar of stick clicks at the song's own tempo brings
+  you in on the beat, and a metronome can play along if you want one.
+* **Practise the hard part:** after a song, see how every bar went and loop the
+  few that gave you trouble, slower at first.
+* **Album covers:** taken from the file you import (or the picture beside it), or
+  pick your own. They stay on your machine unless you share a song's audio too.
 * **Even volume:** every song plays at about the same loudness, however it was
   mastered (you can turn this off in Settings).
 * **Any audio file:** MP3, FLAC, WAV, AIFF, AAC/M4A, ALAC, DSD (DSF/DFF), Ogg,

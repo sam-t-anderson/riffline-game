@@ -7,6 +7,7 @@ const Songs := preload("res://scripts/songs.gd")
 const Setlists := preload("res://scripts/setlists.gd")
 const Instruments := preload("res://scripts/instruments.gd")
 const Library := preload("res://scripts/screens/library.gd")
+const Covers := preload("res://scripts/covers.gd")
 
 var main: Node
 var pick := 0  ## the setlist shown
@@ -165,7 +166,7 @@ func _song_row(list: Dictionary, i: int, play_as: String) -> HBoxContainer:
 	row.add_child(number)
 	if known:
 		var cover := TextureRect.new()
-		cover.texture = Library.cover_tile(id)
+		cover.texture = Covers.of(songs[id], 40)
 		cover.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
 		row.add_child(cover)
 	var words := "(no longer in your songs)"

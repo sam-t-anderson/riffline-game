@@ -17,6 +17,8 @@ const Playfield := preload("res://scripts/playfield.gd")
 const StageFx := preload("res://scripts/stage_fx.gd")
 const GradeBadge := preload("res://scripts/grade_badge.gd")
 const IntroCard := preload("res://scripts/intro_card.gd")
+const Covers := preload("res://scripts/covers.gd")
+const CountIn := preload("res://scripts/count_in.gd")
 const VoiceInput := preload("res://scripts/voice_input.gd")
 const Calibration := preload("res://scripts/calibration.gd")
 const LiveAudioScript := preload("res://scripts/live_audio.gd")
@@ -34,6 +36,7 @@ var players: Array = []  ## {play_as, difficulty, input} from setup (or the test
 var state := "setup"  ## setup | playing | results
 var paused := false
 var _overlay: Control
+var _cover: Texture2D  ## the album's cover, when the song has one
 var _front: Control  ## over the players' highways: the title card and the lines between them
 var _setup_box: VBoxContainer
 
@@ -239,17 +242,19 @@ func _start() -> void:
 	var t: Node = main.transport
 	t.load_song(Songs.audio_files(song), Songs.duration(song), stems[0], main.song_gain(song))
 	t.extra_parts = stems.slice(1)
+	t.set_tempo(song["chart"]["tempo"], s["count_in"], s["metronome"])
 	t.part_volume = s["part_volume"]
 	t.apply_volumes()
 	if not t.ended.is_connected(_show_results):
 		t.ended.connect(_show_results)
 	t.set_speed(1.0)
+	_cover = Covers.of(song, 264) if Covers.path_of(song) != "" else null
 	_front = Control.new()
 	_front.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_front.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_front.draw.connect(_draw_front)
 	add_child(_front)
-	t.seek(-LEAD_IN)
+	t.seek(-CountIn.lead_in(t.count_in, LEAD_IN))
 	t.play()
 
 
@@ -482,19 +487,22 @@ func _draw_front() -> void:
 				PackedColorArray([Color(D.LINE, 0.0), Color(D.LINE, 0.9)]), 2.0)
 	var now: float = main.transport.now()
 	if main.transport.playing and not paused and now < IntroCard.GONE:
-		IntroCard.draw(_front, size, now, Songs.title(song), players.map(func(p): return Instruments.PLAY_AS_LABEL[p["play_as"]]))
+		IntroCard.draw(_front, size, now, Songs.title(song), players.map(func(p): return Instruments.PLAY_AS_LABEL[p["play_as"]]),
+			main.transport.count_in, _cover)
+	if main.transport.playing and not paused:
+		CountIn.draw_number(_front, size, main.transport.count_in, now, CountIn.beat_gap(song["chart"]["tempo"]["beats"]))
 
 
 func _restart() -> void:
 	for p in players:
-		p["judge"].reset(-LEAD_IN)
+		p["judge"].reset(-CountIn.lead_in(main.transport.count_in, LEAD_IN))
 		p["judge"].reset_stats()
 		p["fx"].reset()
 		p["bursts"].clear()
 		if p.has("lights"):
 			p["lights"].reset()
 	state = "playing"
-	main.transport.seek(-LEAD_IN)
+	main.transport.seek(-CountIn.lead_in(main.transport.count_in, LEAD_IN))
 	main.transport.play()
 
 

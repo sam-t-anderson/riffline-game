@@ -22,6 +22,9 @@ const Playfield := preload("res://scripts/playfield.gd")
 const DeviceScale := preload("res://scripts/device_scale.gd")
 const StageFx := preload("res://scripts/stage_fx.gd")
 const Setlists := preload("res://scripts/setlists.gd")
+const CountIn := preload("res://scripts/count_in.gd")
+const BarStrip := preload("res://scripts/bar_strip.gd")
+const Covers := preload("res://scripts/covers.gd")
 const SetlistsScreen := preload("res://scripts/screens/setlists_screen.gd")
 const GradeBadge := preload("res://scripts/grade_badge.gd")
 const Fretting := preload("res://scripts/fretting.gd")
@@ -61,6 +64,9 @@ func _initialize() -> void:
 	test_visible_notes()
 	test_device_scale()
 	test_even_volume()
+	test_count_in()
+	test_bar_strip()
+	test_covers()
 	test_setlists()
 	test_rap_editing()
 	test_stage_fx()
@@ -433,6 +439,92 @@ func test_visible_notes() -> void:
 	field.free()
 
 
+func test_covers() -> void:
+	## The album's own cover when there is one, a made-up sleeve when there isn't.
+	var folder := "user://test_cover_song"
+	DirAccess.make_dir_recursive_absolute(folder)
+	var song := {"id": "one", "folder": folder, "origin": "library", "chart": {}}
+	Covers.remove(song)
+	var sleeve := Covers.of(song, 40).get_image()
+	check(Covers.path_of(song) == "" and sleeve.get_width() == 40, "no cover: a made-up one")
+	check(Covers.of({"id": "two"}, 40).get_image().get_pixel(4, 20) != sleeve.get_pixel(4, 20), "similar names get different colours")
+	var art := Image.create(1200, 600, false, Image.FORMAT_RGB8)  # wide: red with a green middle
+	art.fill(Color.RED)
+	art.fill_rect(Rect2i(400, 0, 400, 600), Color.GREEN)
+	var source := ProjectSettings.globalize_path("user://test_cover_source.png")
+	art.save_png(source)
+	check(Covers.set_cover(song, source) == "" and Covers.path_of(song).ends_with("cover.jpg"), "a chosen picture becomes the cover")
+	check(Image.load_from_file(Covers.path_of(song)).get_width() == 512, "...no bigger than it needs to be")
+	var shown := Covers.of(song, 44).get_image()
+	check(shown.get_size() == Vector2i(44, 44) and shown.get_pixel(22, 22).g > 0.8 and shown.get_pixel(2, 22).r > 0.8, "shown as its middle square")
+	check(shown.get_pixel(0, 0).a < 0.2 and shown.get_pixel(22, 0).a > 0.9, "with rounded corners")
+	check(Covers.set_cover(song, ProjectSettings.globalize_path("user://nothing.png")) != "", "a missing picture says so")
+	Covers.remove(song)
+	check(Covers.path_of(song) == "", "and it can be taken off again")
+	DirAccess.remove_absolute(source)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(folder))
+
+
+func test_bar_strip() -> void:
+	## How each bar went, the hardest few in a row, and choosing bars to loop.
+	var song := {"chart": {"song": {"durationSec": 40.0}, "tempo": {"beats": [], "downbeats": range(16).map(func(i): return 1.0 + i * 2.0)},
+		"sections": [{"name": "Intro", "start": 0.0, "end": 9.0}, {"name": "Verse", "start": 9.0, "end": 40.0}]}}
+	var targets := []
+	for i in 60:  # four notes a bar for 15 bars, from bar 1; nothing in the last
+		targets.append({"t": 1.0 + i * 0.5, "state": "hit"})
+	targets[8]["t"] -= 0.02  # bar 3's first note, a hair before the line
+	for i in [21, 22, 25, 26, 27, 33, 50]:  # bars 6, 7 and 9, and one in bar 13
+		targets[i]["state"] = "missed"
+	var bars := BarStrip.measure(song, targets)
+	check(bars.size() == 16 and bars[2]["notes"] == 4 and bars[1]["notes"] == 4, "notes fall in their bars, a hair early included")
+	check(bars[3]["section"] == "Intro" and bars[4]["section"] == "Verse", "bars know their section")
+	check(bars[15]["notes"] == 0 and is_equal_approx(bars[15]["end"], 33.0), "the last bar is as long as the one before")
+	check(BarStrip.hardest(bars) == Vector2i(5, 8), "the hardest bars in a row: %s" % BarStrip.hardest(bars))
+	check(BarStrip.name_of(5, 8) == "bars 6–9" and BarStrip.name_of(2, 2) == "bar 3", "bars are counted from 1")
+	for t in targets:
+		t["state"] = "hit"
+	targets[5]["state"] = "missed"
+	check(BarStrip.hardest(BarStrip.measure(song, targets)).x == -1, "one slip isn't a trouble spot")
+	check(BarStrip.measure({"chart": {"tempo": {"downbeats": []}}}, targets).is_empty(), "no bar lines: no strip")
+	var strip := BarStrip.new()
+	strip.bars = bars
+	strip.size = Vector2(400, 60)
+	var picks := []
+	strip.picked.connect(func(a, b): picks.append(Vector2i(a, b)))
+	for i in [6, 3, 10]:
+		strip.choose(strip.bar_at(strip.cell(i).get_center()))
+	check(picks == [Vector2i(6, 6), Vector2i(3, 6), Vector2i(10, 10)], "one click picks a bar, the next stretches, then it starts again")
+	strip.free()
+
+
+func test_count_in() -> void:
+	## A bar of clicks at the song's tempo that lands on its first full bar, and the click tracks.
+	var beats := range(40).map(func(i): return 0.6 + i * 0.5)  # 120 BPM, the first downbeat on 0.6
+	var tempo := {"beats": beats, "downbeats": [0.6, 2.6, 4.6], "beatsPerBar": 4}
+	var count := CountIn.clicks(tempo)
+	check(count.map(func(c): return c[1]) == [1, 2, 3, 4], "one bar, counted 1 to 4")
+	check(is_equal_approx(count[0][0], -1.4) and is_equal_approx(count[3][0] + 0.5, 0.6), "the next beat after 4 is the song's first downbeat")
+	check(is_equal_approx(CountIn.lead_in(count, 2.0), 2.0), "a quick count fits the usual two seconds")
+	tempo["downbeats"] = [8.6]  # a long way in: the bar lines run back to the start
+	check(is_equal_approx(CountIn.clicks(tempo)[0][0], -1.4), "a late first downbeat is followed back to the start")
+	var waltz := CountIn.clicks({"beats": range(30).map(func(i): return i * 1.0), "downbeats": [0.0], "beatsPerBar": 3})
+	check(waltz.map(func(c): return c[0]) == [-3.0, -2.0, -1.0], "three clicks for a waltz")
+	check(CountIn.lead_in(waltz, 2.0) > 3.5, "a slow count starts earlier, so all of it is heard")
+	check(CountIn.clicks({"beats": []}).is_empty() and CountIn.lead_in([], 2.0) == 2.0, "no beat: no clicks")
+	check(CountIn.current(waltz, -2.5) == [1, 0.5] and CountIn.current(waltz, -3.5).is_empty() and CountIn.current(waltz, 0.5).is_empty(),
+		"each number shows from its click to the next")
+	var wav := CountIn.track([[0.0, "stick1"], [0.5, "stick"], [0.51, "beat"]], 2.0)
+	var pcm := wav.data
+	var loud := func(from: float, to: float) -> int:
+		var top := 0
+		for i in range(int(from * CountIn.RATE), int(to * CountIn.RATE)):
+			top = maxi(top, absi(pcm.decode_s16(i * 2)))
+		return top
+	check(is_equal_approx(pcm.size() / 2.0 / CountIn.RATE, 2.0), "the track is as long as asked")
+	check(loud.call(0.0, 0.01) > 3000 and loud.call(0.1, 0.49) == 0 and loud.call(0.5, 0.505) > 3000 and loud.call(0.6, 1.9) == 0,
+		"clicks exactly where they belong, silence between")
+
+
 func test_setlists() -> void:
 	## Making setlists, and playing one through.
 	var sets := Setlists.new()
@@ -683,7 +775,7 @@ func _write(path: String, text: String) -> void:
 
 func test_song_packs() -> void:
 	var folder := "user://test_pack_song"
-	for name in ["chart.json", "mix.ogg", "stems/bass.ogg", "pads/drums-00.ogg", "background.png", "chart.original.json"]:
+	for name in ["chart.json", "mix.ogg", "stems/bass.ogg", "pads/drums-00.ogg", "background.png", "cover.jpg", "chart.original.json"]:
 		_write(folder.path_join(name), "{}" if name.ends_with(".json") else "data")
 	var song := {"id": "test_pack_song", "folder": folder, "origin": "library", "chart": {}}
 	var bare := ProjectSettings.globalize_path("user://test_bare.riffline")
@@ -694,10 +786,10 @@ func test_song_packs() -> void:
 	var bare_files := zip.get_files()
 	zip.close()
 	check("chart.json" in bare_files and "pads/drums-00.ogg" in bare_files and "background.png" in bare_files
-		and not "mix.ogg" in bare_files and not "stems/bass.ogg" in bare_files and not "chart.original.json" in bare_files,
-		"a pack without audio keeps the chart, pads and background: %s" % [bare_files])
+		and not "mix.ogg" in bare_files and not "stems/bass.ogg" in bare_files and not "cover.jpg" in bare_files and not "chart.original.json" in bare_files,
+		"a pack without audio keeps the chart, pads and background, but not the album's cover: %s" % [bare_files])
 	zip.open(full)
-	check("mix.ogg" in zip.get_files() and "stems/bass.ogg" in zip.get_files(), "the audio is included only when asked")
+	check("mix.ogg" in zip.get_files() and "stems/bass.ogg" in zip.get_files() and "cover.jpg" in zip.get_files(), "the audio is included only when asked")
 	zip.close()
 	var imported := SongMedia.import_pack(bare)
 	check(imported["error"] == "" and imported["needs_audio"] and FileAccess.file_exists(String(imported["folder"]).path_join("pads/drums-00.ogg")),

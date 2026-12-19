@@ -9,6 +9,7 @@ extends Node
 
 signal ended
 
+const CountIn := preload("res://scripts/count_in.gd")
 const MUSIC_BUS := "Music"
 
 var players := {}  ## stem name -> AudioStreamPlayer
@@ -19,6 +20,9 @@ var playing := false
 var silent := false  ## no audio device output (tests, screenshots)
 var part_stem := ""
 var part_volume := 1.0
+var count_in: Array = []  ## [[song time, number]] clicks before the song (count_in.gd); [] for none
+var _tempo := {}
+var _count_player: AudioStreamPlayer
 var song_gain_db := 0.0  ## evens out the volume between songs
 
 var _paused_at := 0.0
@@ -43,6 +47,10 @@ func _ready() -> void:
 
 
 func _clear() -> void:
+	count_in = []
+	_tempo = {}
+	if _count_player:
+		_count_player.stop()
 	for p in players.values():
 		p.stop()
 		p.queue_free()
@@ -78,31 +86,59 @@ func load_song(files: Dictionary, song_duration: float, part: String, gain_db :=
 func load_click(beats: Array, downbeats: Array, song_duration: float) -> void:
 	## A metronome track for lessons, which have no recording.
 	_clear()
-	var rate := 44100
-	var n := int((song_duration + 1.0) * rate)
-	var pcm := PackedByteArray()
-	pcm.resize(n * 2)
-	var click_len := int(0.04 * rate)
-	for beat in beats:
-		var accent: bool = beat in downbeats
-		var hz := 1600.0 if accent else 1000.0
-		var start := int(beat * rate)
-		for i in click_len:
-			if start + i >= n:
-				break
-			var v := sin(TAU * hz * i / rate) * exp(-i / float(rate) * 90.0) * (0.45 if accent else 0.3)
-			pcm.encode_s16((start + i) * 2, int(v * 32767.0))
-	var wav := AudioStreamWAV.new()
-	wav.format = AudioStreamWAV.FORMAT_16_BITS
-	wav.mix_rate = rate
-	wav.stereo = false
-	wav.data = pcm
-	_add_player("click", wav)
+	_add_player("click", CountIn.track(_beat_sounds(beats, downbeats), song_duration + 1.0))
 	players["click"].bus = "Click"  # its own volume slider
 	duration = song_duration
 	part_stem = ""
 	song_gain_db = 0.0
 	_reset()
+
+
+static func _beat_sounds(beats: Array, downbeats: Array) -> Array:
+	var strong := {}
+	for b in downbeats:
+		strong[b] = true
+	return beats.filter(func(b): return float(b) >= 0.0).map(func(b): return [b, "bar" if strong.has(b) else "beat"])
+
+
+func set_tempo(tempo: Dictionary, count: bool, metronome: bool) -> void:
+	## Call after loading a song: the beat its count-in and metronome follow.
+	_tempo = tempo
+	count_in = CountIn.clicks(tempo) if count else []
+	set_metronome(metronome)
+
+
+func set_metronome(on: bool) -> void:
+	## Clicks on every beat along with the song, switched on or off at any time.
+	if players.has("click"):  # a lesson's own metronome is the sound
+		return
+	if players.has("metronome"):
+		players["metronome"].queue_free()
+		players.erase("metronome")
+	if not on or master == null or _tempo.get("beats", []).is_empty():
+		return
+	_add_player("metronome", CountIn.track(_beat_sounds(_tempo["beats"], _tempo.get("downbeats", [])), duration + 1.0))
+	var p: AudioStreamPlayer = players["metronome"]
+	p.bus = "Click"
+	p.pitch_scale = speed
+	if playing and not _preroll and not silent:
+		p.play(master.get_playback_position())
+
+
+func _play_count() -> void:
+	## The clicks still to come, as one piece of sound started with the clock: evenly spaced
+	## whatever the frame rate. (The last ones can fall after the recording has begun.)
+	var ahead := count_in.filter(func(c): return float(c[0]) >= _paused_at - 0.001)
+	if ahead.is_empty() or silent:
+		return
+	if _count_player == null:
+		_count_player = AudioStreamPlayer.new()
+		_count_player.bus = "Click"
+		add_child(_count_player)
+	var wait := AudioServer.get_time_to_next_mix()  # when this will really start sounding
+	var times := ahead.map(func(c): return [(float(c[0]) - _paused_at) / speed - wait, "stick1" if c[1] == 1 else "stick"])
+	_count_player.stream = CountIn.track(times, 0.0)
+	_count_player.play()
 
 
 func _reset() -> void:
@@ -120,7 +156,7 @@ var extra_parts: Array = []  ## more stems the player performs (pads: bass, harm
 func apply_volumes() -> void:
 	for name in players:
 		var vol := part_volume if name == part_stem or name in extra_parts else 1.0
-		players[name].volume_db = linear_to_db(maxf(vol, 0.0001)) + song_gain_db
+		players[name].volume_db = linear_to_db(maxf(vol, 0.0001)) + (song_gain_db if name != "metronome" else 0.0)
 
 
 func _apply_speed() -> void:
@@ -153,7 +189,9 @@ func play() -> void:
 	_start_usec = Time.get_ticks_usec()
 	_last_now = _paused_at
 	_preroll = _paused_at < 0.0
-	if not _preroll and not silent:
+	if _preroll:
+		_play_count()
+	elif not silent:
 		_start_players(_paused_at)
 
 
@@ -169,6 +207,8 @@ func pause() -> void:
 	_paused_at = now()
 	playing = false
 	_preroll = false
+	if _count_player:
+		_count_player.stop()
 	for p in players.values():
 		p.stop()
 
@@ -201,12 +241,15 @@ func _process(_delta: float) -> void:
 	if not playing:
 		return
 	if _preroll and now() >= 0.0:
+		# This frame comes a little after 0, and sound starts with the next block the sound card
+		# takes: start that far into the song, so it lands exactly on the count.
+		var late := clampf(now() + AudioServer.get_time_to_next_mix() * speed, 0.0, 0.1)
 		_preroll = false
-		_paused_at = 0.0
-		_last_now = 0.0
+		_paused_at = late
+		_last_now = late
 		_start_usec = Time.get_ticks_usec()
 		if not silent:
-			_start_players(0.0)
+			_start_players(late)
 		return
 	if silent or master == null:
 		if now() >= duration:

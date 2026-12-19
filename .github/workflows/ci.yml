@@ -39,6 +39,8 @@ jobs:
           mv Godot_v4.8-stable_linux.x86_64 godot-bin
       - run: ./godot-bin --headless --path godot --import
       - run: ./godot-bin --headless --path godot --script res://tests/run_tests.gd
+      - name: Every screen at desktop, tablet and phone sizes
+        run: ./godot-bin --headless --audio-driver Dummy --path godot --script res://tests/check_layout.gd
 
   playtest:
     name: Test play (${{ matrix.instrument }})

@@ -90,17 +90,20 @@ func _ready() -> void:
 func _transport_row() -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
-	row.add_child(UI.heading("Editing", 24, D.ACCENT))
+	var small := UI.compact()
+	if not small:
+		row.add_child(UI.heading("Editing", 24, D.ACCENT))
 	var what := UI.label("%s  ·  %s" % [Songs.title(song), Instruments.PLAY_AS_LABEL[play_as]], 16, D.TEXT, true)
 	what.clip_text = true
 	what.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	what.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	what.custom_minimum_size = Vector2(60, 0)
 	row.add_child(what)
 	for spec in [["|◀ bar", -4.0], ["◀ beat", -1.0]]:
-		row.add_child(UI.button(spec[0], _step.bind(spec[1]), false, Vector2(74, 40)))
+		row.add_child(UI.button(spec[0], _step.bind(spec[1]), false, Vector2(62 if small else 74, 40)))
 	row.add_child(UI.button("▶ / ❚❚", _toggle_play, true, Vector2(90, 40)))
 	for spec in [["beat ▶", 1.0], ["bar ▶|", 4.0]]:
-		row.add_child(UI.button(spec[0], _step.bind(spec[1]), false, Vector2(74, 40)))
+		row.add_child(UI.button(spec[0], _step.bind(spec[1]), false, Vector2(62 if small else 74, 40)))
 	var speeds := UI.segmented([[0.5, "50%", true], [1.0, "100%", true]], 1.0, func(v): main.transport.set_speed(v))
 	speeds.custom_minimum_size = Vector2(150, 0)
 	row.add_child(speeds)
@@ -125,22 +128,27 @@ func _sections_menu() -> OptionButton:
 
 func _bottom_row() -> HBoxContainer:
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
-	row.add_child(_sections_menu())
-	row.add_child(UI.button("+ Note here", _add_item, false, Vector2(120, 44)))
+	row.add_theme_constant_override("separation", 14)
+	var tools := HFlowContainer.new()  # wraps onto a second line where there isn't room
+	tools.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tools.add_theme_constant_override("h_separation", 12)
+	tools.add_theme_constant_override("v_separation", 8)
+	tools.add_child(_sections_menu())
+	tools.add_child(UI.button("+ Note here", _add_item, false, Vector2(120, 44)))
 	if play_as == "vocals":
-		row.add_child(UI.button("+ Rapped here", _add_rapped, false, Vector2(130, 44)))
-		row.add_child(_rap_menu())
+		tools.add_child(UI.button("+ Rapped here", _add_rapped, false, Vector2(130, 44)))
+		tools.add_child(_rap_menu())
 	if _track().has("chords") and play_as in ["guitar", "keys"]:
-		row.add_child(UI.button("+ Chord here", _add_chord, false, Vector2(130, 44)))
-	_status = UI.label("", 14, D.MUTED)
-	_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(_status)
-	row.add_child(UI.button("Undo", _undo, false, Vector2(90, 44)))
+		tools.add_child(UI.button("+ Chord here", _add_chord, false, Vector2(130, 44)))
 	if FileAccess.file_exists(String(song["folder"]).path_join("chart.original.json")):
-		row.add_child(UI.button("Restore original", _restore, false, Vector2(150, 44)))
-	row.add_child(UI.button("Save", _save, true, Vector2(110, 44)))
-	row.add_child(UI.button("Done", _leave, false, Vector2(100, 44)))
+		tools.add_child(UI.button("Restore original", _restore, false, Vector2(150, 44)))
+	_status = UI.label("", 14, D.MUTED)
+	tools.add_child(_status)
+	row.add_child(tools)
+	for spec in [["Undo", _undo, false, 90], ["Save", _save, true, 110], ["Done", _leave, false, 100]]:
+		var b := UI.button(spec[0], spec[1], spec[2], Vector2(spec[3], 44))
+		b.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		row.add_child(b)
 	return row
 
 
@@ -311,11 +319,13 @@ func _refresh_list(force: bool) -> void:
 				_list.add_child(_note_row(it[1]))
 
 
-func _row(text: String) -> HBoxContainer:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 6)
+func _row(text: String) -> HFlowContainer:
+	var row := HFlowContainer.new()
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_theme_constant_override("h_separation", 10)
+	row.add_theme_constant_override("v_separation", 6)
 	var label := UI.label(text, 15, D.TEXT, true)
-	label.custom_minimum_size = Vector2(330, 0)
+	label.custom_minimum_size = Vector2(230 if UI.compact() else 330, 0)
 	row.add_child(label)
 	return row
 
@@ -324,7 +334,7 @@ func _small(text: String, action: Callable) -> Button:
 	return UI.button(text, action, false, Vector2(0, 34))
 
 
-func _note_row(n: Dictionary) -> HBoxContainer:
+func _note_row(n: Dictionary) -> HFlowContainer:
 	var t := float(n["t"])
 	var text := _clock(t, true) + "   "
 	if play_as in ["drums", "pads"]:
@@ -361,7 +371,7 @@ func _note_row(n: Dictionary) -> HBoxContainer:
 	return row
 
 
-func _rap_row(n: Dictionary) -> HBoxContainer:
+func _rap_row(n: Dictionary) -> HFlowContainer:
 	var t := float(n["t"])
 	var row := _row(_clock(t, true) + "   rapped")
 	row.add_child(_small("Make it sung", func(): _edit(n, func(): to_sung(_track(), n, _last_pitch))))
@@ -372,7 +382,7 @@ func _rap_row(n: Dictionary) -> HBoxContainer:
 	return row
 
 
-func _chord_row(c: Dictionary) -> HBoxContainer:
+func _chord_row(c: Dictionary) -> HFlowContainer:
 	var row := _row("%s   chord  %s" % [_clock(float(c["t"]), true), c["name"]])
 	row.add_child(_small("Root −", func(): _edit(c, func(): _set_chord(c, posmod(_root_pc(c) - 1, 12), _suffix(c)))))
 	row.add_child(_small("Root +", func(): _edit(c, func(): _set_chord(c, posmod(_root_pc(c) + 1, 12), _suffix(c)))))
