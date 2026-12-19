@@ -64,9 +64,9 @@ def screen_sizes() -> list[str]:
     return [f"{w}x{h}" for w, h in re.findall(r"Vector2i\((\d+), (\d+)\)", sizes.group(1) if sizes else "")]
 
 
-def layouts(godot: str, size: str) -> tuple[bool, str]:
+def layouts(godot: str, size: str, language: str = "en") -> tuple[bool, str]:
     code, out = run([godot, "--headless", "--audio-driver", "Dummy", "--path", "godot", "--script",
-                     "res://tests/check_layout.gd", "--", f"--size={size}"], 300)
+                     "res://tests/check_layout.gd", "--", f"--size={size}", f"--language={language}"], 300)
     lines = out.splitlines()
     found = [line for i, line in enumerate(lines)
              if line.startswith(("LAYOUT", "layout")) or "SCRIPT ERROR" in line or (i and lines[i - 1].startswith("LAYOUT"))]
@@ -130,6 +130,10 @@ def main() -> int:
         jobs = {tests.submit(python_tests): "Python tests", tests.submit(godot_tests, options.godot): "Godot tests",
                 tests.submit(flows, options.godot): "Walk-throughs", tests.submit(parser_test): "iOS MIDI parser"}
         jobs.update({tests.submit(layouts, options.godot, size): f"Screen layouts at {size}" for size in screen_sizes()})
+        # The same in the tryout (every text a third longer: godot/scripts/words.gd) and in each language.
+        for language in ["xx"] + [p.stem for p in sorted((ROOT / "godot/i18n").glob("*.po"))]:
+            jobs.update({tests.submit(layouts, options.godot, size, language): f"Screen layouts at {size} in {language}"
+                         for size in screen_sizes()})
         jobs.update({pool.submit(play, options.godot, i, s, Path(tmp)): f"play {i} ({s})" for i, s in plays})
         for job in as_completed(jobs):
             name = jobs[job]

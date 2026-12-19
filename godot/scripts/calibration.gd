@@ -12,6 +12,7 @@
 extends RefCounted
 
 const Instruments := preload("res://scripts/instruments.gd")
+const Words := preload("res://scripts/words.gd")
 
 const READINGS := 5  ## at least this many per key, string, drum or pad
 const BEAT := 0.6  ## 100 bpm
@@ -30,22 +31,22 @@ static func inputs(instrument: String, keyboard: Vector2i) -> Array:
 				out.append({"id": str(m), "label": Instruments.note_with_octave(m), "midi": m})
 		"drums":
 			for lane in Instruments.DRUM_LANES:
-				out.append({"id": lane["id"], "label": lane["label"]})
+				out.append({"id": lane["id"], "label": Words.t(lane["label"])})
 		"pads":
 			for row in 8:
 				for col in 8:
-					out.append({"id": "%d,%d" % [col, row], "label": "Row %d, pad %d" % [row + 1, col + 1],
+					out.append({"id": "%d,%d" % [col, row], "label": Words.t("Row %d, pad %d") % [row + 1, col + 1],
 						"cell": Vector2i(col, row)})
 		"vocals":
 			# Sing a short "ta" on each click: low, middle and high in your range.
-			for r in [["low", "a low note", 50], ["mid", "a middle note", 57], ["high", "a high note", 64]]:
-				out.append({"id": "voice:" + r[0], "label": "Sing \"ta\": %s" % r[1], "midi": r[2]})
+			for r in [["low", Words.t("a low note"), 50], ["mid", Words.t("a middle note"), 57], ["high", Words.t("a high note"), 64]]:
+				out.append({"id": "voice:" + r[0], "label": Words.t("Sing \"ta\": %s") % r[1], "midi": r[2]})
 		"guitar", "bass":
 			var strings: Array = Instruments.player_tuning(instrument)["strings"]
 			for i in strings.size():
 				var m: int = strings[i]
 				out.append({"id": "string:%d" % m, "midi": m,
-					"label": "%s string (open)" % Instruments.note_with_octave(m)})
+					"label": Words.t("%s string (open)") % Instruments.note_with_octave(m)})
 	return out
 
 

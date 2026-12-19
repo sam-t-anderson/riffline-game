@@ -14,6 +14,7 @@ const PadSampler := preload("res://scripts/pad_sampler.gd")
 const Songs := preload("res://scripts/songs.gd")
 const Take := preload("res://scripts/take.gd")
 const TakeFile := preload("res://scripts/take_file.gd")
+const Words := preload("res://scripts/words.gd")
 
 const ANALYSER_SECONDS := 60.0
 const IMPORT_SECONDS := 900.0
@@ -65,6 +66,11 @@ func _inside() -> void:
 		sampler.queue_free()
 	var names := [D.FONT_REGULAR, D.FONT_SEMIBOLD, D.FONT_BOLD, D.FONT_CONDENSED, D.FONT_DISPLAY].map(func(font): return font.get_font_name())
 	check("fonts", names.all(func(n): return n.begins_with("Barlow")), ", ".join(names))
+	var languages := Words.available().map(func(l): return l[0])
+	Words.use("es")
+	var said := Words.t("Settings")
+	Words.use(Words.ENGLISH)
+	check("languages", languages.size() > 1 and said != "Settings" and FileAccess.file_exists("res://i18n/riffline.pot"), ", ".join(languages))
 	var pages := Credits.pages()
 	check("licences", "Permission is hereby granted" in pages[0]["text"] and "SIL OPEN FONT LICENSE" in pages[1]["text"].to_upper() and pages.size() > 20,
 		"%d pages" % pages.size())

@@ -8,6 +8,7 @@ extends Node
 
 const Songs := preload("res://scripts/songs.gd")
 const Instruments := preload("res://scripts/instruments.gd")
+const Words := preload("res://scripts/words.gd")
 
 signal engine_checked(info: Dictionary)  ## {} when no engine was found
 signal progress(file: String, fraction: float, stage: String, queued: int)
@@ -176,7 +177,7 @@ func _next() -> void:
 	current = _queue.pop_front()
 	busy = true
 	fraction = 0.0
-	stage = "Starting the analysis engine"
+	stage = tr("Starting the analysis engine")
 	progress.emit(current.get_file(), fraction, stage, _queue.size())
 	var out := ProjectSettings.globalize_path(Songs.library_dir()).path_join(
 		"%s-%d" % [slug(current.get_file().get_basename()), Time.get_unix_time_from_system()])
@@ -211,7 +212,7 @@ func _title_from_name(base: String) -> Array:
 func _run(command: String, args: PackedStringArray, out: String) -> void:
 	var pipe := OS.execute_with_pipe(command, args)
 	if pipe.is_empty():
-		_finish.call_deferred(false, out, "Could not start the analysis engine")
+		_finish.call_deferred(false, out, tr("Could not start the analysis engine"))
 		return
 	_pid = pipe["pid"]
 	# Drain error output on its own thread so a chatty engine can't fill the pipe and stall.
@@ -275,7 +276,7 @@ func _finish(ok: bool, out: String, message: String) -> void:
 		imported.emit(out.get_file(), summarize(song))
 	else:
 		_remove_dir(out)
-		failed.emit(file.get_file(), message if message != "" else "The analysis failed")
+		failed.emit(file.get_file(), message if message != "" else tr("The analysis failed"))
 	_next()
 
 
@@ -302,11 +303,11 @@ static func summarize(song: Dictionary) -> String:
 	if song.is_empty():
 		return ""
 	var chart: Dictionary = song["chart"]
-	var parts := [chart["key"]["name"], "%d BPM" % roundi(chart["tempo"]["bpm"])]
+	var parts := [Words.key(chart["key"]["name"]), Words.t("%d BPM") % roundi(chart["tempo"]["bpm"])]
 	for inst in ["guitar", "bass"]:
 		var t := Songs.track(song, inst)
 		if t.has("tuning"):
-			parts.append("%s: %s" % [Instruments.PLAY_AS_LABEL[inst], t["tuning"]["name"]])
+			parts.append("%s: %s" % [Instruments.name_of(inst), t["tuning"]["name"]])
 	return "  ·  ".join(parts)
 
 

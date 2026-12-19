@@ -12,6 +12,7 @@ const Hands := preload("res://scripts/hands.gd")
 const Fretting := preload("res://scripts/fretting.gd")
 const ChordShapes := preload("res://scripts/chord_shapes.gd")
 const Harmony := preload("res://scripts/harmony.gd")
+const Words := preload("res://scripts/words.gd")
 
 const GROUP_WINDOW := 0.035
 ## Notes played with the fretting hand (no new pick attack) and bends.
@@ -60,7 +61,7 @@ static func _shape_name(chord: Dictionary, capo: int, flats: bool) -> String:
 
 
 static func _string_word(tuning: Dictionary, s: int, flats: bool) -> String:
-	return "%s string" % Instruments.string_name(tuning, s, flats)
+	return Words.t("%s string") % Instruments.string_name(tuning, s, flats)
 
 
 static func _strum_times(chord: Dictionary, beats: Array, difficulty: int) -> Array:
@@ -120,10 +121,10 @@ static func build(song: Dictionary, play_as: String, difficulty: int, keyboard :
 			if seen.has(key):
 				continue
 			seen[key] = true
-			var label: String = Instruments.drum_lane(lane)["label"]
+			var label: String = Instruments.drum_name(lane)
 			var open: bool = n["piece"] == "hihat-open"  # any hi-hat hit counts: many kits have no pedal
 			if open:
-				label = "Open hi-hat"
+				label = Words.t("Open hi-hat")
 			var target := _target(n["t"], 0.0, "drum", [_part(int(n["midi"]), -1, -1, lane)], label, label)
 			if open:
 				target["open"] = true
@@ -188,7 +189,7 @@ static func build(song: Dictionary, play_as: String, difficulty: int, keyboard :
 			if group.size() == 1:
 				var detail := Instruments.pc_name(int(first["midi"]), flats)
 				if first.has("string"):
-					detail = "%s, fret %d" % [_string_word(tuning, int(first["string"]), flats), int(first["fret"])]
+					detail = Words.t("%s, fret %d") % [_string_word(tuning, int(first["string"]), flats), int(first["fret"])]
 				var single := _target(first["t"], first["d"], "note", parts, Instruments.pc_name(int(first["midi"]), flats), detail)
 				if first.has("tech"):
 					single["tech"] = str(first["tech"])
@@ -240,10 +241,10 @@ static func build(song: Dictionary, play_as: String, difficulty: int, keyboard :
 			if parts.is_empty():
 				continue
 			var name: String = chord["name"]
-			var about := "%s chord" % name
+			var about := Words.t("%s chord") % name
 			if capo > 0:  # players think in the shape their fingers make
 				name = _shape_name(chord, capo, flats)
-				about = "%s shape (sounds %s)" % [name, chord["name"]]
+				about = Words.t("%s shape (sounds %s)") % [name, chord["name"]]
 			for t in _strum_times(chord, beats, difficulty):
 				if parts.size() > 1:
 					out.append(_target(t, minf(chord["d"], 0.5), "chord", parts.duplicate(true), name, about))
@@ -251,7 +252,7 @@ static func build(song: Dictionary, play_as: String, difficulty: int, keyboard :
 					var p: Dictionary = parts[0]
 					var detail := name
 					if p["string"] >= 0:
-						detail = "%s, fret %d" % [_string_word(tuning, p["string"], flats), p["fret"]]
+						detail = Words.t("%s, fret %d") % [_string_word(tuning, p["string"], flats), p["fret"]]
 					out.append(_target(t, minf(chord["d"], 0.5), "note", parts.duplicate(true), name, detail))
 
 	out.sort_custom(func(a, b): return a["t"] < b["t"])
@@ -262,7 +263,7 @@ static func build(song: Dictionary, play_as: String, difficulty: int, keyboard :
 		for t in out:
 			if t["kind"] == "note" and t["parts"].size() == 1 and t["parts"][0]["string"] >= 0:
 				var p: Dictionary = t["parts"][0]
-				t["detail"] = "%s, fret %d" % [_string_word(own, p["string"], flats), p["fret"]]
+				t["detail"] = Words.t("%s, fret %d") % [_string_word(own, p["string"], flats), p["fret"]]
 	var previous := -1
 	for t in out:  # the mark each technique gets on the highway
 		if t.has("tech"):
@@ -311,7 +312,7 @@ static func _pad_targets(kit: Dictionary, difficulty: int, flats: bool) -> Dicti
 			if not seen.has(id):
 				seen[id] = true
 				parts.append(_part(Instruments.drum_layout_note(pad_cell(sounds[id])), -1, -1, id))
-				labels.append(sounds[id]["label"])
+				labels.append(Songs.pad_label(sounds[id]))
 			j += 1
 		var label := " + ".join(labels)
 		out.append(_target(float(events[i]["t"]), 0.0, "pad", parts, label, label))

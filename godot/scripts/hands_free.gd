@@ -6,6 +6,7 @@ extends Label
 
 const D := preload("res://scripts/draw.gd")
 const Instruments := preload("res://scripts/instruments.gd")
+const Words := preload("res://scripts/words.gd")
 
 const TWICE := 0.7  ## seconds between the two hits, at most
 const QUIET := 0.8  ## seconds without playing before them, at least...
@@ -39,14 +40,14 @@ static func spots_for(instrument: String, keyboard: Vector2i, tuning: Dictionary
 	## The three easiest things to hit on purpose on each instrument.
 	match instrument:
 		"drums":
-			return [["crash", "Crash"], ["ride", "Ride"], ["tom3", "Floor tom"]]
+			return [["crash", Words.t("Crash")], ["ride", Words.t("Ride")], ["tom3", Words.t("Floor tom")]]
 		"keys":
-			return [[keyboard.y, "Highest key"], [keyboard.x, "Lowest key"]]
+			return [[keyboard.y, Words.t("Highest key")], [keyboard.x, Words.t("Lowest key")]]
 		"pads":
-			return [[Vector2i(7, 7), "Top right pad"], [Vector2i(0, 7), "Top left pad"], [Vector2i(7, 0), "Bottom right pad"]]
+			return [[Vector2i(7, 7), Words.t("Top right pad")], [Vector2i(0, 7), Words.t("Top left pad")], [Vector2i(7, 0), Words.t("Bottom right pad")]]
 		"guitar", "bass":
 			var strings: Array = tuning.get("strings", [])
-			return [[int(strings.min()), "Lowest string, open"], [int(strings.max()), "Highest string, open"]] if not strings.is_empty() else []
+			return [[int(strings.min()), Words.t("Lowest string, open")], [int(strings.max()), Words.t("Highest string, open")]] if not strings.is_empty() else []
 	return []
 
 
@@ -77,7 +78,7 @@ func listening() -> bool:
 func legend() -> String:
 	var out := []
 	for i in actions.size():
-		out.append("%s twice: %s" % [spots[i][1], str(actions[i][0]).to_lower() if i else actions[i][0]])
+		out.append(tr("%s twice: %s") % [spots[i][1], str(actions[i][0]).to_lower() if i else actions[i][0]])
 	return "   ·   ".join(out)
 
 

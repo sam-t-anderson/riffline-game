@@ -10,6 +10,7 @@ extends RefCounted
 
 const Songs := preload("res://scripts/songs.gd")
 const Covers := preload("res://scripts/covers.gd")
+const Words := preload("res://scripts/words.gd")
 
 const IMAGE_TYPES := ["png", "jpg", "jpeg", "webp"]
 const VIDEO_TYPES := ["ogv", "mp4", "mov", "webm", "mkv", "m4v", "avi"]
@@ -35,23 +36,23 @@ static func set_background(song: Dictionary, source: String, engine: Array) -> S
 	if ext in IMAGE_TYPES:
 		target = "background." + ext
 		if DirAccess.copy_absolute(source, folder.path_join(target)) != OK:
-			return "Couldn't copy that picture."
+			return Words.t("Couldn't copy that picture.")
 	elif ext == "ogv":
 		target = "background.ogv"
 		if DirAccess.copy_absolute(source, folder.path_join(target)) != OK:
-			return "Couldn't copy that video."
+			return Words.t("Couldn't copy that video.")
 	elif ext in VIDEO_TYPES:
 		if engine.is_empty():
-			return "Videos need the song analyser to convert them (or use an .ogv video)."
+			return Words.t("Videos need the song analyser to convert them (or use an .ogv video).")
 		target = "background.ogv"
 		var out := []
 		var args: Array = engine.slice(1) + ["video", source, ProjectSettings.globalize_path(folder.path_join(target))]
 		if OS.execute(engine[0], PackedStringArray(args), out, true) != 0:
-			return "Couldn't convert that video."
+			return Words.t("Couldn't convert that video.")
 	else:
-		return "Backgrounds can be pictures (PNG, JPEG, WebP) or videos."
+		return Words.t("Backgrounds can be pictures (PNG, JPEG, WebP) or videos.")
 	song["chart"]["background"] = {"file": target, "kind": "video" if target.ends_with(".ogv") else "image"}
-	return "" if save_chart(song) else "Couldn't save the song."
+	return "" if save_chart(song) else Words.t("Couldn't save the song.")
 
 
 static func remove_background(song: Dictionary) -> void:
@@ -122,7 +123,7 @@ static func export_pack(song: Dictionary, path: String, include_audio: bool) -> 
 	var folder: String = song["folder"]
 	var zip := ZIPPacker.new()
 	if zip.open(path) != OK:
-		return "Couldn't create %s" % path.get_file()
+		return Words.t("Couldn't create %s") % path.get_file()
 	for name in _files(folder):
 		if name == "chart.original.json" or (is_audio_file(name) and not include_audio):
 			continue
@@ -142,11 +143,11 @@ static func import_pack(path: String) -> Dictionary:
 	## Unpack into the library. Returns {"folder", "needs_audio", "error"}.
 	var zip := ZIPReader.new()
 	if zip.open(path) != OK:
-		return {"error": "That isn't a Riffline song pack."}
+		return {"error": Words.t("That isn't a Riffline song pack.")}
 	var names := zip.get_files()
 	if not "chart.json" in names:
 		zip.close()
-		return {"error": "That pack has no chart."}
+		return {"error": Words.t("That pack has no chart.")}
 	var base := path.get_file().get_basename().to_lower().replace(" ", "-")
 	var folder := Songs.library_dir().path_join("%s-%d" % [base, Time.get_unix_time_from_system()])
 	for name in names:

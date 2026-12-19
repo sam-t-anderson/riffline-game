@@ -41,21 +41,21 @@ func _get_tooltip(at: Vector2) -> String:
 	for w in weeks.size():
 		for d in 7:
 			if not weeks[w][d].is_empty() and _cell(w, d).has_point(at):
-				return "%s  ·  %s" % [weeks[w][d]["day"], "%d min" % roundi(weeks[w][d]["minutes"]) if weeks[w][d]["minutes"] >= 0.5 else "no practice"]
+				return "%s  ·  %s" % [weeks[w][d]["day"], tr("%d min") % roundi(weeks[w][d]["minutes"]) if weeks[w][d]["minutes"] >= 0.5 else tr("no practice")]
 	return ""
 
 
 func _draw() -> void:
 	const MONTHS := ["", "JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"]
 	for d in [0, 2, 4, 6]:
-		D.text(self, Vector2(32, 20.0 + d * 17.0 + 7.0), ["MON", "", "WED", "", "FRI", "", "SUN"][d], 12, D.MUTED, "right", "middle", false, D.condensed())
+		D.text(self, Vector2(32, 20.0 + d * 17.0 + 7.0), [tr("MON"), "", tr("WED"), "", tr("FRI"), "", tr("SUN")][d], 12, D.MUTED, "right", "middle", false, D.condensed())
 	var month := -1
 	var free_from := 0.0
 	for w in weeks.size():
 		var m := int(str(weeks[w][0]["day"]).substr(5, 2))
 		var x := _cell(w, 0).position.x
 		if m != month and x >= free_from:  # (never over the last one's name)
-			D.text(self, Vector2(x, 6), MONTHS[m], 12, D.MUTED, "left", "middle", false, D.condensed())
+			D.text(self, Vector2(x, 6), tr(MONTHS[m]), 12, D.MUTED, "left", "middle", false, D.condensed())
 			free_from = x + 30.0
 		month = m
 		for d in 7:

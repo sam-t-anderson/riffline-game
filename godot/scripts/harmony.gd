@@ -7,11 +7,16 @@ extends RefCounted
 
 const Songs := preload("res://scripts/songs.gd")
 const ChordShapes := preload("res://scripts/chord_shapes.gd")
+const Words := preload("res://scripts/words.gd")
 
 const NAMES := {"tune": "The tune", "harmony": "The harmony", "above": "A third above", "below": "A third below"}
 const MAJOR := [0, 2, 4, 5, 7, 9, 11]
 const MINOR := [0, 2, 3, 5, 7, 8, 10]
 const TONICS := {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
+
+
+static func name_of(voice: String) -> String:
+	return Words.t(NAMES[voice])
 
 
 static func voice_of(id: String) -> String:

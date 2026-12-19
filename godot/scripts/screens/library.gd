@@ -27,6 +27,7 @@ const RatingDots := preload("res://scripts/rating_dots.gd")
 const Importer := preload("res://scripts/importer.gd")
 const Playfield := preload("res://scripts/playfield.gd")
 const HistoryChart := preload("res://scripts/history_chart.gd")
+const Words := preload("res://scripts/words.gd")
 const SORTS := [["title", "Title"], ["artist", "Artist"], ["added", "Recently added"], ["played", "Recently played"],
 	["best", "Best score"], ["easiest", "Easiest first"], ["hardest", "Hardest first"]]
 const PREVIEW_SECONDS := 15.0
@@ -55,12 +56,12 @@ func _ready() -> void:
 	var root := VBoxContainer.new()
 	root.add_theme_constant_override("separation", 14)
 	var top := HBoxContainer.new()
-	var heading := UI.heading("Songs", 40)
+	var heading := UI.heading(tr("Songs"), 40)
 	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(heading)
-	top.add_child(UI.button("Setlists", func(): main.show_setlists(), false, Vector2(140, 46)))
+	top.add_child(UI.button(tr("Setlists"), func(): main.show_setlists(), false, Vector2(140, 46)))
 	top.add_theme_constant_override("separation", 16)
-	top.add_child(UI.button("Back", func(): main.show_menu(), false, Vector2(120, 46)))
+	top.add_child(UI.button(tr("Back"), func(): main.show_menu(), false, Vector2(120, 46)))
 	root.add_child(top)
 	var body := HBoxContainer.new()
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -72,7 +73,7 @@ func _ready() -> void:
 	left.custom_minimum_size = Vector2(350 if small else 420, 0)
 	left.add_theme_constant_override("separation", 10)
 	_search = LineEdit.new()
-	_search.placeholder_text = "Search songs and artists"
+	_search.placeholder_text = tr("Search songs and artists")
 	_search.clear_button_enabled = true
 	_search.custom_minimum_size = Vector2(0, 44)
 	_search.text_changed.connect(func(_t): _fill_list())
@@ -84,7 +85,7 @@ func _ready() -> void:
 	sort.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sort.custom_minimum_size = Vector2(0, 40)
 	for i in SORTS.size():
-		sort.add_item("Sort: " + SORTS[i][1])
+		sort.add_item(tr("Sort: %s") % tr(SORTS[i][1]))
 		if SORTS[i][0] == s["library_sort"]:
 			sort.select(i)
 	sort.item_selected.connect(func(i):
@@ -92,8 +93,8 @@ func _ready() -> void:
 		_fill_list())
 	sort_row.add_child(sort)
 	var favs := CheckButton.new()
-	favs.text = "★" if small else "★ Favourites"
-	favs.tooltip_text = "Only favourites"
+	favs.text = "★" if small else tr("★ Favourites")
+	favs.tooltip_text = tr("Only favourites")
 	sort.clip_text = true
 	sort.fit_to_longest_item = not small
 	favs.button_pressed = s["favourites_only"]
@@ -109,20 +110,20 @@ func _ready() -> void:
 	_list.item_selected.connect(func(i): _select(_shown[i]))
 	_list.item_activated.connect(func(i): _play(songs[_shown[i]]))
 	left.add_child(_list)
-	_drop_hint = UI.label("Drop audio files anywhere on this window to add them.", 15, D.MUTED, true, true)
+	_drop_hint = UI.label(tr("Drop audio files anywhere on this window to add them."), 15, D.MUTED, true, true)
 	_drop_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	left.add_child(_drop_hint)
 	var ways := []  ## ways to add songs: [text, what it does]
 	if main.importer.supported():
-		ways.append(["Import songs…", _import_audio])
-	ways.append(["Add a song folder…", _add_folder])
-	ways.append(["Open a song pack…", _open_pack])
-	ways.append(["Get songs from a computer…", _share_dialog.bind(GetSongs)])
+		ways.append([tr("Import songs…"), _import_audio])
+	ways.append([tr("Add a song folder…"), _add_folder])
+	ways.append([tr("Open a song pack…"), _open_pack])
+	ways.append([tr("Get songs from a computer…"), _share_dialog.bind(GetSongs)])
 	if not main.handheld():
-		ways.append(["Send to a phone…", _share_dialog.bind(SendSongs)])
+		ways.append([tr("Send to a phone…"), _share_dialog.bind(SendSongs)])
 	if small:  # one button that opens them all, so the song list keeps its room
 		var add := MenuButton.new()
-		add.text = "Add songs…"
+		add.text = tr("Add songs…")
 		add.flat = false
 		add.custom_minimum_size = Vector2(0, 48)
 		add.add_theme_font_override("font", D.condensed())
@@ -224,7 +225,7 @@ func _fill_list() -> void:
 			continue
 		_shown.append(i)
 		_list.add_item("%s%s  ·  %s%s" % ["★ " if fav else "", Songs.title(song), (who + "  ·  ") if who != "" else "", _mmss(Songs.duration(song))], _blank)
-		_list.set_item_tooltip(_list.item_count - 1, "%s  ·  %d BPM" % [chart["key"]["name"], roundi(chart["tempo"]["bpm"])])
+		_list.set_item_tooltip(_list.item_count - 1, tr("%s  ·  %d BPM") % [Words.key(chart["key"]["name"]), roundi(chart["tempo"]["bpm"])])
 		_covers_due.append([_list.item_count - 1, song])
 	var own := songs.filter(func(s): return s["origin"] == "library").size()
 	_drop_hint.visible = own == 0 and main.importer.supported()
@@ -270,15 +271,15 @@ func on_song_imported(song_id: String) -> void:
 
 func _update_engine_status(info: Dictionary) -> void:
 	if not main.importer.supported():
-		_engine.text = "On this device, add song folders made by Riffline on a computer" + \
-			(" (copy them into Riffline's folder in the Files app)." if OS.get_name() == "iOS" else ".")
+		_engine.text = tr("On this device, add song folders made by Riffline on a computer") + \
+			(tr(" (copy them into Riffline's folder in the Files app).") if OS.get_name() == "iOS" else ".")
 	elif info.is_empty():
-		_engine.text = "To import audio, set up Riffline's song analyser (README: \"Importing songs\"), or set its command in Settings."
+		_engine.text = tr("To import audio, set up Riffline's song analyser (README: \"Importing songs\"), or set its command in Settings.")
 	else:
 		var extras := []
-		extras.append("stem separation ✓" if info.get("demucs") else "stem separation off (more accurate drums and bass when on)")
-		extras.append("note transcription ✓" if info.get("basicPitch") else "note transcription off (exact guitar and keys notes when on)")
-		_engine.text = "Song analyser %s ready.  %s" % [info.get("version", ""), "  ·  ".join(extras)]
+		extras.append(tr("stem separation ✓") if info.get("demucs") else tr("stem separation off (more accurate drums and bass when on)"))
+		extras.append(tr("note transcription ✓") if info.get("basicPitch") else tr("note transcription off (exact guitar and keys notes when on)"))
+		_engine.text = tr("Song analyser %s ready.  %s") % [info.get("version", ""), "  ·  ".join(extras)]
 
 
 func _select(index: int) -> void:
@@ -287,7 +288,7 @@ func _select(index: int) -> void:
 	var song: Dictionary = Songs.full(songs[index])
 	select_id = songs[index]["id"]
 	if song.is_empty():  # deleted while the list was open
-		_details.add_child(UI.label("This song isn't there any more.", 17, D.MUTED))
+		_details.add_child(UI.label(tr("This song isn't there any more."), 17, D.MUTED))
 		return
 	var chart: Dictionary = song["chart"]
 	var s: Dictionary = main.settings.data
@@ -303,12 +304,12 @@ func _select(index: int) -> void:
 	words.add_child(UI.label(Songs.title(song), 28, D.TEXT, true, true))
 	head.add_child(words)
 	_details.add_child(head)
-	var facts := ["Key %s" % chart["key"]["name"], "%d BPM" % roundi(chart["tempo"]["bpm"]), _mmss(Songs.duration(song))]
+	var facts := [tr("Key %s") % Words.key(chart["key"]["name"]), tr("%d BPM") % roundi(chart["tempo"]["bpm"]), _mmss(Songs.duration(song))]
 	var per_bar := int(chart["tempo"].get("beatsPerBar", 4))
 	if per_bar != 4:
-		facts.insert(2, "%d/4 time" % per_bar)
+		facts.insert(2, tr("%d/4 time") % per_bar)
 	if absf(chart["reference"].get("offsetCents", 0.0)) >= 10.0:
-		facts.append("tuned to A = %s Hz" % chart["reference"]["a4Hz"])
+		facts.append(tr("tuned to A = %s Hz") % chart["reference"]["a4Hz"])
 	if chart.get("song", {}).get("artist", "") != "":
 		facts.insert(0, chart["song"]["artist"])
 	words.add_child(UI.label("   ·   ".join(facts), 15, D.MUTED, false, true))
@@ -318,8 +319,8 @@ func _select(index: int) -> void:
 	fav.toggle_mode = true
 	fav.button_pressed = main.scores.is_favourite(song["id"])
 	var small := UI.compact()
-	fav.text = ("★" if small else "★ Favourite") if fav.button_pressed else ("☆" if small else "☆ Add to favourites")
-	fav.tooltip_text = "Favourite"
+	fav.text = ("★" if small else tr("★ Favourite")) if fav.button_pressed else ("☆" if small else tr("☆ Add to favourites"))
+	fav.tooltip_text = tr("Favourite")
 	fav.custom_minimum_size = Vector2(56 if small else 200, 40)
 	fav.toggled.connect(func(on):
 		main.scores.set_favourite(song["id"], on)
@@ -337,10 +338,10 @@ func _select(index: int) -> void:
 	var playable := Songs.playable(song)
 	if not s["play_as"] in playable and not playable.is_empty():
 		s["play_as"] = playable[0]
-	_details.add_child(UI.label("Instrument", 14, D.MUTED))
+	_details.add_child(UI.label(tr("Instrument"), 14, D.MUTED))
 	var options := []
 	for p in Instruments.PLAY_AS:
-		options.append([p, Instruments.PLAY_AS_LABEL[p], p in playable])
+		options.append([p, Instruments.name_of(p), p in playable])
 	_details.add_child(UI.segmented(options, s["play_as"], func(v):
 		s["play_as"] = v
 		_rate_again()
@@ -349,23 +350,23 @@ func _select(index: int) -> void:
 	if s["play_as"] == "vocals":
 		_voice_choice(song)
 	if s["play_as"] == "pads" and MelodicPads.available(song):
-		_details.add_child(UI.label("The pads play", 14, D.MUTED))
-		var kit_label := "The song's pad kit" if song["chart"].has("pads") else "The drums"
-		_details.add_child(UI.segmented([["kit", kit_label, true], ["melodic", "The keys part (in fourths)", true]],
+		_details.add_child(UI.label(tr("The pads play"), 14, D.MUTED))
+		var kit_label := tr("The song's pad kit") if song["chart"].has("pads") else tr("The drums")
+		_details.add_child(UI.segmented([["kit", kit_label, true], ["melodic", tr("The keys part (in fourths)"), true]],
 			s["pads_layout"], func(v): s["pads_layout"] = v))
 	if s["play_as"] == "keys":
 		var kb: Vector2i = main.settings.keyboard()
-		_details.add_child(UI.label("Your keyboard: %d keys, %s-%s (change in Settings)" % [s["keyboard_size"],
-			Instruments.note_with_octave(kb.x), Instruments.note_with_octave(kb.y)], 13, D.MUTED))
-		_details.add_child(UI.segmented([["both", "Both hands", true], ["left", "Left hand (teal)", true],
-			["right", "Right hand (orange)", true]], s["keys_hand"], func(v):
+		_details.add_child(UI.label(tr("Your keyboard: %d keys, %s-%s (change in Settings)") % [s["keyboard_size"],
+			Instruments.note_with_octave(kb.x), Instruments.note_with_octave(kb.y)], 13, D.MUTED, false, true))
+		_details.add_child(UI.segmented([["both", tr("Both hands"), true], ["left", tr("Left hand (teal)"), true],
+			["right", tr("Right hand (orange)"), true]], s["keys_hand"], func(v):
 			s["keys_hand"] = v
 			_show_best(best_label, song)))
-	_details.add_child(UI.label("Difficulty", 14, D.MUTED))
+	_details.add_child(UI.label(tr("Difficulty"), 14, D.MUTED))
 	var dots := RatingDots.new()
 	var diffs := []
 	for i in Instruments.DIFFICULTIES.size():
-		diffs.append([i + 1, Instruments.DIFFICULTIES[i], true])
+		diffs.append([i + 1, Instruments.level_name(i), true])
 	_details.add_child(UI.segmented(diffs, s["difficulty"], func(v):
 		s["difficulty"] = v
 		dots.rating = Ratings.dots(_rating_of(song))
@@ -373,119 +374,119 @@ func _select(index: int) -> void:
 		_show_best(best_label, song)))
 	var rated := HBoxContainer.new()
 	rated.add_theme_constant_override("separation", 12)
-	rated.add_child(UI.label("How hard that is", 14, D.MUTED))
+	rated.add_child(UI.label(tr("How hard that is"), 14, D.MUTED))
 	dots.rating = Ratings.dots(_rating_of(song))
-	dots.tooltip_text = "From this song's speed, coordination, shapes, jumps and range"
+	dots.tooltip_text = tr("From this song's speed, coordination, shapes, jumps and range")
 	rated.add_child(dots)
 	_details.add_child(rated)
 	if s["play_as"] != "vocals":  # (every sung note is in every difficulty)
-		var follow := UI.toggle("Follow me: more or fewer notes as I play", s["follow_me"], func(v): s["follow_me"] = v)
-		follow.tooltip_text = "Starts on the difficulty above. Four good bars step it up; a rough patch eases it off."
+		var follow := UI.toggle(tr("Follow me: more or fewer notes as I play"), s["follow_me"], func(v): s["follow_me"] = v)
+		follow.tooltip_text = tr("Starts on the difficulty above. Four good bars step it up; a rough patch eases it off.")
 		_details.add_child(follow)
 	_show_best(best_label, song)
 	var runs: Array = main.scores.history(song["id"], s["play_as"])
 	var progress := HistoryChart.new()
 	progress.runs = runs.slice(-24)
-	_details.add_child(UI.label(_progress_text(runs), 14, D.MUTED))
+	_details.add_child(UI.label(_progress_text(runs), 14, D.MUTED, false, true))
 	_details.add_child(progress)
-	_details.add_child(UI.label("Show notes as", 14, D.MUTED))
-	_details.add_child(UI.segmented([["names", "Names (G string, G chord)", true],
-		["diagram", "Diagram (neck, keyboard, kit)", true]], s["mode"], func(v): s["mode"] = v))
-	_details.add_child(UI.slider("Speed", s["speed"], 0.25, 1.5, 0.05, func(v): return "%d%%" % roundi(v * 100.0),
+	_details.add_child(UI.label(tr("Show notes as"), 14, D.MUTED))
+	_details.add_child(UI.segmented([["names", tr("Names (G string, G chord)"), true],
+		["diagram", tr("Diagram (neck, keyboard, kit)"), true]], s["mode"], func(v): s["mode"] = v))
+	_details.add_child(UI.slider(tr("Speed"), s["speed"], 0.25, 1.5, 0.05, func(v): return "%d%%" % roundi(v * 100.0),
 		func(v): s["speed"] = v))
 	var stem: String = "drums" if s["play_as"] == "pads" else s["play_as"]
 	if chart["audio"]["stems"].has(stem):
-		_details.add_child(UI.slider("Your part in the backing", s["part_volume"], 0.0, 1.0, 0.05,
+		_details.add_child(UI.slider(tr("Your part in the backing"), s["part_volume"], 0.0, 1.0, 0.05,
 			func(v): return "%d%%" % roundi(v * 100.0), func(v): s["part_volume"] = v))
-	_details.add_child(UI.toggle("Wait mode (the song waits for you)", s["wait_mode"], func(v): s["wait_mode"] = v))
-	_details.add_child(UI.toggle("3D highway", s["perspective"], func(v): s["perspective"] = v))
-	var play := UI.button("Play", _play.bind(song), true, Vector2(0, 58))
+	_details.add_child(UI.toggle(tr("Wait mode (the song waits for you)"), s["wait_mode"], func(v): s["wait_mode"] = v))
+	_details.add_child(UI.toggle(tr("3D highway"), s["perspective"], func(v): s["perspective"] = v))
+	var play := UI.button(tr("Play"), _play.bind(song), true, Vector2(0, 58))
 	play.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var learn := UI.button("Learn this song", _learn.bind(song), false, Vector2(0, 58))
+	var learn := UI.button(tr("Learn this song"), _learn.bind(song), false, Vector2(0, 58))
 	learn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	learn.tooltip_text = "A guided walkthrough: each section slowly, then up to speed, then the whole song."
+	learn.tooltip_text = tr("A guided walkthrough: each section slowly, then up to speed, then the whole song.")
 	_footer.add_child(play)
 	_footer.add_child(learn)
-	var band := UI.button("Play as a band…", func():
+	var band := UI.button(tr("Play as a band…"), func():
 		_stop_preview()
 		main.show_band(song), false, Vector2(0, 44))
-	band.tooltip_text = "Two to four players on one computer, each on their own instrument."
+	band.tooltip_text = tr("Two to four players on one computer, each on their own instrument.")
 	_details.add_child(band)
 	if song["origin"] == "library":
 		var part: String = "drums" if s["play_as"] == "pads" else s["play_as"]
 		var unsure: int = chart["sections"].filter(func(sec): return part in sec.get("unsure", [])).size()
 		if unsure > 0:
-			_details.add_child(UI.label("⚠ The analyser is unsure about %d section%s of this part: worth a check." %
-				[unsure, "" if unsure == 1 else "s"], 14, D.GOLD, false, true))
-		var fix := UI.button("Fix this chart", func(): main.show_editor(song, s["play_as"]), false, Vector2(0, 44))
-		fix.tooltip_text = "Correct notes, chords or drum hits the analyser got wrong; the original is kept."
+			_details.add_child(UI.label(tr_n("⚠ The analyser is unsure about %d section of this part: worth a check.",
+				"⚠ The analyser is unsure about %d sections of this part: worth a check.", unsure) % unsure, 14, D.GOLD, false, true))
+		var fix := UI.button(tr("Fix this chart"), func(): main.show_editor(song, s["play_as"]), false, Vector2(0, 44))
+		fix.tooltip_text = tr("Correct notes, chords or drum hits the analyser got wrong; the original is kept.")
 		_details.add_child(fix)
 		var name_row := HBoxContainer.new()
 		name_row.add_theme_constant_override("separation", 8)
-		var name_label := UI.label("Title and artist", 15, D.MUTED)
-		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var name_label := UI.label(tr("Title and artist"), 15, D.MUTED)
+		UI.shorten(name_label)
 		name_row.add_child(name_label)
-		name_row.add_child(UI.button("Change…", _rename.bind(song), false, Vector2(110, 40)))
+		name_row.add_child(UI.button(tr("Change…"), _rename.bind(song), false, Vector2(110, 40)))
 		_details.add_child(name_row)
 		var bg: Dictionary = chart.get("background", {})
 		var bg_row := HBoxContainer.new()
 		bg_row.add_theme_constant_override("separation", 8)
-		var bg_label := UI.label("Background: " + ("a video" if bg.get("kind", "") == "video" else
-			("a picture" if not bg.is_empty() else "none")), 15, D.MUTED)
-		bg_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var bg_label := UI.label(tr("Background: a video") if bg.get("kind", "") == "video" else
+			(tr("Background: a picture") if not bg.is_empty() else tr("Background: none")), 15, D.MUTED)
+		UI.shorten(bg_label)
 		bg_row.add_child(bg_label)
-		bg_row.add_child(UI.button("Choose…", _choose_background.bind(song), false, Vector2(110, 40)))
+		bg_row.add_child(UI.button(tr("Choose…"), _choose_background.bind(song), false, Vector2(110, 40)))
 		if not bg.is_empty():
-			bg_row.add_child(UI.button("Remove", _remove_background.bind(song), false, Vector2(100, 40)))
+			bg_row.add_child(UI.button(tr("Remove"), _remove_background.bind(song), false, Vector2(100, 40)))
 		_details.add_child(bg_row)
 		var cover_row := HBoxContainer.new()
 		cover_row.add_theme_constant_override("separation", 8)
 		var has_cover := Covers.path_of(song) != ""
-		var cover_label := UI.label("Cover: " + ("the album's" if has_cover else "made up"), 15, D.MUTED)
-		cover_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var cover_label := UI.label(tr("Cover: the album's") if has_cover else tr("Cover: made up"), 15, D.MUTED)
+		UI.shorten(cover_label)
 		cover_row.add_child(cover_label)
-		cover_row.add_child(UI.button("Choose…", _choose_cover.bind(song), false, Vector2(110, 40)))
+		cover_row.add_child(UI.button(tr("Choose…"), _choose_cover.bind(song), false, Vector2(110, 40)))
 		if has_cover:
-			cover_row.add_child(UI.button("Remove", func():
+			cover_row.add_child(UI.button(tr("Remove"), func():
 				Covers.remove(song)
 				main.show_library(song["id"]), false, Vector2(100, 40)))
 		_details.add_child(cover_row)
 		var vocals: Dictionary = chart["tracks"].get("vocals", {})
 		var lyric_row := HBoxContainer.new()
 		lyric_row.add_theme_constant_override("separation", 8)
-		var lyric_label := UI.label("Lyrics: " + ("%d words (%s)" % [vocals["lyrics"].size(), vocals.get("lyricsSource", "")]
-			if not vocals.get("lyrics", []).is_empty() else "none yet"), 15, D.MUTED)
-		lyric_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var lyric_label := UI.label(tr("Lyrics: %d words (%s)") % [vocals["lyrics"].size(), tr(vocals.get("lyricsSource", ""))]
+			if not vocals.get("lyrics", []).is_empty() else tr("Lyrics: none yet"), 15, D.MUTED)
+		UI.shorten(lyric_label)
 		lyric_row.add_child(lyric_label)
-		lyric_row.add_child(UI.button("Lyrics…", _edit_lyrics.bind(song), false, Vector2(110, 40)))
+		lyric_row.add_child(UI.button(tr("Lyrics…"), _edit_lyrics.bind(song), false, Vector2(110, 40)))
 		_details.add_child(lyric_row)
 		if chart["audio"]["stems"].has("vocals") and not vocals.is_empty() and not vocals.has("voices") and not main.importer.engine.is_empty():
 			var voices_row := HBoxContainer.new()
 			voices_row.add_theme_constant_override("separation", 8)
-			var voices_label := UI.label("Harmonies: not looked for yet", 15, D.MUTED)
+			var voices_label := UI.label(tr("Harmonies: not looked for yet"), 15, D.MUTED)
 			voices_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			voices_row.add_child(voices_label)
-			voices_row.add_child(UI.button("Look…", _find_voices.bind(song), false, Vector2(110, 40)))
+			voices_row.add_child(UI.button(tr("Look…"), _find_voices.bind(song), false, Vector2(110, 40)))
 			_details.add_child(voices_row)
 		if s["play_as"] == "vocals" and vocals.get("notes", []).is_empty():
-			_details.add_child(UI.label("Singing needs the song's vocals separated (stem separation on when it was imported).",
+			_details.add_child(UI.label(tr("Singing needs the song's vocals separated (stem separation on when it was imported)."),
 				14, D.GOLD, false, true))
-		_details.add_child(UI.button("Share this song…", _share.bind(song), false, Vector2(0, 44)))
+		_details.add_child(UI.button(tr("Share this song…"), _share.bind(song), false, Vector2(0, 44)))
 		var exports := HFlowContainer.new()  # side by side where there's room
-		exports.add_child(UI.button("Export as MIDI…", _export_midi.bind(song, "mid"), false, Vector2(0, 44)))
-		exports.add_child(UI.button("Export as sheet music (MusicXML)…", _export_midi.bind(song, "musicxml"), false,
+		exports.add_child(UI.button(tr("Export as MIDI…"), _export_midi.bind(song, "mid"), false, Vector2(0, 44)))
+		exports.add_child(UI.button(tr("Export as sheet music (MusicXML)…"), _export_midi.bind(song, "musicxml"), false,
 			Vector2(0, 44)))
 		_details.add_child(exports)
-		_details.add_child(UI.button("Remove from my songs", _confirm_remove.bind(song), false, Vector2(0, 44)))
+		_details.add_child(UI.button(tr("Remove from my songs"), _confirm_remove.bind(song), false, Vector2(0, 44)))
 
 
 static func _progress_text(runs: Array) -> String:
 	if runs.is_empty():
-		return "Progress: not played yet on this instrument"
+		return Words.t("Progress: not played yet on this instrument")
 	var best := 0.0
 	for r in runs:
 		best = maxf(best, float(r["acc"]))
-	return "Progress: %d play%s · first %d%% · best %d%% · last %d%%" % [runs.size(), "" if runs.size() == 1 else "s",
+	return TranslationServer.translate_plural("Progress: %d play · first %d%% · best %d%% · last %d%%", "Progress: %d plays · first %d%% · best %d%% · last %d%%", runs.size()) % [runs.size(),
 		roundi(float(runs[0]["acc"]) * 100.0), roundi(best * 100.0), roundi(float(runs[-1]["acc"]) * 100.0)]
 
 
@@ -493,11 +494,11 @@ func _show_best(label: Label, song: Dictionary) -> void:
 	var s: Dictionary = main.settings.data
 	var b: Dictionary = main.scores.best(song["id"], s["play_as"], int(s["difficulty"]))
 	if b.is_empty():
-		label.text = "No score yet on %s %s" % [Instruments.PLAY_AS_LABEL[s["play_as"]], Instruments.DIFFICULTIES[int(s["difficulty"]) - 1]]
+		label.text = tr("No score yet on %s %s") % [Instruments.name_of(s["play_as"]), Instruments.level_name(int(s["difficulty"]) - 1)]
 		label.add_theme_color_override("font_color", D.MUTED)
 	else:
-		label.text = "Your best: %d%% · %s%s" % [roundi(float(b["accuracy"]) * 100.0), Playfield._thousands(int(b["score"])),
-			" · full combo" if b.get("full_combo", false) else ""]
+		label.text = tr("Your best: %d%% · %s%s") % [roundi(float(b["accuracy"]) * 100.0), Playfield._thousands(int(b["score"])),
+			tr(" · full combo") if b.get("full_combo", false) else ""]
 		label.add_theme_color_override("font_color", D.TEXT)
 
 
@@ -505,7 +506,7 @@ func _show_best(label: Label, song: Dictionary) -> void:
 
 func _setlist_menu(song: Dictionary) -> MenuButton:
 	var menu := MenuButton.new()
-	menu.text = "Add to setlist…"
+	menu.text = tr("Add to setlist…")
 	menu.flat = false
 	menu.custom_minimum_size = Vector2(150, 40)
 	for state in ["normal", "hover", "pressed"]:
@@ -515,11 +516,11 @@ func _setlist_menu(song: Dictionary) -> MenuButton:
 	var names: Array = main.setlists.lists.map(func(l): return l["name"])
 	for name in names:
 		menu.get_popup().add_item(name)
-	menu.get_popup().add_item("A new setlist")
+	menu.get_popup().add_item(tr("A new setlist"))
 	menu.get_popup().index_pressed.connect(func(i):
 		var at: int = i if i < names.size() else main.setlists.create()
 		main.setlists.add_song(at, song["id"])
-		main.notify("Added to %s" % main.setlists.lists[at]["name"])
+		main.notify(tr("Added to %s") % main.setlists.lists[at]["name"])
 		_select(_index_of(song["id"])))
 	return menu
 
@@ -593,19 +594,19 @@ func _tuning_choice(song: Dictionary, play_as: String) -> void:
 	if play_as == "guitar" and own.is_empty() and not track.get("chords", []).is_empty():
 		_capo_choice(song, track)
 	if track["tuning"].get("alternatives", []).is_empty() and own.is_empty():
-		_details.add_child(UI.label("Tuning: %s" % track["tuning"]["name"], 15, D.TEXT))
+		_details.add_child(UI.label(tr("Tuning: %s") % track["tuning"]["name"], 15, D.TEXT))
 		return
 	var key := "%s:%s" % [song["id"], play_as]
 	var choices: Dictionary = main.settings.data["tuning_choice"]
-	var options := [[track["tuning"]["id"], "%s (as recorded)" % track["tuning"]["name"], true]]
+	var options := [[track["tuning"]["id"], tr("%s (as recorded)") % track["tuning"]["name"], true]]
 	for alt in track["tuning"].get("alternatives", []):
 		var label: String = alt["name"]
 		if int(alt.get("octaveShifted", 0)) > 0:
-			label += " (%d notes moved an octave)" % int(alt["octaveShifted"])
+			label += tr(" (%d notes moved an octave)") % int(alt["octaveShifted"])
 		options.append([alt["id"], label, true])
 	if not own.is_empty():
-		options.append(["own", "Your %s" % own["name"], true])
-	_details.add_child(UI.label("Tuning", 14, D.MUTED))
+		options.append(["own", tr("Your %s") % own["name"], true])
+	_details.add_child(UI.label(tr("Tuning"), 14, D.MUTED))
 	_details.add_child(UI.segmented(options, main.settings.tuning_for(song["id"], play_as), func(v):
 		if v == track["tuning"]["id"] and own.is_empty():
 			choices.erase(key)
@@ -623,18 +624,18 @@ func _voice_choice(song: Dictionary) -> void:
 	var now := Harmony.voice_of(str(choices.get(key, "")))
 	if not now in voices:
 		now = "tune"
-	_details.add_child(UI.label("You sing", 14, D.MUTED))
-	_details.add_child(UI.segmented(voices.map(func(v): return [v, Harmony.NAMES[v], true]), now, func(v):
+	_details.add_child(UI.label(tr("You sing"), 14, D.MUTED))
+	_details.add_child(UI.segmented(voices.map(func(v): return [v, Harmony.name_of(v), true]), now, func(v):
 		if v == "tune":
 			choices.erase(key)
 		else:
 			choices[key] = "voice:" + v))
 	var found: int = Songs.track(song, "vocals").get("harmony", []).size()
-	var about := "The thirds are made up by the game, from the song's key and chords."
+	var about := tr("The thirds are made up by the game, from the song's key and chords.")
 	if found > 0:
-		about = "Somebody sings along in this song: %d notes. " % found + about
+		about = tr("Somebody sings along in this song: %d notes. ") % found + about
 	_details.add_child(UI.label(about, 13, D.MUTED, false, true))
-	_details.add_child(UI.toggle("Guide tone (sings your part with you)", main.settings.data["guide_tone"],
+	_details.add_child(UI.toggle(tr("Guide tone (sings your part with you)"), main.settings.data["guide_tone"],
 		func(v): main.settings.data["guide_tone"] = v))
 
 
@@ -645,11 +646,12 @@ func _capo_choice(song: Dictionary, track: Dictionary) -> void:
 	var now := ChordShapes.capo_of(str(choices.get(key, "")))
 	var best := ChordShapes.best_capo(track["chords"])
 	var pick := OptionButton.new()
+	pick.fit_to_longest_item = false
 	pick.custom_minimum_size = Vector2(0, 42)
-	pick.add_item("No capo")
+	pick.add_item(tr("No capo"))
 	for fret in range(1, ChordShapes.HIGHEST_CAPO + 1):
-		pick.add_item("Capo %d   ·   %d%% open chords%s" % [fret, roundi(ChordShapes.open_share(track["chords"], fret) * 100.0),
-			"   ★ easiest" if fret == best else ""])
+		pick.add_item(tr("Capo %d   ·   %d%% open chords%s") % [fret, roundi(ChordShapes.open_share(track["chords"], fret) * 100.0),
+			tr("   ★ easiest") if fret == best else ""])
 	pick.select(now)
 	pick.item_selected.connect(func(i):
 		if i > 0:
@@ -657,7 +659,7 @@ func _capo_choice(song: Dictionary, track: Dictionary) -> void:
 		elif now > 0:
 			choices.erase(key)
 		_select(_index_of(song["id"])))
-	_details.add_child(UI.label("Capo" + ("  (fret %d makes this one easiest)" % best if best > 0 else ""), 14, D.MUTED))
+	_details.add_child(UI.label(tr("Capo  (fret %d makes this one easiest)") % best if best > 0 else tr("Capo"), 14, D.MUTED))
 	_details.add_child(pick)
 
 
@@ -687,7 +689,7 @@ func _choose_cover(song: Dictionary) -> void:
 	var dialog := _dialog(FileDialog.FILE_MODE_OPEN_FILE, ["*.png, *.jpg, *.jpeg, *.webp ; Pictures"])
 	dialog.file_selected.connect(func(path: String):
 		var error := Covers.set_cover(song, path)
-		main.notify(error if error != "" else "Cover changed.")
+		main.notify(error if error != "" else tr("Cover changed."))
 		main.show_library(song["id"]))
 	dialog.popup_centered_ratio(0.7)
 
@@ -696,13 +698,13 @@ func _choose_background(song: Dictionary) -> void:
 	var dialog := _dialog(FileDialog.FILE_MODE_OPEN_FILE, ["*.png, *.jpg, *.jpeg, *.webp ; Pictures",
 		"*.ogv, *.mp4, *.mov, *.webm, *.mkv, *.m4v ; Videos", "* ; All files"])
 	dialog.file_selected.connect(func(path: String):
-		main.notify("Adding the background…")
+		main.notify(tr("Adding the background…"))
 		var host := main
 		var engine: Array = main.importer.engine
 		var worker := Thread.new()
 		worker.start(func():
 			var error := SongMedia.set_background(song, path, engine)
-			host.job_done.call_deferred(worker, error if error != "" else "Background added.", song["id"])))
+			host.job_done.call_deferred(worker, error if error != "" else tr("Background added."), song["id"])))
 	dialog.popup_centered_ratio(0.7)
 
 
@@ -713,14 +715,15 @@ func _remove_background(song: Dictionary) -> void:
 
 func _share(song: Dictionary) -> void:
 	var box := ConfirmationDialog.new()
-	box.title = "Share this song"
-	box.ok_button_text = "Save pack…"
+	box.cancel_button_text = tr("Cancel")
+	box.title = tr("Share this song")
+	box.ok_button_text = tr("Save pack…")
 	var v := VBoxContainer.new()
-	v.add_child(UI.label("Saves one .riffline file with the chart, your fixes, the pad sounds and the background. "
-		+ "Whoever opens it attaches their own copy of the song. The lyrics go with the audio: only when you tick the box.",
+	v.add_child(UI.label(tr("Saves one .riffline file with the chart, your fixes, the pad sounds and the background. "
+		+ "Whoever opens it attaches their own copy of the song. The lyrics go with the audio: only when you tick the box."),
 		14, D.TEXT, false, true))
 	var audio := CheckBox.new()
-	audio.text = "Include the song's audio and lyrics (only if you have the right to share them)"
+	audio.text = tr("Include the song's audio and lyrics (only if you have the right to share them)")
 	v.add_child(audio)
 	v.custom_minimum_size = Vector2(520, 0)
 	box.add_child(v)
@@ -729,7 +732,7 @@ func _share(song: Dictionary) -> void:
 		save.current_file = Importer.slug(Songs.title(song)) + ".riffline"
 		save.file_selected.connect(func(path: String):
 			var error := SongMedia.export_pack(song, path, audio.button_pressed)
-			main.notify(error if error != "" else "Saved %s" % path.get_file()))
+			main.notify(error if error != "" else tr("Saved %s") % path.get_file()))
 		save.popup_centered_ratio(0.7))
 	add_child(box)
 	box.popup_centered()
@@ -740,19 +743,20 @@ func _export_midi(song: Dictionary, format := "mid") -> void:
 	## program: every part, the song's tempo, sections and chord names. Lyrics only when ticked.
 	var xml := format == "musicxml"
 	var box := ConfirmationDialog.new()
-	box.title = "Export as sheet music" if xml else "Export as MIDI"
-	box.ok_button_text = "Save…"
+	box.cancel_button_text = tr("Cancel")
+	box.title = tr("Export as sheet music") if xml else tr("Export as MIDI")
+	box.ok_button_text = tr("Save…")
 	var v := VBoxContainer.new()
 	if xml:
-		v.add_child(UI.label("Saves a .musicxml score for MuseScore, Guitar Pro, Sibelius or Dorico: every part on "
+		v.add_child(UI.label(tr("Saves a .musicxml score for MuseScore, Guitar Pro, Sibelius or Dorico: every part on "
 			+ "its own staff (guitar and bass with tab, keys split between the hands), chord symbols, sections, "
-			+ "and the song's tempo, key and time signatures. Notes are rounded to sixteenths.", 14, D.TEXT, false, true))
+			+ "and the song's tempo, key and time signatures. Notes are rounded to sixteenths."), 14, D.TEXT, false, true))
 	else:
-		v.add_child(UI.label("Saves a .mid file with every part on its own track (with your chart fixes), the song's "
-			+ "tempo map, its sections and the chord names. Line it up with the recording at the very start.",
+		v.add_child(UI.label(tr("Saves a .mid file with every part on its own track (with your chart fixes), the song's "
+			+ "tempo map, its sections and the chord names. Line it up with the recording at the very start."),
 			14, D.TEXT, false, true))
 	var words := CheckBox.new()
-	words.text = "Include the lyrics (only if you have the right to share them)"
+	words.text = tr("Include the lyrics (only if you have the right to share them)")
 	if not song["chart"]["tracks"].get("vocals", {}).get("lyrics", []).is_empty():
 		v.add_child(words)
 	v.custom_minimum_size = Vector2(520, 0)
@@ -767,7 +771,7 @@ func _export_midi(song: Dictionary, format := "mid") -> void:
 				MidiExport.save(song["chart"], path, words.button_pressed)
 			if error == "":
 				main.award(main.achievements.on_export())
-			main.notify(error if error != "" else "Saved %s" % path.get_file()))
+			main.notify(error if error != "" else tr("Saved %s") % path.get_file()))
 		save.popup_centered_ratio(0.7))
 	add_child(box)
 	box.popup_centered()
@@ -790,7 +794,7 @@ func _open_pack() -> void:
 		elif result["needs_audio"]:
 			_ask_for_audio(result["folder"])
 		else:
-			main.notify("Added the song.")
+			main.notify(tr("Added the song."))
 			main.show_library(String(result["folder"]).get_file()))
 	dialog.popup_centered_ratio(0.7)
 
@@ -798,15 +802,16 @@ func _open_pack() -> void:
 func _edit_lyrics(song: Dictionary) -> void:
 	## Paste lyrics (or load an .lrc / .txt): the analyser lines them up with the sung notes.
 	if main.importer.engine.is_empty():
-		main.notify("Adding lyrics needs the song analyser (see Settings).", 8.0)
+		main.notify(tr("Adding lyrics needs the song analyser (see Settings)."), 8.0)
 		return
 	var dialog := ConfirmationDialog.new()
-	dialog.title = "Lyrics: %s" % Songs.title(song)
-	dialog.ok_button_text = "Save"
+	dialog.cancel_button_text = tr("Cancel")
+	dialog.title = tr("Lyrics: %s") % Songs.title(song)
+	dialog.ok_button_text = tr("Save")
 	var box := VBoxContainer.new()
 	box.custom_minimum_size = Vector2(720, 460)
-	box.add_child(UI.label("Paste the words, one sung line per line, or load an .lrc file (with times, the most "
-		+ "accurate). They stay with this song on this device.", 15, D.MUTED, false, true))
+	box.add_child(UI.label(tr("Paste the words, one sung line per line, or load an .lrc file (with times, the most "
+		+ "accurate). They stay with this song on this device."), 15, D.MUTED, false, true))
 	var text := TextEdit.new()
 	text.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	text.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
@@ -818,7 +823,7 @@ func _edit_lyrics(song: Dictionary) -> void:
 	keys.sort()
 	text.text = "\n".join(keys.map(func(k): return lines[k]))
 	box.add_child(text)
-	box.add_child(UI.button("Load a file (.lrc or .txt)…", func():
+	box.add_child(UI.button(tr("Load a file (.lrc or .txt)…"), func():
 		var pick := _dialog(FileDialog.FILE_MODE_OPEN_FILE, ["*.lrc, *.txt ; Lyrics", "* ; All files"])
 		pick.file_selected.connect(func(path: String): text.text = FileAccess.get_file_as_string(path))
 		pick.popup_centered_ratio(0.7), false, Vector2(0, 40)))
@@ -829,7 +834,7 @@ func _edit_lyrics(song: Dictionary) -> void:
 		f.store_string(text.text)
 		f.close()
 		var folder: String = song["folder"]
-		main.notify("Lining up the lyrics…")
+		main.notify(tr("Lining up the lyrics…"))
 		var host := main
 		var engine: Array = main.importer.engine
 		var worker := Thread.new()
@@ -839,15 +844,15 @@ func _edit_lyrics(song: Dictionary) -> void:
 				ProjectSettings.globalize_path(tmp)]
 			var code := OS.execute(engine[0], PackedStringArray(args), out, true)
 			var last: String = "".join(out).strip_edges().split("\n")[-1].trim_prefix("error: ")
-			host.job_done.call_deferred(worker, "Lyrics saved." if code == 0 else
-				"Couldn't add those lyrics: " + Importer.readable_error(last), folder.get_file())))
+			host.job_done.call_deferred(worker, tr("Lyrics saved.") if code == 0 else
+				tr("Couldn't add those lyrics: ") + Importer.readable_error(last), folder.get_file())))
 	add_child(dialog)
 	dialog.popup_centered()
 
 
 func _find_voices(song: Dictionary) -> void:
 	## Songs imported before harmonies were looked for: the analyser listens to the vocals again.
-	main.notify("Listening to the vocals again…", 8.0)
+	main.notify(tr("Listening to the vocals again…"), 8.0)
 	var folder: String = song["folder"]
 	var host := main
 	var engine: Array = main.importer.engine
@@ -866,12 +871,12 @@ func _find_voices(song: Dictionary) -> void:
 
 func _ask_for_audio(folder: String) -> void:
 	if main.importer.engine.is_empty():
-		main.notify("This pack has no audio. Attaching your copy needs the song analyser (see Settings).", 8.0)
+		main.notify(tr("This pack has no audio. Attaching your copy needs the song analyser (see Settings)."), 8.0)
 		return
-	main.notify("This pack has no audio: choose your copy of the song.", 8.0)
+	main.notify(tr("This pack has no audio: choose your copy of the song."), 8.0)
 	var dialog := _dialog(FileDialog.FILE_MODE_OPEN_FILE, AUDIO_FILTERS)
 	dialog.file_selected.connect(func(path: String):
-		main.notify("Attaching your copy of the song…", 10.0)
+		main.notify(tr("Attaching your copy of the song…"), 10.0)
 		var host := main
 		var engine: Array = main.importer.engine
 		var worker := Thread.new()
@@ -880,20 +885,21 @@ func _ask_for_audio(folder: String) -> void:
 			var args: Array = engine.slice(1) + ["attach-audio", ProjectSettings.globalize_path(folder), path]
 			var code := OS.execute(engine[0], PackedStringArray(args), out, true)
 			var last: String = "".join(out).strip_edges().split("\n")[-1].trim_prefix("error: ")
-			host.job_done.call_deferred(worker, "Song ready." if code == 0 else
-				"Couldn't attach that audio: " + Importer.readable_error(last), folder.get_file())))
+			host.job_done.call_deferred(worker, tr("Song ready.") if code == 0 else
+				tr("Couldn't attach that audio: ") + Importer.readable_error(last), folder.get_file())))
 	dialog.popup_centered_ratio(0.7)
 
 
 func _rename(song: Dictionary) -> void:
 	## Files without tags come in under their file name.
 	var dialog := ConfirmationDialog.new()
-	dialog.title = "Title and artist"
-	dialog.ok_button_text = "Save"
+	dialog.cancel_button_text = tr("Cancel")
+	dialog.title = tr("Title and artist")
+	dialog.ok_button_text = tr("Save")
 	var box := VBoxContainer.new()
 	box.custom_minimum_size = Vector2(480, 0)
 	var fields := []
-	for spec in [["Title", Songs.title(song)], ["Artist", str(song["chart"]["song"].get("artist", ""))]]:
+	for spec in [[tr("Title"), Songs.title(song)], [tr("Artist"), str(song["chart"]["song"].get("artist", ""))]]:
 		box.add_child(UI.label(spec[0], 14, D.MUTED))
 		var edit := LineEdit.new()
 		edit.text = spec[1]
@@ -907,7 +913,7 @@ func _rename(song: Dictionary) -> void:
 		if Songs.rename(song, fields[0].text, fields[1].text):
 			main.show_library(song["id"])
 		else:
-			main.notify("A song needs a title."))
+			main.notify(tr("A song needs a title.")))
 	add_child(dialog)
 	dialog.popup_centered()
 	fields[0].grab_focus()
@@ -916,11 +922,12 @@ func _rename(song: Dictionary) -> void:
 
 func _confirm_remove(song: Dictionary) -> void:
 	var dialog := ConfirmationDialog.new()
-	dialog.dialog_text = "Remove \"%s\" from your songs?\nThis deletes its chart and audio from Riffline (your original file isn't touched)." % Songs.title(song)
-	dialog.ok_button_text = "Remove"
+	dialog.cancel_button_text = tr("Cancel")
+	dialog.dialog_text = tr("Remove \"%s\" from your songs?\nThis deletes its chart and audio from Riffline (your original file isn't touched).") % Songs.title(song)
+	dialog.ok_button_text = tr("Remove")
 	dialog.confirmed.connect(func():
 		_remove_dir(song["folder"])
-		main.notify("Removed %s" % Songs.title(song))
+		main.notify(tr("Removed %s") % Songs.title(song))
 		main.show_library())
 	add_child(dialog)
 	dialog.popup_centered()
@@ -961,7 +968,7 @@ func _add_folder() -> void:
 
 func _copy_song_folder(path: String) -> void:
 	if Songs.load_song(path, "library").is_empty():
-		main.notify("That folder has no Riffline chart.json.")
+		main.notify(tr("That folder has no Riffline chart.json."))
 		return
 	var target := Songs.library_dir().path_join("%s-%d" % [path.get_file().to_lower(), Time.get_unix_time_from_system()])
 	_copy_dir(path, target)

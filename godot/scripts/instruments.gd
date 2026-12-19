@@ -2,6 +2,8 @@
 ## Mirrors src/riffline/game/instruments.py and kit.py.
 extends RefCounted
 
+const Words := preload("res://scripts/words.gd")
+
 const PLAY_AS := ["guitar", "bass", "keys", "drums", "pads", "vocals"]
 const PLAY_AS_LABEL := {"guitar": "Guitar", "bass": "Bass", "keys": "Keys", "drums": "Drums", "pads": "Pads",
 	"vocals": "Vocals"}
@@ -180,6 +182,22 @@ static func string_color(index: int, low_extra := 0) -> Color:
 		var extra: Array = EXTRA_STRING_COLORS_SAFE if colour_blind else EXTRA_STRING_COLORS
 		return extra[mini(-i - 1, extra.size() - 1)]
 	return colours[posmod(i, colours.size())]
+
+
+static func name_of(play_as: String) -> String:
+	return Words.t(PLAY_AS_LABEL[play_as])
+
+
+static func level_name(level: int) -> String:
+	return Words.t(DIFFICULTIES[level])
+
+
+static func input_word(play_as: String) -> String:
+	return Words.t(INPUT_WORD[play_as])
+
+
+static func drum_name(id: String) -> String:
+	return Words.t(drum_lane(id)["label"])
 
 
 static func drum_lane(id: String) -> Dictionary:

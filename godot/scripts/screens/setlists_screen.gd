@@ -24,10 +24,10 @@ func _ready() -> void:
 	var root := VBoxContainer.new()
 	root.add_theme_constant_override("separation", 14)
 	var top := HBoxContainer.new()
-	var heading := UI.heading("Setlists", 40)
+	var heading := UI.heading(tr("Setlists"), 40)
 	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(heading)
-	top.add_child(UI.button("Back", func(): main.show_library(), false, Vector2(120, 46)))
+	top.add_child(UI.button(tr("Back"), func(): main.show_library(), false, Vector2(120, 46)))
 	root.add_child(top)
 	var body := HBoxContainer.new()
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -43,7 +43,7 @@ func _ready() -> void:
 		pick = i
 		_show())
 	left.add_child(_lists)
-	left.add_child(UI.button("New setlist", func():
+	left.add_child(UI.button(tr("New setlist"), func():
 		pick = main.setlists.create()
 		_fill(), main.setlists.lists.is_empty()))
 	body.add_child(left)
@@ -85,7 +85,7 @@ func _fill() -> void:
 		var seconds := 0.0
 		for s in known:
 			seconds += Songs.duration(s)
-		_lists.add_item("%s   ·   %d song%s, %d min" % [list["name"], known.size(), "" if known.size() == 1 else "s", roundi(seconds / 60.0)])
+		_lists.add_item("%s   ·   %s" % [list["name"], tr_n("%d song, %d min", "%d songs, %d min", known.size()) % [known.size(), roundi(seconds / 60.0)]])
 	pick = clampi(pick, 0, maxi(0, lists.size() - 1))
 	if not lists.is_empty():
 		_lists.select(pick)
@@ -96,15 +96,15 @@ func _show() -> void:
 	for c in _details.get_children() + _footer.get_children():
 		c.queue_free()
 	if main.setlists.lists.is_empty():
-		_details.add_child(UI.label("No setlists yet", 26, D.TEXT, true))
-		_details.add_child(UI.label("A setlist plays several songs in a row, like a gig: each one starts by itself after the "
-			+ "last, and at the end you get a grade for the whole set.", 17, D.MUTED, false, true))
+		_details.add_child(UI.label(tr("No setlists yet"), 26, D.TEXT, true))
+		_details.add_child(UI.label(tr("A setlist plays several songs in a row, like a gig: each one starts by itself after the "
+			+ "last, and at the end you get a grade for the whole set."), 17, D.MUTED, false, true))
 		return
 	var list: Dictionary = main.setlists.lists[pick]
 	var s: Dictionary = main.settings.data
 	var name := LineEdit.new()
 	name.text = list["name"]
-	name.placeholder_text = "Name"
+	name.placeholder_text = tr("Name")
 	name.max_length = 60
 	name.custom_minimum_size = Vector2(0, 46)
 	name.add_theme_font_size_override("font_size", 22)
@@ -119,7 +119,7 @@ func _show() -> void:
 	for i in list["songs"].size():
 		_details.add_child(_song_row(list, i, s["play_as"]))
 	var add := MenuButton.new()
-	add.text = "Add a song…"
+	add.text = tr("Add a song…")
 	add.flat = false
 	add.custom_minimum_size = Vector2(0, 46)
 	for state in ["normal", "hover", "pressed"]:
@@ -134,26 +134,26 @@ func _show() -> void:
 		main.setlists.add_song(pick, order[i]["id"])
 		_fill())
 	_details.add_child(add)
-	_details.add_child(UI.label("Play it on", 14, D.MUTED))
+	_details.add_child(UI.label(tr("Play it on"), 14, D.MUTED))
 	var known := _known(list)
 	var options := []
 	for p in Instruments.PLAY_AS:
-		options.append([p, Instruments.PLAY_AS_LABEL[p], known.any(func(song): return p in Songs.playable(song))])
+		options.append([p, Instruments.name_of(p), known.any(func(song): return p in Songs.playable(song))])
 	_details.add_child(UI.segmented(options, s["play_as"], func(v):
 		s["play_as"] = v
 		_show()))
 	var diffs := []
 	for i in Instruments.DIFFICULTIES.size():
-		diffs.append([i + 1, Instruments.DIFFICULTIES[i], true])
+		diffs.append([i + 1, Instruments.level_name(i), true])
 	_details.add_child(UI.segmented(diffs, s["difficulty"], func(v): s["difficulty"] = v))
 	var run := playable_run(list["name"], known, s["play_as"])
-	var play := UI.button("Play setlist" if not run.songs.is_empty() else "Add a song first", func():
+	var play := UI.button(tr("Play setlist") if not run.songs.is_empty() else tr("Add a song first"), func():
 		main.settings.save()
 		main.start_setlist(run), true, Vector2(0, 58))
 	play.disabled = run.songs.is_empty()
 	play.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_footer.add_child(play)
-	_footer.add_child(UI.button("Delete", _delete, false, Vector2(130, 58)))
+	_footer.add_child(UI.button(tr("Delete"), _delete, false, Vector2(130, 58)))
 
 
 func _song_row(list: Dictionary, i: int, play_as: String) -> HBoxContainer:
@@ -169,23 +169,23 @@ func _song_row(list: Dictionary, i: int, play_as: String) -> HBoxContainer:
 		cover.texture = Covers.of(songs[id], 40)
 		cover.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
 		row.add_child(cover)
-	var words := "(no longer in your songs)"
+	var words := tr("(no longer in your songs)")
 	if known:
 		words = Songs.title(songs[id])
 		if not play_as in Songs.playable(songs[id]):
-			words += "   (no %s part: skipped)" % Instruments.PLAY_AS_LABEL[play_as].to_lower()
+			words += tr("   (no %s part: skipped)") % Instruments.name_of(play_as).to_lower()
 	var title := UI.label(words, 18, D.TEXT if known and play_as in Songs.playable(songs[id]) else D.MUTED, true)
 	title.clip_text = true
 	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(title)
-	for step in [["Up", -1, i > 0], ["Down", 1, i < list["songs"].size() - 1]]:
+	for step in [[tr("Up"), -1, i > 0], [tr("Down"), 1, i < list["songs"].size() - 1]]:
 		var b := UI.button(step[0], func():
 			main.setlists.move_song(pick, i, step[1])
 			_fill(), false, Vector2(72, 42))
 		b.disabled = not step[2]
 		row.add_child(b)
-	row.add_child(UI.button("Remove", func():
+	row.add_child(UI.button(tr("Remove"), func():
 		main.setlists.remove_song(pick, i)
 		_fill(), false, Vector2(96, 42)))
 	return row
@@ -193,9 +193,10 @@ func _song_row(list: Dictionary, i: int, play_as: String) -> HBoxContainer:
 
 func _delete() -> void:
 	var ask := ConfirmationDialog.new()
-	ask.title = "Delete this setlist?"
-	ask.dialog_text = "\"%s\" will be deleted. Your songs stay." % main.setlists.lists[pick]["name"]
-	ask.ok_button_text = "Delete"
+	ask.cancel_button_text = tr("Cancel")
+	ask.title = tr("Delete this setlist?")
+	ask.dialog_text = tr("\"%s\" will be deleted. Your songs stay.") % main.setlists.lists[pick]["name"]
+	ask.ok_button_text = tr("Delete")
 	ask.confirmed.connect(func():
 		main.setlists.remove(pick)
 		_fill())

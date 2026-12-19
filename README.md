@@ -90,6 +90,8 @@ you play along on the real thing.
   play its pitch, without picking it.
 * **Songs to your phone:** "Send to a phone" on the computer and "Get songs from a
   computer" on the phone or tablet move songs over your Wi-Fi with a six-digit code.
+* **Other languages:** every text in the game can be translated. Spanish is there as a first draft, and
+  [anyone can improve it or add another](docs/TRANSLATING.md) without building anything.
 * **Achievements:** 22 of them, from your first song to a full combo on Expert; on Steam
   they show there too.
 * **Song structure:** the analyser names the parts of a song (Intro, Verse 1,

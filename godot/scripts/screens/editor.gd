@@ -15,6 +15,7 @@ const Targets := preload("res://scripts/targets.gd")
 const ChordShapes := preload("res://scripts/chord_shapes.gd")
 const Playfield := preload("res://scripts/playfield.gd")
 const BeatFix := preload("res://scripts/beat_fix.gd")
+const Words := preload("res://scripts/words.gd")
 
 const WINDOW_BEATS := 2.0  ## items shown: from just before the playhead to this many beats after
 const QUALITIES := ChordShapes.QUALITIES
@@ -99,17 +100,17 @@ func _transport_row() -> HBoxContainer:
 	row.add_theme_constant_override("separation", 6)
 	var small := UI.compact()
 	if not small:
-		row.add_child(UI.heading("Editing", 24, D.ACCENT))
-	var what := UI.label("%s  ·  %s" % [Songs.title(song), Instruments.PLAY_AS_LABEL[play_as]], 16, D.TEXT, true)
+		row.add_child(UI.heading(tr("Editing"), 24, D.ACCENT))
+	var what := UI.label("%s  ·  %s" % [Songs.title(song), Instruments.name_of(play_as)], 16, D.TEXT, true)
 	what.clip_text = true
 	what.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	what.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	what.custom_minimum_size = Vector2(60, 0)
 	row.add_child(what)
-	for spec in [["|◀ bar", -4.0], ["◀ beat", -1.0]]:
+	for spec in [[tr("|◀ bar"), -4.0], [tr("◀ beat"), -1.0]]:
 		row.add_child(UI.button(spec[0], _step.bind(spec[1]), false, Vector2(62 if small else 74, 40)))
 	row.add_child(UI.button("▶ / ❚❚", _toggle_play, true, Vector2(90, 40)))
-	for spec in [["beat ▶", 1.0], ["bar ▶|", 4.0]]:
+	for spec in [[tr("beat ▶"), 1.0], [tr("bar ▶|"), 4.0]]:
 		row.add_child(UI.button(spec[0], _step.bind(spec[1]), false, Vector2(62 if small else 74, 40)))
 	var speeds := UI.segmented([[0.5, "50%", true], [1.0, "100%", true]], 1.0, func(v): main.transport.set_speed(v))
 	speeds.custom_minimum_size = Vector2(150, 0)
@@ -122,10 +123,10 @@ func _transport_row() -> HBoxContainer:
 
 func _sections_menu() -> OptionButton:
 	var sections := OptionButton.new()
-	sections.add_item("Jump to section…")
+	sections.add_item(tr("Jump to section…"))
 	for sec in chart.get("sections", []):
 		var unsure: bool = play_as in sec.get("unsure", []) or (play_as == "pads" and "drums" in sec.get("unsure", []))
-		sections.add_item(("⚠ " if unsure else "") + "%s  %s" % [sec["name"], _clock(sec["start"])])
+		sections.add_item(("⚠ " if unsure else "") + "%s  %s" % [Words.section(sec["name"]), _clock(sec["start"])])
 	sections.item_selected.connect(func(i):
 		if i > 0:
 			_seek(float(chart["sections"][i - 1]["start"]))
@@ -141,22 +142,22 @@ func _bottom_row() -> HBoxContainer:
 	tools.add_theme_constant_override("h_separation", 12)
 	tools.add_theme_constant_override("v_separation", 8)
 	tools.add_child(_sections_menu())
-	tools.add_child(UI.button("+ Note here", _add_item, false, Vector2(120, 44)))
+	tools.add_child(UI.button(tr("+ Note here"), _add_item, false, Vector2(120, 44)))
 	if play_as == "vocals":
-		tools.add_child(UI.button("+ Rapped here", _add_rapped, false, Vector2(130, 44)))
+		tools.add_child(UI.button(tr("+ Rapped here"), _add_rapped, false, Vector2(130, 44)))
 		tools.add_child(_rap_menu())
 	if _track().has("chords") and play_as in ["guitar", "keys"]:
-		tools.add_child(UI.button("+ Chord here", _add_chord, false, Vector2(130, 44)))
-	var beat := UI.button("Beat and bars", func(): show_beat(not beat_mode), false, Vector2(140, 44))
-	beat.tooltip_text = "Is the metronome off? Put the song's tempo and bar lines right."
+		tools.add_child(UI.button(tr("+ Chord here"), _add_chord, false, Vector2(130, 44)))
+	var beat := UI.button(tr("Beat and bars"), func(): show_beat(not beat_mode), false, Vector2(140, 44))
+	beat.tooltip_text = tr("Is the metronome off? Put the song's tempo and bar lines right.")
 	tools.add_child(beat)
 	_beat_button = beat
 	if FileAccess.file_exists(String(song["folder"]).path_join("chart.original.json")):
-		tools.add_child(UI.button("Restore original", _restore, false, Vector2(150, 44)))
+		tools.add_child(UI.button(tr("Restore original"), _restore, false, Vector2(150, 44)))
 	_status = UI.label("", 14, D.MUTED)
 	tools.add_child(_status)
 	row.add_child(tools)
-	for spec in [["Undo", _undo, false, 90], ["Save", _save, true, 110], ["Done", _leave, false, 100]]:
+	for spec in [[tr("Undo"), _undo, false, 90], [tr("Save"), _save, true, 110], [tr("Done"), _leave, false, 100]]:
 		var b := UI.button(spec[0], spec[1], spec[2], Vector2(spec[3], 44))
 		b.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		row.add_child(b)
@@ -286,10 +287,10 @@ func _process(_delta: float) -> void:
 		"drum_map": main.settings.data["drum_map"], "perspective": false, "lookahead": 2.4,
 		"stats": {"score": 0, "streak": 0, "best_streak": 0}, "multiplier": 1, "accuracy": 0.0,
 		"duration": Songs.duration(song), "speed": main.transport.speed,
-		"title": "Editing  ·  %s" % Songs.title(song), "key_labels": true, "reserve_right": 0.0, "no_hud": true,
+		"title": tr("Editing  ·  %s") % Songs.title(song), "key_labels": true, "reserve_right": 0.0, "no_hud": true,
 		"lyrics": _track().get("lyrics", []) if play_as == "vocals" else [],
 	}
-	_status.text = "Unsaved changes" if dirty else "Saved" if not undo.is_empty() else ""
+	_status.text = tr("Unsaved changes") if dirty else tr("Saved") if not undo.is_empty() else ""
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -319,7 +320,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func show_beat(on: bool) -> void:
 	beat_mode = on
 	taps.clear()
-	_beat_button.text = "Back to the notes" if on else "Beat and bars"
+	_beat_button.text = tr("Back to the notes") if on else tr("Beat and bars")
 	if UI.compact():  # the tools matter more than the highway, which only has to show the bar lines
 		_panel.custom_minimum_size.y = 372 if on else 232
 	_click()
@@ -334,7 +335,7 @@ func _click() -> void:
 
 func set_beat(tempo: Dictionary) -> void:
 	if tempo.is_empty() or tempo["beats"].size() < 2:
-		main.notify("Those taps were too few or too uneven. Tap at least %d beats in a row." % BeatFix.FEWEST_TAPS)
+		main.notify(tr("Those taps were too few or too uneven. Tap at least %d beats in a row.") % BeatFix.FEWEST_TAPS)
 		return
 	_remember()
 	BeatFix.apply(chart, tempo)
@@ -350,7 +351,7 @@ func _tap() -> void:
 	taps.append(main.transport.now())
 	if taps.size() == 1:
 		_click()  # quiet: the old clicks would only lead you astray
-	_tap_button.text = "Tap  (%d)" % taps.size()
+	_tap_button.text = tr("Tap  (%d)") % taps.size()
 	_use_taps.disabled = taps.size() < BeatFix.FEWEST_TAPS
 
 
@@ -358,14 +359,14 @@ func _beat_tools() -> void:
 	var tempo: Dictionary = chart["tempo"]
 	var known: bool = tempo["beats"].size() >= 2
 	_list.add_theme_constant_override("separation", 8)
-	_list.add_child(UI.label("%d BPM. Press play: there should be a click on every beat, and a brighter one where each bar starts." %
+	_list.add_child(UI.label(tr("%d BPM. Press play: there should be a click on every beat, and a brighter one where each bar starts.") %
 		roundi(float(tempo["bpm"])), 15, D.MUTED, false, true))
-	var rows := [["Speed", [["Half as fast", func(): set_beat(BeatFix.half(chart["tempo"]))],
-			["Twice as fast", func(): set_beat(BeatFix.twice(chart["tempo"]))]]],
-		["Bars", [["One starts here", func(): set_beat(BeatFix.bar_at(chart["tempo"], playhead))],
-			["One starts here (change only what follows)", func(): set_beat(BeatFix.bar_at(chart["tempo"], playhead, true))]]],
-		["Clicks come", [["Late: 10 ms earlier", func(): set_beat(BeatFix.shifted(chart["tempo"], -0.01))],
-			["Early: 10 ms later", func(): set_beat(BeatFix.shifted(chart["tempo"], 0.01))]]]]
+	var rows := [[tr("Speed"), [[tr("Half as fast"), func(): set_beat(BeatFix.half(chart["tempo"]))],
+			[tr("Twice as fast"), func(): set_beat(BeatFix.twice(chart["tempo"]))]]],
+		[tr("Bars"), [[tr("One starts here"), func(): set_beat(BeatFix.bar_at(chart["tempo"], playhead))],
+			[tr("One starts here (change only what follows)"), func(): set_beat(BeatFix.bar_at(chart["tempo"], playhead, true))]]],
+		[tr("Clicks come"), [[tr("Late: 10 ms earlier"), func(): set_beat(BeatFix.shifted(chart["tempo"], -0.01))],
+			[tr("Early: 10 ms later"), func(): set_beat(BeatFix.shifted(chart["tempo"], 0.01))]]]]
 	for r in rows if known else []:
 		var row := _row(r[0])
 		row.get_child(0).custom_minimum_size.x = 130
@@ -373,22 +374,22 @@ func _beat_tools() -> void:
 			row.add_child(_small(spec[0], spec[1]))
 		_list.add_child(row)
 		if r[0] == "Bars":
-			row.add_child(UI.label("Beats in a bar", 15, D.MUTED))
+			row.add_child(UI.label(tr("Beats in a bar"), 15, D.MUTED))
 			for n in range(2, 8):
 				var b := _small(str(n), func(): set_beat(BeatFix.meter(chart["tempo"], n)))
 				b.disabled = n == BeatFix.per_bar(tempo)
 				row.add_child(b)
-	var tapping := _row("All wrong?")
+	var tapping := _row(tr("All wrong?"))
 	tapping.get_child(0).custom_minimum_size.x = 130
-	_tap_button = _small("Tap", _tap)
+	_tap_button = _small(tr("Tap"), _tap)
 	_tap_button.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
 	_tap_button.custom_minimum_size.x = 110
-	_use_taps = _small("Use my taps", func():
+	_use_taps = _small(tr("Use my taps"), func():
 		set_beat(BeatFix.from_taps(taps, BeatFix.onsets(chart), Songs.duration(song), BeatFix.per_bar(chart["tempo"]))))
 	_use_taps.disabled = true
 	tapping.add_child(_tap_button)
 	tapping.add_child(_use_taps)
-	tapping.add_child(UI.label("Tap along (or press T), the first tap on the first beat of a bar. %d or more; the rest of the song follows." %
+	tapping.add_child(UI.label(tr("Tap along (or press T), the first tap on the first beat of a bar. %d or more; the rest of the song follows.") %
 		BeatFix.FEWEST_TAPS, 14, D.MUTED, false, true))
 	tapping.get_child(-1).custom_minimum_size.x = 300
 	tapping.get_child(-1).size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -415,7 +416,7 @@ func _refresh_list(force: bool) -> void:
 	for child in _list.get_children():
 		child.queue_free()
 	if items.is_empty():
-		_list.add_child(UI.label("Nothing here. Step through the song, or add a note at the playhead.", 15, D.MUTED))
+		_list.add_child(UI.label(tr("Nothing here. Step through the song, or add a note at the playhead."), 15, D.MUTED))
 	for it in items:
 		match it[0]:
 			"chord":
@@ -445,9 +446,9 @@ func _note_row(n: Dictionary) -> HFlowContainer:
 	var t := float(n["t"])
 	var text := _clock(t, true) + "   "
 	if play_as in ["drums", "pads"]:
-		text += Instruments.drum_lane(Instruments.lane_of_piece(n["piece"]))["label"]
+		text += Instruments.drum_name(Instruments.lane_of_piece(n["piece"]))
 	elif n.has("string") and int(n["string"]) >= 0 and not tuning.is_empty():
-		text += "%s string, fret %d  (%s)" % [Instruments.pc_name(int(tuning["strings"][int(n["string"])]), flats),
+		text += tr("%s string, fret %d  (%s)") % [Instruments.pc_name(int(tuning["strings"][int(n["string"])]), flats),
 			int(n["fret"]), Instruments.note_with_octave(int(n["midi"]), flats)]
 	else:
 		text += Instruments.note_with_octave(int(n["midi"]), flats)
@@ -455,7 +456,7 @@ func _note_row(n: Dictionary) -> HFlowContainer:
 	if play_as in ["drums", "pads"]:
 		var pieces := OptionButton.new()
 		for lane in Instruments.DRUM_LANES:
-			pieces.add_item(lane["label"])
+			pieces.add_item(tr(lane["label"]))
 		pieces.select(Instruments.DRUM_LANES.map(func(l): return l["id"]).find(Instruments.lane_of_piece(n["piece"])))
 		pieces.item_selected.connect(func(i): _edit(n, func(): _set_piece(n, Instruments.DRUM_LANES[i]["id"])))
 		row.add_child(pieces)
@@ -465,42 +466,42 @@ func _note_row(n: Dictionary) -> HFlowContainer:
 		row.add_child(_small("− ½", func(): _edit(n, func(): _set_pitch(n, int(n["midi"]) - 1))))
 		row.add_child(_small("+ ½", func(): _edit(n, func(): _set_pitch(n, int(n["midi"]) + 1))))
 		if play_as == "vocals":
-			row.add_child(_small("Make it rapped", func(): _edit(n, func(): to_rapped(_track(), n))))
+			row.add_child(_small(tr("Make it rapped"), func(): _edit(n, func(): to_rapped(_track(), n))))
 		if play_as in ["keys", "vocals"]:
 			row.add_child(_small("+8va", func(): _edit(n, func(): _set_pitch(n, int(n["midi"]) + 12))))
 		if n.has("string") and int(n["string"]) >= 0:
-			row.add_child(_small("String ↓", func(): _edit(n, func(): _move_string(n, -1))))
-			row.add_child(_small("String ↑", func(): _edit(n, func(): _move_string(n, 1))))
-	row.add_child(_small("◀ 10 ms", func(): _edit(n, func(): n["t"] = maxf(0.0, t - 0.01))))
-	row.add_child(_small("10 ms ▶", func(): _edit(n, func(): n["t"] = t + 0.01)))
-	row.add_child(_small("Snap to beat", func(): _edit(n, func(): n["t"] = _snap(t))))
-	row.add_child(_small("Delete", func(): _edit(n, func(): _track()["notes"].erase(n))))
+			row.add_child(_small(tr("String ↓"), func(): _edit(n, func(): _move_string(n, -1))))
+			row.add_child(_small(tr("String ↑"), func(): _edit(n, func(): _move_string(n, 1))))
+	row.add_child(_small(tr("◀ 10 ms"), func(): _edit(n, func(): n["t"] = maxf(0.0, t - 0.01))))
+	row.add_child(_small(tr("10 ms ▶"), func(): _edit(n, func(): n["t"] = t + 0.01)))
+	row.add_child(_small(tr("Snap to beat"), func(): _edit(n, func(): n["t"] = _snap(t))))
+	row.add_child(_small(tr("Delete"), func(): _edit(n, func(): _track()["notes"].erase(n))))
 	return row
 
 
 func _rap_row(n: Dictionary) -> HFlowContainer:
 	var t := float(n["t"])
 	var row := _row(_clock(t, true) + "   rapped")
-	row.add_child(_small("Make it sung", func(): _edit(n, func(): to_sung(_track(), n, _last_pitch))))
-	row.add_child(_small("◀ 10 ms", func(): _edit(n, func(): n["t"] = maxf(0.0, t - 0.01))))
-	row.add_child(_small("10 ms ▶", func(): _edit(n, func(): n["t"] = t + 0.01)))
-	row.add_child(_small("Snap to beat", func(): _edit(n, func(): n["t"] = _snap(t))))
-	row.add_child(_small("Delete", func(): _edit(n, func(): _track()["spoken"].erase(n))))
+	row.add_child(_small(tr("Make it sung"), func(): _edit(n, func(): to_sung(_track(), n, _last_pitch))))
+	row.add_child(_small(tr("◀ 10 ms"), func(): _edit(n, func(): n["t"] = maxf(0.0, t - 0.01))))
+	row.add_child(_small(tr("10 ms ▶"), func(): _edit(n, func(): n["t"] = t + 0.01)))
+	row.add_child(_small(tr("Snap to beat"), func(): _edit(n, func(): n["t"] = _snap(t))))
+	row.add_child(_small(tr("Delete"), func(): _edit(n, func(): _track()["spoken"].erase(n))))
 	return row
 
 
 func _chord_row(c: Dictionary) -> HFlowContainer:
-	var row := _row("%s   chord  %s" % [_clock(float(c["t"]), true), c["name"]])
-	row.add_child(_small("Root −", func(): _edit(c, func(): _set_chord(c, posmod(_root_pc(c) - 1, 12), _suffix(c)))))
-	row.add_child(_small("Root +", func(): _edit(c, func(): _set_chord(c, posmod(_root_pc(c) + 1, 12), _suffix(c)))))
+	var row := _row(tr("%s   chord  %s") % [_clock(float(c["t"]), true), c["name"]])
+	row.add_child(_small(tr("Root −"), func(): _edit(c, func(): _set_chord(c, posmod(_root_pc(c) - 1, 12), _suffix(c)))))
+	row.add_child(_small(tr("Root +"), func(): _edit(c, func(): _set_chord(c, posmod(_root_pc(c) + 1, 12), _suffix(c)))))
 	var kinds := OptionButton.new()
 	for q in QUALITIES:
 		kinds.add_item(q[1])
 	kinds.select(maxi(0, QUALITIES.map(func(q): return q[0]).find(_suffix(c))))
 	kinds.item_selected.connect(func(i): _edit(c, func(): _set_chord(c, _root_pc(c), QUALITIES[i][0])))
 	row.add_child(kinds)
-	row.add_child(_small("Snap to beat", func(): _edit(c, func(): c["t"] = _snap(float(c["t"])))))
-	row.add_child(_small("Delete", func(): _edit(c, func(): _track()["chords"].erase(c))))
+	row.add_child(_small(tr("Snap to beat"), func(): _edit(c, func(): c["t"] = _snap(float(c["t"])))))
+	row.add_child(_small(tr("Delete"), func(): _edit(c, func(): _track()["chords"].erase(c))))
 	return row
 
 
@@ -546,15 +547,15 @@ static func rap_between(track: Dictionary, start: float, end: float) -> int:
 
 func _rap_menu() -> MenuButton:
 	var menu := MenuButton.new()
-	menu.text = "This section…"
+	menu.text = tr("This section…")
 	menu.flat = false
 	menu.custom_minimum_size = Vector2(130, 44)
 	for state in ["normal", "hover", "pressed"]:
 		menu.add_theme_stylebox_override(state, UI._button_style(state))
 	menu.add_theme_font_override("font", D.condensed())
 	menu.add_theme_font_size_override("font_size", 19)
-	menu.get_popup().add_item("It's all rapped")
-	menu.get_popup().add_item("Nothing is rapped (delete the syllables)")
+	menu.get_popup().add_item(tr("It's all rapped"))
+	menu.get_popup().add_item(tr("Nothing is rapped (delete the syllables)"))
 	menu.get_popup().index_pressed.connect(func(i):
 		for sec in chart["sections"]:
 			if playhead >= float(sec["start"]) and playhead < float(sec["end"]):
@@ -714,13 +715,13 @@ func _save() -> void:
 	chart.get_or_add("analysis", {})["edited"] = true
 	var f := FileAccess.open(folder.path_join("chart.json"), FileAccess.WRITE)
 	if f == null:
-		main.notify("Couldn't save the chart.")
+		main.notify(tr("Couldn't save the chart."))
 		return
 	f.store_string(JSON.stringify(chart, " "))
 	f.close()
 	song["chart"] = chart.duplicate(true)
 	dirty = false
-	main.notify("Saved your fixes to %s" % Songs.title(song))
+	main.notify(tr("Saved your fixes to %s") % Songs.title(song))
 
 
 func _restore() -> void:
@@ -732,7 +733,7 @@ func _restore() -> void:
 	original["song"] = chart["song"]  # its title may have been changed since
 	chart = original
 	_changed()
-	main.notify("The analyser's version is back. Save to keep it.")
+	main.notify(tr("The analyser's version is back. Save to keep it."))
 
 
 func _leave() -> void:
@@ -741,9 +742,10 @@ func _leave() -> void:
 		main.show_library(song["id"])
 		return
 	var dialog := ConfirmationDialog.new()
-	dialog.dialog_text = "Save your changes to this chart?"
-	dialog.ok_button_text = "Save"
-	dialog.add_button("Discard", true, "discard")
+	dialog.cancel_button_text = tr("Cancel")
+	dialog.dialog_text = tr("Save your changes to this chart?")
+	dialog.ok_button_text = tr("Save")
+	dialog.add_button(tr("Discard"), true, "discard")
 	dialog.confirmed.connect(func():
 		_save()
 		main.show_library(song["id"]))

@@ -6,6 +6,7 @@ const Songs := preload("res://scripts/songs.gd")
 const Progress := preload("res://scripts/progress.gd")
 const Ratings := preload("res://scripts/ratings.gd")
 const Instruments := preload("res://scripts/instruments.gd")
+const Words := preload("res://scripts/words.gd")
 
 
 static func plan(scores: Dictionary, lessons_done: Dictionary, tutorials: Dictionary, songs: Array, play_as: String,
@@ -14,7 +15,7 @@ static func plan(scores: Dictionary, lessons_done: Dictionary, tutorials: Dictio
 	var out := []
 	for lesson in tutorials.get(play_as, []):
 		if not lessons_done.get(lesson["id"], false):
-			out.append({"kind": "lesson", "lesson": lesson["id"], "title": lesson["title"], "why": "Warm up with your next lesson"})
+			out.append({"kind": "lesson", "lesson": lesson["id"], "title": Words.t(lesson["title"]), "why": Words.t("Warm up with your next lesson")})
 			break
 	var known := {}
 	for s in songs:
@@ -38,9 +39,9 @@ static func _trouble(trouble: Dictionary, known: Dictionary, play_as: String) ->
 			best["song"] = parts[0]
 	if best.is_empty():
 		return {}
-	return {"kind": "bars", "song": best["song"], "title": "%s, %s" % [Songs.title(known[best["song"]]), best["name"]], "name": best["name"],
+	return {"kind": "bars", "song": best["song"], "title": "%s, %s" % [Songs.title(known[best["song"]]), Words.section(best["name"])], "name": best["name"],
 		"start": float(best["start"]), "end": float(best["end"]), "difficulty": int(best["diff"]),
-		"why": "These went wrong last time: slowly at first"}
+		"why": Words.t("These went wrong last time: slowly at first")}
 
 
 static func _song(scores: Dictionary, songs: Array, play_as: String, difficulty: int, not_this: String) -> Dictionary:
@@ -50,7 +51,7 @@ static func _song(scores: Dictionary, songs: Array, play_as: String, difficulty:
 	for o in Progress.within_reach(scores.get("bests", {}), mine, 50):
 		if o["play_as"] == play_as:
 			return {"kind": "song", "song": o["song"]["id"], "title": Songs.title(o["song"]), "difficulty": o["difficulty"],
-				"why": "%d%% last time: %s %s is %d%%" % [floori(o["accuracy"] * 100.0), "an" if o["grade"] in ["A", "S"] else "a", o["grade"],
+				"why": Words.t("%d%% last time: grade %s is %d%%") % [floori(o["accuracy"] * 100.0), o["grade"],
 					roundi((o["accuracy"] + o["short"]) * 100.0)]}
 	if mine.is_empty():
 		return {}
@@ -58,16 +59,17 @@ static func _song(scores: Dictionary, songs: Array, play_as: String, difficulty:
 	var new := mine.filter(func(s): return not played.has(s["id"]))
 	if not new.is_empty():  # the gentlest one you haven't tried
 		new.sort_custom(func(a, b): return Ratings.of(a, play_as, difficulty) < Ratings.of(b, play_as, difficulty))
-		return {"kind": "song", "song": new[0]["id"], "title": Songs.title(new[0]), "difficulty": difficulty, "why": "One you haven't played yet"}
+		return {"kind": "song", "song": new[0]["id"], "title": Songs.title(new[0]), "difficulty": difficulty, "why": Words.t("One you haven't played yet")}
 	mine.sort_custom(func(a, b): return int(played[a["id"]]) < int(played[b["id"]]))
-	return {"kind": "song", "song": mine[0]["id"], "title": Songs.title(mine[0]), "difficulty": difficulty, "why": "It's been a while"}
+	return {"kind": "song", "song": mine[0]["id"], "title": Songs.title(mine[0]), "difficulty": difficulty, "why": Words.t("It's been a while")}
 
 
 static func today(settings: Dictionary, day: String) -> Dictionary:
 	## The plan already made for today, or {} when there's none (or it was for another instrument and
-	## nothing in it has been done).
+	## nothing in it has been done; or in another language, likewise).
 	var made: Dictionary = settings.get("daily", {})
-	if made.get("day", "") != day or not made.has_all(["play_as", "steps", "done"]) or (made["play_as"] != settings["play_as"] and not true in made["done"]):
+	if made.get("day", "") != day or not made.has_all(["play_as", "steps", "done"]) or not true in made["done"] \
+			and (made["play_as"] != settings["play_as"] or made.get("language", Words.ENGLISH) != Words.current):
 		return {}
 	return made
 

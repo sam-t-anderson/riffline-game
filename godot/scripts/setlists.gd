@@ -31,9 +31,9 @@ func save() -> void:
 		f.store_string(JSON.stringify(lists, "  "))
 
 
-func free_name(wanted := "My setlist", skip := -1) -> String:
+func free_name(wanted := tr("My setlist"), skip := -1) -> String:
 	## `wanted`, or "wanted 2", "wanted 3"... if another list has it.
-	var base := wanted.strip_edges() if wanted.strip_edges() != "" else "My setlist"
+	var base := wanted.strip_edges() if wanted.strip_edges() != "" else tr("My setlist")
 	var taken := []
 	for i in lists.size():
 		if i != skip:
@@ -46,7 +46,7 @@ func free_name(wanted := "My setlist", skip := -1) -> String:
 	return name
 
 
-func create(name := "My setlist") -> int:
+func create(name := tr("My setlist")) -> int:
 	lists.append({"name": free_name(name), "songs": []})
 	save()
 	return lists.size() - 1

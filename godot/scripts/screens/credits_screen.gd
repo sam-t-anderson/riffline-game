@@ -19,10 +19,10 @@ func _ready() -> void:
 	var root := VBoxContainer.new()
 	root.add_theme_constant_override("separation", 10 if small else 16)
 	var top := HBoxContainer.new()
-	var heading := UI.heading("Credits and licences", 40)
+	var heading := UI.heading(tr("Credits and licences"), 40)
 	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(heading)
-	top.add_child(UI.button("Back", func(): (back if back.is_valid() else main.show_menu).call(), false, Vector2(120, 46)))
+	top.add_child(UI.button(tr("Back"), func(): (back if back.is_valid() else main.show_menu).call(), false, Vector2(120, 46)))
 	root.add_child(top)
 	var body := HBoxContainer.new()
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL

@@ -154,6 +154,9 @@ and Steam. See MOBILE.md.
 - [x] Sounds for menus, results and achievements, made by the game
 - [x] Song index: lists read a small summary of each song, so big libraries open at once
 - [x] Listen back: a run heard and seen again, from MIDI notes or the microphone
+- [x] Other languages: every text translatable, files anyone can add, a stretched tryout language that
+      finds what was missed or no longer fits
+- [ ] Spanish gone through by somebody who speaks it; more languages; a look at non-Latin alphabets
 - [x] Saving a performance: sound alone or with the song behind it (WAV, MP3), or MIDI
 - [x] Keyboards' sustain pedal, in Listen back and saved files (not on phones: the plugin passes notes only)
 - [x] Follow me: difficulty that goes up and down with how you play

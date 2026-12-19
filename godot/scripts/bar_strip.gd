@@ -4,6 +4,7 @@ extends Control
 
 const D := preload("res://scripts/draw.gd")
 const Songs := preload("res://scripts/songs.gd")
+const Words := preload("res://scripts/words.gd")
 
 signal picked(from: int, to: int)  ## bar numbers (0 is the first)
 
@@ -134,9 +135,9 @@ func _get_tooltip(at: Vector2) -> String:
 	if i < 0:
 		return ""
 	var bar: Dictionary = bars[i]
-	var how := "nothing to play" if bar["notes"] == 0 else ("not played yet" if bar["judged"] == 0
-		else "%d of %d notes" % [bar["hit"], bar["judged"]])
-	return "Bar %d  ·  %s  ·  %s" % [i + 1, bar["section"], how]
+	var how := tr("nothing to play") if bar["notes"] == 0 else (tr("not played yet") if bar["judged"] == 0
+		else tr("%d of %d notes") % [bar["hit"], bar["judged"]])
+	return tr("Bar %d  ·  %s  ·  %s") % [i + 1, Words.section(bar["section"]), how]
 
 
 func _draw() -> void:

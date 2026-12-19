@@ -3,6 +3,7 @@
 extends RefCounted
 
 const D := preload("res://scripts/draw.gd")
+const Words := preload("res://scripts/words.gd")
 
 
 const SKEW := Vector2(0.16, 0.0)  ## buttons lean forward, like the logo
@@ -293,6 +294,15 @@ static func card_style(selected := false) -> Dictionary:
 		"focus": focus}
 
 
+static func shorten(l: Label) -> void:
+	## Beside buttons: it takes the room that's left, and ends in "…" when that isn't enough.
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	l.clip_text = true
+	l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	l.tooltip_text = l.text
+	l.mouse_filter = Control.MOUSE_FILTER_PASS
+
+
 static func heading(text: String, size := 40, color := D.TEXT) -> Label:
 	## Screen titles: Barlow Condensed ExtraBold Italic, capitals, spaced a little.
 	var l := Label.new()
@@ -348,7 +358,23 @@ static func segmented(options: Array, current, on_change: Callable) -> HBoxConta
 		var value = opt[0]
 		b.pressed.connect(func(): on_change.call(value))
 		row.add_child(b)
+	row.resized.connect(_fit_words.bind(row))
 	return row
+
+
+static func _fit_words(row: HBoxContainer) -> void:
+	## One size for the whole row, small enough for its longest word (some languages need it).
+	var usual := 16 if compact() else 18
+	var fits := usual
+	var count := row.get_child_count()
+	for b in row.get_children():  # (they share the row equally, and haven't been told their size yet)
+		var style: StyleBox = b.get_theme_stylebox("normal")
+		var room: float = (row.size.x - row.get_theme_constant("separation") * (count - 1)) / count - style.get_margin(SIDE_LEFT) - style.get_margin(SIDE_RIGHT)
+		var wide: float = b.get_theme_font("font").get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, usual).x
+		if wide > room and wide > 0.0:
+			fits = mini(fits, int(usual * room / wide))
+	for b in row.get_children():
+		b.add_theme_font_size_override("font_size", maxi(12, fits))
 
 
 static func slider(text: String, value: float, lo: float, hi: float, step: float, fmt: Callable,
@@ -409,12 +435,31 @@ static func dialog_column(width: float) -> VBoxContainer:
 	return v
 
 
+static func language_choice(main: Node, changed: Callable) -> OptionButton:
+	## Every language the game has, by its own name.
+	var pick := OptionButton.new()
+	pick.fit_to_longest_item = false
+	pick.clip_text = true
+	pick.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	pick.custom_minimum_size = Vector2(0, 46)
+	var codes := [""]
+	pick.add_item(Words.t("The computer's language"))
+	for language in Words.available():
+		codes.append(language[0])
+		pick.add_item(language[1] if language[2] else Words.t("%s (first draft)") % language[1])
+	pick.select(maxi(0, codes.find(main.settings.data["language"])))
+	pick.item_selected.connect(func(i):
+		main.set_language(codes[i])
+		changed.call_deferred())
+	return pick
+
+
 static func file_dialog(parent: Node, mode: FileDialog.FileMode, filters: Array) -> FileDialog:
 	var dialog := FileDialog.new()
 	dialog.file_mode = mode
 	dialog.access = FileDialog.ACCESS_FILESYSTEM
 	dialog.use_native_dialog = true
-	dialog.filters = PackedStringArray(filters)
+	dialog.filters = PackedStringArray(filters.map(func(f): return "%s ; %s" % [str(f).get_slice(" ; ", 0), Words.t(str(f).get_slice(" ; ", 1))]))
 	parent.add_child(dialog)
 	return dialog
 

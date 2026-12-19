@@ -15,6 +15,7 @@ extends RefCounted
 
 const Instruments := preload("res://scripts/instruments.gd")
 const Songs := preload("res://scripts/songs.gd")
+const Words := preload("res://scripts/words.gd")
 
 const TUNE_TEXT := "Play each open string and turn its tuning peg until the needle sits in the middle. Low notes take a moment to read, so let each string ring."
 
@@ -300,7 +301,6 @@ static func _keys_lessons() -> Array:
 
 
 static func _drum_lessons(play_as: String) -> Array:
-	var word := "pad" if play_as == "pads" else "drum"
 	var out := []
 	var c: ChartBuilder
 	if play_as == "pads":
@@ -322,7 +322,7 @@ static func _drum_lessons(play_as: String) -> Array:
 			c.drum("kick" if kick else "snare", 36 if kick else 38, 4 + bar * 4 + b)
 	c.cursor = 20
 	out.append(lesson("%s-kicksnare" % play_as, "Kick and snare", play_as,
-		"The backbone of rock: kick on 1 and 3, snare on 2 and 4 (%ss)." % word,
+		"The backbone of rock: kick on 1 and 3, snare on 2 and 4.",
 		c.song("%s-kicksnare" % play_as, "Kick and snare", "drums"),
 		_two_steps("Each drum has its own track. Kick notes ride the middle track to the pedal.", "Lock in with the click.")))
 	c = ChartBuilder.new(80)
@@ -520,20 +520,20 @@ static func learn_song(song: Dictionary, play_as: String, targets: Array, play_t
 	for c in track.get("chords", []):
 		if not c["name"] in chords:
 			chords.append(c["name"])
-	var intro := "This song is in %s at about %d BPM." % [key.get("name", "?"), roundi(chart["tempo"]["bpm"])]
+	var intro := Words.t("This song is in %s at about %d BPM.") % [Words.key(key.get("name", "?")), roundi(chart["tempo"]["bpm"])]
 	if not chords.is_empty():
-		intro += " It uses these chords: %s." % ", ".join(chords.slice(0, 10))
+		intro += " " + Words.t("It uses these chords: %s.") % ", ".join(chords.slice(0, 10))
 	var steps := [step("About this song", intro, {"kind": "info"})]
 	var tuning: Dictionary = play_tuning if not play_tuning.is_empty() else track.get("tuning", {})
 	if not tuning.is_empty():
 		var ref: Dictionary = chart.get("reference", {})
 		var extra := ""
 		if absf(ref.get("offsetCents", 0.0)) >= 10.0:
-			extra = " The recording is tuned to A = %s Hz." % ref["a4Hz"]
+			extra = " " + Words.t("The recording is tuned to A = %s Hz.") % ref["a4Hz"]
 		var names := []
 		for s in tuning["strings"]:
 			names.append(Instruments.pc_name(int(s), Songs.uses_flats(song)))
-		steps.append(step("Tune up", "Tune to %s (%s).%s" % [tuning["name"], " ".join(names), extra], {"kind": "tune"}))
+		steps.append(step("Tune up", Words.t("Tune to %s (%s).") % [tuning["name"], " ".join(names)] + extra, {"kind": "tune"}))
 
 	var sections := []
 	for sec in chart.get("sections", []):
@@ -541,17 +541,17 @@ static func learn_song(song: Dictionary, play_as: String, targets: Array, play_t
 			sections.append(sec)
 	for i in sections.size():
 		var sec: Dictionary = sections[i]
-		steps.append(step("%s: slowly" % sec["name"], "Take it at your own pace: the song waits for each note.",
+		steps.append(step(Words.t("%s: slowly") % Words.section(sec["name"]), "Take it at your own pace: the song waits for each note.",
 			{"start": sec["start"], "end": sec["end"], "speed": 0.6, "wait": true, "pass_accuracy": 0.95}))
-		steps.append(step("%s: up to speed" % sec["name"],
+		steps.append(step(Words.t("%s: up to speed") % Words.section(sec["name"]),
 			"Each clean pass (90 %) speeds the song up 5 % until it's at full speed.",
 			{"start": sec["start"], "end": sec["end"], "speed": 0.6, "trainer": true, "pass_accuracy": 0.9}))
 		if i % 2 == 1:
 			var prev: Dictionary = sections[i - 1]
-			steps.append(step("%s + %s" % [prev["name"], sec["name"]], "Now join the two sections together.",
+			steps.append(step("%s + %s" % [Words.section(prev["name"]), Words.section(sec["name"])], "Now join the two sections together.",
 				{"start": prev["start"], "end": sec["end"], "speed": 0.8, "trainer": true, "pass_accuracy": 0.85}))
 	steps.append(step("The whole song", "Play it from start to finish.", {"speed": 1.0, "pass_accuracy": 0.75}))
-	return lesson("learn-%s-%s" % [song["id"], play_as], "Learn: %s" % song["chart"]["song"]["title"], play_as,
+	return lesson("learn-%s-%s" % [song["id"], play_as], Words.t("Learn: %s") % song["chart"]["song"]["title"], play_as,
 		"A guided walkthrough of this song.", song, steps)
 
 

@@ -33,6 +33,7 @@ const FONT_SEMIBOLD := preload("res://assets/fonts/Barlow-SemiBold.ttf")
 const FONT_BOLD := preload("res://assets/fonts/Barlow-Bold.ttf")
 const FONT_CONDENSED := preload("res://assets/fonts/BarlowCondensed-Bold.ttf")
 const FONT_DISPLAY := preload("res://assets/fonts/BarlowCondensed-ExtraBoldItalic.ttf")
+const Words := preload("res://scripts/words.gd")
 
 static var colour_blind := false
 static var _box: StyleBoxFlat
@@ -64,6 +65,9 @@ static func condensed() -> Font:
 	return FONT_CONDENSED
 
 
+static var on_text := Callable()  ## tests: called with everything written on the screen (what, where)
+
+
 static func text(ci: CanvasItem, pos: Vector2, s: String, size: int, color: Color, align := "left",
 		valign := "top", bold := false, f: Font = null) -> void:
 	if f == null:
@@ -82,6 +86,8 @@ static func text(ci: CanvasItem, pos: Vector2, s: String, size: int, color: Colo
 	elif valign == "bottom":
 		y = pos.y - descent
 	ci.draw_string(f, Vector2(x, y), s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
+	if on_text.is_valid():
+		on_text.call(ci, s, Rect2(x, y - ascent, w, ascent + descent))
 
 
 static func glow_text(ci: CanvasItem, pos: Vector2, s: String, size: int, color: Color, align := "center",
@@ -108,6 +114,8 @@ static func glow_text(ci: CanvasItem, pos: Vector2, s: String, size: int, color:
 		ci.draw_string_outline(f, at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, maxi(3, int(size * 0.05)),
 			Color(BG, 0.55 * color.a))
 	ci.draw_string(f, at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
+	if on_text.is_valid():
+		on_text.call(ci, s, Rect2(x, y - ascent, w, ascent + descent))
 
 
 static func gradient_quad(ci: CanvasItem, pts: PackedVector2Array, near: Color, far: Color) -> void:
@@ -314,7 +322,7 @@ static func judgement_label(ci: CanvasItem, pos: Vector2, judgement: String, age
 	var style: Array = JUDGEMENT[judgement]
 	var pop := 1.0 + 0.35 * maxf(0.0, 1.0 - age / 0.12)
 	var alpha := 1.0 - clampf((age - 0.35) / 0.35, 0.0, 1.0)
-	glow_text(ci, pos - Vector2(0, age * 24.0), str(style[0]).to_upper(), int(base_size * 1.25 * pop),
+	glow_text(ci, pos - Vector2(0, age * 24.0), Words.t(str(style[0])).to_upper(), int(base_size * 1.25 * pop),
 		Color(judgement_color(judgement), alpha), "center", "middle", display(), 1.2 if judgement == "perfect" else 0.8)
 
 
@@ -323,5 +331,5 @@ static func early_late_label(ci: CanvasItem, pos: Vector2, offset: float, age: f
 	if age < 0.0 or age > 0.7:
 		return
 	var alpha := 1.0 - clampf((age - 0.35) / 0.35, 0.0, 1.0)
-	glow_text(ci, pos + Vector2(0, 34) - Vector2(0, age * 24.0), "EARLY" if offset < 0.0 else "LATE", 17,
+	glow_text(ci, pos + Vector2(0, 34) - Vector2(0, age * 24.0), Words.t("EARLY") if offset < 0.0 else Words.t("LATE"), 17,
 		Color(ACCENT2 if offset < 0.0 else ACCENT_WARM, 0.95 * alpha), "center", "middle", condensed(), 0.6)

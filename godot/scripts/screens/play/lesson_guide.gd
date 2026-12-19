@@ -61,7 +61,7 @@ func finish_pass(start: float, end: float) -> void:
 	var result: Dictionary = Lessons.judge_pass(acc, need, play.trainer, play.main.transport.speed)
 	match result["action"]:
 		"faster":
-			play.say("%d%%: clean pass! Speed up to %d%%" % [roundi(acc * 100), roundi(result["speed"] * 100)])
+			play.say(tr("%d%%: clean pass! Speed up to %d%%") % [roundi(acc * 100), roundi(result["speed"] * 100)])
 			play.main.transport.set_speed(result["speed"])
 			if float(result["speed"]) >= 0.999 and not play.autoplay:
 				play.main.award(play.main.achievements.on_trainer_full_speed())
@@ -70,10 +70,10 @@ func finish_pass(start: float, end: float) -> void:
 			passed = true
 			_last_pass = acc
 			play.main.transport.pause()
-			play.say("Step complete (%d%%)" % roundi(acc * 100), 4.0)
+			play.say(tr("Step complete (%d%%)") % roundi(acc * 100), 4.0)
 			_build_panel()
 		_:
-			play.say("%d%%: again! You need %d%% to pass" % [roundi(acc * 100), roundi(need * 100)])
+			play.say(tr("%d%%: again! You need %d%% to pass") % [roundi(acc * 100), roundi(need * 100)])
 			play.restart_from(start)
 
 
@@ -96,12 +96,12 @@ func _build_panel() -> void:
 		Color(D.LINE, 0.9), 1))
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 6)
-	box.add_child(UI.label("%s   ·   step %d of %d" % [play.lesson["title"], index + 1, play.lesson["steps"].size()],
+	box.add_child(UI.label(tr("%s   ·   step %d of %d") % [tr(play.lesson["title"]), index + 1, play.lesson["steps"].size()],
 		13, D.MUTED, false, true))
-	box.add_child(UI.label(st["title"], 19, D.TEXT, true, true))
-	box.add_child(UI.label(st["text"], 14, D.TEXT, false, true))
+	box.add_child(UI.label(tr(st["title"]), 19, D.TEXT, true, true))
+	box.add_child(UI.label(tr(st["text"]), 14, D.TEXT, false, true))
 	if passed:
-		box.add_child(UI.label("Step complete!", 16, D.GOOD, true))
+		box.add_child(UI.label(tr("Step complete!"), 16, D.GOOD, true))
 	else:
 		status = UI.label("", 13, D.MUTED)
 		box.add_child(status)
@@ -115,15 +115,15 @@ func _step_buttons(done: bool) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	if index > 0:
-		row.add_child(UI.button("Back", func(): start_step(index - 1), false, Vector2(90, 40)))
+		row.add_child(UI.button(tr("Back"), func(): start_step(index - 1), false, Vector2(90, 40)))
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(gap)
 	var last: bool = index == play.lesson["steps"].size() - 1
 	if done:
-		row.add_child(UI.button("Finish" if last else "Next step", next_step, true, Vector2(150, 40)))
+		row.add_child(UI.button(tr("Finish") if last else tr("Next step"), next_step, true, Vector2(150, 40)))
 	else:
-		row.add_child(UI.button("Skip", next_step, false, Vector2(100, 40)))
+		row.add_child(UI.button(tr("Skip"), next_step, false, Vector2(100, 40)))
 	return row
 
 
@@ -133,12 +133,12 @@ func show_card() -> void:
 	var s: Dictionary = play.main.settings.data
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 14)
-	box.add_child(UI.label("%s   ·   step %d of %d" % [play.lesson["title"], index + 1, play.lesson["steps"].size()],
+	box.add_child(UI.label(tr("%s   ·   step %d of %d") % [tr(play.lesson["title"]), index + 1, play.lesson["steps"].size()],
 		14, D.MUTED, true))
-	box.add_child(UI.label(st["title"], 26, D.TEXT, true))
-	box.add_child(UI.label(st["text"], 18, D.TEXT, false, true))
+	box.add_child(UI.label(tr(st["title"]), 26, D.TEXT, true))
+	box.add_child(UI.label(tr(st["text"]), 18, D.TEXT, false, true))
 	if st["kind"] == "tune":
-		box.add_child(UI.toggle("Listen to my audio interface", s["audio_input"], _set_listening))
+		box.add_child(UI.toggle(tr("Listen to my audio interface"), s["audio_input"], _set_listening))
 		var tuner := Tuner.new()
 		tuner.name = "Tuner"
 		tuner.live_audio = play.main.live_audio
@@ -153,7 +153,7 @@ func show_card() -> void:
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(spacer)
 	var row := _step_buttons(true)
-	var quit := UI.button("Quit lesson", play._quit, false, Vector2(140, 40))
+	var quit := UI.button(tr("Quit lesson"), play._quit, false, Vector2(140, 40))
 	row.add_child(quit)
 	row.move_child(quit, 0)
 	box.add_child(row)
@@ -176,23 +176,23 @@ func finish() -> void:
 	var box := VBoxContainer.new()
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
 	box.add_theme_constant_override("separation", 16)
-	var lines := [["Lesson complete", 20, D.MUTED], [play.lesson["title"], 30, D.TEXT]]
+	var lines := [[tr("Lesson complete"), 20, D.MUTED], [tr(play.lesson["title"]), 30, D.TEXT]]
 	if _last_pass >= 0.0:
-		lines.append(["%d%% on the last step" % roundi(_last_pass * 100), 22, D.GOOD])
+		lines.append([tr("%d%% on the last step") % roundi(_last_pass * 100), 22, D.GOOD])
 	for item in lines:
 		var l := UI.label(item[0], item[1], item[2], true)
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		box.add_child(l)
 	var after: Dictionary = Lessons.next_lesson(play.lesson["id"]) if play.song["origin"] == "lesson" else {}
 	if not after.is_empty():
-		box.add_child(UI.button("Next lesson: %s" % after["title"], _open_lesson.bind(after), true, Vector2(0, 56)))
+		box.add_child(UI.button(tr("Next lesson: %s") % tr(after["title"]), _open_lesson.bind(after), true, Vector2(0, 56)))
 	if play.main.daily_step >= 0:
-		box.add_child(play.results.with_hands_free(UI.button("Back to today's practice", play._quit, after.is_empty(), Vector2(0, 50)), [["Back to today's practice", play._quit]]))
+		box.add_child(play.results.with_hands_free(UI.button(tr("Back to today's practice"), play._quit, after.is_empty(), Vector2(0, 50)), [[tr("Back to today's practice"), play._quit]]))
 	elif play.song["origin"] == "lesson":
-		box.add_child(UI.button("Back to tutorials", play._quit, after.is_empty(), Vector2(0, 50)))
+		box.add_child(UI.button(tr("Back to tutorials"), play._quit, after.is_empty(), Vector2(0, 50)))
 	else:
-		box.add_child(UI.button("Play the whole song", _play_song, true, Vector2(0, 56)))
-		box.add_child(UI.button("Back to songs", play._quit, false, Vector2(0, 50)))
+		box.add_child(UI.button(tr("Play the whole song"), _play_song, true, Vector2(0, 56)))
+		box.add_child(UI.button(tr("Back to songs"), play._quit, false, Vector2(0, 50)))
 	play._open_overlay(box)
 
 
