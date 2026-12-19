@@ -187,6 +187,20 @@ sound, so judging needs no changes, while labels name the shape and the strings 
 the rate that 95% of two-second windows stay under, so one hard passage counts but one odd bar
 doesn't. Coordination, barre chords, jumps, techniques and vocal range add to it.
 
+### The play screen
+`screens/play.gd` takes input to the judge and the playfield. Its parts are in `screens/play/`, each an
+object with a reference to the screen: `results.gd` (the windows at the end), `pause_menu.gd`,
+`listening.gd` (listening back) and `lesson_guide.gd` (a lesson's steps).
+
+### Sounds for taps
+`tap_sounds.gd` gives drums and keys a sound when they're played on the screen or the computer keyboard
+(a kit from `kit_sounds.gd`, the pads' piano for keys). MIDI instruments make their own.
+
+### Credits
+`credits.gd` puts together the licence texts: our own, the fonts', Godot's parts (the engine lists them
+itself) and the analyser's packages, from the `THIRD-PARTY.txt` that `scripts/collect_licences.py` writes
+beside it when it's built.
+
 ### Song index
 A chart is close to a megabyte, so lists don't read them. `song_index.gd` keeps a summary of every
 song (title, key, parts, ratings) in `song-index.json` in the library, and reads a chart again only
@@ -321,11 +335,12 @@ times a second), and callouts mark multipliers, streaks and a full combo.
 
 In the Godot client the same lessons live in `godot/scripts/lessons.gd`, the
 Tutorials screen in `screens/lessons.gd` (a tick marks each finished lesson),
-and the step runner in `screens/play.gd`: a step card beside the highway while
+and the step runner in `screens/play/lesson_guide.gd`: a step card beside the highway while
 playing, full-screen cards for "About this song" and tuning steps (with
 `tuner.gd`), and "Next lesson" when one is done. `Lessons.judge_pass` holds the
 pass rules (clean pass with the trainer: +5 %; reached the step's accuracy:
-passed; else again). Tests on both sides pin the same lessons.
+passed; else again). Tests on both sides pin the same lessons; singing and the capo
+(a lesson's own `tuning`) are only in the Godot client.
 
 ## Repository layout
 

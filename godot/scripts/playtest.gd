@@ -756,7 +756,7 @@ func _summarise(play: Control, targets: Array, intents: Dictionary, fired: Dicti
 func _heard_back(play: Control, targets: Array, fired: Dictionary) -> Dictionary:
 	## Listening back: how far each note in the recording is from when it was judged to be played
 	## (sung notes, which are judged on pitch: from when the bot sang them).
-	var tracks: Dictionary = play.take.tracks()
+	var tracks: Dictionary = play.listening.take.tracks()
 	var offsets := []
 	if tracks.has("sound"):
 		var wav: AudioStreamWAV = tracks["sound"][0]
@@ -786,7 +786,7 @@ func _heard_back(play: Control, targets: Array, fired: Dictionary) -> Dictionary
 	else:
 		for t in targets:  # a chord is judged by its first key: the note closest to that
 			var nearest := INF
-			for n in play.take.notes if t["state"] == "hit" else []:
+			for n in play.listening.take.notes if t["state"] == "hit" else []:
 				if absf(float(n[0]) - float(t["hit_time"])) < absf(nearest):
 					nearest = float(n[0]) - float(t["hit_time"])
 			if absf(nearest) < 0.1:

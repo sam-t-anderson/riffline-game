@@ -24,6 +24,7 @@ const Calibration := preload("res://scripts/calibration.gd")
 const LiveAudioScript := preload("res://scripts/live_audio.gd")
 const PadLights := preload("res://scripts/pad_lights.gd")
 const PadSampler := preload("res://scripts/pad_sampler.gd")
+const TapSounds := preload("res://scripts/tap_sounds.gd")
 const LedOut := preload("res://scripts/led_out.gd")
 
 const BAND_INSTRUMENTS := ["guitar", "bass", "keys", "drums", "pads", "vocals"]
@@ -189,7 +190,7 @@ func _start() -> void:
 	var audio_inputs := 0
 	for i in players.size():
 		var p: Dictionary = players[i]
-		for k in ["kit", "sampler", "lights", "led", "live"]:  # from an earlier start: those nodes are gone
+		for k in ["kit", "sampler", "taps", "lights", "led", "live"]:  # from an earlier start: those nodes are gone
 			p.erase(k)
 		var built: Dictionary = Targets.build(song, p["play_as"], p["difficulty"], main.settings.keyboard(), "")
 		p["targets"] = built["targets"]
@@ -216,6 +217,9 @@ func _start() -> void:
 		else:
 			field.layout = Playfield.make_layout(p["play_as"], s["mode"], p["targets"], built["tuning"],
 				main.settings.keyboard(), built["flats"], "lanes", s["left_handed"])
+			if p["input"] == "keyboard":  # the computer's keys are silent; guitar and bass parts play like keys
+				p["taps"] = TapSounds.create(main, p["play_as"] if p["play_as"] in ["drums", "pads"] else "keys")
+				add_child(p["taps"])
 		add_child(field)
 		p["field"] = field
 		if p["play_as"] in ["guitar", "bass", "vocals"] and p["input"] in ["audio1", "audio2"]:
@@ -347,10 +351,14 @@ func _on_note(midi: int, _velocity: float, on: bool, time_usec: int, source: Str
 			var lane := Instruments.lane_for_note(main.settings.data["drum_map"], midi)
 			if lane != "":
 				p["pressed_lanes"][lane] = Time.get_ticks_usec()
+				if p.get("taps"):
+					p["taps"].drum(lane, _velocity, source)
 				var id: String = Calibration.pad_id(midi) if p["play_as"] == "pads" else lane
 				judge.drum(lane, raw - Calibration.delay_seconds(main.settings.data, p["play_as"], id))
 		elif p["play_as"] in ["keys", "guitar", "bass"]:  # MIDI guitars and basses play like keys
 			p["pressed"][midi] = Time.get_ticks_usec()
+			if p.get("taps"):
+				p["taps"].key(midi, _velocity, source)
 			judge.note(midi, raw - Calibration.delay_seconds(main.settings.data, p["play_as"], str(midi)))
 
 

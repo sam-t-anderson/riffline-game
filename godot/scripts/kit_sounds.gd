@@ -1,5 +1,5 @@
-## A plain drum kit made of sine waves and noise, for hearing back what was played on an e-kit
-## (which keeps its own sounds to itself). 16-bit mono samples at RATE.
+## A plain drum kit made of sine waves and noise: for drums tapped on the screen, and for hearing
+## back what was played on an e-kit (which keeps its own sounds to itself). 16-bit mono samples at RATE.
 extends RefCounted
 
 const RATE := 22050
@@ -21,8 +21,12 @@ static var _made := {}
 
 static func sound(piece: String, level := 1.0) -> PackedByteArray:
 	var key := "%s %.2f" % [piece, level]
-	if _made.has(key):
-		return _made[key]
+	if not _made.has(key):
+		_made[key] = render(piece, level)
+	return _made[key]
+
+
+static func render(piece: String, level := 1.0) -> PackedByteArray:
 	var p: Array = PIECES.get(piece, PIECES["snare"])
 	var n := int(float(p[0]) * RATE)
 	var out := PackedByteArray()
@@ -45,5 +49,4 @@ static func sound(piece: String, level := 1.0) -> PackedByteArray:
 		last = noise
 		var v := (sin(phase) * float(p[3]) + hiss * float(p[4])) * exp(-t * float(p[6])) * minf(1.0, (n - i) / 200.0)
 		out.encode_s16(i * 2, int(clampf(v * level, -1.0, 1.0) * 32000.0))
-	_made[key] = out
 	return out

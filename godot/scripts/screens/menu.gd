@@ -31,6 +31,7 @@ func _ready() -> void:
 		["Progress", func(): main.show_progress()],
 		["Settings", func(): main.show_settings()]]
 	if not main.handheld() and OS.get_name() != "Web":  # phones close apps themselves
+		more.append(["Credits", func(): main.show_credits()])  # (on phones they're in Settings only)
 		more.append(["Quit", func():
 			main.settings.save()
 			get_tree().quit()])

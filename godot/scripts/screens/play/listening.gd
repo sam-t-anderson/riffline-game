@@ -1,0 +1,180 @@
+## Listening back: keeps the run as it's played (take.gd) and, from the results, plays it again with
+## the same hits and misses and the part in the song turned down.
+extends RefCounted
+
+const Judge := preload("res://scripts/judge.gd")
+const Take := preload("res://scripts/take.gd")
+const UI := preload("res://scripts/ui.gd")
+
+var play: Control  ## screens/play.gd
+var take := Take.new()  ## this run as it was played, to listen back to
+var _clock := []  ## song time minus real time in each of the last frames (keep_sound)
+var on := false  ## the take is being played back now
+var _kept := {}  ## what listening back puts aside: the real judge, targets and so on
+var _making := -1  ## the thread task turning the take into sound
+var _made := {}
+var _asked_from: Control  ## the results window it was asked for on
+var _next := Vector3i.ZERO  ## the next judgement, note and voice point of the take to show
+var _stop_button: Button
+
+
+func _init(screen: Control) -> void:
+	play = screen
+
+
+func add_button() -> void:
+	_stop_button = UI.button("Back to the results", stop, true, Vector2(230, 52))
+	_stop_button.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	_stop_button.offset_left = 22
+	_stop_button.offset_top = -74
+	_stop_button.offset_bottom = -22
+	_stop_button.offset_right = 252
+	_stop_button.visible = false
+	play.add_child(_stop_button)
+
+
+func leave() -> void:
+	## The play screen is closing.
+	if _making >= 0:
+		WorkerThreadPool.wait_for_task_completion(_making)
+		_making = -1
+	if on:
+		stop()
+
+
+func restarted(from: float) -> void:
+	## The song goes on from somewhere else: what came after is about to be played again.
+	if from > 0.0:
+		take.rewind(from)
+	else:
+		take = Take.new()
+
+
+func keep_time(now: float) -> void:
+	## Every frame of playing, for keep_sound.
+	var ahead: float = now - Time.get_ticks_usec() / 1e6 * play.main.transport.speed
+	if not _clock.is_empty() and absf(ahead - _clock[-1]) > 0.2:  # moved in the song, or a new speed
+		_clock.clear()
+	_clock.append(ahead)
+	if _clock.size() > 90:
+		_clock.pop_front()
+
+
+func start_if_ready() -> void:
+	## Every frame: once the sound has been made, unless the player has moved on from the results.
+	if _making >= 0 and WorkerThreadPool.is_task_completed(_making):
+		WorkerThreadPool.wait_for_task_completion(_making)
+		_making = -1
+		if play.paused and play._overlay and play._overlay == _asked_from:
+			start()
+
+
+func taking() -> bool:
+	## Runs from start to end only: a loop, wait mode or autoplay isn't a performance.
+	return play.main.settings.data["listen_back"] and play.lesson.is_empty() and play.loop == Vector2.ZERO and not play.autoplay \
+		and not play.judge.wait_mode and not on and not play.paused
+
+
+func keep_note(what, velocity: float, t: float) -> void:
+	if taking() and play.main.transport.playing:
+		take.note(t, what, velocity)
+
+
+func keep_sound(samples: PackedVector2Array, at_usec: int) -> void:
+	## The song's clock is a little ahead or behind depending on when in a block of sound it's read,
+	## and samples always arrive at the same point in a block: so its average over the frames, not now.
+	var speed: float = play.main.transport.speed
+	if taking() and play.main.transport.playing and not _clock.is_empty():
+		var ahead := 0.0
+		for c in _clock:
+			ahead += c / _clock.size()
+		take.sound(samples, play.main.live_audio.channel, play.main.live_audio.mix_rate, ahead + at_usec / 1e6 * speed - play._delay(), speed)
+
+
+func ask() -> void:
+	if on or _making >= 0:
+		return
+	_asked_from = play._overlay
+	play.main.notify("Getting it ready…", 1.5)
+	_making = WorkerThreadPool.add_task(func(): _made = take.tracks())
+
+
+func start() -> void:
+	## The run again, as it was played and judged, with the part in the song turned down.
+	var transport: Node = play.main.transport
+	_kept = {"judge": play.judge, "targets": play.targets, "meter": play.meter, "part": transport.part_volume, "count": transport.count_in,
+		"speed": transport.speed}
+	play._overlay.visible = false
+	play._overlay.process_mode = Node.PROCESS_MODE_DISABLED  # a setlist's countdown waits
+	play.targets = play.targets.duplicate(true)
+	play.judge = Judge.new(play.targets)
+	play.judge.reset(-1000.0)
+	play.judge.judged.connect(play._on_judged)
+	play.meter = null
+	on = true
+	play.paused = false
+	_next = Vector3i.ZERO
+	_clear_marks()
+	transport.part_volume = 0.0
+	transport.count_in = []
+	transport.set_take(_made)
+	transport.set_speed(take.speed())
+	transport.seek(-1.0)
+	transport.play()
+	_stop_button.visible = true
+	play.say("Listening back to what you played")
+
+
+func _clear_marks() -> void:
+	play.bursts.clear()
+	play._voice.clear()
+	play.pressed.clear()
+	play.pressed_lanes.clear()
+	play.fx.reset()
+	if play.lights:
+		play.lights.reset()
+
+
+func replay(now: float) -> void:
+	while _next.x < take.judged.size() and take.judged[_next.x][0] <= now:
+		var j: Array = take.judged[_next.x]
+		play.judge.replay(play.targets[j[1]], j[2], j[3])
+		_next.x += 1
+	var soon := now + AudioServer.get_output_latency() * float(play.main.transport.speed)  # pads sound as they're shown
+	while _next.y < take.notes.size() and take.notes[_next.y][0] <= soon:
+		var n: Array = take.notes[_next.y]
+		if typeof(n[1]) == TYPE_INT:
+			play.pressed[n[1]] = Time.get_ticks_usec()
+		else:
+			play.pressed_lanes["hihat" if n[1] == "hihat-open" else n[1]] = Time.get_ticks_usec()
+			if play.sampler:
+				play.sampler.play(n[1], n[2])
+		_next.y += 1
+	while _next.z < take.voice.size() and take.voice[_next.z][0] <= now:
+		play._voice.append(take.voice[_next.z])
+		play._voice_on = not is_nan(take.voice[_next.z][1])
+		_next.z += 1
+	while not play._voice.is_empty() and play._voice[0][0] < now - play.VOICE_TRAIL:
+		play._voice.pop_front()
+
+
+func stop() -> void:
+	var transport: Node = play.main.transport
+	transport.pause()
+	transport.set_take({})
+	on = false
+	play.paused = true
+	play.judge = _kept["judge"]
+	play.targets = _kept["targets"]
+	play.meter = _kept["meter"]
+	transport.part_volume = _kept["part"]
+	transport.count_in = _kept["count"]
+	transport.set_speed(_kept["speed"])
+	transport.apply_volumes()
+	_clear_marks()
+	_made = {}
+	play._banner_until = 0
+	_stop_button.visible = false
+	if play._overlay:
+		play._overlay.process_mode = Node.PROCESS_MODE_INHERIT
+		play._overlay.visible = true

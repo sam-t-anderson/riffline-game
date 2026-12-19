@@ -182,7 +182,28 @@ def _guitar_lessons() -> list[Lesson]:
                           c.song("guitar-strum", "Strumming", "guitar", {"tuning": DEFAULT_TUNINGS["guitar"]}),
                           _two_steps("Keep your hand moving down and up with the beat; strum on the gems.",
                                      "The pattern in time, one bar per chord.", 0.6)))
+    lessons.append(_hammer_lesson("guitar", [(3, 2), (2, 2), (4, 1)]))
     return lessons
+
+
+def _hammer_lesson(play_as: str, spots: list[tuple[int, int]]) -> Lesson:
+    """A bar for each (string, fret), twice: pick the open string, hammer on, pull off, rest."""
+    c = _Chart(70)
+    for _ in range(2):
+        for string, fret in spots:
+            open_pitch = DEFAULT_TUNINGS[play_as]["strings"][string]
+            c.note(open_pitch, 1, string, 0)
+            c.note(open_pitch + fret, 1, string, fret)
+            c.notes[-1]["tech"] = "hammer"
+            c.note(open_pitch, 1, string, 0)
+            c.notes[-1]["tech"] = "pull"
+            c.cursor += 1
+    return Lesson(f"{play_as}-hammer", "Hammer-ons and pull-offs", play_as,
+                  "Three notes from a single pick: let your fretting hand do the rest.",
+                  c.song(f"{play_as}-hammer", "Hammer-ons and pull-offs", play_as, {"tuning": DEFAULT_TUNINGS[play_as]}),
+                  _two_steps("Pick the open string. For h, bring a finger down hard on the fret. For p, pull it off "
+                             "sideways so the open string rings.",
+                             "Keep the three notes even, and as loud as each other.", 0.7))
 
 
 def _bass_lessons() -> list[Lesson]:
@@ -223,6 +244,7 @@ def _bass_lessons() -> list[Lesson]:
                           c.song("bass-fifths", "Roots and fifths", "bass", {"tuning": tuning}),
                           _two_steps("Root, fifth, root, fifth. The fifth is always the same shape.",
                                      "Bounce between them with the click.", 0.7)))
+    lessons.append(_hammer_lesson("bass", [(2, 2), (1, 2), (3, 2)]))
     return lessons
 
 
@@ -350,6 +372,25 @@ def _drum_lessons(play_as: str) -> list[Lesson]:
                           c.song(f"{play_as}-fill", "First fill", "drums"),
                           _two_steps("Play the fill slowly; the crash lands with the kick.", "Beat, fill, crash, in time.",
                                      0.6)))
+    c = _Chart(84)
+    for bar in range(4):
+        for e in range(8):
+            beat = 4 + bar * 4 + e * 0.5
+            c.drum("hihat-open" if e == 7 else "hihat", 46 if e == 7 else 42, beat)
+            if e in (0, 4):
+                c.drum("kick", 36, beat)
+            if e in (2, 6):
+                c.drum("snare", 38, beat)
+    c.drum("hihat", 42, 20)
+    c.drum("kick", 36, 20)
+    c.cursor = 21
+    how = ("Lift your foot off the hi-hat pedal for each ring, and press it down again for the next note. No pedal? "
+           "Any hi-hat hit counts." if play_as == "drums" else
+           "For each ring, play the open hi-hat: on a Launchpad, the pad right above the closed one.")
+    lessons.append(Lesson(f"{play_as}-openhat", "Open hi-hats", play_as,
+                          "A rock beat with the hi-hat open on the last eighth of every bar. Open notes are drawn as rings.",
+                          c.song(f"{play_as}-openhat", "Open hi-hats", "drums"),
+                          _two_steps(how, "Let it ring, then cut it off on the one.", 0.6)))
     return lessons
 
 

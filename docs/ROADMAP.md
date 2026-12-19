@@ -153,6 +153,9 @@ and Steam. See MOBILE.md.
 - [x] Follow me: difficulty that goes up and down with how you play
 - [x] Race your best: ahead or behind, live
 - [x] Beat and bars in the chart editor: half and twice as fast, bar lines, meter, tapping along
+- [x] Sounds for drums and keys played on the screen or the computer keyboard
+- [x] Credits screen with every licence text; the analyser's are gathered when it's built
+- [x] Lessons for the capo, hammer-ons and pull-offs, open hi-hats and rap
 - [x] Open hi-hats drawn as rings; a song's title and artist can be changed
 - [x] Guitar and bass attacks timed from where they begin, also over ringing notes
 - [x] `godot/tests/check_flows.gd`: walks through the game with MIDI notes as a player would; runs in CI
