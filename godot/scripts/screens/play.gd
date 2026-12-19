@@ -13,6 +13,7 @@ const KitGeometry := preload("res://scripts/kit_geometry.gd")
 const Lessons := preload("res://scripts/lessons.gd")
 const Tuner := preload("res://scripts/tuner.gd")
 const FanGeometry := preload("res://scripts/fan_geometry.gd")
+const StageFx := preload("res://scripts/stage_fx.gd")
 const PadLights := preload("res://scripts/pad_lights.gd")
 const PadSampler := preload("res://scripts/pad_sampler.gd")
 const LedOut := preload("res://scripts/led_out.gd")
@@ -82,6 +83,9 @@ var offsets: Array = []  ## hit time minus note time, for every hit this run (th
 var assisted := false  ## autoplay, wait mode or a slower speed was used: not a personal best
 var _resume_at := 0  ## msec when a resume countdown ends, or 0
 var _devices := 0
+var fx := StageFx.new()  ## streak callouts; the backdrop follows the multiplier and the beat
+var _downbeats := {}
+var _front: Control
 var _pause_note := ""
 var _voice: Array = []  ## vocals: [time, pitch shown] of the singer, newest last
 var _voice_on := false
@@ -109,6 +113,11 @@ func _ready() -> void:
 	playfield.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	playfield.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(playfield)
+	_front = Control.new()  # a child of its own: children draw over this screen's own _draw
+	_front.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_front.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_front.draw.connect(_draw_front)
+	add_child(_front)
 	var pause_button := UI.button("II", toggle_pause, false, Vector2(52, 46))
 	pause_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	pause_button.offset_left = -64
@@ -247,6 +256,7 @@ func restart_from(t: float) -> void:
 	if t <= 0.0:
 		_log_run(false)  # a restart: the run so far still counts as practice
 		judge.reset_stats()
+		fx.reset()
 		offsets.clear()
 		assisted = judge.wait_mode or autoplay or main.transport.speed < 0.999 or one_hand()
 		if meter:
@@ -264,6 +274,7 @@ func freeze_at(t: float) -> void:
 	# Autoplay just judged everything at once: keep the last half-second of hits, at their real ages.
 	var now_usec := Time.get_ticks_usec()
 	bursts = bursts.filter(func(b): return b["t"] > t - 0.45)
+	fx.callout = {}
 	for b in bursts:
 		b["born"] = now_usec - int((t - b["t"]) * 1e6)
 	if lights:
@@ -393,6 +404,7 @@ func _pad_picture(now: float, speed: float) -> Array:
 func _on_judged(target: Dictionary, judgement: String, time: float) -> void:
 	if _meter_live():
 		meter.judged(judgement, time)
+	fx.judged(judgement, judge.stats, judge.multiplier(), targets.size())
 	if judgement != "miss" and not autoplay and target["kind"] != "sung":  # sung notes are judged on pitch, not timing
 		offsets.append(time - float(target["t"]))
 	if lights:
@@ -573,11 +585,15 @@ func _process(_delta: float) -> void:
 			roundi(_step()["pass_accuracy"] * 100)]
 
 	var tempo: Dictionary = song["chart"]["tempo"]
-	var downbeats := {}
-	for b in tempo["downbeats"]:
-		downbeats[b] = true
+	if _downbeats.is_empty():
+		for b in tempo["downbeats"]:
+			_downbeats[b] = true
+	if main.backdrop:
+		var live: bool = transport.playing and not paused
+		main.backdrop.react(StageFx.heat(judge.multiplier()) if live else 0.0,
+			StageFx.pulse(now, tempo["beats"], _downbeats) if live else 0.0)
 	playfield.scene = {
-		"now": now, "targets": targets, "beats": tempo["beats"], "downbeats": downbeats,
+		"now": now, "targets": targets, "beats": tempo["beats"], "downbeats": _downbeats, "callout": fx.callout,
 		"sections": song["chart"]["sections"], "bursts": bursts, "waiting": waiting, "loop": loop,
 		"play_as": play_as, "mode": mode, "pressed": pressed, "pressed_lanes": pressed_lanes,
 		"drum_map": main.settings.data["drum_map"], "perspective": perspective,
@@ -593,14 +609,20 @@ func _process(_delta: float) -> void:
 		"title": "%s  ·  %s" % [lesson["title"] if not lesson.is_empty() else Songs.title(song),
 			Instruments.PLAY_AS_LABEL[play_as]],
 	}
-	queue_redraw()
+	_front.queue_redraw()
 
 
-func _draw() -> void:
+func _draw_front() -> void:
+	## Everything over the highway: the title card, banners, the resume countdown, what's heard.
 	if Time.get_ticks_msec() < _banner_until:
 		var w := size.x
-		D.box(self, Rect2(w / 2.0 - 260, 90, 520, 40), Color8(40, 46, 72), 10)
-		D.text(self, Vector2(w / 2.0, 110), _banner, 19, D.TEXT, "center", "middle", true)
+		var left := clampf((_banner_until - Time.get_ticks_msec()) / 300.0, 0.0, 1.0)
+		var half := D.condensed().get_string_size(_banner.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x / 2.0 + 28.0
+		var strip := PackedVector2Array([Vector2(w / 2.0 - half + 6, 92), Vector2(w / 2.0 + half + 6, 92),
+			Vector2(w / 2.0 + half - 6, 130), Vector2(w / 2.0 - half - 6, 130)])
+		_front.draw_colored_polygon(strip, Color(D.SURFACE_HI, 0.92 * left))
+		_front.draw_line(strip[3], strip[2], Color(D.ACCENT, left), 2.0, true)
+		D.text(_front, Vector2(w / 2.0, 111), _banner.to_upper(), 21, Color(D.TEXT, left), "center", "middle", false, D.condensed())
 	var flags := []
 	if judge and judge.wait_mode:
 		flags.append("WAIT MODE")
@@ -611,22 +633,48 @@ func _draw() -> void:
 	_flags.text = "   ".join(flags)
 	if play_as in ["guitar", "bass", "vocals"]:
 		if not main.live_audio.active:
-			D.text(self, Vector2(16, size.y - 30), "No audio input: turn it on in Settings", 13, D.MUTED)
+			D.text(_front, Vector2(16, size.y - 30), "No audio input: turn it on in Settings", 13, D.MUTED)
 		elif heard.get("clarity", 0.0) > 0.8 and not is_nan(heard.get("midi", NAN)):
 			var m: float = heard["midi"]
-			D.text(self, Vector2(16, size.y - 30), "hearing %s %+dc" % [Instruments.note_with_octave(roundi(m)),
+			D.text(_front, Vector2(16, size.y - 30), "hearing %s %+dc" % [Instruments.note_with_octave(roundi(m)),
 				roundi((m - roundf(m)) * 100.0)], 13, D.TEXT)
 	var now: float = main.transport.now()
-	if main.transport.playing and now < 0.0 and not paused:
-		D.text(self, Vector2(size.x / 2.0, size.y * 0.36), "Get ready", 22, D.MUTED, "center", "middle", true)
-		D.text(self, Vector2(size.x / 2.0, size.y * 0.36 + 56), str(ceili(-now)), 72, D.TEXT, "center", "middle", true)
+	if main.transport.playing and now < 0.2 and not paused:
+		_draw_intro(now)
 	if _resume_at > 0:
 		var left := ceili((_resume_at - Time.get_ticks_msec()) / float(RESUME_MS / 3))
-		D.outlined(self, Vector2(size.x / 2.0, size.y * 0.4), str(clampi(left, 1, 3)), 96, D.TEXT)
-	if not paused:
-		D.text(self, Vector2(size.x / 2.0, size.y - 8),
-			"Esc pause   Backspace restart   F2 names/diagram   F3 3D   F4 wait mode   F5 autoplay   Up/Down speed   Left/Right seek",
-			13, Color8(110, 118, 150), "center", "bottom")
+		D.outlined(_front, Vector2(size.x / 2.0, size.y * 0.4), str(clampi(left, 1, 3)), 96, D.TEXT)
+	# The keyboard shortcuts, for the first few seconds (the pause menu lists them too).
+	var shortcuts := clampf((SHORTCUTS_UNTIL - now) / 1.5, 0.0, 1.0)
+	if not paused and shortcuts > 0.0 and not main.handheld():
+		D.text(_front, Vector2(size.x / 2.0, size.y - 8), SHORTCUTS, 13, Color(D.MUTED, 0.8 * shortcuts), "center", "bottom")
+
+
+func _draw_intro(now: float) -> void:
+	## The song's title card over the count-in, gone just after the music starts.
+	var alpha := clampf((0.2 - now) / 0.5, 0.0, 1.0)
+	var c := Vector2(size.x / 2.0, size.y * 0.34)
+	_front.draw_rect(Rect2(Vector2.ZERO, size), Color(D.BG, 0.45 * alpha))
+	D.gradient_rect(_front, Rect2(0, c.y - 80, size.x / 2.0, 160), Color(D.BG, 0.0), Color(D.BG, 0.75 * alpha), true)
+	D.gradient_rect(_front, Rect2(size.x / 2.0, c.y - 80, size.x / 2.0, 160), Color(D.BG, 0.75 * alpha), Color(D.BG, 0.0), true)
+	var title: String = str(lesson["title"] if not lesson.is_empty() else Songs.title(song)).to_upper()
+	var title_size := 64
+	var wide := D.display().get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, title_size).x
+	title_size = int(title_size * minf(1.0, size.x * 0.8 / maxf(1.0, wide)))
+	D.glow_text(_front, c - Vector2(0, 18), title, title_size, Color(D.TEXT, alpha), "center", "middle", D.display(), 1.4, D.ACCENT)
+	var about := [Instruments.PLAY_AS_LABEL[play_as]]
+	if lesson.is_empty():
+		about.append(Instruments.DIFFICULTIES[difficulty - 1])
+	var artist := str(song["chart"]["song"].get("artist", ""))
+	if artist != "":
+		about.push_front(artist)
+	D.text(_front, c + Vector2(0, title_size * 0.5 + 10), "   ·   ".join(about).to_upper(), 20, Color(D.MUTED, alpha), "center",
+		"middle", false, D.condensed())
+	if now < 0.0:  # 3, 2, 1: each number lands big and settles
+		var left := ceili(-now)
+		var into := float(left) + now
+		D.glow_text(_front, Vector2(size.x / 2.0, size.y * 0.62), str(left), int(92.0 * (1.0 + 0.6 * (1.0 - D.ease_out(into / 0.25)))),
+			Color(D.TEXT, clampf((1.0 - into) / 0.3, 0.0, 1.0)), "center", "middle", D.display(), 1.2, D.ACCENT2)
 
 
 func _finish_loop() -> void:
@@ -695,10 +743,10 @@ func _on_devices_changed() -> void:
 	_devices = n
 
 
-func _open_overlay(content: Control) -> void:
+func _open_overlay(content: Control, tall := true) -> void:
 	_close_overlay()
 	var shade := ColorRect.new()
-	shade.color = Color(0.03, 0.04, 0.07, 0.82)
+	shade.color = Color(D.BG, 0.84)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -711,8 +759,15 @@ func _open_overlay(content: Control) -> void:
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.custom_minimum_size = box_size - Vector2(40, 40)
 	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	content.custom_minimum_size.y = box_size.y - 40
-	scroll.add_child(UI.slant_room(content))
+	var room := UI.slant_room(content)
+	scroll.add_child(room)
+	if tall:
+		content.custom_minimum_size.y = box_size.y - 40
+	else:  # as tall as what's in it
+		panel.custom_minimum_size.y = 0
+		var fit := func(): scroll.custom_minimum_size.y = minf(room.get_combined_minimum_size().y, box_size.y - 40.0)
+		room.minimum_size_changed.connect(fit)
+		fit.call()
 	panel.add_child(UI.margin(scroll, 20))
 	center.add_child(panel)
 	shade.add_child(center)
@@ -799,9 +854,15 @@ func _pause_menu() -> Control:
 	buttons.add_child(stop)
 	buttons.add_child(play_loop)
 	right.add_child(buttons)
+	if not main.handheld():
+		right.add_child(UI.label(SHORTCUTS.replace("   ", "  ·  "), 13, D.MUTED, false, true))
 	row.add_child(left)
 	row.add_child(right)
 	return row
+
+
+const SHORTCUTS := "Esc pause   Backspace restart   F2 names/diagram   F3 3D   F4 wait mode   F5 autoplay   Up/Down speed   Left/Right seek"
+const SHORTCUTS_UNTIL := 8.0  ## song time (s) when they've faded away
 
 
 const HINTS := {
@@ -824,7 +885,7 @@ func _show_hint() -> void:
 	box.add_child(UI.label(HINTS[play_as], 19, D.TEXT, false, true))
 	box.add_child(UI.label("Too fast? Pause (Esc or II) to slow the song down, loop a section, or turn on wait mode.", 16, D.MUTED, false, true))
 	box.add_child(UI.button("Let's play", _dismiss_hint, true, Vector2(0, 58)))
-	_open_overlay(box)
+	_open_overlay(box, false)
 
 
 func _dismiss_hint() -> void:
@@ -1151,13 +1212,13 @@ func _build_lesson_panel() -> void:
 	_lesson_panel.offset_top = 84
 	_lesson_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_lesson_panel.add_theme_stylebox_override("panel", UI._style(Color(0.08, 0.09, 0.16, 0.92), 12,
-		Color8(50, 56, 84), 1))
+		Color(D.LINE, 0.9), 1))
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 6)
 	box.add_child(UI.label("%s   ·   step %d of %d" % [lesson["title"], step_index + 1, lesson["steps"].size()],
 		13, D.MUTED, false, true))
 	box.add_child(UI.label(st["title"], 19, D.TEXT, true, true))
-	box.add_child(UI.label(st["text"], 14, Color8(200, 210, 255), false, true))
+	box.add_child(UI.label(st["text"], 14, D.TEXT, false, true))
 	if step_passed:
 		box.add_child(UI.label("Step complete!", 16, D.GOOD, true))
 	else:
@@ -1194,7 +1255,7 @@ func _show_step_card() -> void:
 	box.add_child(UI.label("%s   ·   step %d of %d" % [lesson["title"], step_index + 1, lesson["steps"].size()],
 		14, D.MUTED, true))
 	box.add_child(UI.label(st["title"], 26, D.TEXT, true))
-	box.add_child(UI.label(st["text"], 18, Color8(200, 210, 255), false, true))
+	box.add_child(UI.label(st["text"], 18, D.TEXT, false, true))
 	if st["kind"] == "tune":
 		box.add_child(UI.toggle("Listen to my audio interface", s["audio_input"], _set_listening))
 		var tuner := Tuner.new()

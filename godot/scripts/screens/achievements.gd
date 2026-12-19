@@ -62,7 +62,7 @@ func _card(a: Dictionary) -> Control:
 	box.add_theme_constant_override("separation", 4)
 	panel.add_child(box)
 	box.add_child(UI.label(("★  " if done else "") + str(a["title"]), 20, D.GOLD if done else D.MUTED, true))
-	box.add_child(UI.label(str(a["text"]), 15, Color8(200, 210, 255) if done else D.MUTED, false, true))
+	box.add_child(UI.label(str(a["text"]), 15, D.TEXT if done else D.MUTED, false, true))
 	if done:
 		var when := Time.get_date_string_from_unix_time(int(main.achievements.data["unlocked"][a["id"]]))
 		box.add_child(UI.label("Earned %s" % when, 13, Color(D.GOLD, 0.8)))

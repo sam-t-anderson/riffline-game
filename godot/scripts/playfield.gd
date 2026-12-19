@@ -6,6 +6,7 @@ const Instruments := preload("res://scripts/instruments.gd")
 const D := preload("res://scripts/draw.gd")
 const KitGeometry := preload("res://scripts/kit_geometry.gd")
 const FanGeometry := preload("res://scripts/fan_geometry.gd")
+const StageFx := preload("res://scripts/stage_fx.gd")
 
 ## Set by the play screen every frame.
 var scene := {}
@@ -18,6 +19,11 @@ var _cx := 0.0
 var _width := 0.0
 var _p := 0.0
 var _lookahead := 2.4
+
+# The score display's animation.
+var _score_shown := 0.0
+var _level_shown := 1
+var _level_since := 9.0
 
 
 # ---- layouts ------------------------------------------------------------------------------
@@ -195,7 +201,8 @@ func pquad(u0: float, u1: float, z0: float, z1: float) -> PackedVector2Array:
 
 # ---- drawing -----------------------------------------------------------------------------------
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_animate_hud(delta)
 	queue_redraw()
 
 
@@ -218,11 +225,18 @@ func _draw() -> void:
 		_draw_instrument(instrument_rect())
 	if not scene.get("no_hud", false):
 		_draw_hud()
+		_draw_callout()
+
+
+func hud_height() -> float:
+	## What the score display needs along the top (nothing where there isn't one).
+	return 16.0 if scene.get("no_hud", false) else 76.0
 
 
 func _project() -> void:
 	## The highway's projection for the current size and scene (also what places the keys).
-	var hw_rect := Rect2(0, 78, size.x, instrument_rect().position.y - 6 - 78)
+	var top := hud_height()
+	var hw_rect := Rect2(0, top, size.x, instrument_rect().position.y - 6 - top)
 	_setup_projector(hw_rect, scene.get("perspective", false) and layout.get("allow_perspective", false),
 		scene.get("lookahead", 2.4), layout.get("margin", 0.0))
 
@@ -968,7 +982,8 @@ func _kit_note(kv, piece: String, dd: float, fade: float) -> void:
 
 func drum_area() -> Rect2:
 	## Where the kit and fan views draw; a lesson card on the right gets room of its own.
-	return Rect2(0, 74, size.x - scene.get("reserve_right", 0.0), size.y - 74 - 26)
+	var top := hud_height()
+	return Rect2(0, top, size.x - scene.get("reserve_right", 0.0), size.y - top - 26)
 
 
 func _draw_fan(rect: Rect2) -> void:
@@ -1094,8 +1109,8 @@ func _drum(outer: Rect2, piece: String, glow: Dictionary, kick_box := false, lab
 		if shape == "drum" or lit > 0.6:
 			text_color = Color8(16, 12, 24)
 	if label:
-		D.text(self, c, Instruments.drum_lane(piece)["label"].to_upper(), 16 if r > 45 else 13, text_color, "center", "middle",
-			false, D.condensed())
+		D.glow_text(self, c, Instruments.drum_lane(piece)["label"].to_upper(), 16 if r > 45 else 14, text_color, "center",
+			"middle", D.condensed(), 0.0, Color(0, 0, 0, 0), shape == "cymbal")
 
 
 func _lane_flash(near: PackedVector2Array, far: PackedVector2Array, burst: Dictionary, age: float) -> void:
@@ -1358,8 +1373,20 @@ func _draw_padkit(rect: Rect2) -> void:
 
 # ---- HUD -----------------------------------------------------------------------------------------
 
-const MULTIPLIER_COLORS := [Color8(165, 154, 200), Color8(165, 154, 200), Color8(56, 216, 255),
-	Color8(255, 196, 70), Color8(255, 64, 129)]  ## x1 .. x4
+func _animate_hud(delta: float) -> void:
+	## The score counts up to its new value, and the multiplier badge pops when it changes.
+	if not scene.has("stats"):
+		return
+	var score := float(scene["stats"]["score"])
+	if score < _score_shown or score - _score_shown > 3000.0:
+		_score_shown = score
+	else:
+		_score_shown = minf(score, _score_shown + maxf(1.0, (score - _score_shown) * 14.0 * delta))
+	var level := int(scene["multiplier"])
+	if level != _level_shown:
+		_level_shown = level
+		_level_since = 0.0
+	_level_since += delta
 
 
 func _draw_hud() -> void:
@@ -1383,10 +1410,11 @@ func _draw_hud() -> void:
 		draw_line(Vector2(x, bar.position.y - 2), Vector2(x, bar.end.y + 2), Color(D.TEXT, 0.45), 1.0)
 	var stats: Dictionary = scene["stats"]
 	# Left: the score, the multiplier badge, the streak.
-	D.glow_text(self, Vector2(20, 22), _thousands(stats["score"]), 38, D.TEXT, "left", "top", D.display(), 0.6, D.ACCENT)
+	D.glow_text(self, Vector2(20, 22), _thousands(roundi(_score_shown)), 38, D.TEXT, "left", "top", D.display(), 0.6, D.ACCENT)
 	var level: int = clampi(int(scene["multiplier"]), 1, 4)
 	var badge := Rect2(22, 66, 46, 24)
-	var bc: Color = MULTIPLIER_COLORS[level]
+	var bc: Color = D.MULTIPLIER_COLORS[level]
+	badge = badge.grow(7.0 * (1.0 - D.ease_out(_level_since / 0.3)))
 	D.box(self, badge, Color(bc, 0.2), 12, bc, 2)
 	if level >= 2:
 		D.box(self, badge.grow(4), Color(bc, 0.12), 16)
@@ -1398,11 +1426,38 @@ func _draw_hud() -> void:
 	# Middle: what's playing.
 	D.text(self, Vector2(w / 2.0, 22), str(scene["title"]).to_upper(), 17, Color(D.TEXT, 0.85), "center", "top", false,
 		D.condensed())
+	for sec in scene["sections"]:  # where in the song: brighter as a section starts
+		if scene["now"] >= sec["start"] and scene["now"] < sec["end"]:
+			var fresh := clampf(1.0 - (scene["now"] - float(sec["start"]) - 1.0) / 1.0, 0.0, 1.0)
+			D.text(self, Vector2(w / 2.0, 45), str(sec["name"]).to_upper(), 15, Color(D.ACCENT2, 0.6 + 0.4 * fresh), "center",
+				"top", false, D.condensed())
+			break
 	# Right: accuracy and time.
 	D.glow_text(self, Vector2(w - 76, 22), "%d%%" % roundi(scene["accuracy"] * 100.0), 36, D.TEXT, "right", "top",
 		D.display(), 0.5, D.ACCENT2)
 	D.text(self, Vector2(w - 76, 66), "%s / %s   ·   SPEED %d%%" % [_mmss(scene["now"]), _mmss(duration), roundi(scene["speed"] * 100.0)],
 		15, D.MUTED, "right", "top", false, D.condensed())
+
+
+func _draw_callout() -> void:
+	## "50 IN A ROW", "x3", "FULL COMBO": lands big, settles, then fades, under the title.
+	var callout: Dictionary = scene.get("callout", {})
+	if callout.is_empty():
+		return
+	var age: float = (Time.get_ticks_usec() - int(callout["born"])) / 1e6
+	if age > StageFx.CALLOUT_SECONDS:
+		return
+	var alpha := clampf(age / 0.08, 0.0, 1.0) * clampf((StageFx.CALLOUT_SECONDS - age) / 0.4, 0.0, 1.0)
+	var px_size := int(lerpf(1.5, 1.0, D.ease_out(age / 0.22)) * clampf(size.y * 0.066, 34.0, 52.0))
+	var at := Vector2(size.x / 2.0, hud_height() + 40.0)
+	var half := D.display().get_string_size(callout["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, px_size).x / 2.0 + 90.0
+	var tint: Color = callout["color"]
+	# A soft dark strip behind it, so it reads over the notes, fading out to both sides.
+	var dark := Color(D.BG, 0.72 * alpha)
+	D.gradient_rect(self, Rect2(at.x - half, at.y - 26, half, 52), Color(D.BG, 0.0), dark, true)
+	D.gradient_rect(self, Rect2(at.x, at.y - 26, half, 52), dark, Color(D.BG, 0.0), true)
+	D.glow_text(self, at, callout["text"], px_size, Color(D.mix(tint, Color.WHITE, 0.35), alpha), "center", "middle",
+		D.display(), 1.5, Color(tint, 1.0))
 
 
 func _draw_meter(r: Rect2, health: float) -> void:

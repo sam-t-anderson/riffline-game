@@ -35,6 +35,7 @@ var _shown: Array = []  ## indexes into `songs` after the search filter
 var _list: ItemList
 var _search: LineEdit
 var _details: VBoxContainer
+var _footer: HBoxContainer  ## Play and Learn, always in reach under the details
 var _engine: Label
 var _drop_hint: Label
 var _preview: Array = []  ## AudioStreamPlayers of the song being previewed
@@ -58,7 +59,8 @@ func _ready() -> void:
 	root.add_child(body)
 
 	var left := VBoxContainer.new()
-	left.custom_minimum_size = Vector2(420, 0)
+	var small := UI.compact()
+	left.custom_minimum_size = Vector2(350 if small else 420, 0)
 	left.add_theme_constant_override("separation", 10)
 	_search = LineEdit.new()
 	_search.placeholder_text = "Search songs and artists"
@@ -99,18 +101,37 @@ func _ready() -> void:
 	_drop_hint = UI.label("Drop audio files anywhere on this window to add them.", 15, D.MUTED, true, true)
 	_drop_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	left.add_child(_drop_hint)
+	var ways := []  ## ways to add songs: [text, what it does]
 	if main.importer.supported():
-		left.add_child(UI.button("Import songs…", _import_audio, true))
-	left.add_child(UI.button("Add a song folder…", _add_folder))
-	left.add_child(UI.button("Open a song pack…", _open_pack))
-	var wifi := HBoxContainer.new()
-	wifi.add_child(UI.button("Get songs from a computer…", _share_dialog.bind(GetSongs), false, Vector2(0, 44)))
-	if not OS.get_name() in ["Android", "iOS"]:
-		wifi.add_child(UI.button("Send to a phone…", _share_dialog.bind(SendSongs), false, Vector2(0, 44)))
-	for b in wifi.get_children():
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	left.add_child(wifi)
+		ways.append(["Import songs…", _import_audio])
+	ways.append(["Add a song folder…", _add_folder])
+	ways.append(["Open a song pack…", _open_pack])
+	ways.append(["Get songs from a computer…", _share_dialog.bind(GetSongs)])
+	if not main.handheld():
+		ways.append(["Send to a phone…", _share_dialog.bind(SendSongs)])
+	if small:  # one button that opens them all, so the song list keeps its room
+		var add := MenuButton.new()
+		add.text = "Add songs…"
+		add.flat = false
+		add.custom_minimum_size = Vector2(0, 48)
+		add.add_theme_font_override("font", D.condensed())
+		add.add_theme_font_size_override("font_size", 22)
+		add.add_theme_color_override("font_color", D.TEXT)
+		for state in ["normal", "hover", "pressed"]:
+			add.add_theme_stylebox_override(state, UI.primary_style("hover" if state != "normal" else "normal"))
+		for way in ways:
+			add.get_popup().add_item(way[0])
+		add.get_popup().index_pressed.connect(func(i): ways[i][1].call())
+		left.add_child(add)
+	else:
+		var pair := HBoxContainer.new()
+		for i in ways.size():
+			var b := UI.button(ways[i][0], ways[i][1], i == 0 and main.importer.supported(), Vector2(0, 52 if i < ways.size() - 2 else 44))
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			(left if i < ways.size() - 2 else pair).add_child(b)
+		left.add_child(pair)
 	_engine = UI.label("", 13, D.MUTED, false, true)
+	_engine.visible = not small or not main.importer.supported()
 	left.add_child(_engine)
 	body.add_child(left)
 
@@ -122,7 +143,14 @@ func _ready() -> void:
 	_details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_details.add_theme_constant_override("separation", 12)
 	scroll.add_child(UI.slant_room(_details))
-	panel.add_child(UI.margin(scroll, 18))
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 12)
+	column.add_child(scroll)
+	_footer = HBoxContainer.new()
+	_footer.add_theme_constant_override("separation", 14)
+	column.add_child(UI.slant_room(_footer))
+	panel.add_child(UI.margin(column, 12 if small else 18))
 	body.add_child(panel)
 	add_child(UI.margin(root, 20))
 
@@ -184,7 +212,7 @@ func _fill_list() -> void:
 	var own := songs.filter(func(s): return s["origin"] == "library").size()
 	_drop_hint.visible = own == 0 and main.importer.supported()
 	if _shown.is_empty():
-		for child in _details.get_children():
+		for child in _details.get_children() + _footer.get_children():
 			child.queue_free()
 		return
 	var pick := 0
@@ -217,7 +245,7 @@ func _update_engine_status(info: Dictionary) -> void:
 
 
 func _select(index: int) -> void:
-	for child in _details.get_children():
+	for child in _details.get_children() + _footer.get_children():
 		child.queue_free()
 	var song: Dictionary = songs[index]
 	select_id = song["id"]
@@ -298,16 +326,13 @@ func _select(index: int) -> void:
 			func(v): return "%d%%" % roundi(v * 100.0), func(v): s["part_volume"] = v))
 	_details.add_child(UI.toggle("Wait mode (the song waits for you)", s["wait_mode"], func(v): s["wait_mode"] = v))
 	_details.add_child(UI.toggle("3D highway", s["perspective"], func(v): s["perspective"] = v))
-	var buttons := HBoxContainer.new()
-	buttons.add_theme_constant_override("separation", 10)
 	var play := UI.button("Play", _play.bind(song), true, Vector2(0, 58))
 	play.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var learn := UI.button("Learn this song", _learn.bind(song), false, Vector2(0, 58))
 	learn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	learn.tooltip_text = "A guided walkthrough: each section slowly, then up to speed, then the whole song."
-	buttons.add_child(play)
-	buttons.add_child(learn)
-	_details.add_child(buttons)
+	_footer.add_child(play)
+	_footer.add_child(learn)
 	var band := UI.button("Play as a band…", func():
 		_stop_preview()
 		main.show_band(song), false, Vector2(0, 44))
@@ -318,7 +343,7 @@ func _select(index: int) -> void:
 		var unsure: int = chart["sections"].filter(func(sec): return part in sec.get("unsure", [])).size()
 		if unsure > 0:
 			_details.add_child(UI.label("⚠ The analyser is unsure about %d section%s of this part: worth a check." %
-				[unsure, "" if unsure == 1 else "s"], 14, Color8(255, 211, 107), false, true))
+				[unsure, "" if unsure == 1 else "s"], 14, D.GOLD, false, true))
 		var fix := UI.button("Fix this chart", func(): main.show_editor(song, s["play_as"]), false, Vector2(0, 44))
 		fix.tooltip_text = "Correct notes, chords or drum hits the analyser got wrong; the original is kept."
 		_details.add_child(fix)
@@ -344,7 +369,7 @@ func _select(index: int) -> void:
 		_details.add_child(lyric_row)
 		if s["play_as"] == "vocals" and vocals.get("notes", []).is_empty():
 			_details.add_child(UI.label("Singing needs the song's vocals separated (stem separation on when it was imported).",
-				14, Color8(255, 211, 107), false, true))
+				14, D.GOLD, false, true))
 		_details.add_child(UI.button("Share this song…", _share.bind(song), false, Vector2(0, 44)))
 		var exports := HBoxContainer.new()
 		exports.add_child(UI.button("Export as MIDI…", _export_midi.bind(song, "mid"), false, Vector2(0, 44)))
@@ -470,7 +495,7 @@ func _tuning_choice(song: Dictionary, play_as: String) -> void:
 		return
 	var own := Instruments.player_tuning(play_as) if not Instruments.owns_standard(play_as) else {}
 	if track["tuning"].get("alternatives", []).is_empty() and own.is_empty():
-		_details.add_child(UI.label("Tuning: %s" % track["tuning"]["name"], 15, Color8(200, 210, 255)))
+		_details.add_child(UI.label("Tuning: %s" % track["tuning"]["name"], 15, D.TEXT))
 		return
 	var key := "%s:%s" % [song["id"], play_as]
 	var choices: Dictionary = main.settings.data["tuning_choice"]

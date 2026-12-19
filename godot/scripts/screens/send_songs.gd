@@ -15,9 +15,7 @@ var _events: Label
 func _ready() -> void:
 	title = "Send songs to a phone or tablet"
 	ok_button_text = "Stop sending"
-	var v := VBoxContainer.new()
-	v.custom_minimum_size = Vector2(640, 0)
-	v.add_theme_constant_override("separation", 10)
+	var v := UI.dialog_column(640.0)
 	add_child(v)
 	var library: Array = Songs.list_songs().filter(func(s): return s["origin"] == "library")
 	server = SongShare.Server.new()

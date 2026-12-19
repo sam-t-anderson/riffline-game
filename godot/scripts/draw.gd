@@ -18,6 +18,8 @@ const ACCENT_WARM := Color8(255, 122, 69)  ## coral: the other end of the accent
 const ACCENT2 := Color8(56, 216, 255)  ## cyan: secondary highlights
 const GOLD := Color8(255, 196, 70)  ## scores, streaks, achievements
 const GOOD := Color8(124, 242, 192)
+## The score multiplier's colour, by level (x1 to x4).
+const MULTIPLIER_COLORS := [MUTED, MUTED, ACCENT2, GOLD, ACCENT]
 const JUDGEMENT := {"perfect": ["Perfect", Color8(124, 242, 192)], "great": ["Great", Color8(110, 205, 255)],
 	"good": ["Good", Color8(255, 206, 92)], "miss": ["Miss", Color8(255, 96, 110)]}
 
@@ -99,11 +101,11 @@ static func glow_text(ci: CanvasItem, pos: Vector2, s: String, size: int, color:
 		y = pos.y - descent
 	var at := Vector2(x, y)
 	var light := halo if halo.a > 0.0 else color
-	for k in [[0.62, 0.025], [0.48, 0.035], [0.36, 0.05], [0.26, 0.07], [0.17, 0.09], [0.1, 0.12]]:
+	for k in [[0.62, 0.025], [0.48, 0.035], [0.36, 0.05], [0.26, 0.07], [0.17, 0.09], [0.1, 0.12]] if glow > 0.0 else []:
 		ci.draw_string_outline(f, at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, maxi(2, int(size * k[0])),
 			Color(light, color.a * k[1] * glow))
 	if edge:
-		ci.draw_string_outline(f, at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, maxi(2, int(size * 0.05)),
+		ci.draw_string_outline(f, at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, maxi(3, int(size * 0.05)),
 			Color(BG, 0.55 * color.a))
 	ci.draw_string(f, at, s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
 
@@ -325,8 +327,8 @@ static func hit_effect(ci: CanvasItem, shape: Rect2, color: Color, judgement: St
 			var a := i * 2.39996  # the golden angle: evenly scattered, never in rows
 			var speed := 0.55 + 0.45 * absf(sin(i * 12.9898))
 			var dir := Vector2(cos(a), sin(a) * r.y / maxf(1.0, r.x))
-			var tip := r.x + reach * speed * 62.0
-			var tail := lerpf(16.0, 3.0, reach) * speed
+			var tip := r.x * (0.45 + 0.55 * fposmod(i * 0.61, 1.0)) + reach * speed * 70.0
+			var tail := lerpf(9.0, 3.0, reach) * speed
 			ci.draw_line(c + dir * (tip - tail), c + dir * tip, Color(tint, 0.95 * (1.0 - t) * speed), 2.0, true)
 
 

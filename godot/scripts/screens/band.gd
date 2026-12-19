@@ -14,6 +14,7 @@ const Instruments := preload("res://scripts/instruments.gd")
 const Targets := preload("res://scripts/targets.gd")
 const Judge := preload("res://scripts/judge.gd")
 const Playfield := preload("res://scripts/playfield.gd")
+const StageFx := preload("res://scripts/stage_fx.gd")
 const Calibration := preload("res://scripts/calibration.gd")
 const LiveAudioScript := preload("res://scripts/live_audio.gd")
 const PadLights := preload("res://scripts/pad_lights.gd")
@@ -169,6 +170,7 @@ func _start() -> void:
 		p["judge"].reference_cents = song["chart"]["reference"].get("offsetCents", 0.0)
 		p["judge"].judged.connect(_on_judged.bind(i))
 		p["bursts"] = []
+		p["fx"] = StageFx.new()
 		p["pressed"] = {}
 		p["pressed_lanes"] = {}
 		p["voice"] = []
@@ -323,6 +325,12 @@ func _process(delta: float) -> void:
 	var downbeats := {}
 	for b in tempo["downbeats"]:
 		downbeats[b] = true
+	if main.backdrop:
+		var together := 0.0  # the lights follow the whole band
+		for p in players:
+			together += StageFx.heat(p["judge"].multiplier()) / players.size()
+		var live: bool = t.playing and not paused
+		main.backdrop.react(together if live else 0.0, StageFx.pulse(now, tempo["beats"], downbeats) if live else 0.0)
 	for i in players.size():
 		var p: Dictionary = players[i]
 		var judge: Judge = p["judge"]
@@ -331,7 +339,7 @@ func _process(delta: float) -> void:
 			_listen(p, now, delta)
 		judge.update(arriving)
 		p["field"].scene = {
-			"now": now, "targets": p["targets"], "beats": tempo["beats"], "downbeats": downbeats,
+			"now": now, "callout": p["fx"].callout, "targets": p["targets"], "beats": tempo["beats"], "downbeats": downbeats,
 			"sections": song["chart"]["sections"], "bursts": p["bursts"], "waiting": false, "loop": Vector2.ZERO,
 			"play_as": p["play_as"], "mode": main.settings.data["mode"], "pressed": p["pressed"],
 			"pressed_lanes": p["pressed_lanes"], "drum_map": main.settings.data["drum_map"], "perspective": false,
@@ -375,6 +383,7 @@ func _listen(p: Dictionary, now: float, delta: float) -> void:
 func _on_judged(target: Dictionary, judgement: String, time: float, i: int) -> void:
 	var p: Dictionary = players[i]
 	var field: Control = p["field"]
+	p["fx"].judged(judgement, p["judge"].stats, p["judge"].multiplier(), p["targets"].size())
 	var spots := []
 	for part in target["parts"]:
 		var li: int = field.lane_of(part)
@@ -431,6 +440,7 @@ func _restart() -> void:
 	for p in players:
 		p["judge"].reset(-LEAD_IN)
 		p["judge"].reset_stats()
+		p["fx"].reset()
 		p["bursts"].clear()
 		if p.has("lights"):
 			p["lights"].reset()

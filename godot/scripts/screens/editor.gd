@@ -55,11 +55,11 @@ func _ready() -> void:
 	playfield.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(playfield)
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(0, 330)
+	panel.custom_minimum_size = Vector2(0, 232 if UI.compact() else 330)
 	root.add_child(panel)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 8)
-	panel.add_child(UI.margin(box, 12))
+	panel.add_child(UI.margin(box, 6 if UI.compact() else 12))
 	box.add_child(_transport_row())
 	_scrub = HSlider.new()
 	_scrub.min_value = 0.0
@@ -89,7 +89,12 @@ func _ready() -> void:
 func _transport_row() -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
-	row.add_child(UI.label(Instruments.PLAY_AS_LABEL[play_as], 16, D.TEXT, true))
+	row.add_child(UI.heading("Editing", 24, D.ACCENT))
+	var what := UI.label("%s  ·  %s" % [Songs.title(song), Instruments.PLAY_AS_LABEL[play_as]], 16, D.TEXT, true)
+	what.clip_text = true
+	what.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	what.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(what)
 	for spec in [["|◀ bar", -4.0], ["◀ beat", -1.0]]:
 		row.add_child(UI.button(spec[0], _step.bind(spec[1]), false, Vector2(74, 40)))
 	row.add_child(UI.button("▶ / ❚❚", _toggle_play, true, Vector2(90, 40)))
@@ -250,7 +255,7 @@ func _process(_delta: float) -> void:
 		"drum_map": main.settings.data["drum_map"], "perspective": false, "lookahead": 2.4,
 		"stats": {"score": 0, "streak": 0, "best_streak": 0}, "multiplier": 1, "accuracy": 0.0,
 		"duration": Songs.duration(song), "speed": main.transport.speed,
-		"title": "Editing  ·  %s" % Songs.title(song), "key_labels": true, "reserve_right": 0.0,
+		"title": "Editing  ·  %s" % Songs.title(song), "key_labels": true, "reserve_right": 0.0, "no_hud": true,
 	}
 	_status.text = "Unsaved changes" if dirty else "Saved" if not undo.is_empty() else ""
 

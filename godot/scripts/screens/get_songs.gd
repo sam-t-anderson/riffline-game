@@ -34,9 +34,7 @@ func build() -> void:
 		return
 	title = "Get songs from a computer"
 	ok_button_text = "Done"
-	var v := VBoxContainer.new()
-	v.custom_minimum_size = Vector2(640, 0)
-	v.add_theme_constant_override("separation", 10)
+	var v := UI.dialog_column(640.0)
 	add_child(v)
 	v.add_child(UI.label("On the computer, open Riffline and choose Songs, then \"Send songs to a phone\". "
 		+ "Both need to be on the same Wi-Fi.", 15, D.TEXT, false, true))
@@ -58,7 +56,7 @@ func build() -> void:
 	row.add_child(UI.button("Connect", _connect, true, Vector2(130, 46)))
 	v.add_child(row)
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(0, 220)
+	scroll.custom_minimum_size = Vector2(0, 110.0 if UI.compact() else 220.0)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_songs = VBoxContainer.new()
 	_songs.size_flags_horizontal = Control.SIZE_EXPAND_FILL

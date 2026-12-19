@@ -29,6 +29,7 @@ const AchievementsScreen := preload("res://scripts/screens/achievements.gd")
 const Mixer := preload("res://scripts/mixer.gd")
 const Instruments := preload("res://scripts/instruments.gd")
 const Backdrop := preload("res://scripts/backdrop.gd")
+const DeviceScale := preload("res://scripts/device_scale.gd")
 
 var settings: Settings
 var scores  ## personal bests and favourites (scores.gd)
@@ -40,6 +41,9 @@ var importer: Node
 var current: Control
 var backdrop: Control  ## the stage behind every screen (backdrop.gd)
 var screenshot_dir := ""
+var pretend_view := Vector2.ZERO  ## --view=1126x520: screenshots of a phone's canvas
+var pretend_notch := 0.0  ## --notch=44: with a camera notch on the left
+var insets := Vector4.ZERO  ## left, top, right, bottom: kept clear of a notch and rounded corners
 
 # Shown above every screen: notifications and import progress.
 var _overlay: CanvasLayer
@@ -60,6 +64,13 @@ func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--screenshots="):
 			screenshot_dir = arg.split("=", true, 1)[1]
+		elif arg.begins_with("--view="):
+			var wh := arg.split("=", true, 1)[1].split("x")
+			pretend_view = Vector2(float(wh[0]), float(wh[1]))
+		elif arg.begins_with("--notch="):
+			pretend_notch = float(arg.split("=", true, 1)[1])
+	if pretend_view != Vector2.ZERO:
+		get_window().size = Vector2i(pretend_view)
 	scores = Scores.new()
 	achievements = Achievements.new()
 	if screenshot_dir.is_empty():
@@ -73,6 +84,7 @@ func _ready() -> void:
 	transport = TransportScript.new()
 	add_child(transport)
 	apply_look_and_sound()
+	get_window().size_changed.connect(apply_scale)
 	input_hub = InputHubScript.new()
 	add_child(input_hub)
 	live_audio = LiveAudioScript.new()
@@ -123,13 +135,44 @@ func apply_look_and_sound() -> void:
 		backdrop.still = s["reduce_motion"] or not screenshot_dir.is_empty()
 		backdrop.queue_redraw()
 	Mixer.apply(s["volume"])
-	get_tree().root.content_scale_factor = clampf(float(s["ui_scale"]), 0.75, 1.5)
+	apply_scale()
 	if screenshot_dir.is_empty() and DisplayServer.get_name() != "headless" and not OS.get_name() in ["Android", "iOS"]:
 		var full := DisplayServer.WINDOW_MODE_FULLSCREEN if s["fullscreen"] else DisplayServer.WINDOW_MODE_WINDOWED
 		if DisplayServer.window_get_mode() != full and not (full == DisplayServer.WINDOW_MODE_WINDOWED
 				and DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_MAXIMIZED):
 			DisplayServer.window_set_mode(full)
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if s["vsync"] else DisplayServer.VSYNC_DISABLED)
+
+
+func handheld() -> bool:
+	return OS.get_name() in ["Android", "iOS"] or pretend_view != Vector2.ZERO
+
+
+func apply_scale() -> void:
+	## The size of everything: the player's setting, and on phones big enough to read and tap.
+	var window := Vector2(get_window().size)
+	var wanted := clampf(float(settings.data["ui_scale"]), 0.75, 1.5)
+	if pretend_view != Vector2.ZERO:
+		wanted = 1.0 / minf(window.x / DeviceScale.BASE.x, window.y / DeviceScale.BASE.y)
+	elif handheld():
+		wanted = DeviceScale.limit(window, wanted * DeviceScale.factor(window, DisplayServer.screen_get_dpi()))
+	get_window().content_scale_factor = wanted
+	if pretend_view != Vector2.ZERO:
+		insets = Vector4(pretend_notch, 0, pretend_notch, 0)
+	elif handheld():
+		insets = DeviceScale.insets(Rect2(Vector2(get_window().position), window), Rect2(DisplayServer.get_display_safe_area()),
+			get_viewport_rect().size)
+	if current:
+		_fit(current)
+
+
+func _fit(screen: Control) -> void:
+	## A screen fills the window, inside the notch and rounded corners.
+	screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	screen.offset_left = insets.x
+	screen.offset_top = insets.y
+	screen.offset_right = -insets.z
+	screen.offset_bottom = -insets.w
 
 
 # ---- controllers (Steam Deck, gamepads) -----------------------------------------------------------
@@ -189,16 +232,18 @@ func _show(screen: Control) -> Control:
 	current = screen
 	if backdrop:  # the stage dims behind the highway while playing
 		backdrop.intensity = 0.3 if screen.get_script() in [PlayScreen, BandScreen, EditorScreen] else 1.0
+		backdrop.react(0.0, 0.0)
 	screen.set("main", self)
 	add_child(screen)
-	screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_fit(screen)
 	if screenshot_dir.is_empty() and not settings.data.get("reduce_motion", false):
 		# Each screen fades in and settles up into place.
 		screen.modulate.a = 0.0
-		screen.position.y = 14.0
+		var top := screen.position.y
+		screen.position.y = top + 14.0
 		var tween := screen.create_tween().set_parallel(true)
 		tween.tween_property(screen, "modulate:a", 1.0, 0.22)
-		tween.tween_property(screen, "position:y", 0.0, 0.3).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		tween.tween_property(screen, "position:y", top, 0.3).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	focus_first.call_deferred(screen)
 	return screen
 
