@@ -161,6 +161,9 @@ and Steam. See MOBILE.md.
 - [ ] Spanish gone through by somebody who speaks it; more languages; a look at non-Latin alphabets
 - [x] Saving a performance: sound alone or with the song behind it (WAV, MP3), or MIDI
 - [x] Keyboards' sustain pedal, in Listen back and saved files (not on phones: the plugin passes notes only)
+- [x] Levels hands can play: chords struck together, room between notes at any speed, only as many at once
+      as there are fingers; chosen when a song is opened, so old imports have them too
+- [ ] Levels tried by players of each instrument, and tuned to what they say
 - [x] Follow me: difficulty that goes up and down with how you play
 - [x] Race your best: ahead or behind, live
 - [x] Beat and bars in the chart editor: half and twice as fast, bar lines, meter, tapping along

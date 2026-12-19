@@ -40,6 +40,7 @@ const TakeFile := preload("res://scripts/take_file.gd")
 const Words := preload("res://scripts/words.gd")
 const Race := preload("res://scripts/race.gd")
 const BeatFix := preload("res://scripts/beat_fix.gd")
+const Levels := preload("res://scripts/levels.gd")
 const UISounds := preload("res://scripts/ui_sounds.gd")
 const UIKit := preload("res://scripts/ui.gd")
 const SetlistsScreen := preload("res://scripts/screens/setlists_screen.gd")
@@ -92,6 +93,7 @@ func _initialize() -> void:
 	test_hands_free()
 	test_daily()
 	test_ui_sounds()
+	test_levels()
 	test_beat_fix()
 	test_race()
 	test_take()
@@ -982,6 +984,96 @@ func test_rename() -> void:
 	_remove(library)
 
 
+func test_levels() -> void:
+	## Every difficulty can be played by a person with two hands, whatever the analyser wrote down.
+	var beats: Array = range(65).map(func(i): return i * 0.5)
+	check(Levels.metric([0.5, 0.51, 0.75, 0.875, 0.93, 1.0, 1.04], beats) == [1, 1, 2, 3, 4, 1, 2], "on the beat, eighths, sixteenths, the rest: %s" %
+		[Levels.metric([0.5, 0.51, 0.75, 0.875, 0.93, 1.0, 1.04], beats)])
+	var song := func(part: String, notes: Array, beat := 0.5, extra := {}) -> Dictionary:
+		var grid: Array = range(int(32.0 / beat) + 1).map(func(i): return i * beat)
+		var chart := {"tempo": {"bpm": 60.0 / beat, "beats": grid, "downbeats": range(0, grid.size(), 4).map(func(i): return grid[i]), "beatsPerBar": 4},
+			"tracks": {part: {"instrument": part, "notes": notes}}}
+		chart.merge(extra)
+		Levels.apply(chart)
+		return chart
+	var on := func(chart: Dictionary, part: String, level: int) -> Array:
+		return chart["tracks"][part]["notes"].filter(func(n): return int(n["diff"]) <= level)
+
+	# A strummed chord, smeared over 60 ms, with a faint scrape before it.
+	var strum := []
+	for bar in 8:
+		var pitches := [43, 47, 50, 55, 59, 67]  # G
+		for s in 6:
+			strum.append({"t": bar * 2.0 + 0.012 * s, "d": 1.0, "midi": pitches[s], "string": s, "fret": [3, 2, 0, 0, 0, 3][s], "vel": 0.2 if s == 0 else 0.8})
+	var strummed: Dictionary = song.call("guitar", strum)
+	var counts: Array = range(1, 5).map(func(l): return on.call(strummed, "guitar", l).size())
+	check(counts == [8, 16, 32, 48], "one string, the power chord, four strings, the whole chord: %s" % [counts])
+	check(on.call(strummed, "guitar", 4).slice(0, 6).all(func(n): return is_equal_approx(n["t"], 0.012)) and on.call(strummed, "guitar", 1)[0]["midi"] == 43,
+		"struck together, when the first real string sounds")
+	var apart: Dictionary = song.call("guitar", [{"t": 2.0, "d": 1.0, "midi": 45, "string": 1, "fret": 0, "vel": 0.8},
+		{"t": 2.01, "d": 1.0, "midi": 57, "string": 2, "fret": 7, "vel": 0.8}, {"t": 2.02, "d": 1.0, "midi": 60, "string": 3, "fret": 5, "vel": 0.8},
+		{"t": 2.02, "d": 1.0, "midi": 69, "string": 3, "fret": 14, "vel": 0.8}, {"t": 2.03, "d": 1.0, "midi": 78, "string": 5, "fret": 14, "vel": 0.8}])
+	check(on.call(apart, "guitar", 4).map(func(n): return n["midi"]) == [45, 57, 60], "a string sounds once, and fingers only reach so far")
+
+	# Piano chords.
+	var chord := func(midis: Array) -> Dictionary:
+		return song.call("keys", midis.map(func(m): return {"t": 4.0 + 0.01 * midis.find(m), "d": 0.5, "midi": m, "vel": 0.8}))
+	var both: Dictionary = chord.call([40, 47, 52, 64, 67, 72])
+	check(range(1, 5).map(func(l): return on.call(both, "keys", l).map(func(n): return n["midi"])) == [[40, 72], [40, 67, 72], [40, 64, 67, 72], [40, 47, 52, 64, 67, 72]],
+		"a finger a hand on Easy: the tune and the bass: %s" % [range(1, 5).map(func(l): return on.call(both, "keys", l).map(func(n): return n["midi"]))])
+	check(on.call(chord.call([60, 64, 67]), "keys", 1).map(func(n): return n["midi"]) == [67] and on.call(chord.call([60, 64, 67]), "keys", 2).size() == 2, "one hand: the tune")
+	check(on.call(chord.call([30, 57, 84]), "keys", 4).map(func(n): return n["midi"]) == [30, 84], "nothing that neither hand reaches")
+
+	# Drums: everything at once, and a crash that's late.
+	var crowd: Array = ["kick", "snare", "hihat", "hihat-open", "tom1", "crash"].map(func(p): return {"t": 8.0 + (0.04 if p == "crash" else 0.0), "piece": p, "midi": 1, "vel": 0.8})
+	var kit: Dictionary = song.call("drums", crowd)
+	var hit := func(level: int) -> Array:
+		var names: Array = on.call(kit, "drums", level).map(func(n): return n["piece"])
+		names.sort()
+		return names
+	check(hit.call(1) == ["kick", "snare"] and hit.call(4) == ["crash", "kick", "snare"], "two hands and a foot: %s %s" % [hit.call(1), hit.call(4)])
+	check(on.call(kit, "drums", 4).all(func(n): return n["t"] == 8.0), "that land together")
+
+	# How soon the next note may come, at a walking pace and at a run.
+	for beat: float in [0.5, 0.3]:
+		var run: Dictionary = song.call("bass", range(512).map(func(i): return {"t": i * beat / 4.0, "d": 0.05, "midi": 40, "vel": 0.8}), beat)
+		for level in range(1, 5):
+			var times: Array = on.call(run, "bass", level).map(func(n): return n["t"])
+			var gap: float = range(1, times.size()).map(func(i): return times[i] - times[i - 1]).min()
+			var expected: float = {0.5: [0.5, 0.25, 0.125, 0.125], 0.3: [0.6, 0.3, 0.15, 0.075]}[beat][level - 1]
+			check(is_equal_approx(gap, expected), "sixteenths at %d BPM, level %d: %.3f s apart" % [60 / beat, level, gap])
+	var offbeat: Dictionary = song.call("bass", range(64).map(func(i): return {"t": 0.25 + i * 0.5, "d": 0.2, "midi": 40, "vel": 0.8}))
+	check(on.call(offbeat, "bass", 1).size() == 32 and on.call(offbeat, "bass", 2).size() == 64, "a part off the beat still plays on Easy (%d)" % on.call(offbeat, "bass", 1).size())
+
+	# What somebody chose is left alone; what's been done isn't done again.
+	var own: Dictionary = song.call("bass", [{"t": 0.0, "d": 1.0, "midi": 40, "diff": 3}, {"t": 0.03, "d": 1.0, "midi": 45, "diff": 2}], 0.5, {"levels": 2})
+	check(own["tracks"]["bass"]["notes"].map(func(n): return [n["t"], n["diff"]]) == [[0.0, 3], [0.03, 2]], "a chart with its own levels keeps them")
+	var again: Dictionary = strummed.duplicate(true)
+	Levels.apply(again, true)
+	check(again == strummed, "and a second time changes nothing")
+	var demo: Dictionary = Songs.load_song("res://songs/demo", "builtin")["chart"]
+	var lost: Array = demo["tracks"]["drums"]["notes"].filter(func(n): return int(n["diff"]) >= Levels.NEVER) + demo["tracks"]["bass"]["notes"].filter(func(n): return int(n["diff"]) >= Levels.NEVER)
+	check(lost.is_empty(), "nothing is lost from a song that was written to be played: %s" % [lost])
+
+	# A note chosen by hand stays, through a change of beat too; playing more of the song than asked is no mistake.
+	var chosen: Dictionary = both.duplicate(true)
+	Editor.choose_level(chosen["tracks"]["keys"]["notes"][1], 1)
+	Editor.choose_level(chosen["tracks"]["keys"]["notes"][5], Levels.NEVER)
+	BeatFix.apply(chosen.merged({"song": {"durationSec": 32.0}}), BeatFix.twice(chosen["tempo"]))
+	check(on.call(chosen, "keys", 1).map(func(n): return n["midi"]) == [40, 47] and not 72 in on.call(chosen, "keys", 4).map(func(n): return n["midi"]),
+		"the player's own choice stays: %s" % [on.call(chosen, "keys", 1).map(func(n): return n["midi"])])
+	var there := Levels.times_of(both, "keys")
+	check(Levels.has_near(there, 47 % 12, 4.1) and not Levels.has_near(there, 47 % 12, 4.4) and not Levels.has_near(there, 1, 4.0), "the rest of the chord belongs to the song")
+	check(Levels.has_near(Levels.times_of(kit, "drums"), "hihat", 8.05) and not Levels.has_near(Levels.times_of(kit, "pads"), "ride", 8.0), "so does a hi-hat that was left out")
+
+	# The pad kit keeps time with the drums.
+	var pads := {"sounds": [{"id": "k", "group": "drums", "key": "kick"}, {"id": "c", "group": "chords", "key": "Am"}],
+		"notes": [{"t": 2.0, "pad": "k", "diff": 1}, {"t": 2.03, "pad": "c", "diff": 4}, {"t": 3.03, "pad": "c", "diff": 4}, {"t": 3.0, "pad": "k", "diff": 1}, {"t": 2.06, "pad": "c", "diff": 4}]}
+	var padded: Dictionary = song.call("drums", [{"t": 2.0, "piece": "kick", "vel": 0.8}, {"t": 3.0, "piece": "kick", "vel": 0.8}], 0.5, {"pads": pads})
+	check(padded["pads"]["notes"].filter(func(n): return int(n["diff"]) <= 4).map(func(n): return [n["t"], n["pad"]]).all(func(n): return n[0] in [2.0, 3.0, 2.06]),
+		"chord pads land with the drums: %s" % [padded["pads"]["notes"]])
+
+
 func test_beat_fix() -> void:
 	## The song's beat put right: speed, bar lines, meter, and from someone tapping along.
 	var grid := func(n: int, gap: float, first := 0.5) -> Array:
@@ -1014,9 +1106,11 @@ func test_beat_fix() -> void:
 			for i in demo["tracks"][p].get(kind, []).size():
 				all += 1
 				changed += int(int(same["tracks"][p][kind][i]["diff"]) != int(demo["tracks"][p][kind][i]["diff"]))
-	check(all > 200 and changed <= all * 0.02, "levels worked out as the engine does (%d of %d differ)" % [changed, all])
-	check(BeatFix.levels([0.5, 0.51, 0.75, 0.875, 0.93, 1.0, 1.04], beats) == [1, 1, 2, 3, 4, 1, 2], "on the beat, eighths, sixteenths, the rest: %s" %
-		[BeatFix.levels([0.5, 0.51, 0.75, 0.875, 0.93, 1.0, 1.04], beats)])
+	check(all > 200 and changed == 0, "the same beat, the same levels (%d of %d differ)" % [changed, all])
+	var halved := demo.duplicate(true)
+	BeatFix.apply(halved, BeatFix.half(halved["tempo"]))
+	var easy := func(chart: Dictionary) -> int: return chart["tracks"]["bass"]["notes"].filter(func(n): return int(n["diff"]) == 1).size()
+	check(easy.call(halved) < easy.call(demo) * 0.7, "half the beat, half as much on Easy (%d, %d)" % [easy.call(halved), easy.call(demo)])
 	var parts := [{"name": "Verse 1", "start": 0.0, "end": 9.0, "unsure": ["drums"]}, {"name": "Chorus 1", "start": 9.0, "end": 17.0}]
 	var fitted := BeatFix.sections(parts, [2.0, 4.0, 6.0, 8.0, 10.1, 12.0, 14.0], 17.0)
 	check(fitted[1]["start"] == 8.0 and fitted[0]["end"] == 8.0 and fitted[0]["unsure"] == ["drums"] and fitted[1]["bars"] == [4, 7], "named parts start on a bar line: %s" % [fitted])

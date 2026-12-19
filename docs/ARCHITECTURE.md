@@ -96,7 +96,7 @@ playback never depends on the original file.
 | Tuning | Each candidate tuning scored by how playable the part is | same |
 | Frets | Dynamic programming over string/fret choices | same |
 | Drums | Band-split onsets: kick, snare, hi-hat, crash | same |
-| Difficulty | Each note's lowest level (1–4) from its beat position | same |
+| Difficulty | A first guess from each note's beat position; the game chooses the levels (`levels.gd`) | same |
 
 On the synthesized test song (known answers) the built-in path gets the key,
 tempo, every chord with its timing, all 128 bass notes and the Drop D tuning
@@ -249,10 +249,27 @@ before it, and that is the time the note is judged by.
 70% of the last four bars eases off, and a level that proved too hard takes longer to come back. The
 change is made at the first bar line that isn't on screen yet. Such a run isn't a personal best.
 
+### Levels that hands can play
+The analyser writes down what it hears: a strummed chord is six notes over 60 ms, and a busy moment can have
+five drums in it. `levels.gd` turns that into something to play when a song is opened, so it works for songs
+imported long ago too. It takes 3 to 45 ms.
+
+* Notes within half a sixteenth (35 to 80 ms; drums 50) are one strike, and start together.
+* Each difficulty takes strikes by how much they matter: bar lines, beats, eighths, sixteenths, then louder
+  ones. None comes sooner after the last than 0.385, 0.185 or 0.092 s (Easy to Hard), so a fast song has
+  half notes on Easy, not quarters at a sprint. Where a part only plays off the beat, the best of that is kept.
+* Easy is one string, or one finger a hand (the tune and the bass); Medium a power chord or three keys; Hard
+  four notes. On drums there are two hands and a foot, at any level. A chord's frets and keys are within reach.
+* What's left out gets `diff` 5. The editor lists those notes too, and can bring them back.
+
+On the three test songs (docs/EVALUATION.md), strikes less than 80 ms after another went from 310 on Easy,
+1,239 on Medium and 1,660 on Hard to none, over guitar, bass, keys and drums. Nothing is lost from the demo,
+which was written to be played. Playing something the song has but the chart doesn't ask for never drains the
+fail meter.
+
 ### Beat and bars
-`beat_fix.gd` changes a chart's tempo, moves its sections onto the new bar lines and works out the
-difficulty levels again, the same way as the engine's `difficulty_levels`. From taps it fits a straight
-line, then follows what's played from there to both ends of the song, so it keeps up with a band that
+`beat_fix.gd` changes a chart's tempo, moves its sections onto the new bar lines and has the difficulty
+levels chosen again (`levels.gd`). From taps it fits a straight line, then follows what's played from there to both ends of the song, so it keeps up with a band that
 drifts.
 
 ### Menu sounds

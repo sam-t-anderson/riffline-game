@@ -3,7 +3,7 @@
 ##
 ##   godot --path godot -- --playtest=keys,drums,pads,guitar,bass,drums-keyboard
 ##       [--playtest-skill=perfect,good,half,poor,bad] [--playtest-fail=off|forgiving|normal|strict]
-##       [--playtest-delay=MS] [--playtest-out=FILE]
+##       [--playtest-delay=MS] [--playtest-out=FILE] [--playtest-song=FOLDER] [--playtest-level=1..4]
 ##   vocals: a synthesized voice (with vibrato) sings into the audio input.
 ##   guitar-capo: the guitar with a capo on the fifth fret, in open shapes.
 ##   vocals-harmony: the same voice, singing a third above the tune.
@@ -52,6 +52,8 @@ var _plucks := {}  ## midi -> PackedFloat32Array
 var _sample := 0
 var _playback: AudioStreamGeneratorPlayback
 var _shot_dir := ""
+var song_folder := ""  ## a song to play in place of the demo (--playtest-song)
+var level := 4  ## Easy (1) to Expert (--playtest-level)
 var delay := 0.0  ## seconds the bot's instrument is late (--playtest-delay)
 
 
@@ -64,7 +66,7 @@ func run(instruments: Array, skills: Array, fail_mode: String, out_path: String)
 	main.achievements.persist = false
 	for k in Instruments.PLAY_AS:
 		s["seen_hint"][k] = true
-	s["difficulty"] = 4
+	s["difficulty"] = level
 	s["wait_mode"] = false
 	s["octave_lenient"] = false
 	for k in s["input_delay"]:
@@ -93,6 +95,8 @@ func run(instruments: Array, skills: Array, fail_mode: String, out_path: String)
 
 
 func _song_for(name: String) -> Dictionary:
+	if song_folder != "":
+		return Songs.load_song(song_folder, "library")
 	if name == "pads":
 		var pad_song := Songs.load_song(OS.get_environment("RIFFLINE_PAD_SONG"), "library")
 		if not pad_song.is_empty() and pad_song["chart"].has("pads"):

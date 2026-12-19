@@ -7,7 +7,7 @@ extends RefCounted
 const Ratings := preload("res://scripts/ratings.gd")
 const Instruments := preload("res://scripts/instruments.gd")
 
-const VERSION := 2  ## raise it when a summary or the ratings change: everything is read again
+const VERSION := 3  ## raise it when a summary or the ratings change: everything is read again
 const FILE := "song-index.json"
 
 static var _entries := {}  ## folder name -> {"stamp", "size", "chart", "ratings"}

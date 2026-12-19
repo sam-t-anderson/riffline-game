@@ -15,6 +15,7 @@ const Targets := preload("res://scripts/targets.gd")
 const ChordShapes := preload("res://scripts/chord_shapes.gd")
 const Playfield := preload("res://scripts/playfield.gd")
 const BeatFix := preload("res://scripts/beat_fix.gd")
+const Levels := preload("res://scripts/levels.gd")
 const Words := preload("res://scripts/words.gd")
 
 const WINDOW_BEATS := 2.0  ## items shown: from just before the playhead to this many beats after
@@ -475,8 +476,26 @@ func _note_row(n: Dictionary) -> HFlowContainer:
 	row.add_child(_small(tr("◀ 10 ms"), func(): _edit(n, func(): n["t"] = maxf(0.0, t - 0.01))))
 	row.add_child(_small(tr("10 ms ▶"), func(): _edit(n, func(): n["t"] = t + 0.01)))
 	row.add_child(_small(tr("Snap to beat"), func(): _edit(n, func(): n["t"] = _snap(t))))
+	if play_as != "vocals":  # (every sung note is in every difficulty)
+		row.add_child(_from_level(n))
 	row.add_child(_small(tr("Delete"), func(): _edit(n, func(): _track()["notes"].erase(n))))
 	return row
+
+
+func _from_level(n: Dictionary) -> OptionButton:
+	## The easiest difficulty with this note or chord in it, or none: what the game chose, until you do.
+	var pick := OptionButton.new()
+	for level in Instruments.DIFFICULTIES.size():
+		pick.add_item(tr("From %s") % Instruments.level_name(level))
+	pick.add_item(tr("Not played"))
+	pick.select(clampi(int(n.get("diff", 1)), 1, Levels.NEVER) - 1)
+	pick.item_selected.connect(func(i): _edit(n, func(): choose_level(n, i + 1)))
+	return pick
+
+
+static func choose_level(n: Dictionary, level: int) -> void:
+	n["diff"] = level
+	n["own"] = true  # a new beat doesn't change it (levels.gd)
 
 
 func _rap_row(n: Dictionary) -> HFlowContainer:
@@ -501,6 +520,7 @@ func _chord_row(c: Dictionary) -> HFlowContainer:
 	kinds.item_selected.connect(func(i): _edit(c, func(): _set_chord(c, _root_pc(c), QUALITIES[i][0])))
 	row.add_child(kinds)
 	row.add_child(_small(tr("Snap to beat"), func(): _edit(c, func(): c["t"] = _snap(float(c["t"])))))
+	row.add_child(_from_level(c))
 	row.add_child(_small(tr("Delete"), func(): _edit(c, func(): _track()["chords"].erase(c))))
 	return row
 
@@ -634,7 +654,7 @@ func _add_item() -> void:
 	if not track.has("notes"):
 		track["notes"] = []
 	var t := _snap(playhead)
-	var n := {"t": t, "d": _beat_length() / 2.0, "vel": 0.8, "diff": 1}
+	var n := {"t": t, "d": _beat_length() / 2.0, "vel": 0.8, "diff": 1, "own": true}
 	if play_as in ["drums", "pads"]:
 		n["piece"] = _last_piece
 		n["midi"] = int(main.settings.data["drum_map"].get(_last_piece, [38])[0])
@@ -651,7 +671,7 @@ func _add_chord() -> void:
 	_remember()
 	var track := _track()
 	var per_bar := int(song["chart"]["tempo"].get("beatsPerBar", 4))
-	var c := {"t": _snap(playhead), "d": _beat_length() * per_bar, "diff": 1}  # a bar long
+	var c := {"t": _snap(playhead), "d": _beat_length() * per_bar, "diff": 1, "own": true}  # a bar long
 	_set_chord(c, 0, "")
 	track["chords"].append(c)
 	track["chords"].sort_custom(func(a, b): return a["t"] < b["t"])
@@ -731,6 +751,7 @@ func _restore() -> void:
 		return
 	_remember()
 	original["song"] = chart["song"]  # its title may have been changed since
+	Levels.apply(original)
 	chart = original
 	_changed()
 	main.notify(tr("The analyser's version is back. Save to keep it."))

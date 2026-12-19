@@ -4,6 +4,7 @@
 extends RefCounted
 
 const Words := preload("res://scripts/words.gd")
+const Levels := preload("res://scripts/levels.gd")
 
 const BUILTIN := "res://songs"
 
@@ -38,6 +39,7 @@ static func load_song(folder: String, origin: String) -> Dictionary:
 		chart["reference"] = {"a4Hz": 440.0, "offsetCents": 0.0}
 	if not chart["tempo"].has("downbeats"):
 		chart["tempo"]["downbeats"] = []
+	Levels.apply(chart)
 	return {"id": folder.get_file(), "folder": folder, "origin": origin, "chart": chart}
 
 

@@ -88,8 +88,14 @@ pitches are **MIDI note numbers** (60 = middle C, 40 = low E on a guitar).
 * `string` — 0 is the lowest-pitched string (low E in standard tuning).
 * `fret` — 0 is open. In `chords[].frets`, `null` means the string is not played.
 * `diff` — the lowest difficulty (1 = easy … 4 = expert) that includes this note.
-  The app shows a note when `diff <= selected difficulty`. Level 1 keeps notes on
-  the beat, 2 adds eighth notes, 3 adds sixteenths, 4 is everything.
+  The app shows a note when `diff <= selected difficulty`; 5 is in none of them.
+  The analyser only writes a first guess: on the beat, eighths, sixteenths, the
+  rest. The game chooses better when it opens a song (docs/ARCHITECTURE.md,
+  "Levels that hands can play").
+* `levels` (on the chart itself) — 2 when every `diff` is as it should be, and the
+  game leaves them and the notes' times alone. Add it to charts written by hand.
+* `own` — true on a note the player added, or chose the difficulty of, in the chart
+  editor: the game never changes its `diff`.
 * `piece` (drums) — one of `kick`, `snare`, `hihat`, `hihat-open`, `hihat-pedal`,
   `tom1`, `tom2`, `tom3`, `crash`, `ride`.
 * `keys.range` — the pitch range the part was transcribed in (the full piano,
