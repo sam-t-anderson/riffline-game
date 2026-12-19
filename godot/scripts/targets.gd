@@ -294,24 +294,46 @@ static func _pad_targets(kit: Dictionary, difficulty: int, flats: bool) -> Dicti
 
 
 static func _vocal_targets(track: Dictionary, flats: bool) -> Dictionary:
-	## Sung notes: every one at every difficulty (easier levels forgive pitch instead of dropping
-	## notes). Each carries the words sung on it, and how long it's been sung in tune ("sung").
+	## Sung notes and rapped syllables: every one at every difficulty (easier levels forgive pitch
+	## and timing instead of dropping notes). Each carries the words on it, and what's been heard:
+	## how long it's been sung in tune ("sung"), or sounding ("voiced") for a rapped one.
 	var words: Array = track.get("lyrics", [])
 	var out := []
+	var lo := 127
+	var hi := 0
 	for n in track.get("notes", []):
-		var t0 := float(n["t"])
-		var t1 := t0 + float(n["d"])
-		var sung := []
-		for w in words:
-			if float(w["t"]) >= t0 - 0.05 and float(w["t"]) < t1 - 0.02:
-				sung.append(w["text"])
-		var target := _target(t0, float(n["d"]), "sung", [_part(int(n["midi"]))],
-			Instruments.note_with_octave(int(n["midi"]), flats), " ".join(sung))
+		lo = mini(lo, int(n["midi"]))
+		hi = maxi(hi, int(n["midi"]))
+		var target := _target(float(n["t"]), float(n["d"]), "sung", [_part(int(n["midi"]))],
+			Instruments.note_with_octave(int(n["midi"]), flats), _words_on(words, n))
 		target["sung"] = 0.0
+		out.append(target)
+	var middle := roundi((lo + hi) / 2.0) if lo <= hi else 63  # rap has no pitch: drawn mid-track
+	var spoken: Array = track.get("spoken", [])
+	for i in spoken.size():
+		var n: Dictionary = spoken[i]
+		var part := _part(middle)
+		part["spoken"] = true
+		var target := _target(float(n["t"]), float(n["d"]), "spoken", [part], "",
+			_words_on(words, {"t": n["t"], "d": _until_next(spoken, i)}))
+		target["voiced"] = 0.0
 		out.append(target)
 	out.sort_custom(func(a, b): return a["t"] < b["t"])
 	_number(out)
 	return {"targets": out, "tuning": {}, "pitches": [], "flats": flats}
+
+
+static func _until_next(spoken: Array, i: int) -> float:
+	## How long a rapped syllable's words can start in: up to the next syllable, or a second.
+	var gap := float(spoken[i + 1]["t"]) - float(spoken[i]["t"]) if i + 1 < spoken.size() else 1.0
+	return clampf(gap - 0.03, 0.05, 1.0)
+
+
+static func _words_on(words: Array, note: Dictionary) -> String:
+	var t0 := float(note["t"])
+	var t1 := t0 + float(note["d"])
+	return " ".join(words.filter(func(w): return float(w["t"]) >= t0 - 0.05 and float(w["t"]) < t1 - 0.02)
+		.map(func(w): return str(w["text"])))
 
 
 static func _number(targets: Array) -> void:

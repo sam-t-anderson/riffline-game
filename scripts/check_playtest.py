@@ -39,6 +39,9 @@ def problems(report: dict) -> list[str]:
         legato = r.get("legato")
         if legato and skill == "perfect" and legato["hit"] < 0.9 * legato["intended"]:
             out.append(f"{key}: only {legato['hit']} of {legato['intended']} hammer-ons, pull-offs and slides recognised")
+        rap = r.get("rap")
+        if rap and skill == "perfect" and rap["timed"] < 0.9 * rap["intended"]:
+            out.append(f"{key}: only {rap['timed']} of {rap['intended']} rapped syllables heard in time")
         if skill == "perfect":
             if r["recognised_%"] < (95.0 if heard else 100.0):
                 out.append(f"{key}: only {r['recognised_%']}% of a perfect run recognised")

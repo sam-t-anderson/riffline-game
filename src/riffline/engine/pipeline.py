@@ -21,6 +21,7 @@ from .fretting import assign_frets, infer_tuning
 from .instruments import KEYS_RANGE, MAX_FRET, TRANSCRIBE_RANGE, TUNINGS
 from .notes import Note, basic_pitch_available, transcribe_basic_pitch, transcribe_pyin, transcribe_vocals
 from . import lyrics as lyrics_mod
+from .speech import transcribe_speech
 from .structure import structure_sections
 from .techniques import detect as detect_techniques
 from .separate import DEMUCS_MODEL, demucs_available, hpss_split, separate_demucs
@@ -95,8 +96,9 @@ def halve_double_time(beats: np.ndarray, downbeats: np.ndarray | None) -> tuple[
 
 
 def vocals_track(vnotes: list[Note], audio_path: Path, tags: dict, options: Options, duration: float,
-                 vocal_signal: np.ndarray | None, beats) -> dict | None:
-    """The vocals part: notes to sing (by difficulty) and lyrics, or None with neither."""
+                 vocal_signal: np.ndarray | None, beats, spoken: list[dict] = ()) -> dict | None:
+    """The vocals part: notes to sing (by difficulty), syllables to rap or say in time, and
+    lyrics, or None with none of them."""
     found = None
     if options.lyrics:
         found = (Path(options.lyrics).read_text(encoding="utf-8", errors="replace"), "provided")
@@ -104,17 +106,20 @@ def vocals_track(vnotes: list[Note], audio_path: Path, tags: dict, options: Opti
         found = lyrics_mod.find(audio_path, tags)
     lines = lyrics_mod.parse(found[0]) if found else []
     source = found[1] if found else ""
-    if not lines and vnotes and options.transcribe_lyrics and vocal_signal is not None \
+    if not lines and (vnotes or spoken) and options.transcribe_lyrics and vocal_signal is not None \
             and lyrics_mod.transcriber_available():
         lines = lyrics_mod.transcribe(vocal_signal, ANALYSIS_SR)
         source = "heard in the vocals"
     # Every sung note is in every difficulty: easier levels forgive pitch instead of dropping notes.
     notes = [{"t": n.t, "d": n.d, "midi": n.midi, "vel": n.vel, "diff": 1} for n in vnotes]
-    words = lyrics_mod.align(lines, notes, duration)
-    if not notes and not words:
+    words = lyrics_mod.align(lines, notes + list(spoken), duration)
+    if not notes and not words and not spoken:
         return None
-    return {"instrument": "vocals", "source": "pyin" if notes else "lyrics only", "notes": notes,
-            "lyrics": words, "lyricsSource": source}
+    track = {"instrument": "vocals", "source": "pyin" if notes else ("speech" if spoken else "lyrics only"),
+             "notes": notes, "lyrics": words, "lyricsSource": source}
+    if spoken:
+        track["spoken"] = list(spoken)
+    return track
 
 
 def analyze(path: str | Path, out_dir: str | Path, options: Options | None = None,
@@ -374,10 +379,13 @@ def analyze(path: str | Path, out_dir: str | Path, options: Options | None = Non
         report("Following the vocals", 0.88)
         vocal_signal = source_for("vocals")
         vnotes = transcribe_vocals(vocal_signal, ANALYSIS_SR, offset_cents) if vocal_signal is not None else []
-        track = vocals_track(vnotes, path, tags, options, duration, vocal_signal, beats)
+        spoken = []
+        if vocal_signal is not None:
+            vnotes, spoken = transcribe_speech(vocal_signal, ANALYSIS_SR, vnotes)
+        track = vocals_track(vnotes, path, tags, options, duration, vocal_signal, beats, spoken)
         if track:
             tracks["vocals"] = track
-            sources["vocals"] = "pyin" if vnotes else "lyrics only"
+            sources["vocals"] = track["source"]
 
     # --- The song's own pad kit (finger drumming) -------------------------------------------
     pads = None

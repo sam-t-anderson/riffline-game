@@ -19,7 +19,8 @@ you play along on the real thing.
   word. Lyrics come from you: an .lrc or .txt beside the song, the file's own
   lyrics tag, or pasted in the game (never fetched), and they stay on your
   machine. Any octave counts, difficulty sets how close is close enough, and there
-  are singing lessons, Tune for your microphone, and Learn this song.
+  are singing lessons, Tune for your microphone, and Learn this song. Rapped and
+  spoken parts become syllables to say in time, at any pitch.
 * **Any audio file:** MP3, FLAC, WAV, AIFF, AAC/M4A, ALAC, DSD (DSF/DFF), Ogg,
   Opus, WMA, APE, WavPack and anything else ffmpeg decodes. What you import is
   up to you; the game doesn't filter it.

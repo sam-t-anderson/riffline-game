@@ -19,6 +19,10 @@ var reference_cents := 0.0  ## how far the recording sits from A = 440
 var miss_delay := 0.0
 ## Vocals: how many semitones off still counts as in tune (Instruments.VOCAL_TOLERANCE).
 var pitch_tolerance := 0.5
+## Rap: a syllable this close (s) to its time is perfect, GREAT_SYLLABLE more is great, and making
+## yourself heard during it is good (Instruments.SYLLABLE_WINDOW).
+var syllable_window := 0.09
+const GREAT_SYLLABLE := 0.08
 ## Wait mode: the song is holding at the next note (the play screen sets this), so that note is
 ## being sung whatever the clock says (the microphone's delay puts the heard time before it).
 var holding := false
@@ -61,6 +65,10 @@ func reset(time: float) -> void:
 		t["state"] = "pending"
 		t["judgement"] = ""
 		t["pressed"] = {}
+		for heard in ["sung", "voiced"]:  # vocals: nothing heard yet this time round
+			if t.has(heard):
+				t[heard] = 0.0
+		t.erase("attack")
 	cursor = start
 	_used_onset = -INF
 
@@ -96,6 +104,19 @@ func update(now: float) -> void:
 			var share := float(t.get("sung", 0.0)) / maxf(float(t["d"]), 0.05)
 			if share >= 0.25:
 				_complete(t, float(t["t"]), "perfect" if share >= 0.75 else ("great" if share >= 0.5 else "good"))
+				cursor += 1
+				continue
+		elif t["kind"] == "spoken":
+			# A rapped syllable: when it was said, else whether anything was said during it.
+			if wait_mode or now <= float(t["t"]) + maxf(float(t["d"]), syllable_window + GREAT_SYLLABLE) + 0.1:
+				break
+			var off: float = absf(float(t["attack"]) - float(t["t"])) if t.has("attack") else INF
+			if off <= syllable_window + GREAT_SYLLABLE:
+				_complete(t, float(t["attack"]), "perfect" if off <= syllable_window else "great")
+				cursor += 1
+				continue
+			if float(t.get("voiced", 0.0)) >= 0.4 * float(t["d"]):
+				_complete(t, float(t["t"]), "good")
 				cursor += 1
 				continue
 		elif wait_mode or now - t["t"] <= WINDOWS["good"] + miss_delay:
@@ -237,6 +258,47 @@ func sing(time: float, dt: float, midi: float, clarity: float) -> Dictionary:
 			if wait_mode and active["sung"] >= minf(0.3, float(active["d"]) * 0.5):
 				_complete(active, float(active["t"]), "perfect")
 	return {"on": on, "shown": shown, "active": not active.is_empty()}
+
+
+func speak(time: float, spans: Array, attacks: Array) -> Dictionary:
+	## Rap, every frame: when the voice has been sounding since the last one (`spans`, from-to in
+	## song time), and the song times of syllables that have just begun. Each syllable counts for
+	## the rapped note nearest to it. Returns {"active": a rapped note is being said, or comes
+	## next, before any sung one}.
+	if wait_mode:
+		var nxt := next_pending()
+		if nxt.is_empty() or nxt[0]["kind"] != "spoken":
+			return {"active": false}
+		for attack in attacks:
+			if nxt[0]["state"] == "pending" and (holding or absf(attack - float(nxt[0]["t"])) <= syllable_window + GREAT_SYLLABLE):
+				_complete(nxt[0], float(nxt[0]["t"]), "perfect")
+		return {"active": true}
+	var active := false
+	var waiting := []  # rapped notes nearby, not judged yet
+	var first_sung := INF  # when the next sung note starts
+	var i := _first_index_after(time - 1.0)
+	while i < targets.size() and float(targets[i]["t"]) <= time + 1.0:
+		var t: Dictionary = targets[i]
+		i += 1
+		if t["kind"] == "sung" and float(t["t"]) + float(t["d"]) > time:
+			first_sung = minf(first_sung, float(t["t"]))
+		if t["kind"] != "spoken" or t["state"] != "pending":
+			continue
+		var t0 := float(t["t"])
+		for span in spans:
+			t["voiced"] = float(t.get("voiced", 0.0)) + maxf(0.0, minf(span.y, t0 + float(t["d"])) - maxf(span.x, t0))
+		if time >= t0 - 0.5 and time < t0 + float(t["d"]) + 0.2 and first_sung > t0:
+			active = true
+		waiting.append(t)
+	for attack in attacks:
+		var best := {}
+		for t in waiting:
+			if best.is_empty() or absf(float(t["t"]) - attack) < absf(float(best["t"]) - attack):
+				best = t
+		if not best.is_empty() and (not best.has("attack")
+				or absf(attack - float(best["t"])) < absf(float(best["attack"]) - float(best["t"]))):
+			best["attack"] = attack
+	return {"active": active}
 
 
 func audio(frame_time: float, last_onset: float, midi: float, clarity: float, chroma: Array) -> Dictionary:

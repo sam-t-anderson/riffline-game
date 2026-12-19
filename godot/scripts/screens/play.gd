@@ -14,6 +14,7 @@ const Lessons := preload("res://scripts/lessons.gd")
 const Tuner := preload("res://scripts/tuner.gd")
 const FanGeometry := preload("res://scripts/fan_geometry.gd")
 const StageFx := preload("res://scripts/stage_fx.gd")
+const VoiceInput := preload("res://scripts/voice_input.gd")
 const PadLights := preload("res://scripts/pad_lights.gd")
 const PadSampler := preload("res://scripts/pad_sampler.gd")
 const LedOut := preload("res://scripts/led_out.gd")
@@ -191,6 +192,7 @@ func rebuild() -> void:
 	judge.wait_mode = wait
 	judge.octave_lenient = s["vocals_any_octave"] if play_as == "vocals" else s["octave_lenient"]
 	judge.pitch_tolerance = Instruments.VOCAL_TOLERANCE[clampi(difficulty, 1, 4) - 1]
+	judge.syllable_window = Instruments.SYLLABLE_WINDOW[clampi(difficulty, 1, 4) - 1]
 	judge.miss_delay = 0.25 if play_as in ["guitar", "bass"] else 0.0  # pitch needs audio after the attack
 	judge.reference_cents = song["chart"]["reference"].get("offsetCents", 0.0)
 	judge.judged.connect(_on_judged)
@@ -329,12 +331,13 @@ func _listen_to_voice(now: float, delta: float) -> void:
 	heard = main.live_audio.analyse(440.0)
 	var clear: bool = heard["clarity"] >= 0.6 and not is_nan(heard["midi"])
 	var speed: float = main.transport.speed
-	var sung_at: float = now - Calibration.audio_delay_seconds(main.settings.data, "vocals",
-		heard["midi"] if clear else NAN) * speed
+	var delay: float = Calibration.audio_delay_seconds(main.settings.data, "vocals", heard["midi"] if clear else NAN) * speed
+	var sung_at: float = now - delay
 	var dt := delta * speed if main.transport.playing else delta
-	var r := judge.sing(sung_at, dt, heard["midi"], heard["clarity"])
+	var r := VoiceInput.listen(main.live_audio, heard, judge, sung_at, dt,
+		func(usec: int) -> float: return _song_time(usec) - delay, (playfield.layout["low"] + playfield.layout["high"]) / 2.0)
 	_voice_on = r["on"]
-	_voice.append([sung_at, r["shown"] if clear else NAN])
+	_voice.append([sung_at, r["shown"]])
 	while not _voice.is_empty() and (_voice[0][0] < sung_at - VOICE_TRAIL or _voice.size() > 400):
 		_voice.pop_front()  # (the count limit matters while wait mode holds the clock still)
 
@@ -435,7 +438,7 @@ func _on_judged(target: Dictionary, judgement: String, time: float) -> void:
 		u += spot[0] / spots.size()
 	bursts.append({"u": u, "lanes": spots, "color": playfield.color_of(part), "judgement": judgement,
 		"key": part["lane"], "born": Time.get_ticks_usec(), "t": time, "offset": time - float(target["t"]),
-		"midi": part["midi"], "sung": target["kind"] == "sung"})
+		"midi": part["midi"], "sung": target["kind"] == "sung" or (target["kind"] == "spoken" and judgement == "good")})
 	if bursts.size() > 24:
 		bursts.pop_front()
 
@@ -871,7 +874,7 @@ const HINTS := {
 	"keys": "Notes fall onto the keys you'll play. Press each key as its note touches the keyboard. Chords show their name on the left.",
 	"guitar": "Each lane is a string; a note shows which note to play on it. Press F2 (or pause > Diagram) to see the frets on a neck instead.",
 	"bass": "Each lane is a string; a note shows which note to play on it. Press F2 (or pause > Diagram) to see the frets on a neck instead.",
-	"vocals": "Notes slide in from the right: higher bars are higher notes. Sing each one as it crosses the line; your voice is the dot. Hold the note for as long as its bar: the more of it you sing in tune, the better. Any octave counts.",
+	"vocals": "Notes slide in from the right: higher bars are higher notes. Sing each one as it crosses the line; your voice is the dot. Hold the note for as long as its bar: the more of it you sing in tune, the better. Any octave counts. Tall orange blocks are rapped: say each one in time, at any pitch.",
 }
 
 
