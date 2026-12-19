@@ -19,6 +19,7 @@ const Lessons := preload("res://scripts/lessons.gd")
 const Targets := preload("res://scripts/targets.gd")
 const MenuScreen := preload("res://scripts/screens/menu.gd")
 const LibraryScreen := preload("res://scripts/screens/library.gd")
+const NotesDialog := preload("res://scripts/screens/notes_dialog.gd")
 const PlayScreen := preload("res://scripts/screens/play.gd")
 const SelfCheck := preload("res://scripts/self_check.gd")
 const SettingsScreen := preload("res://scripts/screens/settings_screen.gd")
@@ -153,6 +154,10 @@ func _ready() -> void:
 	importer.progress.connect(_on_import_progress)
 	importer.imported.connect(_on_imported)
 	importer.failed.connect(_on_import_failed)
+	importer.notes_ready.connect(func(id, result): _notes_done(id, NotesDialog.result_text(result)))
+	importer.notes_failed.connect(func(id, message, wrong_song): _notes_done(id,
+		tr("Those notes don't fit this recording. Is it the same song, and the same version of it?") if wrong_song else
+		tr("Couldn't use those notes: %s") % message))
 	importer.check_engine()
 	get_window().files_dropped.connect(_on_files_dropped)
 	if settings.data["onboarded"]:
@@ -492,9 +497,12 @@ func import_files(files: PackedStringArray) -> void:
 	if not importer.supported():
 		notify(tr("Importing audio works on computers. On this device, add song folders made on a computer."))
 		return
+	if files.size() == 1 and importer.is_notes(files[0]) and current and current.has_method("offer_notes") \
+			and current.call("offer_notes", files[0]):
+		return  # it asks whether the file is for the song that's showing
 	var added: int = importer.add_files(files)
 	if added == 0:
-		notify(tr("Those aren't audio files Riffline can import."))
+		notify(tr("Riffline can't import those. It takes audio, MIDI files and MusicXML scores."))
 	elif importer.engine.is_empty():
 		notify(tr("Riffline's song analyser isn't set up on this computer yet. See \"Importing songs\" in the README, or set its command in Settings."), 8.0)
 	else:
@@ -503,7 +511,8 @@ func import_files(files: PackedStringArray) -> void:
 
 func _on_import_progress(file: String, fraction: float, stage: String, waiting: int) -> void:
 	_import_panel.visible = true
-	_import_label.text = tr("Importing %s%s\n%s") % [file, (tr("   (+%d waiting)") % waiting) if waiting else "", tr(stage)]
+	var what := tr("Importing %s%s\n%s") if importer.notes_for == "" else tr("Notes from %s%s\n%s")
+	_import_label.text = what % [file, (tr("   (+%d waiting)") % waiting) if waiting else "", tr(stage)]
 	_import_bar.value = fraction
 
 
@@ -516,6 +525,13 @@ func _on_imported(song_id: String, summary: String) -> void:
 		award(unlocked)
 	if current and current.has_method("on_song_imported"):
 		current.call("on_song_imported", song_id)
+
+
+func _notes_done(song_id: String, message: String) -> void:
+	_import_panel.visible = importer.busy
+	notify(message, 8.0)
+	if current and current.get_script() == LibraryScreen:
+		show_library(song_id)
 
 
 func _on_import_failed(file: String, message: String) -> void:

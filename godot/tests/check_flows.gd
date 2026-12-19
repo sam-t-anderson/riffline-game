@@ -55,10 +55,11 @@ func _run() -> void:
 	await _lesson()
 	await _harmony()
 	_jobs()
+	await _notes_from_files()
 	await _daily()
 	main.queue_free()
 	await process_frame
-	for name in ["mine/chart.json", "mine", "song-index.json", ""]:
+	for name in ["mine/chart.original.json", "mine/chart.json", "mine", "song-index.json", ""]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(Songs.library_override.path_join(name)))
 	print("flows: %d passed, %d failed" % [passed, failed])
 	quit(0 if failed == 0 else 1)
@@ -390,6 +391,60 @@ func _jobs() -> void:
 	var list: Control = main.current
 	main.job_done(worker, "Done.", "mine")
 	check(main.current != list and main.current.select_id == "mine", "in the song list it shows the song again")
+
+
+func _notes_from_files() -> void:
+	## A score for a song that's here: choosing parts, its notes coming in, the wrong song, and back again.
+	main.importer.engine = [OS.get_executable_path(), "--headless", "--path", ProjectSettings.globalize_path("res://"), "--script",
+		"res://tests/pretend_engine.gd", "--"]
+	var before: int = Songs.full(_mine())["chart"]["tracks"]["bass"]["notes"].size()
+	main.show_library("mine")
+	main.import_files(PackedStringArray(["C:/scores/My song.musicxml"]))
+	var ask: ConfirmationDialog = _window()
+	check(ask != null and not main.importer.busy, "dropping a score asks which song it's for")
+	ask.hide()
+	ask.confirmed.emit()
+	var box: ConfirmationDialog = null
+	for i in 100:
+		await _wait(0.1)
+		box = _window()
+		if box != null:
+			break
+	check(box != null and box.use() == {"bass": [1], "keys": [2, 3]}, "then which part is for which instrument")
+	if box == null:
+		return
+	box.picks["keys"].select(0)
+	box.hide()
+	box.confirmed.emit()
+	check(main.importer.busy and main.importer.notes_for == "mine" and main._import_panel.visible, "it's lined up in the background")
+	await _idle()
+	var chart: Dictionary = Songs.full(_mine())["chart"]
+	check(chart["tracks"]["bass"]["notes"].size() == 1 and "2 semitones" in main._toast_label.text and main.current.select_id == "mine",
+		"the song has the file's notes: " + main._toast_label.text)
+	main.importer.add_notes(_mine()["folder"], "C:/scores/wrong.mid", {"bass": [1]})
+	await _idle()
+	check("same song" in main._toast_label.text and Songs.full(_mine())["chart"]["tracks"]["bass"]["notes"].size() == 1, "another song's notes: " + main._toast_label.text)
+	main.current._put_notes_back(_mine())
+	var sure: ConfirmationDialog = _window()
+	sure.hide()
+	sure.confirmed.emit()
+	chart = Songs.full(_mine())["chart"]
+	check(chart["tracks"]["bass"]["notes"].size() == before and not chart["analysis"].has("from"), "the analyser's notes put back")
+	main.importer.engine = []
+
+
+func _window() -> ConfirmationDialog:
+	for child in main.current.get_children():
+		if child is ConfirmationDialog and child.visible:
+			return child
+	return null
+
+
+func _idle() -> void:
+	for i in 100:
+		await _wait(0.1)
+		if not main.importer.busy:
+			return
 
 
 func _daily() -> void:

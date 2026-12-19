@@ -65,6 +65,13 @@ you play along on the real thing.
 * **Any audio file:** MP3, FLAC, WAV, AIFF, AAC/M4A, ALAC, DSD (DSF/DFF), Ogg,
   Opus, WMA, APE, WavPack and anything else ffmpeg decodes. What you import is
   up to you; the game doesn't filter it.
+* **Exact notes, if you have them:** give a song a MIDI file or a score (MusicXML, which MuseScore,
+  Guitar Pro, Sibelius and others export) and choose which part is for which instrument. Riffline
+  finds when each note is played in your recording, even when the file is in another key, at another
+  speed or with a verse more or less, and uses the tab's own strings and frets. A file for another song
+  is turned down, and the notes the analyser heard can always be put back.
+* **No recording? No problem:** a MIDI file or score on its own becomes a song too, with a small band
+  of made-up instruments playing it.
 * **Two views:** *Names* ("A on the G string", "G chord", "Snare") or *Diagram*
   (notes land on a drawing of the neck, keyboard, drum kit or pad grid).
 * **Your instrument's shape:** keyboards from 25 to 88 keys (songs are fitted to
@@ -155,6 +162,10 @@ In the Godot game, **drop audio files anywhere on the window** (or use
 analysed one after another while you keep playing, with progress in the corner
 and a summary when each is done (key, tempo, tunings). File names like
 `Artist - Title.mp3` fill in missing tags.
+
+MIDI files and scores (`.mid`, `.kar`, `.musicxml`, `.mxl`) come in the same way. One that has the
+recording's name and lies beside it gives that song its exact notes; for a song you already have, use
+**Use a file…** under it in the song list, or drop the file on it.
 
 Importing runs the analysis engine, which the game finds by itself:
 1. the `riffline-engine` program shipped inside the game, so players need no

@@ -158,15 +158,22 @@ pitches are **MIDI note numbers** (60 = middle C, 40 = low E on a guitar).
 * `tracks.vocals.spoken` — each syllable of a rapped or spoken phrase, where the vocals have
   a rhythm but no melody. `notes` and `spoken` never overlap.
 * Lyrics are the player's own (a file beside the song, its tags, or pasted in); the
-  engine never fetches them. `riffline lyrics <song folder> <file>` adds or replaces
+  engine never fetches them. They can also come with a MIDI file or score (`lyricsSource`
+  is then `MIDI file` or `sheet music`). `riffline lyrics <song folder> <file>` adds or replaces
   them. A song pack leaves them out unless its owner includes the audio.
 
 * `pads.notes[].diff` — 1 kick and snare, 2 the rest of the kit, 3 adds bass notes,
   4 adds chord stabs. Sounds are cut from the song's own stems by the engine.
 * `sections[].unsure` — parts whose confidence is below 0.6. Confidence comes from
   two chord methods agreeing, notes fitting the chords, and clear drum hits.
-* A song folder fixed in the game's chart editor keeps the analyser's version as
-  `chart.original.json`.
+* A song folder fixed in the game's chart editor, or given the notes of a file, keeps the
+  analyser's version as `chart.original.json`.
+* `analysis.from` — parts whose notes came from a MIDI file or score (`riffline notes <file>
+  <song folder> --use guitar=2`): `{ "guitar": { "file": "song.mid", "part": "Lead" } }`. Their
+  `source` is `MIDI file` or `sheet music`. `analysis.separation` is `played by Riffline` when there
+  was no recording.
+* `tuning.id` is `file` for a tab in a tuning Riffline has no name for; `strings` can then be four
+  to eight long, and `name` lists their notes.
 * `cover.jpg` beside the chart (optional) is the album's cover.
 * A song pack (`.riffline`) is a zip of the song folder; the audio (`mix.ogg`,
   `stems/`), lyrics and cover are included only if its owner chose to.

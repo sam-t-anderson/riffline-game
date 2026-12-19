@@ -45,6 +45,7 @@ func _ready() -> void:
 		main.input_hub.keyboard_mode = "keys" if instrument == "keys" else "drums"
 	else:
 		main.live_audio.profile = instrument  # guitar, bass or vocals
+		main.live_audio.listen_for(Instruments.player_tuning(instrument).get("strings", []) if instrument != "vocals" else [])
 	_show_intro()
 
 

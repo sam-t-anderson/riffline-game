@@ -19,7 +19,7 @@ from .decode import load_audio, read_tags, write_ogg
 from . import drum_model, padkit
 from .drums import DrumHit, refine_times, transcribe_drums
 from .fretting import assign_frets, infer_tuning
-from .instruments import KEYS_RANGE, MAX_FRET, TRANSCRIBE_RANGE, TUNINGS
+from .instruments import KEYS_RANGE, MAX_FRET, TRANSCRIBE_RANGE, TUNINGS, Tuning
 from .notes import Note, basic_pitch_available, join_slides, transcribe_basic_pitch, transcribe_pyin
 from . import lyrics as lyrics_mod
 from .cover import save_cover
@@ -604,12 +604,18 @@ STANDARD_FAMILY = ("e-standard", "eb-standard", "d-standard")
 
 
 def _fretted_track(instrument: str, notes: list[Note], chord_segments: list[ChordSegment],
-                   beats: np.ndarray, flats: bool) -> dict:
+                   beats: np.ndarray, flats: bool, known: Tuning | None = None,
+                   places: list[tuple[int, int] | None] | None = None) -> dict:
     """Notes placed on the neck in the most likely tuning, plus up to two other
     tunings the player can switch to: the runner-up, and the closest standard
     tuning (players often prefer not to retune). In those, notes the tuning
-    can't reach are moved by an octave, like a tab arranged for that tuning."""
-    notes = sorted(notes, key=lambda n: (n.t, n.midi))
+    can't reach are moved by an octave, like a tab arranged for that tuning.
+
+    A part from a score may come with its tuning (`known`) and, for each note,
+    the string and fret it's written on (`places`)."""
+    order = sorted(range(len(notes)), key=lambda i: (notes[i].t, notes[i].midi))
+    places = [places[i] for i in order] if places else [None] * len(notes)
+    notes = [notes[i] for i in order]
     times = [n.t for n in notes]
     pitches = [n.midi for n in notes]
     if notes:
@@ -617,12 +623,17 @@ def _fretted_track(instrument: str, notes: list[Note], chord_segments: list[Chor
     else:
         guesses = []
     tuning, confidence = (guesses[0].tuning, guesses[0].confidence) if guesses else (TUNINGS[instrument][0], 0.0)
+    if known:
+        tuning, confidence = known, 1.0
     legato = [n.tech in ("hammer", "pull", "slide") for n in notes]
     result = assign_frets(times, pitches, tuning.strings, MAX_FRET[instrument], legato)
+    for i, place in enumerate(places):
+        if place is not None:
+            result.positions[i], result.pitches[i] = place, tuning.strings[place[0]] + place[1]
 
     alternatives = []
     if guesses:
-        others = [g for g in guesses[1:] if g.confidence >= 0.05][:1]
+        others = [] if known else [g for g in guesses[1:] if g.confidence >= 0.05][:1]
         if tuning.id not in STANDARD_FAMILY:
             standard = next((g for g in guesses if g.tuning.id in STANDARD_FAMILY), None)
             if standard and standard not in others:

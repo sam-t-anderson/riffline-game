@@ -34,10 +34,20 @@ def cmd_play(args: argparse.Namespace) -> int:
 
 
 def cmd_analyze(args: argparse.Namespace) -> int:
-    from .engine.pipeline import Options, analyze
+    from .engine import score, written
 
     source = Path(args.file)
     out = Path(args.output) if args.output else Path.cwd() / slugify(source.stem)
+    report = None if args.quiet else _progress
+    if source.suffix.lower() in score.EXTENSIONS:  # written music with no recording: the game's own band plays it
+        try:
+            _summary(written.make_song(source, out, title=args.title, artist=args.artist, progress=report), out)
+        except ValueError as e:
+            print(f"error: {e}", file=sys.stderr)
+            return 1
+        return 0
+    from .engine.pipeline import Options, analyze
+
     stems = {}
     for item in args.stem or []:
         name, _, stem_path = item.partition("=")
@@ -54,7 +64,20 @@ def cmd_analyze(args: argparse.Namespace) -> int:
         artist=args.artist,
         lyrics=args.lyrics,
     )
-    chart = analyze(source, out, options, None if args.quiet else _progress)
+    notes = Path(args.notes) if args.notes else score.beside(source)
+    share = 0.8 if notes else 1.0
+    chart = analyze(source, out, options, report and (lambda stage, done: report(stage, done * share)))
+    if notes:
+        try:
+            written.attach(out, notes, progress=report and (lambda stage, done: report(stage, share + done * (1 - share))))
+            chart = json.loads((out / "chart.json").read_text(encoding="utf-8"))
+        except Exception as e:  # whatever was wrong with it, the song is fine without
+            print(f"warning: {notes.name} wasn't used: {e}", file=sys.stderr)
+    _summary(chart, out)
+    return 0
+
+
+def _summary(chart: dict, out: Path) -> None:
     key, tempo = chart["key"], chart["tempo"]
     print(f"\n{chart['song']['title']}  ->  {out}")
     print(f"  key {key['name']} ({key['confidence']:.0%}),  {tempo['bpm']:.1f} BPM,  "
@@ -63,7 +86,6 @@ def cmd_analyze(args: argparse.Namespace) -> int:
         tuning = f", tuning {track['tuning']['name']}" if "tuning" in track else ""
         print(f"  {name:7s} {len(track['notes']):5d} notes, {len(track.get('chords', [])):4d} chords"
               f" ({track['source']}){tuning}")
-    return 0
 
 
 def cmd_loudness(args) -> int:
@@ -92,6 +114,29 @@ def cmd_voices(args: argparse.Namespace) -> int:
         print(f"error: {e}", file=sys.stderr)
         return 1
     print(json.dumps(result or {"notes": 0, "harmony": 0, "skipped": True}))
+    return 0
+
+
+def cmd_notes(args: argparse.Namespace) -> int:
+    """`riffline notes FILE`: the parts in it. `riffline notes FILE FOLDER`: give them to that song."""
+    from .engine import written
+
+    try:
+        if not args.folder:
+            print(json.dumps(written.describe(args.file)))
+            return 0
+        use: dict[str, list[int]] | None = None
+        for item in args.use or []:
+            name, _, numbers = item.partition("=")
+            use = {**(use or {}), name.strip(): [int(n) for n in numbers.split("+") if n.strip()]}
+        result = written.attach(args.folder, args.file, use, _progress)
+    except written.NoMatch as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 3  # (the game says this in the player's language)
+    except (OSError, ValueError, KeyError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    print(json.dumps(result))
     return 0
 
 
@@ -186,7 +231,10 @@ def main(argv: list[str] | None = None) -> int:
     p.set_defaults(func=cmd_play)
 
     p = sub.add_parser("analyze", help="analyze an audio file into a song folder")
-    p.add_argument("file", help="any audio file: mp3, flac, wav, aiff, m4a (aac/alac), dsf/dff, ogg, opus, wma …")
+    p.add_argument("file", help="any audio file: mp3, flac, wav, aiff, m4a (aac/alac), dsf/dff, ogg, opus, wma …; "
+                                "or a MIDI file or MusicXML score alone, which Riffline plays itself")
+    p.add_argument("--notes", metavar="FILE", help="a MIDI file or MusicXML score with the song's exact notes "
+                                                   "(default: one beside the recording with the same name)")
     p.add_argument("-o", "--output", help="output folder (default: ./<file name>)")
     p.add_argument("--separation", choices=["auto", "demucs", "none"], default="auto")
     p.add_argument("--transcription", choices=["auto", "basic-pitch", "builtin"], default="auto")
@@ -214,6 +262,13 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("file")
     p.add_argument("--source", default="provided", help="where they came from (shown in the game)")
     p.set_defaults(func=cmd_lyrics)
+
+    p = sub.add_parser("notes", help="exact notes for an analysed song from a MIDI file or MusicXML score")
+    p.add_argument("file", help=".mid, .midi, .kar, .musicxml, .xml or .mxl")
+    p.add_argument("folder", nargs="?", help="the song's folder (without it: list the file's parts)")
+    p.add_argument("--use", action="append", metavar="INSTRUMENT=PART",
+                   help="which part is for which instrument, e.g. guitar=2 or keys=0+1; repeatable (default: by their names)")
+    p.set_defaults(func=cmd_notes)
 
     p = sub.add_parser("loudness", help="note how loud analysed songs are, so the game can even them out")
     p.add_argument("folders", nargs="+", help="song folders, or a library folder holding them")

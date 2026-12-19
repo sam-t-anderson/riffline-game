@@ -88,6 +88,21 @@ static func rename(song: Dictionary, new_title: String, artist: String) -> bool:
 	return true
 
 
+static func put_back(song: Dictionary) -> bool:
+	## The chart as the analyser made it, before fixes and other files' notes. Its title stays as it is now.
+	var folder: String = song["folder"]
+	var original = JSON.parse_string(FileAccess.get_file_as_string(folder.path_join("chart.original.json")))
+	if typeof(original) != TYPE_DICTIONARY:
+		return false
+	original["song"] = song["chart"]["song"]
+	var f := FileAccess.open(folder.path_join("chart.json"), FileAccess.WRITE)
+	if f == null:
+		return false
+	f.store_string(JSON.stringify(original, " "))
+	f.close()
+	return true
+
+
 static func title(song: Dictionary) -> String:
 	var said: String = song["chart"]["song"]["title"]
 	return Words.t(said) if song.get("origin", "") == "lesson" else said
