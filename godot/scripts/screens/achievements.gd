@@ -23,7 +23,7 @@ func _ready() -> void:
 	var heading := UI.heading("Achievements  ·  %d of %d" % [got, Achievements.LIST.size()], 40)
 	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(heading)
-	top.add_child(UI.button("Back", func(): main.show_menu(), false, Vector2(120, 46)))
+	top.add_child(UI.button("Back", func(): main.show_progress(), false, Vector2(120, 46)))
 	root.add_child(top)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL

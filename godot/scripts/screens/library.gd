@@ -20,11 +20,14 @@ const SendSongs := preload("res://scripts/screens/send_songs.gd")
 const GetSongs := preload("res://scripts/screens/get_songs.gd")
 const SongMedia := preload("res://scripts/song_media.gd")
 const Covers := preload("res://scripts/covers.gd")
+const ChordShapes := preload("res://scripts/chord_shapes.gd")
+const Ratings := preload("res://scripts/ratings.gd")
+const RatingDots := preload("res://scripts/rating_dots.gd")
 const Importer := preload("res://scripts/importer.gd")
 const Playfield := preload("res://scripts/playfield.gd")
 const HistoryChart := preload("res://scripts/history_chart.gd")
 const SORTS := [["title", "Title"], ["artist", "Artist"], ["added", "Recently added"], ["played", "Recently played"],
-	["best", "Best score"]]
+	["best", "Best score"], ["easiest", "Easiest first"], ["hardest", "Hardest first"]]
 const PREVIEW_SECONDS := 15.0
 const AUDIO_FILTERS := ["*.mp3, *.flac, *.wav, *.aif, *.aiff, *.m4a, *.aac, *.alac, *.caf, *.dsf, *.dff, *.ogg, *.opus, *.wma, *.ape, *.wv, *.mp4, *.mkv ; Audio files", "* ; All files"]
 
@@ -174,8 +177,9 @@ func _exit_tree() -> void:
 	_stop_preview()
 
 
-static func sort_songs(list: Array, by: String, scores, added: Dictionary) -> Array:
+static func sort_songs(list: Array, by: String, scores, added: Dictionary, rate := Callable()) -> Array:
 	## Indexes into `list`, in the chosen order (newest or best first where that's the point).
+	## `rate`: a song's rating for the part being played, 0 without one (those go last).
 	var order := range(list.size())
 	var key := func(i: int):
 		var song: Dictionary = list[i]
@@ -188,6 +192,9 @@ static func sort_songs(list: Array, by: String, scores, added: Dictionary) -> Ar
 				return -scores.last_played(song["id"]) if scores else 0
 			"best":
 				return -float(scores.best_any(song["id"]).get("accuracy", -1.0)) if scores else 0.0
+			"easiest", "hardest":
+				var hard: float = rate.call(song) if rate.is_valid() else 0.0
+				return 99.0 if hard <= 0.0 else (hard if by == "easiest" else -hard)
 		return Songs.title(song).to_lower()
 	order.sort_custom(func(a, b):
 		var ka = key.call(a)
@@ -205,7 +212,7 @@ func _fill_list() -> void:
 	var added := {}
 	for song in songs:
 		added[song["id"]] = FileAccess.get_modified_time(str(song["folder"]).path_join("chart.json"))
-	for i in sort_songs(songs, s["library_sort"], main.scores, added):
+	for i in sort_songs(songs, s["library_sort"], main.scores, added, _rating_of):
 		var song: Dictionary = songs[i]
 		var chart: Dictionary = song["chart"]
 		var who: String = chart["song"].get("artist", "")
@@ -215,8 +222,8 @@ func _fill_list() -> void:
 		if s["favourites_only"] and not fav:
 			continue
 		_shown.append(i)
-		_list.add_item("%s%s  ·  %s%s · %d BPM · %s" % ["★ " if fav else "", Songs.title(song), (who + " · ") if who != "" else "",
-			chart["key"]["name"], roundi(chart["tempo"]["bpm"]), _mmss(Songs.duration(song))], _blank)
+		_list.add_item("%s%s  ·  %s%s" % ["★ " if fav else "", Songs.title(song), (who + "  ·  ") if who != "" else "", _mmss(Songs.duration(song))], _blank)
+		_list.set_item_tooltip(_list.item_count - 1, "%s  ·  %d BPM" % [chart["key"]["name"], roundi(chart["tempo"]["bpm"])])
 		_covers_due.append([_list.item_count - 1, song])
 	var own := songs.filter(func(s): return s["origin"] == "library").size()
 	_drop_hint.visible = own == 0 and main.importer.supported()
@@ -231,6 +238,18 @@ func _fill_list() -> void:
 	_list.select(pick)
 	_list.ensure_current_is_visible.call_deferred()  # a long list opens at the song
 	_select(_shown[pick])
+
+
+func _rating_of(song: Dictionary) -> float:
+	var s: Dictionary = main.settings.data
+	return Ratings.of(song, s["play_as"], int(s["difficulty"]))
+
+
+func _rate_again() -> void:
+	## The instrument or difficulty changed: the dots in the list follow.
+	_covers_due.clear()
+	for row in _shown.size():
+		_covers_due.append([row, songs[_shown[row]]])
 
 
 func on_song_imported(song_id: String) -> void:
@@ -313,6 +332,7 @@ func _select(index: int) -> void:
 		options.append([p, Instruments.PLAY_AS_LABEL[p], p in playable])
 	_details.add_child(UI.segmented(options, s["play_as"], func(v):
 		s["play_as"] = v
+		_rate_again()
 		_select(index)))
 	_tuning_choice(song, s["play_as"])
 	if s["play_as"] == "pads" and MelodicPads.available(song):
@@ -329,12 +349,22 @@ func _select(index: int) -> void:
 			s["keys_hand"] = v
 			_show_best(best_label, song)))
 	_details.add_child(UI.label("Difficulty", 14, D.MUTED))
+	var dots := RatingDots.new()
 	var diffs := []
 	for i in Instruments.DIFFICULTIES.size():
 		diffs.append([i + 1, Instruments.DIFFICULTIES[i], true])
 	_details.add_child(UI.segmented(diffs, s["difficulty"], func(v):
 		s["difficulty"] = v
+		dots.rating = Ratings.dots(_rating_of(song))
+		_rate_again()
 		_show_best(best_label, song)))
+	var rated := HBoxContainer.new()
+	rated.add_theme_constant_override("separation", 12)
+	rated.add_child(UI.label("How hard that is", 14, D.MUTED))
+	dots.rating = Ratings.dots(_rating_of(song))
+	dots.tooltip_text = "From this song's speed, coordination, shapes, jumps and range"
+	rated.add_child(dots)
+	_details.add_child(rated)
 	_show_best(best_label, song)
 	var runs: Array = main.scores.history(song["id"], s["play_as"])
 	var progress := HistoryChart.new()
@@ -518,7 +548,7 @@ func _process(_delta: float) -> void:
 	while not _covers_due.is_empty() and Time.get_ticks_usec() < until:
 		var due: Array = _covers_due.pop_front()
 		if due[0] < _list.item_count:
-			_list.set_item_icon(due[0], Covers.of(due[1], 44))
+			_list.set_item_icon(due[0], Covers.with_rating(due[1], Ratings.dots(_rating_of(due[1])), 44))
 
 
 func _tuning_choice(song: Dictionary, play_as: String) -> void:
@@ -528,6 +558,8 @@ func _tuning_choice(song: Dictionary, play_as: String) -> void:
 	if not track.has("tuning"):
 		return
 	var own := Instruments.player_tuning(play_as) if not Instruments.owns_standard(play_as) else {}
+	if play_as == "guitar" and own.is_empty() and not track.get("chords", []).is_empty():
+		_capo_choice(song, track)
 	if track["tuning"].get("alternatives", []).is_empty() and own.is_empty():
 		_details.add_child(UI.label("Tuning: %s" % track["tuning"]["name"], 15, D.TEXT))
 		return
@@ -549,6 +581,29 @@ func _tuning_choice(song: Dictionary, play_as: String) -> void:
 			choices[key] = v))
 
 
+func _capo_choice(song: Dictionary, track: Dictionary) -> void:
+	## A capo turns many songs' chords into open shapes; the fret that does it best is marked.
+	var choices: Dictionary = main.settings.data["tuning_choice"]
+	var key := "%s:guitar" % song["id"]
+	var now := ChordShapes.capo_of(str(choices.get(key, "")))
+	var best := ChordShapes.best_capo(track["chords"])
+	var pick := OptionButton.new()
+	pick.custom_minimum_size = Vector2(0, 42)
+	pick.add_item("No capo")
+	for fret in range(1, ChordShapes.HIGHEST_CAPO + 1):
+		pick.add_item("Capo %d   ·   %d%% open chords%s" % [fret, roundi(ChordShapes.open_share(track["chords"], fret) * 100.0),
+			"   ★ easiest" if fret == best else ""])
+	pick.select(now)
+	pick.item_selected.connect(func(i):
+		if i > 0:
+			choices[key] = "capo:%d" % i
+		elif now > 0:
+			choices.erase(key)
+		_select(songs.find(song)))
+	_details.add_child(UI.label("Capo" + ("  (fret %d makes this one easiest)" % best if best > 0 else ""), 14, D.MUTED))
+	_details.add_child(pick)
+
+
 func _play(song: Dictionary) -> void:
 	_stop_preview()
 	main.settings.save()
@@ -566,8 +621,8 @@ func _learn(song: Dictionary) -> void:
 # ---- backgrounds and song packs -----------------------------------------------------------------
 
 static func _blank_cover() -> Texture2D:
-	var img := Image.create(44, 44, false, Image.FORMAT_RGBA8)
-	img.fill(Color(D.SURFACE_HI, 0.5))
+	var img := Image.create(44, 56, false, Image.FORMAT_RGBA8)
+	img.fill_rect(Rect2i(0, 0, 44, 44), Color(D.SURFACE_HI, 0.5))
 	return ImageTexture.create_from_image(img)
 
 

@@ -11,13 +11,11 @@ const UI := preload("res://scripts/ui.gd")
 const Songs := preload("res://scripts/songs.gd")
 const Instruments := preload("res://scripts/instruments.gd")
 const Targets := preload("res://scripts/targets.gd")
+const ChordShapes := preload("res://scripts/chord_shapes.gd")
 const Playfield := preload("res://scripts/playfield.gd")
 
 const WINDOW_BEATS := 2.0  ## items shown: from just before the playhead to this many beats after
-const QUALITIES := [["", "maj", [0, 4, 7]], ["m", "min", [0, 3, 7]], ["7", "7", [0, 4, 7, 10]],
-	["maj7", "maj7", [0, 4, 7, 11]], ["m7", "m7", [0, 3, 7, 10]], ["sus2", "sus2", [0, 2, 7]],
-	["sus4", "sus4", [0, 5, 7]], ["5", "5", [0, 7]], ["dim", "dim", [0, 3, 6]], ["aug", "aug", [0, 4, 8]],
-	["6", "6", [0, 4, 7, 9]], ["m6", "m6", [0, 3, 7, 9]], ["add9", "add9", [0, 2, 4, 7]], ["9", "9", [0, 2, 4, 7, 10]]]
+const QUALITIES := ChordShapes.QUALITIES
 
 var main: Node
 var song: Dictionary
@@ -588,47 +586,7 @@ func _set_chord(c: Dictionary, root_pc: int, suffix: String) -> void:
 
 
 static func guitar_shape(root_pc: int, intervals: Array, strings: Array) -> Array:
-	## A barre shape (root on the low E or A string), checked against the actual tuning:
-	## if the shape doesn't make the chord there, a root-fifth shape on the two lowest strings.
-	const E_SHAPES := {"": [0, 2, 2, 1, 0, 0], "m": [0, 2, 2, 0, 0, 0], "7": [0, 2, 0, 1, 0, 0],
-		"maj7": [0, 2, 1, 1, 0, 0], "m7": [0, 2, 0, 0, 0, 0], "sus4": [0, 2, 2, 2, 0, 0], "5": [0, 2, 2, null, null, null]}
-	const A_SHAPES := {"": [null, 0, 2, 2, 2, 0], "m": [null, 0, 2, 2, 1, 0], "7": [null, 0, 2, 0, 2, 0],
-		"maj7": [null, 0, 2, 1, 2, 0], "m7": [null, 0, 2, 0, 1, 0], "sus4": [null, 0, 2, 2, 3, 0],
-		"sus2": [null, 0, 2, 2, 0, 0], "5": [null, 0, 2, 2, null, null], "dim": [null, 0, 1, 2, 1, null]}
-	var wanted := {}
-	for i in intervals:
-		wanted[(root_pc + int(i)) % 12] = true
-	var suffix := ""
-	for q in QUALITIES:
-		if q[2] == intervals:
-			suffix = q[0]
-	var options := []
-	if strings.size() >= 6:
-		for spec in [[E_SHAPES, 0], [A_SHAPES, 1]]:
-			if spec[0].has(suffix):
-				var base := posmod(root_pc - int(strings[spec[1]]), 12)
-				var frets := []
-				var ok := true
-				for s in 6:
-					var rel = spec[0][suffix][s]
-					if rel == null:
-						frets.append(null)
-					else:
-						frets.append(base + int(rel))
-						if not wanted.has((int(strings[s]) + base + int(rel)) % 12):
-							ok = false
-				if ok:
-					options.append([base, frets])
-	if not options.is_empty():
-		options.sort_custom(func(a, b): return a[0] < b[0])
-		return options[0][1]
-	var frets := []
-	for s in strings.size():
-		frets.append(null)
-	frets[0] = posmod(root_pc - int(strings[0]), 12)
-	if strings.size() > 1:
-		frets[1] = posmod(root_pc + 7 - int(strings[1]), 12)
-	return frets
+	return ChordShapes.barre(root_pc, intervals, strings)
 
 
 func _undo() -> void:

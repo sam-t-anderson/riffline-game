@@ -74,11 +74,16 @@ func load_file() -> void:
 	if saved.has("latency_ms") and not saved.has("input_delay"):  # the old single offset
 		for instrument in data["input_delay"]:
 			data["input_delay"][instrument] = float(saved["latency_ms"])
+	if not saved.has("key_labels") and data["drum_style"] == "kit":
+		data["drum_style"] = "fan"  # settings from before the fan view: start with it once
+	repair()
+
+
+func repair() -> void:
+	## Fill in what older settings (or a backup) lack or have wrong.
 	for instrument in ["keys", "drums", "pads", "guitar", "bass", "vocals"]:
 		if not data["input_delay"].has(instrument):
 			data["input_delay"][instrument] = 0.0
-	if not saved.has("key_labels") and data["drum_style"] == "kit":
-		data["drum_style"] = "fan"  # settings from before the fan view: start with it once
 	for instrument in Instruments.OWN_DEFAULT:
 		var kind = data["own_instrument"].get(instrument)
 		if not (kind is String) or not Instruments.OWN_INSTRUMENTS[instrument].has(kind):

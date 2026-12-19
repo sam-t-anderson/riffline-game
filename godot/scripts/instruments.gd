@@ -66,6 +66,11 @@ static func player_tuning(instrument: String) -> Dictionary:
 	return out
 
 
+static func string_name(tuning: Dictionary, i: int, flats: bool) -> String:
+	## What players call a string: its open note, or under a capo what it would be without one.
+	return pc_name(int(tuning.get("named", tuning["strings"])[i]), flats)
+
+
 static func owns_standard(instrument: String) -> bool:
 	return own_kind.get(instrument, OWN_DEFAULT.get(instrument, "")) == OWN_DEFAULT.get(instrument, "")
 

@@ -176,6 +176,17 @@ and are converted to song time, minus a player-set latency offset.
   neck (strings sharing a fret share a striped gem); keys light up on a
   keyboard; drums light up on a kit; pads light up on the 8x8 grid.
 
+### Capo
+A tuning id of `capo:3` plays a guitar part in standard tuning with a capo there. Chords become
+`chord_shapes.gd`'s open shape for the transposed root, or a barre chord where there is none; a part
+written out note by note is re-fretted above the capo (`fretting.gd`). Targets keep the pitches that
+sound, so judging needs no changes, while labels name the shape and the strings keep their names.
+
+### Ratings
+`ratings.gd` reads a part straight from the chart (under a millisecond a song). Speed sets the level:
+the rate that 95% of two-second windows stay under, so one hard passage counts but one odd bar
+doesn't. Coordination, barre chords, jumps, techniques and vocal range add to it.
+
 ### Count-in
 `count_in.gd` runs the song's bar lines back from its first downbeat and clicks the bar before the
 music's first full one. The clicks are one piece of sound started with the clock, and the recording

@@ -27,6 +27,13 @@ you play along on the real thing.
   you in on the beat, and a metronome can play along if you want one.
 * **Practise the hard part:** after a song, see how every bar went and loop the
   few that gave you trouble, slower at first.
+* **Capo:** for songs full of barre chords, the game suggests where to put a capo
+  and shows the open shapes to play; it still listens for the notes that sound.
+* **How hard is it?** Every song has a rating from one to five for your instrument
+  and difficulty, and the list can start with the easiest.
+* **Progress:** a calendar of your practice, your accuracy week by week, and the
+  songs closest to a better grade. Save it all to one file and bring it in on
+  another computer or phone: it adds to what's there.
 * **Album covers:** taken from the file you import (or the picture beside it), or
   pick your own. They stay on your machine unless you share a song's audio too.
 * **Even volume:** every song plays at about the same loudness, however it was

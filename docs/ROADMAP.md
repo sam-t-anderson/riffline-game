@@ -141,6 +141,10 @@ and Steam. See MOBILE.md.
       pause menu)
 - [x] Album covers from the imported file or the folder beside it, or chosen; left out of shared packs
       without audio
+- [x] Capo for guitar chords: the best fret suggested, open shapes shown, the sounding notes judged
+- [x] Difficulty ratings per song, instrument and level, and sorting by them
+- [x] Progress screen: practice calendar, weekly accuracy, songs close to the next grade
+- [x] Backup file: scores, history, achievements, setlists and settings, merged when brought in
 - [x] `godot/tests/check_layout.gd`: opens every screen at four sizes and finds cut-off words, controls
       off the edge and spilling boxes; runs in CI
 - [x] `scripts/check_all.py`: everything CI runs, on your own computer
