@@ -4,7 +4,8 @@ It is the `riffline` command without the Python game: `analyze`, `info`, `format
 Built into a standalone program by scripts/build_engine.py, so players need no
 Python. When frozen it also looks beside itself for:
 
-    ffmpeg(.exe)     decodes AAC, ALAC, DSD, WMA and other formats
+    ffmpeg/          ffmpeg and ffprobe with their libraries (or just ffmpeg(.exe) itself):
+                     decodes AAC, ALAC, DSD, WMA and other formats, and reads titles and artists
     models/hf/       Demucs weights (the "full" build), used offline
 """
 
@@ -31,10 +32,10 @@ def cache_dir() -> Path:
 
 def configure_frozen(here: Path, cache: Path) -> None:
     """Point ffmpeg, numba and the model caches at the right places."""
-    for name in ("ffmpeg.exe", "ffmpeg"):
-        if (here / name).is_file():
-            os.environ.setdefault("RIFFLINE_FFMPEG", str(here / name))
-            break
+    for place in (here / "ffmpeg", here):
+        for name in ("ffmpeg.exe", "ffmpeg"):
+            if (place / name).is_file():
+                os.environ.setdefault("RIFFLINE_FFMPEG", str(place / name))
     # numba caches compiled code next to the library by default: read-only in an install.
     os.environ.setdefault("NUMBA_CACHE_DIR", str(cache / "numba"))
     bundled = here / "models" / "hf"

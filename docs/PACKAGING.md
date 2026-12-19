@@ -1,10 +1,40 @@
 # Packaging and Steam
 
-Not built or tested yet; this is the plan for 0.3.
+## A Windows build, start to finish
 
-## Desktop builds
-PyInstaller makes a self-contained app folder per OS. Build on each OS (or in CI
-runners for Windows, macOS and Linux); it does not cross-compile.
+```bash
+pip install -e ".[dev]"
+python scripts/build_engine.py --ffmpeg PATH/TO/bin/ffmpeg.exe    # add --full for the trained models
+python scripts/package_game.py --godot PATH/TO/godot --zip
+```
+
+That makes `build/windows/` (the game, the analyser, a READ ME and the licence) and
+`build/Riffline-<version>-windows-x64.zip` with the same in a folder called Riffline. Nobody who
+plays it needs Python, Godot or ffmpeg.
+
+What has to be fetched first, once:
+* **Godot's export templates** (Editor > Manage Export Templates, 1.35 GB for every platform). For
+  Windows alone only `windows_release_x86_64.exe` is needed, 37 MB of that archive, in
+  `%APPDATA%/Godot/export_templates/4.8.stable/`, or in `editor_data/export_templates/4.8.stable/`
+  beside a Godot with an empty file called `._sc_` next to it, which then keeps to its own folder.
+* **An LGPL ffmpeg**: the "lgpl-shared" zip from BtbN/FFmpeg-Builds.
+
+**The finished game checks itself.** `package_game.py` ends by running the exported program with no
+Python, ffmpeg or settings of this computer's (`godot/scripts/self_check.gd`): the demo's sounds, the
+fonts, the licences, the analyser beside it, then an M4A imported, played and saved as an MP3. It
+fails the build if any of that does. This is how the first export was found to have left the demo's
+sounds out: Godot replaces imported files with its own copies, and the game reads a song's `.ogg`
+files itself, so theirs say `importer="keep"`.
+
+**Not signed.** Windows SmartScreen warns about programs from publishers it doesn't know ("More info",
+then "Run anyway"). A code-signing certificate, or selling through Steam, avoids that.
+
+The version is in `src/riffline/__init__.py`, `pyproject.toml`, `godot/project.godot` and
+`godot/export_presets.cfg`; a test checks that they agree.
+
+## The older Python game
+PyInstaller makes a self-contained app folder per OS. Build on each OS; it does not cross-compile.
+This hasn't been built or tested: the Godot game is the one to ship.
 
 ```bash
 pip install -e ".[dev]"
@@ -14,18 +44,9 @@ pyinstaller --name Riffline --windowed --noconfirm \
   src/riffline/__main__.py
 ```
 
-Things to check when this is first run:
-* librosa pulls in numba/llvmlite; PyInstaller's contrib hooks cover them, but
-  test an import on a clean machine.
-* `multiprocessing.freeze_support()` is already called, so song import (which
-  runs the engine in a child process) works in a frozen app.
-* Bundle an ffmpeg binary next to the executable and point `RIFFLINE_FFMPEG` at
-  it, or ship `imageio-ffmpeg`. Use an LGPL build of ffmpeg if the project is MIT.
 * Linux needs `libportaudio2` and ALSA at runtime (Steam Runtime provides ALSA).
 * macOS: the app must declare microphone use (`NSMicrophoneUsageDescription`) so
   the audio-interface input works; sign and notarize the build.
-* Optional Demucs/basic-pitch add hundreds of MB to gigabytes (PyTorch). Ship the
-  base game without them and offer them as an in-game download.
 
 ## The analyser for the Godot game
 
@@ -38,23 +59,31 @@ need Python, a release ships it as a standalone program, `riffline-engine`
 pip install -e ".[dev]"
 python scripts/build_engine.py                 # base: dist/riffline-engine/
 python scripts/build_engine.py --full          # + Demucs and basic-pitch, weights included
-python scripts/build_engine.py --ffmpeg PATH   # ship an ffmpeg beside it
+python scripts/build_engine.py --ffmpeg PATH   # ship that ffmpeg with it
 python scripts/package_game.py --godot PATH    # export the game with the analyser in it
 ```
 
 `build_engine.py` finishes by running the result with Python removed from the
-PATH (`info --json`, then a full analysis of the demo song). CI builds the base
+PATH (`info --json`, a full analysis of the demo song as a tagged M4A, and an MP3), and fails
+if any trained model in it breaks. CI builds the base
 analyser on Linux whenever the engine changes on `main`, and on Windows and (if
 ticked) macOS when you run it by hand: Actions > Song analyser > Run workflow
 (`.github/workflows/engine.yml`). Each build is attached to its run.
 
 | | Size (Windows) | What it does |
 |---|---|---|
-| base | about 265 MB | every song, with the built-in methods (bass notes, guitar and keys chords, drums) |
-| full | about 840 MB | adds stem separation and note-by-note guitar and keys; weights included (53 MB), never downloads anything |
+| base | about 430 MB, 160 MB of it ffmpeg | every song, with the built-in methods (bass notes, guitar and keys chords, drums) |
+| full | about 1.8 GB | adds stem separation, better beats and chords, note-by-note guitar and keys, and lyrics heard in the vocals; every model included, never downloads anything |
 
-Most of the base size is numba's compiler (librosa needs it); most of the full
-size is PyTorch (CPU only).
+Most of the base size is ffmpeg and numba's compiler (librosa needs it); most of the full size is
+PyTorch (CPU only) and the lyrics model (486 MB).
+
+**What the full build is made with.** On Python 3.12 and newer `pip install ".[separation,transcription,models,lyrics]"`
+can't be followed to the letter, because basic-pitch asks for an old TensorFlow it doesn't need.
+Install its packages with `--no-deps` and leave out TensorFlow, `ncls` (training only) and `av`.
+PyAV's wheels carry GPL libraries (x264, x265); faster-whisper only needs the name to exist, and the
+analyser provides it (`lyrics.py`). The model files come from each project's own cache: analyse one
+song first, or set `HF_HOME` to a folder that has them.
 
 **Where the game looks for it** (`godot/scripts/importer.gd`):
 `riffline-engine/` beside the game executable, or beside it directly; on macOS
@@ -63,25 +92,21 @@ editor, the repo's `dist/riffline-engine/`. Then the `riffline-engine` and
 `riffline` commands, then `python -m riffline`, and first of all any command
 set under Settings > Song analyser.
 
-**What a frozen analyser does differently** (`engine_main.py`): it uses an
-`ffmpeg` beside itself; writes numba's cache and any model downloads to the
+**What a frozen analyser does differently** (`engine_main.py`): it uses the
+`ffmpeg/` folder beside itself; writes numba's cache and any model downloads to the
 user's cache folder (`%LOCALAPPDATA%\Riffline\cache`, `~/Library/Caches/Riffline`,
 `~/.cache/riffline`), since the install folder may be read-only; and with a
 `models/` folder beside it (the full build) it works offline.
 
 **ffmpeg:** without it, MP3, FLAC, WAV, AIFF and Ogg still import (libsndfile is
-built in); AAC/M4A, ALAC, DSD, WMA and the rest need it. Ship an **LGPL** build
-(CI fetches one from BtbN/FFmpeg-Builds for Windows and Linux) and include its
-licence and a source link. A GPL build (like most ffmpeg downloads) would also
-oblige you to offer its source code.
+built in); AAC/M4A, ALAC, DSD, WMA and the rest need it, and so do titles, artists and lyrics from a
+file's tags (`ffprobe`). Ship an **LGPL** build: a GPL one (like most ffmpeg downloads) would also
+oblige you to offer its source code. A "shared" build is best. `build_engine.py` takes ffmpeg,
+ffprobe, the libraries they share and the licence from it, half the size of two static programs, and
+the LGPL asks that its libraries can be swapped.
 
-**Verified on Windows 11:** the base build imported an M4A from inside the game
-with no Python and no ffmpeg on the system, using only the analyser beside the
-game executable, with live progress. The full build separated and transcribed
-the same file offline from its bundled weights, with no model cache on the
-machine (12 s for a 20 s clip). Not yet built or run on macOS or Linux
-(CI will be the first run), and `package_game.py` hasn't been run because it
-needs Godot's export templates.
+**Verified on Windows 11 (December 2026):** both builds, made and checked as above. Not yet built or
+run on macOS or Linux.
 
 **macOS signing:** the analyser contains its own executables and libraries;
 sign every one of them (`codesign --deep` is not enough for notarization: sign
@@ -113,8 +138,7 @@ and SDL (LGPL-2.1 / zlib; ship them as separate libraries, as PyInstaller's
 one-folder build does), PortAudio, RtMidi, numpy, scipy, librosa, libsndfile,
 and ffmpeg (use an LGPL build). The full analyser also bundles PyTorch (BSD),
 Demucs, basic-pitch, Beat This!, lv-chordia and Transkun (MIT or Apache-2.0), and for
-lyrics faster-whisper, CTranslate2 (MIT), the Whisper "small" model (MIT) and PyAV
-(BSD; its wheels carry FFmpeg libraries: check their licence before shipping).
+lyrics faster-whisper, CTranslate2 (MIT) and the Whisper "small" model (MIT), without PyAV.
 
 The Godot game bundles the Barlow and Barlow Condensed typefaces (© 2017 The Barlow
 Project Authors, SIL Open Font License 1.1): `godot/assets/fonts/OFL.txt` ships inside
@@ -122,8 +146,7 @@ every export (the presets' include filter) and its text belongs in the store lis
 third-party notices. The OFL allows bundling the fonts in a commercial or free game;
 they may not be sold on their own.
 
-The full Windows analyser is about 1.6 GB (the game itself about 110 MB). lv-chordia's
-weights are pip *data files* (`<prefix>/share/lv-chordia/cache_data`), not package
+lv-chordia's weights are pip *data files* (`<prefix>/share/lv-chordia/cache_data`), not package
 files: `build_engine.py --full` adds them, and its self-test fails if the demo comes out
 without chords, because without its weights lv-chordia runs on untrained networks
 instead of failing.

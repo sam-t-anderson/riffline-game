@@ -4,7 +4,8 @@
 
 build_engine.py calls this, so the file sits beside the analyser (riffline-engine/THIRD-PARTY.txt)
 and the game shows it under Credits. The packages are the ones pyproject.toml asks for and whatever
-they need in turn, as installed here; the texts are the ones each package ships.
+they need in turn, as installed here; the texts are the ones each package ships. For a package that
+leaves its licence out, scripts/licences/<name>.txt has it, from the project's own repository.
 """
 from __future__ import annotations
 
@@ -118,6 +119,9 @@ def collect(full: bool, ffmpeg: str | None = None) -> tuple[str, list[str]]:
     for name in sorted(found):
         dist = found[name]
         texts = licence_texts(dist)
+        by_hand = Path(__file__).resolve().parent / "licences" / f"{name}.txt"
+        if not texts and by_hand.exists():
+            texts = [by_hand.read_text(encoding="utf-8").strip()]
         if not texts:
             notes.append(f"no licence text in {name}: add it by hand")
             home = dist.metadata.get("Home-page") or ", ".join(dist.metadata.get_all("Project-URL") or [])

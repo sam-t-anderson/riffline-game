@@ -58,7 +58,8 @@ static func packages(third_party: String) -> Array:
 
 
 static func _riffline() -> String:
-	return ("A rhythm game for real instruments, made by the Riffline contributors.\n\n"
+	return ("Version %s. " % ProjectSettings.get_setting("application/config/version", "?")
+		+ "A rhythm game for real instruments, made by the Riffline contributors.\n\n"
 		+ "The demo song, the sounds and the pictures in the game were made for it. Songs you import are your own files "
 		+ "and stay on your devices.\n\n"
 		+ "Roland, GO:KEYS, Alesis, Nitro Max, Novation, Launchpad, MuseScore, Guitar Pro, Sibelius, Dorico and Steam are "

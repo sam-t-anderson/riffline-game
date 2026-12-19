@@ -34,6 +34,31 @@ def test_frozen_setup_uses_files_beside_the_program(tmp_path, monkeypatch):
     assert os.environ["HF_HUB_OFFLINE"] == "1"
 
 
+def test_an_ffmpeg_ships_with_what_it_needs(tmp_path, monkeypatch):
+    """ffprobe and the libraries of a "shared" build, in a folder the analyser looks in."""
+    import importlib.util
+    from pathlib import Path
+
+    spec = importlib.util.spec_from_file_location(
+        "build_engine", Path(__file__).resolve().parent.parent / "scripts" / "build_engine.py")
+    build_engine = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(build_engine)
+    source = tmp_path / "ffmpeg-n9-shared"
+    (source / "bin").mkdir(parents=True)
+    for name in ("ffmpeg.exe", "ffprobe.exe", "ffplay.exe", "avcodec-63.dll", "swscale-10.dll"):
+        (source / "bin" / name).write_bytes(b"x")
+    (source / "LICENSE.txt").write_text("LGPL")
+    app = tmp_path / "app"
+    build_engine.ship_ffmpeg(source / "bin" / "ffmpeg.exe", app)
+    assert sorted(p.name for p in (app / "ffmpeg").iterdir()) == \
+        ["LICENSE.txt", "avcodec-63.dll", "ffmpeg.exe", "ffprobe.exe", "swscale-10.dll"]
+    isolated_env(monkeypatch)
+    engine_main.configure_frozen(app, tmp_path / "cache")
+    assert os.environ["RIFFLINE_FFMPEG"] == str(app / "ffmpeg" / "ffmpeg.exe")
+    from riffline.engine.decode import find_ffprobe
+    assert find_ffprobe() == str(app / "ffmpeg" / "ffprobe.exe")
+
+
 def test_frozen_setup_without_bundled_models_caches_downloads(tmp_path, monkeypatch):
     isolated_env(monkeypatch)
     engine_main.configure_frozen(tmp_path / "app", tmp_path / "cache")

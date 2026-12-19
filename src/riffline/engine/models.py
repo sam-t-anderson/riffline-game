@@ -12,6 +12,7 @@ needs a module Python 3.13 removed).
 
 from __future__ import annotations
 
+import contextlib
 import functools
 import importlib.util
 import math
@@ -109,6 +110,15 @@ def _install_pydub_shim() -> None:
     sys.modules["pydub"], sys.modules["pydub.utils"] = pydub, utils
 
 
+def _install_jit_shim() -> None:
+    """Transkun marks a few functions to be compiled by TorchScript, which PyTorch has dropped. They
+    are ordinary Python as well."""
+    import torch
+
+    if not hasattr(torch.jit, "script"):
+        torch.jit.script = lambda function, *_, **__: function
+
+
 # ---- beats -------------------------------------------------------------------------------------
 
 @functools.lru_cache(maxsize=1)
@@ -152,18 +162,39 @@ def chordia_available() -> bool:
     return bool(CACHE_DATA_PATH) and any(Path(CACHE_DATA_PATH).glob("*.sdict"))
 
 
+@contextlib.contextmanager
+def _own_weights():
+    """PyTorch no longer reads lv-chordia's older weight files unless told they're trusted. They come
+    in the same package as the code that asks for them: those files, and no others, are."""
+    import torch
+    from lv_chordia.mir.common import CACHE_DATA_PATH
+
+    home, load = Path(CACHE_DATA_PATH).resolve(), torch.load
+
+    def trusting(file, *args, **kwargs):
+        if isinstance(file, (str, Path)) and Path(file).resolve().parent == home:
+            kwargs.setdefault("weights_only", False)
+        return load(file, *args, **kwargs)
+
+    torch.load = trusting
+    try:
+        yield
+    finally:
+        torch.load = load
+
+
 def recognise_chords_neural(y: np.ndarray, sr: int, vocabulary: str = "submission") -> list[tuple[float, float, str]]:
     """(start, end, mir_eval label) from lv-chordia. It reads a file, so the audio goes through one."""
+    import io
+
     import soundfile as sf
     from lv_chordia import chord_recognition
-
-    import contextlib
-    import io
 
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / "harmony.wav"
         sf.write(str(path), y.astype(np.float32), sr)
-        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):  # a line per model
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()), \
+                _own_weights():  # (it says a line per model)
             rows = chord_recognition(str(path), vocabulary)
     return [(float(r["start_time"]), float(r["end_time"]), str(r["chord"])) for r in rows]
 
@@ -184,6 +215,7 @@ def _piano_model():
     import torch
     from importlib.resources import files
 
+    _install_jit_shim()
     root = files("transkun") / "pretrained"
     conf_manager = moduleconf.parseFromFile(str(root / "2.0.conf"))
     model = conf_manager["Model"].module.TransKun(conf=conf_manager["Model"].config)

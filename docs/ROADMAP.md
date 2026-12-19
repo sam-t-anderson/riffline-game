@@ -87,7 +87,9 @@
 - [x] `riffline-engine`: the analyser as a standalone program (base and full
       builds), found by the Godot game beside its executable; CI builds it for
       Windows, macOS and Linux. Tested end to end on Windows
-- [ ] Run `package_game.py` with export templates; sign and notarize on macOS
+- [x] Windows build: game, analyser and ffmpeg in one folder or zip; the finished game checks itself
+- [x] A trained model that breaks no longer stops an import: that part is done the built-in way
+- [ ] The same on macOS and Linux; sign and notarize on macOS; sign on Windows
 - [ ] Offer the full analyser (Demucs + basic-pitch) as an optional download
 - [ ] Bundle ffmpeg; first-run checks for audio/MIDI permissions (macOS)
 - [x] Achievements (21), shown in the game and set on Steam when GodotSteam is present

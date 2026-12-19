@@ -122,6 +122,7 @@ pitches are **MIDI note numbers** (60 = middle C, 40 = low E on a guitar).
 
 ```jsonc
 "analysis": { "beats": "beat-this", "chords": "lv-chordia", "edited": true },   // which methods made it; fixed by hand
+             // "failed": ["transkun"] lists trained models that broke, when their part was done the built-in way
 "sections": [ { "name": "Bars 1–4", "start": 0.52, "end": 8.52,
                 "confidence": { "chords": 0.92, "guitar": 0.81, "drums": 0.55 },  // 0–1, how sure the analyser is
                 "unsure": ["drums"] } ],                                            // parts worth checking here
