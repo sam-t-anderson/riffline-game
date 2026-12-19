@@ -124,6 +124,15 @@ static func _check(on: bool) -> ImageTexture:
 		return _over(c, Color(D.MUTED, clampf(0.5 - ring, 0.0, 1.0))))
 
 
+static func _list_mark() -> ImageTexture:
+	## Three short lines: this button opens a list.
+	return _texture(16, 14, func(p: Vector2) -> Color:
+		var away := INF
+		for y in [2.5, 7.0, 11.5]:
+			away = minf(away, _capsule(p, Vector2(3, y), Vector2(13, y), 1.0))
+		return Color(D.MUTED, clampf(0.5 - away, 0.0, 1.0)))
+
+
 static func _knob(hover := false) -> ImageTexture:
 	var size := 30
 	return _texture(size, size, func(p: Vector2) -> Color:
@@ -164,6 +173,7 @@ static func make_theme() -> Theme:
 		t.set_font("font", name, D.FONT_SEMIBOLD)
 	t.set_stylebox("normal", "CheckBox", StyleBoxEmpty.new())
 	t.set_stylebox("pressed", "CheckBox", StyleBoxEmpty.new())
+	t.set_icon("arrow", "OptionButton", _list_mark())
 	t.set_icon("checked", "CheckButton", _switch(true))
 	t.set_icon("unchecked", "CheckButton", _switch(false))
 	t.set_icon("checked_disabled", "CheckButton", _switch(true, false))

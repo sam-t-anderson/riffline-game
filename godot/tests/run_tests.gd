@@ -394,15 +394,13 @@ func test_fan() -> void:
 	var fan := FanGeometry.new(Rect2(0, 74, 1600, 800), 2.4)
 	var landed := true
 	for piece in order:
-		landed = landed and is_equal_approx(fan.distance_at(piece, 0.0), fan.gate(piece)) \
+		landed = landed and is_equal_approx(fan.distance_at(piece, 0.0), fan.reach[piece]) \
 			and is_equal_approx(fan.distance_at(piece, 2.4), fan.spawn[piece])
-		# The gate touches the rim: just inside it is the piece, just outside isn't.
+		# The lane ends at the rim: just inside it is the piece, just outside isn't.
 		var disc := fan.disc(piece)
 		var p := fan.along(piece, fan.gate(piece)) - disc.get_center()
-		var on_rim: float = p.length() / (disc.size.x / 2.0) if piece == "kick" \
-			else sqrt((p.x / disc.size.x) ** 2 + (p.y / disc.size.y) ** 2) * 2.0
-		landed = landed and is_equal_approx(on_rim, FanGeometry.KICK_DEPTH if piece == "kick" else 1.0)
-	check(landed, "fan notes travel from the top and land on the rim of their piece")
+		landed = landed and is_equal_approx(sqrt((p.x / disc.size.x) ** 2 + (p.y / disc.size.y) ** 2) * 2.0, 1.0)
+	check(landed, "fan notes travel from the top and land on the middle of their piece; lanes end at its rim")
 
 
 func test_visible_notes() -> void:

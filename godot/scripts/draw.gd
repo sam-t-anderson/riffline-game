@@ -148,7 +148,7 @@ static func gem(ci: CanvasItem, rect: Rect2, color: Color, radius: int, fade := 
 static func band(ci: CanvasItem, near: PackedVector2Array, far: PackedVector2Array, near_color: Color,
 		far_color: Color) -> void:
 	## A strip of light between two lines of points, shaded from one to the other. Drawn as
-	## triangles, so a curved or V-shaped strip shades evenly along its whole length.
+	## triangles, so a curved strip shades evenly along its whole length.
 	var n := mini(near.size(), far.size())
 	if n < 2:
 		return
@@ -170,36 +170,18 @@ static func band(ci: CanvasItem, near: PackedVector2Array, far: PackedVector2Arr
 	RenderingServer.canvas_item_add_triangle_array(ci.get_canvas_item(), indices, pts, colors)
 
 
-const BAR_SHAPES := {  ## drum notes: [share of the lane's width, thickness, trail's length, trail's width]
-	"drum": [0.84, 1.0, 2.8, 0.82], "cymbal": [0.84, 0.5, 2.2, 0.82], "kick": [0.94, 1.25, 2.2, 0.94]}
+static func note_disc(ci: CanvasItem, rect: Rect2, color: Color, fade := 1.0) -> void:
+	## A drum note: a flat, matte circle (an ellipse where the floor is tilted). One solid colour
+	## inside a darker edge of the same colour, with no highlights, so it never looks like glass or
+	## metal; a thin dark gap round it keeps quick notes apart where they overlap.
+	fill_ellipse(ci, rect.grow(maxf(1.5, rect.size.x * 0.03)), Color(BG, 0.9 * fade))
+	fill_ellipse(ci, rect, Color(mix(color, BG, 0.45), fade))
+	fill_ellipse(ci, Rect2(rect.get_center() - rect.size * 0.41, rect.size * 0.82), Color(mix(color, BG, 0.06), fade))
 
 
-static func light_bar(ci: CanvasItem, at: Callable, shape: String, color: Color, thick: float, fade := 1.0,
-		near := 0.0) -> void:
-	## A drum note: a bar of light lying across its lane, its bright front edge on the beat and a
-	## trail fading out behind it. Cymbals are slim bars, drums thicker and the kick the heaviest,
-	## so weight tells them apart as well as colour. `at.call(u, s)` is the screen point `u`
-	## across the lane (-1..1) and `s` behind the front edge; `near` (0..1): how close it is
-	## to being played.
-	var style: Array = BAR_SHAPES[shape]
-	var half: float = style[0]
-	var t: float = thick * style[1]
-	var rows := []
-	# Front edge, back of the body, end of the trail, and the shadow's front and back.
-	for row in [[0.0, 1.0], [t, 0.965], [t + thick * float(style[2]), float(style[3])], [-t * 0.25, 1.04], [t * 0.5, 1.02]]:
-		var pts := PackedVector2Array()
-		for i in 13:
-			var u := (i - 6) / 6.0
-			pts.append(at.call(u * half * float(row[1]), float(row[0])))
-		rows.append(pts)
-	band(ci, rows[3], rows[4], Color(0, 0, 0, 0.45 * fade), Color(0, 0, 0, 0.45 * fade))
-	band(ci, rows[1], rows[2], Color(color, (0.42 + 0.2 * near) * fade), Color(color, 0.0))
-	var lit := mix(color, Color.WHITE, 0.12 + 0.2 * near)
-	band(ci, rows[0], rows[1], Color(lit, fade), Color(mix(color, Color.BLACK, 0.25), fade))
-	var edge: PackedVector2Array = rows[0]
-	if near > 0.01:
-		ci.draw_polyline(edge, Color(color, 0.3 * near * fade), maxf(5.0, edge[0].distance_to(rows[1][0]) * 0.9), true)
-	ci.draw_polyline(edge, Color(mix(color, Color.WHITE, 0.78), fade), clampf(edge[0].distance_to(edge[12]) * 0.026, 1.5, 3.5), true)
+static func note_target(ci: CanvasItem, rect: Rect2, color: Color, lit := 0.0) -> void:
+	## Where a drum note lands: an outline it fills exactly, at the moment to play it.
+	stroke_ellipse(ci, rect, Color(color, 0.55 + 0.45 * lit), 2.0 + lit)
 
 
 static func pad(ci: CanvasItem, rect: Rect2, color: Color, lit: float, pressed := false, radius := 8) -> void:
