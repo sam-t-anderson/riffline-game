@@ -147,11 +147,11 @@ func _how() -> String:
 		return editor.tr("Get ready: a bar of the song comes first.")
 	if editor.play_as == "vocals":
 		return editor.tr("The song plays a bar before these, then sing along. Your tune replaces what's there (Undo brings it back); the words stay.") + " " \
-			+ (editor.tr("Wear headphones, or the microphone hears the song too.") if editor.main.live_audio.active
+			+ (editor.tr("Loudspeakers are fine: the song is taken out of the recording.") if editor.main.live_audio.active
 			else editor.tr("To sing, turn the audio input on in Settings. You can also play the tune on a MIDI keyboard."))
 	var text: String = editor.tr("The song plays a bar before these, then play along. What you play replaces what's there (Undo brings it back).")
 	if editor.play_as in ["guitar", "bass"]:
-		text += " " + (editor.tr("With a microphone, wear headphones.") if editor.main.live_audio.active
+		text += " " + (editor.tr("Loudspeakers are fine: the song is taken out of the recording.") if editor.main.live_audio.active
 			else editor.tr("For a guitar or bass, turn the audio input on in Settings; a MIDI keyboard works too."))
 	return text
 

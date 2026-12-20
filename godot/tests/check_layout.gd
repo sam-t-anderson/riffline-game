@@ -206,6 +206,18 @@ func _every_screen(size_name: String) -> void:
 		await _look("tutorials " + place)
 		main.show_calibration(instrument)
 		await _look("tune " + place)
+		if instrument in ["guitar", "bass", "vocals"]:
+			var tune: Control = main.current
+			tune.set_process(false)  # (nothing is playing, so it would go straight on)
+			tune._close_panel()
+			tune.state = "alone"
+			tune._add_running_buttons()
+			await _look("tune by itself " + place)
+			tune.state = "results"
+			for count in [0, 8]:
+				tune.result = {"delay_ms": 84.0, "spread_ms": 0.0, "detail": {}, "count": count, "alone": true}
+				tune._show_results()
+				await _look("tune by itself, %s %s" % ["done" if count else "nothing heard", place])
 		main.show_editor(demo, instrument, 12.0)
 		await _look("editor " + place)
 		main.current.show_beat(true)

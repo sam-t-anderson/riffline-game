@@ -603,7 +603,7 @@ func _let_hear(pcm: PackedFloat32Array, began: float, bars: RefCounted) -> void:
 			for i in range(fed, upto):
 				block.append(Vector2(pcm[i], pcm[i]))
 			if not block.is_empty():
-				main.live_audio.on_sound.call(block, Time.get_ticks_usec() - int(block.size() / 22050.0 * 1e6))
+				main.live_audio.on_sound.call(block, Time.get_ticks_usec() - int(block.size() / 22050.0 * 1e6), PackedVector2Array())
 			fed = upto
 		await process_frame
 

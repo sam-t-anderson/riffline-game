@@ -9,9 +9,10 @@ extends RefCounted
 
 const KitSounds := preload("res://scripts/kit_sounds.gd")
 const PadSampler := preload("res://scripts/pad_sampler.gd")
+const WithoutSong := preload("res://scripts/without_song.gd")
 
 const RATE := KitSounds.RATE
-const LONGEST := 900.0  ## seconds of sound kept (about 85 MB)
+const LONGEST := 900.0  ## seconds of sound kept (about 85 MB, and as much again for the song)
 const KEY_VOICES := 6  ## keys sounding at once
 ## Drums that cut each other off share a track.
 const KIT_TRACKS := {"kick": "kick", "snare": "snare", "tom1": "toms", "tom2": "toms", "tom3": "toms", "hihat": "hats",
@@ -22,8 +23,11 @@ var notes: Array = []  ## [time, MIDI note (int) or drum/pad (String), velocity,
 var voice: Array = []  ## vocals: [time, pitch shown]
 var pedals: Array = []  ## the sustain pedal: [time, down]
 var peak := 0.0  ## the loudest the sound got
+var beside := false  ## it was played beside loudspeakers: the song is in the sound too
 var _held := {}  ## MIDI note -> its entry in `notes`
 var _pcm := PackedByteArray()
+var _song := PackedByteArray()  ## what the game played meanwhile, for taking it out of a microphone beside loudspeakers
+var _alone := {}  ## the sound without it, once that has been made: {"pcm", "peak"}
 var _rate := 48000.0
 var _pieces: Array = []  ## unbroken stretches of sound: {"t", "from" (sample), "speed", "off", "n"}
 
@@ -73,7 +77,7 @@ func copy() -> RefCounted:
 	var other: RefCounted = get_script().new()
 	for name in ["judged", "notes", "voice", "pedals", "_pieces"]:
 		other.set(name, get(name).duplicate(true))
-	for name in ["peak", "_pcm", "_rate"]:
+	for name in ["peak", "beside", "_pcm", "_song", "_alone", "_rate"]:
 		other.set(name, get(name))
 	return other
 
@@ -84,8 +88,8 @@ func has_sound() -> bool:
 		and _pieces.all(func(p): return is_equal_approx(p["speed"], speed()))
 
 
-func sound(samples: PackedVector2Array, channel: int, rate: float, t: float, at_speed: float) -> void:
-	## `t`: when the first of these samples was played.
+func sound(samples: PackedVector2Array, channel: int, rate: float, t: float, at_speed: float, song := PackedVector2Array()) -> void:
+	## `t`: when the first of these samples was played. `song`: what the game played meanwhile, if that's known.
 	var count := _pcm.size() / 2
 	if count / rate > LONGEST:
 		return
@@ -106,6 +110,18 @@ func sound(samples: PackedVector2Array, channel: int, rate: float, t: float, at_
 		var v: float = samples[i].x if channel == 0 else samples[i].y
 		peak = maxf(peak, absf(v))
 		_pcm.encode_s16((count + i) * 2, int(clampf(v, -1.0, 1.0) * 32767.0))
+	_alone = {}
+	_song.resize(_pcm.size())
+	for i in mini(samples.size(), song.size()):
+		_song.encode_s16((count + i) * 2, int(clampf((song[i].x + song[i].y) * 0.5, -1.0, 1.0) * 32767.0))
+
+
+func earlier(by: float) -> void:
+	## It turned out that the sound so far reached the game that much later than thought.
+	for p in _pieces:
+		p["t"] -= by
+	for v in voice:
+		v[0] -= by
 
 
 func rewind(t: float) -> void:
@@ -127,7 +143,7 @@ func tracks() -> Dictionary:
 	var mic := microphone()
 	if mic:
 		# Not on the Music bus: at slower speeds that one puts the song's pitch back up.
-		out["sound"] = [mic, linear_to_db(clampf(0.7 / maxf(peak, 0.001), 0.25, 12.0)), "Master"]
+		out["sound"] = [mic, linear_to_db(clampf(0.7 / maxf(_by_itself()["peak"], 0.001), 0.25, 12.0)), "Master"]
 	var kit := {}
 	var keys := []
 	for i in KEY_VOICES:
@@ -200,19 +216,46 @@ static func lay(events: Array) -> AudioStreamWAV:
 	return _wav(pcm, RATE)
 
 
+func _by_itself() -> Dictionary:
+	## The sound without what the microphone heard of the song: {"pcm", "peak"}. Takes about a second for each twenty
+	## the first time.
+	if not beside:
+		return {"pcm": _pcm, "peak": peak}
+	if _alone.is_empty():
+		var both := [PackedFloat32Array(), PackedFloat32Array()]
+		for side in 2:
+			var bytes: PackedByteArray = [_pcm, _song][side]
+			both[side].resize(bytes.size() / 2)
+			for i in both[side].size():
+				both[side][i] = bytes.decode_s16(i * 2) / 32768.0
+		var clean := WithoutSong.clean(both[0], both[1], _rate)
+		if clean == both[0]:
+			_alone = {"pcm": _pcm, "peak": peak}
+		else:
+			var out := PackedByteArray()
+			out.resize(clean.size() * 2)
+			var most := 0.0
+			for i in clean.size():
+				most = maxf(most, absf(clean[i]))
+				out.encode_s16(i * 2, int(clampf(clean[i], -1.0, 1.0) * 32767.0))
+			_alone = {"pcm": out, "peak": most}
+	return _alone
+
+
 func microphone() -> AudioStreamWAV:
 	## The sound laid along the song: at half speed two seconds of it make one second of song, so
 	## played back at half speed it sounds as it did. Null for none, or a mix of speeds.
 	if not has_sound():
 		return null
 	var rate := roundi(_rate / speed())
+	var sound: PackedByteArray = _by_itself()["pcm"]
 	var pcm := PackedByteArray()
 	for i in _pieces.size():
 		var p: Dictionary = _pieces[i]
 		var start := roundi((float(p["t"]) + float(p["off"]) / maxi(1, p["n"])) * rate)
 		var from: int = int(p["from"]) + maxi(0, -start)
-		var to: int = _pieces[i + 1]["from"] if i + 1 < _pieces.size() else _pcm.size() / 2
+		var to: int = _pieces[i + 1]["from"] if i + 1 < _pieces.size() else sound.size() / 2
 		pcm.resize(maxi(0, start) * 2)
 		if from < to:
-			pcm.append_array(_pcm.slice(from * 2, to * 2))
+			pcm.append_array(sound.slice(from * 2, to * 2))
 	return _wav(pcm, rate)

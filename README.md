@@ -41,7 +41,8 @@ you play along on the real thing.
 * **Today's practice:** about ten minutes in three steps: your next lesson, the bars
   that went wrong last time, and a song that's close to a better grade.
 * **Listen back:** after a song, hear and watch what you played, with your part in the
-  song turned down. It's kept in memory until the next song, unless you save it.
+  song turned down. It's kept in memory until the next song, unless you save it. Played beside
+  loudspeakers, the song is taken out of your recording first.
 * **Save what you played:** as a sound file (WAV, or MP3 on a computer), just you or with
   the song behind you, or as MIDI on the song's own tempo. Every file starts where the
   song starts, so it lines up with the recording in a music program.
@@ -119,6 +120,8 @@ you play along on the real thing.
   time with a click and you play each key, string, drum or pad at least five times;
   the game measures how late each one reaches it and corrects for it (anything it
   didn't hear comes round again).
+  With a microphone that hears your loudspeakers you need neither: the game finds out how late
+  it is while you play.
 * **Band mode:** two to four players on one computer, side by side, each on their
   own instrument and input (a MIDI device, the drum channel, audio input 1 or 2, or
   the computer keyboard), with a band score at the end. Pads join in with the song's
@@ -273,7 +276,8 @@ godot --path godot -- --playtest=keys,drums,drums-keyboard,pads,guitar,bass \
 keyboard with touch events (a finger per note); `drums-keyboard` presses the
 computer-keyboard drum keys; `guitar` and `bass` play synthesized strings into the audio input,
 so the real listening chain (attack detection, pitch, chords) is tested, and `guitar-room` and
-`vocals-room` do it with the song coming out of loudspeakers beside the microphone. Skill levels run from
+`vocals-room` do it with the song coming out of loudspeakers beside the microphone (`guitar-late`: as late as
+somebody who plays along with those). Skill levels run from
 `perfect` through `good` (mostly good), `half`, `poor` (more missed than hit) to `bad` (mostly
 misses): timing scatter, skipped notes, wrong notes and stray presses grow with each. With
 `--playtest-fail` the fail meter is on, so the report also says where weaker players were

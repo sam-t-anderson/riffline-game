@@ -46,7 +46,7 @@ func _init() -> void:
 			var f := FileAccess.open(folder.path_join(name + ".signs"), FileAccess.WRITE)
 			f.store_buffer(_signs(about, pcm, song).to_byte_array())
 		else:
-			var out := _write(about, pcm) if mode == "write" else _judge(about, pcm, song)
+			var out := _write(about, pcm, song) if mode == "write" else _judge(about, pcm, song)
 			var f := FileAccess.open(folder.path_join("%s.%s" % [name, mode]), FileAccess.WRITE)
 			f.store_string(JSON.stringify(out))
 		print("done ", name)
@@ -97,6 +97,7 @@ func _listener(about: Dictionary) -> Node:
 	live.mix_rate = about["rate"]
 	live._ring.resize(Live.RING)
 	live.active = true
+	live.at_once = true
 	live.listen_for(STRINGS[about["part"]])
 	return live
 
@@ -135,11 +136,12 @@ func _judge(about: Dictionary, pcm: PackedFloat32Array, song: PackedFloat32Array
 	return out
 
 
-func _write(about: Dictionary, pcm: PackedFloat32Array) -> Dictionary:
+func _write(about: Dictionary, pcm: PackedFloat32Array, song: PackedFloat32Array) -> Dictionary:
 	## {"notes": [[from, to, pitch]], "strums": [[from, to, root of the chord]]}
+	song = song.slice(0, pcm.size())
 	if about["part"] == "vocals":
-		return {"notes": ByEar.sung(pcm, about["rate"], {}).map(func(n): return [n["at"], n["until"], n["midi"]])}
-	var how := {"strings": STRINGS[about["part"]]}
+		return {"notes": ByEar.sung(pcm, about["rate"], {"song": song}).map(func(n): return [n["at"], n["until"], n["midi"]])}
+	var how := {"strings": STRINGS[about["part"]], "song": song}
 	var out := {"notes": ByEar.hear(pcm, about["rate"], about["part"], how).map(func(n): return [n["at"], n["until"], n["midi"]])}
 	if not about["chords"].is_empty():
 		how["chords"] = _chords(about)

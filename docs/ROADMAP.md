@@ -176,7 +176,9 @@ and Steam. See MOBILE.md.
       where it was 78%, 87% on an electric where it was 33%; docs/EVALUATION.md); singing measured too
 - [x] Home conditions: the song from loudspeakers beside the microphone (singers next to loudspeakers as loud as they are
       get 83% of the notes on Easy instead of 13%), quiet sound cards, distortion, hum and cheap microphones
-- [ ] The same in a real home: real bass guitars, amplifiers and rooms; parts played in beside loudspeakers
+- [x] No headphones needed anywhere: parts played in, Listen back and saved performances without the song from the
+      loudspeakers; a microphone's delay found while playing, or by Tune with nobody playing
+- [ ] The same in a real home: real bass guitars, amplifiers and rooms
 - [x] Any alphabet in titles, lyrics, file names and user folders; lyrics in old encodings, lines without spaces
       (Japanese, Chinese) or from right to left (Arabic, Hebrew); search and sorting without accents
 - [x] Low tunings heard: open strings under E (Drop C and below) count on guitar

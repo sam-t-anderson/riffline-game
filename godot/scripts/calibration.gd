@@ -19,6 +19,7 @@ const BEAT := 0.6  ## 100 bpm
 const GROUP_BEATS := 7  ## 5 notes on one input, then 2 beats to move to the next
 const EARLY := 0.25  ## a reading counts from this far before the note...
 const LATE := 0.35  ## ...to this far after it
+const BY_HAND := 9999.0  ## "input_delay_found" of an instrument whose delay the player has set or tuned: it's left alone
 const MAX_TRIES := 3  ## an input that still has too few readings after this is skipped
 
 
@@ -130,3 +131,20 @@ static func audio_delay_seconds(settings: Dictionary, instrument: String, midi: 
 			if midi >= points[i].x and midi < points[i + 1].x:
 				extra = lerpf(points[i].y, points[i + 1].y, (midi - points[i].x) / (points[i + 1].x - points[i].x))
 	return (ms + extra) / 1000.0
+
+
+static func find_out(settings: Dictionary, instrument: String, late: float) -> bool:
+	## The delay as the microphone heard it from the loudspeakers (live_audio.late()) goes into the settings, unless the
+	## player has seen to that, or it's there already. Returns whether it changed.
+	if is_nan(late):
+		return false
+	var found: Dictionary = settings["input_delay_found"]
+	var now := float(settings["input_delay"].get(instrument, 0.0))
+	if now != float(found.get(instrument, 0.0)) or not settings["input_delay_detail"].get(instrument, {}).is_empty():
+		return false
+	var ms := clampf(roundf(late * 1000.0), 0.0, 400.0)
+	if absf(ms - now) < 8.0:
+		return false
+	settings["input_delay"][instrument] = ms
+	found[instrument] = ms
+	return true

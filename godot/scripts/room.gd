@@ -36,6 +36,9 @@ var _usual := PackedFloat32Array()  ## the song's energy at each place, on avera
 var _shares := PackedFloat32Array()  ## microphone to song, MOMENTS for each place; -1 where the song didn't sound
 var _measured := PackedFloat32Array()  ## `back` before there's a limit to it; -1 where it isn't known
 var _limits := PackedFloat32Array()  ## for each part
+var _silent := false  ## there are no loudspeakers: nothing is taken off
+var _exactly := NAN  ## `late` in seconds, once it's known and not guessed
+var _from_before := false  ## some of that is from the last song, and stays until there's something newer
 var _moment := 0
 var _next := 0  ## the place to measure next
 var _energies: Array = []  ## [of the microphone, of what isn't the song] lately
@@ -66,6 +69,57 @@ func _init(per_second: float, every: int, places: int, hz: float, how_much: floa
 		_band.append(clampi(int(log(maxf(1.0, k * hz) / 60.0) / log(5200.0 / 60.0) * BANDS), 0, BANDS - 1))
 
 
+func known() -> bool:
+	## Enough has been heard to be worth remembering.
+	return _looks > _per_second * 8.0
+
+
+func memory() -> Dictionary:
+	return {"late": late, "measured": _measured, "limits": _limits, "comes back": comes_back, "silent": _silent}
+
+
+func begin_with(what: Dictionary) -> void:
+	## It's the same room as in the last song, most likely: what was found out then will do for the first seconds.
+	if what.is_empty() or what["measured"].size() != _places:
+		return
+	late = what["late"]
+	_measured = what["measured"].duplicate()
+	_limits = what["limits"].duplicate()
+	comes_back = what["comes back"]
+	_silent = what["silent"]
+	_from_before = true
+	for k in _places:
+		back[k] = clampf(_measured[k], 0.0, _limits[_band[k]])
+
+
+func told(loop: RefCounted) -> void:
+	## What comparing the sounds themselves has shown (loopback.gd): more certain than going by loudness.
+	if not is_nan(loop.seconds):
+		_silent = false
+		_exactly = loop.seconds
+		_set_late(roundi(loop.seconds * _per_second))
+	elif loop.compared >= 15:
+		_silent = loop.height < 6.0
+		comes_back = comes_back and not _silent
+
+
+func delay() -> float:
+	## Seconds until the song comes back.
+	return _exactly if not is_nan(_exactly) else late / _per_second
+
+
+func share(place: int) -> float:
+	## Of the song's energy at that place in the spectrum, how much to take off.
+	return 0.0 if _silent else back[place]
+
+
+func _set_late(looks: int) -> void:
+	if absi(looks - late) > _per_second * 0.04:  # what was measured with the wrong delay is worth nothing
+		_shares.fill(-1.0)
+		_from_before = false
+	late = clampi(looks, 0, _longest)
+
+
 func look(mic: PackedFloat32Array, song: PackedFloat32Array) -> PackedFloat32Array:
 	## Both spectra. Returns the energy at each place that isn't the song's, or nothing if
 	## this isn't a look for that.
@@ -73,7 +127,8 @@ func look(mic: PackedFloat32Array, song: PackedFloat32Array) -> PackedFloat32Arr
 	if _songs.size() > _longest + 1:
 		_songs.pop_front()
 	_looks += 1
-	_how_late(_news(mic, 0), _news(song, 1))
+	if is_nan(_exactly):
+		_how_late(_news(mic, 0), _news(song, 1))
 	if _looks % _every != 0:
 		return PackedFloat32Array()
 	var now: PackedFloat32Array = _songs[maxi(0, _songs.size() - 1 - late)]
@@ -92,7 +147,7 @@ func look(mic: PackedFloat32Array, song: PackedFloat32Array) -> PackedFloat32Arr
 		var sounds := now[k] >= 0.7 * v  # and isn't just dying away in the room
 		v *= v
 		var heard := mic[k] * mic[k]
-		var own := maxf(0.0, heard - back[k] * v)
+		var own := maxf(0.0, heard - back[k] * v) if not _silent else heard
 		left[k] = own
 		all += heard
 		rest += own
@@ -155,9 +210,9 @@ func _how_late(mic: PackedFloat32Array, song: PackedFloat32Array) -> void:
 			best = shift
 	if best == late or _looks % int(_per_second / 3.0) != 0 or _matches[best] < 1.1 * _matches[late]:
 		return  # (rather stay)
-	if absi(best - late) > _per_second * 0.04:  # what was measured with the wrong delay is worth nothing
-		_shares.fill(-1.0)
-	late = best
+	if _from_before and _looks < _per_second * 3.0:  # a few notes don't say more than the last song did
+		return
+	_set_late(best)
 
 
 func _measure(count: int) -> void:
@@ -168,7 +223,11 @@ func _measure(count: int) -> void:
 		var sorted := _shares.slice(k * MOMENTS, (k + 1) * MOMENTS)
 		sorted.sort()
 		var silent := sorted.bsearch(0.0)
-		_measured[k] = cover * cover * sorted[silent + int((MOMENTS - silent) * SHARE)] if MOMENTS - silent > 10 else -1.0
+		if MOMENTS - silent > 10:
+			var now := cover * cover * sorted[silent + int((MOMENTS - silent) * SHARE)]
+			_measured[k] = maxf(now, _measured[k]) if _from_before and MOMENTS - silent < 40 else now
+		elif not _from_before:
+			_measured[k] = -1.0
 		back[k] = clampf(_measured[k], 0.0, _limits[_band[k]])
 		if _next == 0:
 			_find_limits()
@@ -197,4 +256,5 @@ func _find_limits() -> void:
 	var most := EVEN * middles[middles.size() * 3 / 10] if not middles.is_empty() else 0.0
 	for b in BANDS:
 		_limits[b] = minf(_limits[b], most)
-	comes_back = own(_looks) < 0.97
+	if not _from_before or _looks > _per_second * 5.0:
+		comes_back = own(_looks) < 0.97 and not _silent

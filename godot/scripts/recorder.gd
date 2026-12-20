@@ -18,6 +18,7 @@ var _held := {}  ## MIDI note -> the note that's still down
 var _hub_mode: String
 var _onset := -1
 var _pcm := PackedFloat32Array()
+var _song := PackedFloat32Array()  ## what the game played meanwhile: the microphone may have heard that too
 var _starts: Array = []  ## song time of the first sample, as each piece of sound tells it
 
 
@@ -34,6 +35,7 @@ func _init(main: Node, part: String, track: Dictionary, reference_cents := 0.0) 
 		main.live_audio.profile = part
 		main.live_audio.take_syllables()  # what was sung before doesn't count
 		main.live_audio.on_sound = _on_sound
+		main.live_audio.keep_song(true)
 		_onset = main.live_audio.last_onset_usec
 
 
@@ -42,6 +44,7 @@ func leave() -> void:
 	_main.input_hub.keyboard_mode = _hub_mode
 	_main.input_hub.keyboard_enabled = false  # back to being the editor's shortcuts
 	_main.live_audio.on_sound = Callable()
+	_main.live_audio.keep_song(false)
 
 
 func hears_sound() -> bool:
@@ -76,12 +79,15 @@ func _on_note(midi: int, velocity: float, on: bool, time_usec: int, _source: Str
 	strokes = notes.size()
 
 
-func _on_sound(samples: PackedVector2Array, first_usec: int) -> void:
+func _on_sound(samples: PackedVector2Array, first_usec: int, song := PackedVector2Array()) -> void:
 	var count := _pcm.size()
 	_starts.append(_song_time(first_usec) - count / _main.live_audio.mix_rate * _main.transport.speed)
 	_pcm.resize(count + samples.size())
 	for i in samples.size():
 		_pcm[count + i] = samples[i].x if _main.live_audio.channel == 0 else samples[i].y
+	_song.resize(_pcm.size())
+	for i in mini(samples.size(), song.size()):
+		_song[count + i] = (song[i].x + song[i].y) * 0.5
 	if not notes.is_empty():
 		return
 	if play_as == "vocals":
@@ -105,7 +111,7 @@ func finish(t: float) -> Callable:
 	var speed: float = _main.transport.speed
 	var from := Calibration.median(_starts)
 	var how := {"strings": _track.get("tuning", {}).get("strings", []), "chords": _track.get("chords", []).duplicate(true) if strums else [],
-		"from": from, "speed": speed, "cents": _cents, "gate": _main.live_audio.threshold}
+		"song": _song, "from": from, "speed": speed, "cents": _cents, "gate": _main.live_audio.threshold}
 	return func() -> Array:
 		var heard: Array = ByEar.sung(pcm, rate, how) if part == "vocals" else ByEar.hear(pcm, rate, part, how)
 		for n in heard:

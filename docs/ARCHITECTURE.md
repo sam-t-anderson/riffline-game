@@ -299,18 +299,33 @@ recognised. Rapped syllables come from the loudness (`live_audio.gd`), as long a
 
 ### Loudspeakers in the same room
 A microphone hears the song too, with the part that's being played in it. But the game knows what it plays:
-`live_audio.gd` captures that beside the microphone, sample for sample, and `room.gd` finds out how it comes back.
+`live_audio.gd` captures that beside the microphone, sample for sample.
 
-* **How late:** at which delay new sound in the song turns up as new sound in the microphone, in each part of the
-  spectrum on its own. The loudness alone isn't enough: a steady rhythm matches itself an eighth note later.
-* **How strongly, at each place in the spectrum:** out of 150 moments of the last ten seconds in which the song sounded
-  there, those where the microphone had least next to it are the song alone. Two limits keep the player out of that: a
-  room has no high peaks, and loudspeakers bring back the whole song, not only the bass line somebody is playing along with.
+* **Whether, and how late:** `loopback.gd` compares a piece of the song with the microphone three times a second, by the
+  timing in each part of the spectrum and not the loudness (GCC-PHAT). All the comparisons together have one sharp peak,
+  right to a fraction of a millisecond, and with headphones or a cable none. Until it's sure (two to four seconds)
+  `room.gd` guesses: by when what's new in the song is new in the microphone, in each part of the spectrum on its own.
+* **How strongly, at each place in the spectrum** (`room.gd`): out of 150 moments of the last ten seconds in which the
+  song sounded there, those where the microphone had least next to it are the song alone. Two limits keep the player out of
+  that: a room has no high peaks, and loudspeakers bring back the whole song, not only the bass line somebody is playing
+  along with.
 
 That much, and a margin, is taken off: from the spectrum a voice is looked for in, and from what an attack brought on a
 guitar. There a note also has to be at least half the player's own. With headphones or a cable nothing comes back, so
 nothing is taken off. A song that comes back more than 0.6 s late isn't recognised, and then everything counts as the
-player's.
+player's. What was found out about a room is kept until the game is closed, for the first seconds of the next song.
+
+**The input delay, by itself.** Whoever plays along with loudspeakers plays along with what's heard in the room, and the
+microphone hears that at the same moment. So the delay of the loudspeakers is the one Tune measures by having somebody
+play (`live_audio.late()`). Tune can play a few peeps instead, and while playing a song the delay is allowed for as soon
+as it's known, unless the player has set or tuned it (`Calibration.find_out`).
+
+**Recordings.** Afterwards there's time to take off the sound itself and not only its loudness (`without_song.gd`): in each
+part of the spectrum the microphone is explained as well as can be by the song now and up to two looks before (least
+squares over four seconds at a time, because two sound cards' clocks drift apart; moments that can't be explained
+count for little: that's the player). What's still left of the song then goes by loudness. Parts played into the chart
+editor (`by_ear.gd`) and takes to listen back to or save (`take.gd`) go through it. A minute of sound takes about four
+seconds on a desktop PC, with all its cores.
 
 ### Quiet inputs
 Sound cards differ tenfold in how much they give. What counts as silence therefore goes by the last six seconds: 3% of
