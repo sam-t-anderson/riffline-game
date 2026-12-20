@@ -56,6 +56,7 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	main.live_audio.let_go(_ear)
 	if main.input_hub.note.is_connected(_on_note):
 		main.input_hub.note.disconnect(_on_note)
 	if _player:
@@ -352,6 +353,8 @@ func _show_intro() -> void:
 	if instrument in ["guitar", "bass"]:
 		box.add_child(UI.label(tr("Play the open strings. Tune up first (Learn this song has a tuner), and keep the "
 			+ "other strings quiet."), 15, D.MUTED, false, true))
+	elif instrument == "vocals":
+		box.add_child(UI.label(tr("Use headphones for this, so the microphone doesn't hear the click."), 15, D.MUTED, false, true))
 	box.add_child(UI.label(tr("You can skip one you don't have, or finish early: what's been measured is kept."),
 		15, D.MUTED, false, true))
 	var row := HBoxContainer.new()

@@ -118,6 +118,7 @@ func _initialize() -> void:
 	test_passages()
 	test_by_ear()
 	test_string_ears()
+	test_home_ears()
 	test_open_hats()
 	test_rename()
 	test_setlists()
@@ -919,8 +920,8 @@ func _played(events: Array, seconds: float, bass: bool, rate := 44100.0) -> Pack
 	return pcm
 
 
-func _judged(pcm: PackedFloat32Array, play_as: String, targets: Array, strings: Array, rate := 44100.0) -> Array:
-	## The game listening to that with these notes due: which were hit.
+func _judged(pcm: PackedFloat32Array, play_as: String, targets: Array, strings: Array, rate := 44100.0, song := PackedFloat32Array()) -> Array:
+	## The game listening to that with these notes due: which were hit. `song`: what it was playing itself.
 	var Live := load("res://scripts/live_audio.gd")
 	var live: Node = Live.new()
 	live.profile = play_as
@@ -930,18 +931,100 @@ func _judged(pcm: PackedFloat32Array, play_as: String, targets: Array, strings: 
 	live.listen_for(strings)
 	var judge = Judge.new(targets)
 	judge.miss_delay = 0.25
-	var ears = load("res://scripts/string_input.gd").new(play_as)
+	judge.pitch_tolerance = 0.5
+	var sings := play_as == "vocals"
+	var ears = load("res://scripts/voice_input.gd").new() if sings else load("res://scripts/string_input.gd").new(play_as)
 	var settings: Dictionary = load("res://scripts/settings.gd").new().data
 	var step := int(rate / 60.0)
 	for at in range(step, pcm.size(), step):
 		var block := PackedVector2Array()
 		for i in range(at - step, at):
 			block.append(Vector2(pcm[i], pcm[i]))
-		live.hear(block, int(at / rate * 1e6))
-		ears.listen(live, judge, settings, at / rate, 1.0, func(usec: int) -> float: return usec / 1e6)
+		var played := PackedVector2Array()
+		for i in range(at - step, at) if at <= song.size() else []:
+			played.append(Vector2(song[i], song[i]))
+		live.hear(block, int(at / rate * 1e6), played)
+		var clock := func(usec: int) -> float: return usec / 1e6
+		if sings:
+			ears.listen(live, judge, settings, 1.0, true, clock, 60.0)
+		else:
+			ears.listen(live, judge, settings, at / rate, 1.0, clock)
 		judge.update(at / rate)
 	live.free()
 	return targets.map(func(t): return t["state"] == "hit")
+
+
+func _sung(tune: Array, seconds: float, rate := 44100.0) -> PackedFloat32Array:
+	## A voice as sound: [time, MIDI, seconds].
+	var pcm := PackedFloat32Array()
+	pcm.resize(int(seconds * rate))
+	var phase := 0.0
+	for n in tune:
+		for i in int(n[2] * rate):
+			var t: float = i / rate
+			phase += TAU * 440.0 * pow(2.0, (n[1] + 0.2 * sin(TAU * 5.5 * t) - 69.0) / 12.0) / rate
+			pcm[int(n[0] * rate) + i] = (sin(phase) + 0.6 * sin(2.0 * phase) + 0.4 * sin(3.0 * phase) + 0.2 * sin(4.0 * phase)) * 0.1 * minf(1.0, minf(t / 0.03, (n[2] - t) / 0.03))
+	return pcm
+
+
+static func _mixed(a: PackedFloat32Array, b: PackedFloat32Array, loud: float, late := 0) -> PackedFloat32Array:
+	var out := a.duplicate()
+	for i in range(late, a.size()):
+		out[i] += b[i - late] * loud
+	return out
+
+
+func test_home_ears() -> void:
+	## At home: the song out of loudspeakers beside the microphone, and sound cards that give very little.
+	var rate := 44100.0
+	var two := [PackedFloat32Array(), PackedFloat32Array()]
+	for i in 256:
+		two[0].append(cos(TAU * 8 * i / 256.0))
+		two[1].append(0.5 * sin(TAU * 20 * i / 256.0))
+	var apart: Array = load("res://scripts/fourier.gd").levels(two[0], two[1], 256)
+	check(absf(apart[0][8] - 128.0) < 0.1 and apart[0][20] < 0.1 and absf(apart[1][20] - 64.0) < 0.1 and apart[1][8] < 0.1, "two sounds measured at once don't mix")
+	# A band with its own singer (the same tune) and guitar (the same notes), and noise for drums.
+	var tune := [[2.5, 60, 0.5], [3.0, 64, 0.5], [3.5, 62, 0.4], [4.0, 67, 0.9], [5.2, 65, 0.5], [5.8, 62, 0.4], [6.3, 60, 0.8], [7.3, 57, 0.6]]
+	var chords := [[40, 47, 52, 56, 59, 64], [45, 52, 57, 60, 64], [43, 47, 50, 55, 59, 67], [40, 47, 52, 55, 59, 64]]
+	var band := []
+	for i in 16:
+		for m in chords[i / 2 % 4]:
+			band.append([0.5 * i, m - 12 if i % 2 else m, 0.5, 0.06])
+	var backing := _played(band, 8.6, false)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	for hit in 32:
+		for i in 4000:
+			backing[int(hit * 0.25 * rate) + i] += rng.randfn(0.0, 0.05) * exp(-i / 900.0)
+	var singing := _sung(tune, 8.6)
+	var due := func(shift: int) -> Array:
+		return tune.map(func(n): return Targets._target(n[0], n[2], "sung", [Targets._part(n[1] + shift)], "", ""))
+	var song := _mixed(backing, singing, 0.3)
+	var late := int(0.06 * rate)
+	var heard: Array = _judged(singing, "vocals", due.call(0), [], rate, song)
+	check(heard.count(true) == 8, "a singer with headphones: %s" % [heard])
+	check(_judged(_mixed(singing, song, 0.6, late), "vocals", due.call(0), [], rate, song).count(true) >= 7, "a singer beside loudspeakers")
+	check(_judged(_mixed(singing, song, 0.6, late), "vocals", due.call(3), [], rate, song).count(true) <= 1, "...who has to be in tune")
+	var silent := PackedFloat32Array()
+	silent.resize(singing.size())
+	check(_judged(_mixed(silent, song, 0.6, late), "vocals", due.call(0), [], rate, song).count(true) <= 2, "the singer in the song isn't the player")
+	var quiet := PackedFloat32Array()
+	for v in singing:
+		quiet.append(v * 0.03)
+	check(_judged(quiet, "vocals", due.call(0), []).count(true) >= 7, "a microphone that gives very little")
+	# A guitar, with the song's own guitar playing the same.
+	var notes := [52, 55, 59, 64, 62, 59, 55, 57, 60, 64, 67, 64]
+	var mine := _played(range(12).map(func(i): return [2.2 + i * 0.45, notes[i], 0.8, 0.15]), 8.6, false)
+	var picked := func() -> Array:
+		return range(12).map(func(i): return Targets._target(2.2 + i * 0.45, 0.4, "note", [Targets._part(notes[i], 0, 0)], "", ""))
+	song = _mixed(backing, mine, 0.25)
+	check(_judged(_mixed(mine, song, 0.5, late), "guitar", picked.call(), ChordShapes.STANDARD, rate, song).count(true) >= 10, "a guitar beside loudspeakers")
+	check(_judged(_mixed(silent, song, 0.5, late), "guitar", picked.call(), ChordShapes.STANDARD, rate, song).count(true) <= 2, "the guitar in the song isn't the player")
+	check(_judged(mine, "guitar", picked.call(), ChordShapes.STANDARD, rate, song).count(true) >= 11, "through a cable, nothing is taken off")
+	quiet.clear()
+	for v in mine:
+		quiet.append(v * 0.05)
+	check(_judged(quiet, "guitar", picked.call(), ChordShapes.STANDARD).count(true) >= 10, "a sound card that gives very little")
 
 
 func test_string_ears() -> void:
@@ -982,6 +1065,7 @@ func test_string_ears() -> void:
 	check(_judged(_played(events, 3.5, true), "bass", low, [28, 33, 38, 43]).count(true) >= 7, "a bass down to its open E")
 	var noise := PackedFloat32Array()
 	var rng := RandomNumberGenerator.new()
+	rng.seed = 5  # (of 16 notes, bursts of noise hit 2 on average and never more than 4)
 	for i in 44100 * 5:
 		noise.append(rng.randfn(0.0, 0.05) * float(i / 11025 % 2))
 	check(_judged(noise, "guitar", due.call(0), ChordShapes.STANDARD).count(true) <= 2 and _judged(PackedFloat32Array(range(100000).map(func(_i): return 0.0)), "guitar", due.call(0), ChordShapes.STANDARD).count(true) == 0,

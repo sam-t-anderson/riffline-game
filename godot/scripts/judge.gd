@@ -99,7 +99,7 @@ func update(now: float) -> void:
 			continue
 		if t["kind"] == "sung":
 			# A sung note is judged when it ends, by the share of it sung in tune.
-			if wait_mode or now <= float(t["t"]) + float(t["d"]) + 0.1:
+			if wait_mode or now <= float(t["t"]) + float(t["d"]) + 0.1 + miss_delay:
 				break
 			var share := float(t.get("sung", 0.0)) / maxf(float(t["d"]), 0.05)
 			if share >= 0.25:
@@ -108,7 +108,7 @@ func update(now: float) -> void:
 				continue
 		elif t["kind"] == "spoken":
 			# A rapped syllable: when it was said, else whether anything was said during it.
-			if wait_mode or now <= float(t["t"]) + maxf(float(t["d"]), syllable_window + GREAT_SYLLABLE) + 0.1:
+			if wait_mode or now <= float(t["t"]) + maxf(float(t["d"]), syllable_window + GREAT_SYLLABLE) + 0.1 + miss_delay:
 				break
 			var off: float = absf(float(t["attack"]) - float(t["t"])) if t.has("attack") else INF
 			if off <= syllable_window + GREAT_SYLLABLE:

@@ -9,11 +9,19 @@ CC BY 4.0; they aren't in this repository. Unpack them side by side in one folde
 
   python scripts/measure_ears.py prepare DATASETS WORK        convert a selection (about 1 GB in WORK)
   python scripts/measure_ears.py measure WORK --godot GODOT   play them to the game and print the results
-  python scripts/measure_ears.py train WORK --godot GODOT     learn the weights again, from the "learn" half only
+  python scripts/measure_ears.py home WORK heavy hum speaker  the same as they'd sound at home, in WORK/heavy and so on
+                                                              (measure those like WORK itself)
+  python scripts/measure_ears.py train WORK --godot GODOT     learn the weights again, from the "learn" half only: of
+                                                              WORK, WORK/heavy, WORK/hum and WORK/speaker
+
+At home: crunch and heavy (distorted), hum (mains hum and hiss), phone (a cheap microphone), quiet (a twentieth as
+loud), speaker (a song from loudspeakers in the room, --under dB quieter than the player and without their part) and
+nobody (only the loudspeakers, the part at a quarter: nothing should count). --song is the folder of an analysed song
+with its stems; the demo song if it isn't given.
 
 Half of the recordings are for learning and trying things, the others are only for the final results. There's no open
 collection of bass guitar with its notes, so basses are guitars at half speed: an octave lower.
-Needs soundfile and (for training) scikit-learn.
+Needs soundfile, scipy and (for training) scikit-learn.
 """
 
 from __future__ import annotations
@@ -23,6 +31,7 @@ import json
 import re
 import subprocess
 import sys
+import zlib
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -32,6 +41,8 @@ import numpy as np
 ROOT = Path(__file__).resolve().parent.parent
 QUALITY = {"maj": "maj", "min": "min", "7": "7", "maj7": "maj7", "min7": "m7", "hdim7": "dim", "dim": "dim", "aug": "aug",
            "sus4": "sus4", "sus2": "sus2", "maj6": "6", "min6": "m6", "9": "9"}
+
+HOMES = ("crunch", "heavy", "hum", "phone", "quiet", "speaker", "nobody")
 
 
 # ---- the recordings ------------------------------------------------------------------------------------------
@@ -99,6 +110,111 @@ def _midi(path: Path) -> list:
         return out + (q - at) * 60 / bpm
 
     return sorted([round(seconds(n.q), 4), round(seconds(n.q + n.d) - seconds(n.q), 4), n.midi] for p in score.parts for n in p.notes)
+
+
+# ---- at home --------------------------------------------------------------------------------------------------
+
+def _filter(x: np.ndarray, rate: float, kind: str, hz: float, order: int = 1) -> np.ndarray:
+    from scipy.signal import butter, sosfilt
+
+    return sosfilt(butter(order, min(hz, rate * 0.45), kind, fs=rate, output="sos"), x)
+
+
+def _loudness(x: np.ndarray) -> float:
+    return float(np.sqrt(np.mean(x[abs(x) > 0.02 * abs(x).max()] ** 2)))
+
+
+def _in_a_room(song: np.ndarray, rate: float, rng: np.random.Generator) -> np.ndarray:
+    """What a microphone in the same room as small loudspeakers hears of a song, 30 ms late."""
+    from scipy.signal import fftconvolve
+
+    t = np.arange(int(0.35 * rate)) / rate
+    first = int(rng.uniform(0.004, 0.012) * rate)
+    echo = rng.normal(0, 0.02, len(t)) * np.exp(-t / 0.07) * (t > 0.01)
+    echo[first] += 1
+    for _ in range(12):
+        echo[first + int(rng.uniform(0.002, 0.04) * rate)] += rng.uniform(-0.45, 0.45)
+    echo = _filter(_filter(echo, rate, "high", 120), rate, "low", 9000)
+    late = int(0.03 * rate)
+    return np.r_[np.zeros(late), fftconvolve(song, echo)[: len(song) - late]]
+
+
+def _song(folder: Path, rate: float, seconds: float, start: float, part: str, share: float) -> np.ndarray:
+    """A song with one of its parts quieter, as loud as 1 on average; from the top again if it's too short."""
+    import soundfile as sf
+    from scipy.signal import resample_poly
+
+    out, theirs = np.zeros(0), 44100
+    for stem in sorted((folder / "stems").glob("*.ogg")):
+        x, theirs = sf.read(stem, always_2d=True, dtype="float32")
+        out = np.pad(out, (0, max(0, len(x) - len(out))))
+        out[: len(x)] += x.mean(1) * (share if stem.stem == part else 1.0)
+    out = np.roll(out, -int(start * theirs))
+    out = resample_poly(out, int(rate), theirs) if rate != theirs else out
+    n = int(seconds * rate)
+    out = np.tile(out, n // len(out) + 1)[:n].astype(float)
+    return out / _loudness(out)
+
+
+def at_home(x: np.ndarray, rate: float, how: str, rng: np.random.Generator) -> np.ndarray:
+    x = x / abs(x).max() * 0.5
+    t = np.arange(len(x)) / rate
+    if how in ("crunch", "heavy"):  # an amplifier and its cabinet
+        x = np.tanh(_filter(x, rate, "high", 90) / _loudness(x) * (0.8 if how == "crunch" else 5.0) + 0.15)
+        x = _filter(_filter(x, rate, "low", 4500, 2), rate, "high", 75, 2)
+        return x / abs(x).max() * 0.5
+    if how == "hum":
+        hz = rng.choice([50, 60])
+        buzz = sum(a * np.sin(2 * np.pi * k * hz * t + k) for k, a in ((1, 1.0), (3, 0.5), (5, 0.3)))
+        return x + _loudness(x) * (0.06 * buzz + rng.normal(0, 0.03, len(x)))
+    if how == "phone":
+        x = _filter(_filter(x, rate, "high", 220, 2), rate, "low", 6500, 2)
+        return np.tanh(x / _loudness(x) * 0.5) * 0.3 + rng.normal(0, 0.0015, len(x))
+    return x * 0.05  # quiet
+
+
+def home(work: Path, how: str, song: Path, under: float) -> None:
+    out = work / how
+    out.mkdir(exist_ok=True)
+    if how == "nobody":
+        return _nobody(out, song)
+    for name in named(work, ""):
+        if name.endswith("_micamp" if how in ("crunch", "heavy") else "_directinput"):
+            continue
+        about = json.loads((work / f"{name}.json").read_text())
+        if how in ("crunch", "heavy") and about["part"] == "vocals":
+            continue
+        rng = np.random.default_rng(zlib.crc32(name.encode()))
+        x, rate = np.fromfile(work / f"{name}.f32", np.float32).astype(float), about["rate"]
+        if how == "speaker":
+            played = _song(song, rate, len(x) / rate, rng.uniform(0, 60), about["part"], 0.0)[: len(x)]
+            heard = _in_a_room(played, rate, rng)
+            x = x[: len(played)] / _loudness(x) + heard / _loudness(heard) * 10 ** (-under / 20)
+            x *= 0.5 / abs(x).max()
+            (played * 0.2).astype(np.float32).tofile(out / f"{name}.song")
+        else:
+            x = at_home(x, rate, how, rng)
+        x.astype(np.float32).tofile(out / f"{name}.f32")
+        (out / f"{name}.json").write_text(json.dumps(about))
+
+
+def _nobody(out: Path, song: Path) -> None:
+    rate, seconds, start = 44100, 40.0, 10.0
+    chart = json.loads((song / "chart.json").read_text(encoding="utf-8"))
+    for part, name in (("guitar", "acoustic-song_comp"), ("bass", ""), ("vocals", "voice-song")):
+        rng = np.random.default_rng(1)
+        played = _song(song, rate, seconds, start, part, 0.25)
+        heard = _in_a_room(played, rate, rng)
+        track = chart["tracks"][part]
+        here = [x for x in track["notes"] if start <= x["t"] < start + seconds - 1]
+        chords = [c for c in track.get("chords") or [] if start <= c["t"] < start + seconds - 1]
+        for half in ("learn", "test"):
+            file = f"bass-{half}-song" if part == "bass" else f"{half}-{name}"
+            (heard / _loudness(heard) * 0.05 + rng.normal(0, 0.0003, len(heard))).astype(np.float32).tofile(out / f"{file}.f32")
+            (played * 0.2).astype(np.float32).tofile(out / f"{file}.song")
+            notes = [[x["t"] - start, x["d"], x["midi"]] for x in here]
+            (out / f"{file}.json").write_text(json.dumps({"part": part, "rate": rate, "seconds": seconds, "notes": notes, "beats": [], "other": notes,
+                                                          "chords": [[c["t"] - start, c["d"], c["root"], c["quality"]] for c in chords]}))
 
 
 # ---- through the game -----------------------------------------------------------------------------------------
@@ -199,12 +315,20 @@ def _score_voice(c: Counter, about: dict, judged: dict, wrote: dict) -> None:
 def train(work: Path, godot: str, at_once: int) -> None:
     from sklearn.ensemble import HistGradientBoostingClassifier
 
-    parts = {"": [n for n in named(work, "learn-acoustic", "learn-electric")], "bass ": [n for n in named(work, "bass-learn") if not n.endswith("directinput")]}
-    play(godot, work, "signs", [n for names in parts.values() for n in names], at_once)
+    parts: dict[str, list[Path]] = {"": [], "bass ": []}
+    for folder in (work, work / "heavy", work / "hum", work / "speaker"):
+        if not folder.is_dir():
+            raise SystemExit(f"{folder} is missing: make it with \"home\" first.")
+        some = [named(folder, "learn-acoustic", "learn-electric"), [n for n in named(folder, "bass-learn") if folder != work or not n.endswith("directinput")]]
+        if folder != work:
+            some = [names[::2] for names in some]
+        play(godot, folder, "signs", [n for names in some for n in names], at_once)
+        for part, names in zip(parts.values(), some):
+            part += [folder / f"{n}.signs" for n in names]
     lines = ["## How the signs of note_check.gd weigh up: small decision trees, made by scripts/measure_ears.py from recordings of",
              "## real guitars (GuitarSet and Guitar-TECHS, both CC BY 4.0; see credits.gd). Don't edit by hand.", "extends RefCounted", "", "const TREES := {"]
-    for part, names in parts.items():
-        rows = np.concatenate([np.fromfile(work / f"{n}.signs", np.float32).reshape(-1, 15) for n in names])
+    for part, files in parts.items():
+        rows = np.concatenate([np.fromfile(f, np.float32).reshape(-1, 15) for f in files])
         for seconds, when in ((0.06, "early "), (0.128, "")) if part == "" else ((0.128, ""),):  # (a bass gets no early look)
             for kind in ("note", "chord") if part == "" else ("note",):
                 r = rows[(abs(rows[:, 5] - seconds) < 1e-3) & ((rows[:, 2] == 1) == (kind == "note"))]
@@ -226,18 +350,27 @@ def train(work: Path, godot: str, at_once: int) -> None:
 
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("what", choices=["prepare", "measure", "train"])
-    p.add_argument("folders", nargs="+", type=Path)
+    p.add_argument("what", choices=["prepare", "home", "measure", "train"])
+    p.add_argument("folder", type=Path)
+    p.add_argument("more", nargs="*", help="prepare: the folder to make; home: how it should sound")
     p.add_argument("--godot", default="godot")
     p.add_argument("--half", default="test", choices=["learn", "test"], help="measure: which half of the recordings")
+    p.add_argument("--song", type=Path, default=ROOT / "godot/songs/demo", help="home: what the loudspeakers play")
+    p.add_argument("--under", type=float, default=6.0, help="home: how many dB quieter than the player")
     p.add_argument("--at-once", type=int, default=4)
     args = p.parse_args()
     if args.what == "prepare":
-        prepare(args.folders[0], args.folders[1])
+        prepare(args.folder, Path(args.more[0]))
+    elif args.what == "home":
+        for how in args.more:
+            if how not in HOMES:
+                p.error(f"{how}? Choose from {', '.join(HOMES)}.")
+        with ThreadPoolExecutor(args.at_once) as pool:
+            list(pool.map(lambda how: home(args.folder, how, args.song, args.under), args.more))
     elif args.what == "train":
-        train(args.folders[0].resolve(), args.godot, args.at_once)
+        train(args.folder.resolve(), args.godot, args.at_once)
     else:
-        measure(args.folders[0].resolve(), args.godot, args.half, args.at_once)
+        measure(args.folder.resolve(), args.godot, args.half, args.at_once)
 
 
 if __name__ == "__main__":

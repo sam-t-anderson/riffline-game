@@ -18,7 +18,8 @@ you play along on the real thing.
   you sing along to a pitch track with the lyrics underneath, lighting up word by
   word. Lyrics come from you: an .lrc or .txt beside the song, the file's own
   lyrics tag, or pasted in the game (never fetched), in any alphabet, and they stay on your
-  machine. Any octave counts, difficulty sets how close is close enough, and there
+  machine. You don't need headphones: the game knows its own sound and takes it off what
+  the microphone hears. Any octave counts, difficulty sets how close is close enough, and there
   are singing lessons, Tune for your microphone, and Learn this song. Rapped and
   spoken parts become syllables to say in time, at any pitch.
 * **Harmony:** where somebody sings along in the song, the analyser finds that voice
@@ -271,7 +272,8 @@ godot --path godot -- --playtest=keys,drums,drums-keyboard,pads,guitar,bass \
 `keys`, `drums` and `pads` send MIDI the way a controller does; `keys-touch` taps the on-screen
 keyboard with touch events (a finger per note); `drums-keyboard` presses the
 computer-keyboard drum keys; `guitar` and `bass` play synthesized strings into the audio input,
-so the real listening chain (attack detection, pitch, chords) is tested. Skill levels run from
+so the real listening chain (attack detection, pitch, chords) is tested, and `guitar-room` and
+`vocals-room` do it with the song coming out of loudspeakers beside the microphone. Skill levels run from
 `perfect` through `good` (mostly good), `half`, `poor` (more missed than hit) to `bad` (mostly
 misses): timing scatter, skipped notes, wrong notes and stray presses grow with each. With
 `--playtest-fail` the fail meter is on, so the report also says where weaker players were

@@ -2,12 +2,13 @@
 ## and the report says how the game judged it and how it ran.
 ##
 ##   godot --path godot -- --playtest=keys,drums,pads,guitar,bass,drums-keyboard
-##       [--playtest-skill=perfect,good,half,poor,bad] [--playtest-fail=off|forgiving|normal|strict]
+##       [--playtest-skill=perfect,good,half,poor,bad,silent] [--playtest-fail=off|forgiving|normal|strict]
 ##       [--playtest-delay=MS] [--playtest-out=FILE] [--playtest-song=FOLDER] [--playtest-level=1..4]
 ##   vocals: a synthesized voice (with vibrato) sings into the audio input.
 ##   guitar-capo: the guitar with a capo on the fifth fret, in open shapes.
 ##   vocals-harmony: the same voice, singing a third above the tune.
 ##   vocals-rap: the same, with a rapped verse in the middle (syllables in time, any pitch).
+##   guitar-room, vocals-room: the song comes out of loudspeakers beside the microphone.
 ##   tune-keys, tune-drums, tune-pads, tune-guitar, tune-bass, tune-vocals: run Tune and save it.
 ##
 ## --playtest-delay makes the bot's instrument that much late (drums and pads also have some
@@ -19,7 +20,7 @@
 ##   keys-touch: taps on the on-screen keyboard, as real touch events (one finger per note).
 ## * guitar, bass: synthesized plucked strings played into the audio input bus, so the
 ##   real chain listens: capture, attack detection, YIN pitch, chord chroma, judge.
-## Skill levels go from perfect to mostly missing: timing scattered around a slight lateness,
+## Skill levels go from perfect to mostly missing (and silent, where nobody plays): timing scattered around a slight lateness,
 ## notes skipped, wrong notes and stray presses. With --playtest-fail the game's fail meter
 ## is on, so weaker players get failed. The bot keeps its intentions, so the report can say
 ## whether the game agreed with what really happened.
@@ -34,8 +35,12 @@ const SKILLS := {
 	"half": {"label": "about half", "bias": 0.012, "spread": 0.04, "miss": 0.35, "wrong": 0.1, "extra": 0.06, "chord_spread": 0.02},
 	"poor": {"label": "more missed than hit", "bias": 0.02, "spread": 0.06, "miss": 0.55, "wrong": 0.12, "extra": 0.1, "chord_spread": 0.025},
 	"bad": {"label": "mostly misses", "bias": 0.03, "spread": 0.08, "miss": 0.8, "wrong": 0.1, "extra": 0.15, "chord_spread": 0.03},
+	"silent": {"label": "nobody playing", "bias": 0.0, "spread": 0.0, "miss": 1.0, "wrong": 0.0, "extra": 0.0, "chord_spread": 0.0},
 }
 const BUFFER_SECONDS := 0.05
+const ROOM_BUFFER := 0.15  ## beside loudspeakers the microphone mustn't have gaps: there, one chunk of sound more...
+const ROOM_LATER := 0.093  ## ...which is this long
+const ROOM := 0.25  ## how loud the loudspeakers are in the microphone
 const VOICE_AHEAD := 0.15  ## a voice is scheduled this far ahead, so it can start at an exact sample
 ## Pieces that are later than the rest of the instrument, in seconds (e.g. a slow cymbal pad).
 const EXTRA_DELAY := {"drums": {"kick": 0.012, "crash": 0.008, "ride": -0.006}, "pads": {"0,7": 0.01, "7,7": 0.01}}
@@ -51,6 +56,9 @@ var _sung := {}  ## midi -> a long sustained sung note (vocals), cut to each not
 var _plucks := {}  ## midi -> PackedFloat32Array
 var _sample := 0
 var _playback: AudioStreamGeneratorPlayback
+var _loudspeakers: AudioEffectCapture  ## what the game plays, when that gets into the microphone...
+var _air := PackedFloat32Array()  ## ...a moment later
+var _cone := Vector2.ZERO  ## the latest sample that went into the loudspeakers, and what came out
 var _shot_dir := ""
 var song_folder := ""  ## a song to play in place of the demo (--playtest-song)
 var level := 4  ## Easy (1) to Expert (--playtest-level)
@@ -108,7 +116,8 @@ func _play(name: String, skill_name: String) -> void:
 	var skill: Dictionary = SKILLS[skill_name]
 	var key := "%s/%s" % [name, skill_name]
 	var play_as: String = {"drums-keyboard": "drums", "keys-touch": "keys", "pads-melodic": "pads",
-		"bass-legato": "bass", "vocals-rap": "vocals", "guitar-capo": "guitar", "vocals-harmony": "vocals"}.get(name, name)
+		"bass-legato": "bass", "vocals-rap": "vocals", "guitar-capo": "guitar", "vocals-harmony": "vocals",
+		"guitar-room": "guitar", "vocals-room": "vocals"}.get(name, name)
 	var song := _song_for(name)
 	if name == "bass-legato":
 		song = _with_legato(song)
@@ -126,10 +135,12 @@ func _play(name: String, skill_name: String) -> void:
 		await get_tree().process_frame
 	# After the screen change: leaving Settings re-applies the input settings (the real microphone).
 	if play_as in ["guitar", "bass", "vocals"]:
-		_playback = main.live_audio.start_virtual(BUFFER_SECONDS)
+		var room := name.ends_with("-room")
+		_playback = main.live_audio.start_virtual(ROOM_BUFFER if room else BUFFER_SECONDS)
 		main.live_audio.gate = 0.004
 		_voices.clear()
 		_sample = 0
+		_in_the_room(room)
 	else:
 		main.live_audio.stop()
 		_playback = null
@@ -179,7 +190,7 @@ func _play(name: String, skill_name: String) -> void:
 		else:
 			_prepare_plucks(targets, play_as == "bass")
 		# The generator is topped up every frame, so a new string sounds about one buffer later.
-		lead = BUFFER_SECONDS
+		lead = BUFFER_SECONDS + (ROOM_LATER if _loudspeakers else 0.0)
 	events.sort_custom(func(a, b): return a[0] < b[0])
 	var fired := {}  # target id -> actual song-time offset of the first press
 	var frame_ms: Array = []
@@ -681,6 +692,38 @@ func _sample_for(song_time: float) -> int:
 	return maxi(_sample, roundi((song_time - zero) * AudioServer.get_mix_rate()))
 
 
+func _in_the_room(on: bool) -> void:
+	if _loudspeakers:
+		for i in AudioServer.get_bus_effect_count(0):
+			if AudioServer.get_bus_effect(0, i) == _loudspeakers:
+				AudioServer.remove_bus_effect(0, i)
+				break
+		_loudspeakers = null
+	_air.clear()
+	if on:
+		_loudspeakers = AudioEffectCapture.new()
+		_loudspeakers.buffer_length = 0.5
+		AudioServer.add_bus_effect(0, _loudspeakers)
+
+
+func _add_the_song(buf: PackedVector2Array) -> void:
+	## What the game plays, some 100 ms later, with an echo and as little bass as small loudspeakers have.
+	var keep := exp(-TAU * 120.0 / AudioServer.get_mix_rate())
+	for v in _loudspeakers.get_buffer(_loudspeakers.get_frames_available()):
+		var x := (v.x + v.y) * 0.5 * ROOM
+		_cone = Vector2(x, keep * (_cone.y + x - _cone.x))
+		_air.append(_cone.y)
+	var late := int(0.1 * AudioServer.get_mix_rate())
+	var echo := int(0.013 * AudioServer.get_mix_rate())
+	if _air.size() > late + 2 * buf.size():  # what came before the microphone was listening
+		_air = _air.slice(-late - buf.size())
+	for i in mini(buf.size(), _air.size() - late):
+		var x := _air[i + echo] + 0.4 * _air[i]
+		buf[i] += Vector2(x, x)
+	if _air.size() > late:
+		_air = _air.slice(mini(buf.size(), _air.size() - late))
+
+
 func _feed_audio() -> void:
 	var frames := _playback.get_frames_available()
 	if frames <= 0:
@@ -702,6 +745,8 @@ func _feed_audio() -> void:
 		if to < length:
 			keep.append(v)
 	_voices = keep
+	if _loudspeakers:
+		_add_the_song(buf)
 	_playback.push_buffer(buf)
 	_sample += frames
 
