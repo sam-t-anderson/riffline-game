@@ -153,15 +153,16 @@ static func _part(id: String, name: String, track: Dictionary, chart: Dictionary
 
 
 static func _events(track: Dictionary, clock, name: String, include_lyrics: bool) -> Array:
-	## The part as {q, len, notes} on the grid: its notes, or its chords when it has none.
+	## The part as {q, len, notes} on the grid: its notes, and the chords that are strummed.
 	var raw := []  # [start s, end s, {midi, string, fret, piece}]
 	for n in track.get("notes", []):
 		var end := float(n["t"]) + (float(n["d"]) if n.has("d") else 0.12)
 		raw.append([float(n["t"]), end, {"midi": int(n.get("midi", 0)), "string": int(n.get("string", -1)),
 			"fret": int(n.get("fret", -1)), "piece": str(n.get("piece", ""))}])
-	if raw.is_empty():
+	var strums := Songs.strummed(track)
+	if not strums.is_empty():
 		var strings: Array = track.get("tuning", {}).get("strings", [])
-		for c in track.get("chords", []):
+		for c in strums:
 			var frets = c.get("frets")
 			if frets is Array and strings.size() == frets.size():
 				for s in frets.size():

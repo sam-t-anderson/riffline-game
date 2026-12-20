@@ -33,6 +33,11 @@ const HandsFree := preload("res://scripts/hands_free.gd")
 const Daily := preload("res://scripts/daily.gd")
 const Harmony := preload("res://scripts/harmony.gd")
 const GuideTone := preload("res://scripts/guide_tone.gd")
+const Passage := preload("res://scripts/passage.gd")
+const PartSound := preload("res://scripts/part_sound.gd")
+const ByEar := preload("res://scripts/by_ear.gd")
+const MidiExport := preload("res://scripts/midi_export.gd")
+const MusicXmlExport := preload("res://scripts/musicxml_export.gd")
 const Credits := preload("res://scripts/credits.gd")
 const Follow := preload("res://scripts/follow.gd")
 const Take := preload("res://scripts/take.gd")
@@ -107,6 +112,9 @@ func _initialize() -> void:
 	test_harmony()
 	test_guide_tone()
 	test_part_sound()
+	test_edited_parts()
+	test_passages()
+	test_by_ear()
 	test_open_hats()
 	test_rename()
 	test_setlists()
@@ -699,7 +707,6 @@ func test_guide_tone() -> void:
 
 func test_part_sound() -> void:
 	## A part played by the game: in tune, on time, and quick enough to make.
-	var PartSound := load("res://scripts/part_sound.gd")
 	for case in [[40, false], [52, false], [64, false], [76, false], [86, false], [23, true], [28, true], [43, true], [60, true]]:
 		var string: PackedFloat32Array = PartSound.pluck(case[0], case[1])
 		var hz := 440.0 * pow(2.0, (case[0] - 69) / 12.0)
@@ -726,6 +733,138 @@ func test_part_sound() -> void:
 		var out: Array = PartSound.tracks(notes, what)
 		check(notes.size() == targets.size() and not out.is_empty(), "the demo's %s: %d notes, %d tracks, %d ms" % [what, notes.size(), out.size(), Time.get_ticks_msec() - t0])
 		print("  (the demo's %s as sound: %d ms)" % [what, Time.get_ticks_msec() - t0])
+
+
+func _line(midis: Array, step := 0.5) -> Array:
+	## Notes one after another, a beat apart.
+	return range(midis.size()).map(func(i): return {"t": i * step, "d": step * 0.5, "midi": midis[i], "vel": 0.8, "diff": 1})
+
+
+func test_edited_parts() -> void:
+	## What the chart editor does to a part doesn't take the rest of it away.
+	var chord := func(t: float, root: String) -> Dictionary:
+		return {"t": t, "d": 2.0, "name": root, "root": root, "quality": "maj", "diff": 1, "midi": [40, 47], "frets": ChordShapes.on_strings({"root": root}, ChordShapes.STANDARD)}
+	var guitar := {"instrument": "guitar", "tuning": {"id": "standard", "name": "E", "strings": ChordShapes.STANDARD, "alternatives": [{"id": "drop-d", "name": "Drop D", "strings": [38, 45, 50, 55, 59, 64]}]},
+		"notes": [], "chords": [chord.call(0.0, "A"), chord.call(2.0, "D"), chord.call(4.0, "E")]}
+	var song := {"id": "x", "chart": {"song": {"durationSec": 8.0}, "key": {"tonic": "A", "mode": "major"}, "tempo": {"bpm": 120.0, "beatsPerBar": 4,
+		"beats": range(17).map(func(i): return i * 0.5), "downbeats": [0.0, 2.0, 4.0, 6.0]}, "tracks": {"guitar": guitar}}}
+	var strums: int = Targets.build(song, "guitar", 4)["targets"].size()
+	Passage.keep_strumming(guitar)
+	guitar["notes"].append({"t": 2.25, "d": 0.3, "midi": 45, "string": 1, "fret": 0, "vel": 0.8, "diff": 1})
+	check(strums == 12 and Targets.build(song, "guitar", 4)["targets"].size() == 13, "a note added to a part made of chords leaves its %d strums" % strums)
+	guitar["notes"][0]["t"] = 2.5
+	check(Targets.build(song, "guitar", 4)["targets"].size() == 12, "a note on a strum is played instead of it")
+	var drop: Dictionary = Targets.build(song, "guitar", 4, Vector2i(-1, -1), "drop-d")
+	check(drop["targets"].size() == 12 and drop["targets"].any(func(t): return t["kind"] == "note" and t["parts"][0]["midi"] == 45 and t["parts"][0]["string"] >= 0),
+		"...and everything is there in another tuning too (%d)" % drop["targets"].size())
+	var bass := {"instrument": "bass", "tuning": {"id": "e", "strings": [28, 33, 38, 43], "alternatives": [{"id": "drop-d", "name": "Drop D", "strings": [26, 33, 38, 43]}]},
+		"notes": [{"t": 1.0, "d": 0.4, "midi": 31, "string": 0, "fret": 3, "diff": 1, "alt": {"drop-d": [0, 4, 30]}}]}
+	song["chart"]["tracks"]["bass"] = bass
+	song["chart"]["analysis"] = {"edited": true}
+	var p: Dictionary = Targets.build(song, "bass", 4, Vector2i(-1, -1), "drop-d")["targets"][0]["parts"][0]
+	check(p["midi"] == 31 and p["fret"] == 5, "a note corrected from F# to G is a G in drop D as well")
+	check(Songs.strummed(guitar).size() == 3 and Songs.strummed({"notes": _line([40]), "chords": guitar["chords"].map(func(c): return {"t": c["t"]})}).is_empty(),
+		"chords beside notes only name them, unless they say otherwise")
+	var midi := MidiExport.build(song["chart"])
+	check(midi.size() > 0 and MusicXmlExport.build(song["chart"]).count("<note") > 20, "both exports have the strums and the note")
+
+
+func test_passages() -> void:
+	## Whole bars copied, emptied, moved and written from playing.
+	var beats := range(33).map(func(i): return i * 0.5 if i <= 16 else 8.0 + (i - 16) * 0.4)  # twice as many bars, quicker from bar 5 on
+	check(is_equal_approx(Passage.beat_of(beats, 8.2), 16.5) and is_equal_approx(Passage.time_of(beats, 16.5), 8.2) and is_equal_approx(Passage.beat_of(beats, -1.0), -2.0)
+		and is_equal_approx(Passage.time_of(beats, 34.0), 15.2), "places in beats and back, past both ends too")
+	var track := {"instrument": "bass", "notes": _line([40, 41, 42, 43, 44, 45, 46, 47]), "chords": []}
+	track["notes"][4]["t"] = 1.97  # a hair early: it's still the second bar's
+	var clip := Passage.copy(track, beats, 2.0, 4.0)
+	check(Passage.count(clip) == 4 and is_equal_approx(clip["beats"], 4.0) and track["notes"].size() == 8, "the second bar, with its early first note")
+	check(Passage.paste(track, beats, clip, 8.0, 14.4) == 4 and track["notes"].slice(8).map(func(n): return n["midi"]) == [44, 45, 46, 47], "into the fifth")
+	check(absf(track["notes"][9]["t"] - 8.4) < 0.001 and absf(track["notes"][9]["d"] - 0.2) < 0.001 and absf(track["notes"][8]["t"] - 7.97) < 0.001, "...at that bar's speed")
+	Passage.paste(track, beats, clip, 0.0, 14.4)
+	check(track["notes"].size() == 12 and track["notes"][0]["midi"] == 44 and track["notes"][0]["t"] >= 0.0, "pasted over the first, what was there is gone")
+	check(Passage.silence(track, beats, 0.0, 4.0) == 8 and track["notes"].size() == 4 and Passage.silence(track, beats, 0.0, 4.0) == 0, "two bars emptied")
+	var strings := [28, 33, 38, 43]
+	check(Passage.by_octaves(track, beats, 8.0, 9.6, -1, strings) == 4 and track["notes"].all(func(n): return n["midi"] < 36 and strings[n["string"]] + n["fret"] == n["midi"]),
+		"an octave lower, on the strings that have it")
+	check(Passage.by_octaves(track, beats, 8.0, 9.6, -1, strings) == 0, "...but not lower than the bass goes")
+	var kit := {"notes": [{"t": 0.0, "piece": "hihat", "midi": 42}, {"t": 0.5, "piece": "hihat-open", "midi": 46}, {"t": 0.5, "piece": "snare", "midi": 38}, {"t": 2.0, "piece": "hihat", "midi": 42}]}
+	check(Passage.change_piece(kit, beats, 0.0, 2.0, "hihat", "ride", 51) == 2 and kit["notes"].map(func(n): return n["piece"]) == ["ride", "ride", "snare", "hihat"], "a bar's hi-hats are a ride")
+	# Chords: cut where the bars end, and silent without losing their names.
+	var chords := {"notes": [], "chords": [{"t": 0.0, "d": 6.0, "name": "A", "root": "A", "quality": "maj"}]}
+	check(Passage.silence(chords, beats, 2.0, 4.0) == 1 and chords["chords"].map(func(c): return [c["t"], c["d"], c["strum"]]) == [[0.0, 2.0, true], [2.0, 2.0, false], [4.0, 2.0, true]],
+		"a long chord silenced in the middle: %s" % [chords["chords"]])
+	check(Passage.only_chords(chords, beats, 2.0, 4.0) == 1 and Songs.strummed(chords).size() == 3, "...and strummed again")
+	var held := Passage.copy(chords, beats, 2.0, 4.0)
+	Passage.silence(chords, beats, 0.0, 6.0)
+	Passage.paste(chords, beats, held, 4.0, 14.4)
+	check(Songs.strummed(chords).map(func(c): return c["t"]) == [4.0], "a chord pasted is played")
+	# From playing: to the grid, or as it was.
+	var played := [{"t": 1.9, "end": 2.2, "vel": 0.5, "midi": 33}, {"t": 2.01, "end": 2.4, "vel": 0.6, "midi": 36}, {"t": 2.03, "end": 2.2, "vel": 0.9, "midi": 36}, {"t": 2.64, "end": 2.9, "vel": 0.7, "midi": 38},
+		{"t": 3.96, "end": 4.4, "vel": 0.7, "midi": 40}]
+	var grid := Passage.written(played, beats, 2.0, 4.0, 4)
+	check(grid.map(func(n): return [n["midi"], n["t"]]) == [[36, 2.0], [38, 2.625]] and grid[0]["vel"] == 0.9, "to the nearest sixteenth, once, and only these bars: %s" % [grid])
+	check(is_equal_approx(Passage.written(played, beats, 2.0, 4.0, 3)[1]["t"], 2.6667), "to the nearest triplet")
+	check(Passage.written(played, beats, 2.0, 4.0, 0).size() == 3 and Passage.written(played, beats, 2.0, 4.0, 0)[2]["t"] == 2.64, "as it was played")
+	var chart := {"tempo": {"beats": beats, "downbeats": [0.0, 2.0, 4.0, 6.0, 8.0], "bpm": 120.0, "beatsPerBar": 4}, "tracks": {"bass": {"notes": _line([40, 41, 42, 43, 44, 45, 46, 47]), "chords": []}}}
+	check(Passage.write(chart, "bass", played, 2.0, 4.0, 4, strings) == 2 and chart["tracks"]["bass"]["notes"].map(func(n): return n["midi"]) == [40, 41, 42, 43, 36, 38]
+		and chart["tracks"]["bass"]["notes"][4].has("string") and chart["tracks"]["bass"]["notes"][4]["diff"] == 1, "in place of the old bar, with strings and a difficulty")
+	check(Passage.write(chart, "bass", [], 0.0, 2.0, 4, strings) == 0 and chart["tracks"]["bass"]["notes"].size() == 6, "nothing played, nothing changed")
+	# Strums: the chords that were played, and their names.
+	var am := {"t": 0.0, "d": 4.0, "name": "Am", "root": "A", "quality": "min", "diff": 1, "frets": [null, 0, 2, 2, 1, 0]}
+	var f := {"t": 4.0, "d": 4.0, "name": "F", "root": "F", "quality": "maj", "diff": 1, "frets": [1, 3, 3, 2, 1, 1]}
+	chart["tracks"]["guitar"] = {"notes": _line([64, 64]), "chords": [am, f]}
+	var strummed := [{"t": 2.0, "end": 2.4, "vel": 0.8, "chord": am}, {"t": 2.5, "end": 2.9, "vel": 0.8, "chord": am}, {"t": 3.0, "end": 3.9, "vel": 0.8, "chord": f}]
+	check(Passage.write(chart, "guitar", strummed, 2.0, 4.0, 4, ChordShapes.STANDARD) == 3, "three strums")
+	var g: Dictionary = chart["tracks"]["guitar"]
+	check(g["notes"].size() == 2 + 5 + 5 + 6 and g["chords"].map(func(c): return [c["name"], c["t"], c["d"]]) == [["Am", 0.0, 2.0], ["Am", 2.0, 1.0], ["F", 3.0, 1.0], ["F", 4.0, 4.0]],
+		"...on their strings, with their names above: %s" % [g["chords"].map(func(c): return [c["name"], c["t"], c["d"]])])
+	var tone := func(pcs: Dictionary) -> Array:
+		return range(12).map(func(pc): return pcs.get(pc, 0.02))
+	check(ByEar.best_chord([am, f], tone.call({5: 1.0, 9: 0.8, 0: 0.7}), 1.0)["name"] == "F" and ByEar.best_chord([am, f], tone.call({9: 1.0, 0: 0.6, 4: 0.8}), 5.0)["name"] == "Am",
+		"which of the song's chords, whatever is written there")
+
+
+func test_by_ear() -> void:
+	## A guitar and a bass written down from their sound: a line, notes that ring into each other, strums and a hammer-on.
+	var rate := 22050.0
+	var mix := func(events: Array, seconds: float, bass: bool) -> PackedFloat32Array:  # [time, MIDI, seconds it sounds, loudness]
+		var pcm := PackedFloat32Array()
+		pcm.resize(int(seconds * rate))
+		for e in events:
+			var string: PackedFloat32Array = PartSound.pluck(e[1], bass)
+			var from := int(e[0] * rate)
+			var n := mini(int(e[2] * rate), string.size())
+			for i in mini(n, pcm.size() - from):
+				pcm[from + i] += string[i] * e[3] * minf(1.0, (n - i) / 250.0)
+		return pcm
+	var names := func(list: Array) -> Array:
+		return list.map(func(n): return n["chord"]["name"] if n.has("chord") else n["midi"])
+	var line := [40, 43, 45, 52, 55, 64, 67, 45, 47, 76]
+	var events := range(line.size()).map(func(i): return [0.3 + i * 0.16, line[i], 0.155, 0.3 if i % 3 else 0.12])
+	var how := {"strings": ChordShapes.STANDARD}
+	var heard: Array = ByEar.hear(mix.call(events, 2.4, false), rate, "guitar", how)
+	check(names.call(heard) == line, "ten notes a sixteenth apart, some of them soft: %s" % [names.call(heard)])
+	check(range(heard.size()).all(func(i): return absf(heard[i]["at"] - events[i][0]) < 0.012), "...each when it was played")
+	events = range(6).map(func(i): return [0.3 + i * 0.25, [45, 52, 57, 60, 64, 57][i], 1.5, 0.2])
+	heard = ByEar.hear(mix.call(events, 3.0, false), rate, "guitar", how)
+	check(names.call(heard) == [45, 52, 57, 60, 64, 57], "a picked chord whose notes ring on: %s" % [names.call(heard)])
+	var chords := []
+	for c in [["Am", "A", "min"], ["F", "F", "maj"], ["C", "C", "maj"], ["G", "G", "maj"]]:
+		chords.append({"t": 0.0, "d": 0.1, "name": c[0], "root": c[1], "quality": c[2]})
+	events = []
+	var order := [0, 0, 1, 2, 2, 3, 0]
+	for i in order.size():
+		var frets: Array = ChordShapes.on_strings(chords[order[i]], ChordShapes.STANDARD)
+		for s in 6:
+			if frets[s] != null:
+				events.append([0.3 + i * 0.3 + s * 0.004, ChordShapes.STANDARD[s] + frets[s], 0.29, 0.15])
+	how["chords"] = chords
+	heard = ByEar.hear(mix.call(events, 2.8, false), rate, "guitar", how)
+	check(names.call(heard) == ["Am", "Am", "F", "C", "C", "G", "Am"], "strums, as chords the part has: %s" % [names.call(heard)])
+	events = [[0.3, 28, 0.4, 0.3], [0.7, 31, 0.19, 0.3], [0.9, 33, 0.19, 0.15], [1.1, 28, 0.5, 0.3]]
+	heard = ByEar.hear(mix.call(events, 2.0, true), rate, "bass", {"strings": [28, 33, 38, 43]})
+	check(names.call(heard) == [28, 31, 33, 28] and absf(heard[2]["until"] - 1.1) < 0.03, "a bass line down to the open E: %s" % [names.call(heard)])
+	check(ByEar.hear(PackedFloat32Array(), rate, "bass", {}).is_empty() and ByEar.hear(mix.call([], 2.0, true), rate, "guitar", how).is_empty(), "nothing in silence")
 
 
 func test_credits() -> void:

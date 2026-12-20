@@ -18,6 +18,8 @@ const GuideTone := preload("res://scripts/guide_tone.gd")
 const ChordShapes := preload("res://scripts/chord_shapes.gd")
 const Playfield := preload("res://scripts/playfield.gd")
 const BeatFix := preload("res://scripts/beat_fix.gd")
+const BarTools := preload("res://scripts/screens/editor/bar_tools.gd")
+const Passage := preload("res://scripts/passage.gd")
 const Levels := preload("res://scripts/levels.gd")
 const Words := preload("res://scripts/words.gd")
 
@@ -46,6 +48,10 @@ var _scrub: HSlider
 var _scrubbing := false
 var _status: Label
 var beat_mode := false  ## the list shows the beat tools
+var bar_mode := false  ## the list shows the tools for whole bars
+var bars := BarTools.new(self)
+var _bars_button: Button
+var _note_tools: Array = []  ## buttons for single notes, away while the list shows something else
 var taps: Array = []  ## song times of someone tapping along
 var _tap_button: Button
 var _beat_button: Button
@@ -95,6 +101,7 @@ func _ready() -> void:
 	var files := Songs.audio_files(song)
 	main.transport.load_song(files, Songs.duration(song), "", main.song_gain(song))
 	main.transport.set_speed(1.0)
+	main.input_hub.keyboard_enabled = false  # its keys are the editor's shortcuts here (recorder.gd has them while recording)
 	_rebuild()
 	_seek(playhead)
 
@@ -156,12 +163,17 @@ func _bottom_row() -> HBoxContainer:
 			hearing = on
 			_sound())
 		tools.add_child(hear)
-	tools.add_child(UI.button(tr("+ Note here"), _add_item, false, Vector2(120, 44)))
+	_note_tools = [UI.button(tr("+ Note here"), _add_item, false, Vector2(120, 44))]
 	if play_as == "vocals":
-		tools.add_child(UI.button(tr("+ Rapped here"), _add_rapped, false, Vector2(130, 44)))
-		tools.add_child(_rap_menu())
+		_note_tools.append(UI.button(tr("+ Rapped here"), _add_rapped, false, Vector2(130, 44)))
+		_note_tools.append(_rap_menu())
 	if _track().has("chords") and play_as in ["guitar", "keys"]:
-		tools.add_child(UI.button(tr("+ Chord here"), _add_chord, false, Vector2(130, 44)))
+		_note_tools.append(UI.button(tr("+ Chord here"), _add_chord, false, Vector2(130, 44)))
+	for tool in _note_tools:
+		tools.add_child(tool)
+	_bars_button = UI.button(tr("Whole bars"), func(): show_bars(not bar_mode), false, Vector2(130, 44))
+	_bars_button.tooltip_text = tr("Copy, move or empty bars, or play them in on your instrument.")
+	tools.add_child(_bars_button)
 	var beat := UI.button(tr("Beat and bars"), func(): show_beat(not beat_mode), false, Vector2(140, 44))
 	beat.tooltip_text = tr("Is the metronome off? Put the song's tempo and bar lines right.")
 	tools.add_child(beat)
@@ -218,6 +230,8 @@ func _sound() -> void:
 
 
 func _exit_tree() -> void:
+	bars.leave()
+	main.input_hub.keyboard_enabled = main.settings.data["computer_keyboard"]
 	if _player:
 		_player.leave()
 
@@ -269,6 +283,8 @@ func _changed() -> void:
 # ---- transport ---------------------------------------------------------------------------------------
 
 func _seek(t: float) -> void:
+	if bars.recorder:
+		bars.cancel()
 	playhead = clampf(t, 0.0, Songs.duration(song))
 	main.transport.seek(playhead)
 	if playing:
@@ -293,6 +309,9 @@ func _step(beats: float) -> void:
 
 
 func _toggle_play() -> void:
+	if playing and bars.recorder:
+		bars.cancel()
+		return
 	playing = not playing
 	if playing:
 		main.transport.seek(playhead)
@@ -308,11 +327,14 @@ func _process(_delta: float) -> void:
 		_player.tick()
 	if playing:
 		playhead = main.transport.now()
+	if bar_mode:
+		bars.tick(playhead)
+	if playing:
 		if playhead >= Songs.duration(song):
 			_toggle_play()
 	if not _scrubbing:
 		_scrub.set_value_no_signal(playhead)
-	_time.text = "%s / %s" % [_clock(playhead), _clock(Songs.duration(song))]
+	_time.text = "%s / %s" % [_clock(maxf(0.0, playhead)), _clock(Songs.duration(song))]
 	if playing:
 		_refresh_list(false)
 	var tempo: Dictionary = chart["tempo"]
@@ -320,9 +342,9 @@ func _process(_delta: float) -> void:
 	for b in tempo["downbeats"]:
 		downbeats[b] = true
 	playfield.scene = {
-		"now": playhead, "targets": targets, "beats": tempo["beats"], "downbeats": downbeats,
+		"now": playhead, "targets": bars.shown(), "beats": tempo["beats"], "downbeats": downbeats,
 		"sections": chart["sections"], "bursts": [], "waiting": false, "loop": Vector2.ZERO,
-		"play_as": play_as, "mode": playfield.layout["mode"], "pressed": {}, "pressed_lanes": {},
+		"play_as": play_as, "mode": playfield.layout["mode"], "pressed": bars.pressed, "pressed_lanes": bars.pressed,
 		"drum_map": main.settings.data["drum_map"], "perspective": false, "lookahead": 2.4,
 		"stats": {"score": 0, "streak": 0, "best_streak": 0}, "multiplier": 1, "accuracy": 0.0,
 		"duration": Songs.duration(song), "speed": main.transport.speed,
@@ -350,18 +372,49 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_T:
 				if beat_mode:
 					_tap()
+			KEY_C:
+				if bar_mode and (event.ctrl_pressed or event.meta_pressed):
+					bars.copy()
+			KEY_V:
+				if bar_mode and (event.ctrl_pressed or event.meta_pressed):
+					bars.paste()
+			KEY_DELETE:
+				if bar_mode and not bars.recorder:
+					bars.empty()
 			KEY_ESCAPE:
-				_leave()
+				if bars.recorder:
+					bars.cancel()
+				else:
+					_leave()
 
 
 # ---- the beat ----------------------------------------------------------------------------------------
 
 func show_beat(on: bool) -> void:
-	beat_mode = on
+	_show_tools(on, false)
+
+
+func show_bars(on: bool) -> void:
+	_show_tools(false, on)
+
+
+func _show_tools(beat: bool, whole_bars: bool) -> void:
+	if bars.recorder:
+		bars.cancel()
+	elif bars.busy():  # a moment: it's writing down what was played
+		return
+	beat_mode = beat
+	bar_mode = whole_bars
 	taps.clear()
-	_beat_button.text = tr("Back to the notes") if on else tr("Beat and bars")
-	if UI.compact():  # the tools matter more than the highway, which only has to show the bar lines
-		_panel.custom_minimum_size.y = 372 if on else 232
+	_beat_button.text = tr("Back to the notes") if beat else tr("Beat and bars")
+	_bars_button.text = tr("Back to the notes") if whole_bars else tr("Whole bars")
+	for tool in _note_tools:
+		tool.visible = not beat and not whole_bars
+	# The tools matter more than the highway, which only has to show the bar lines.
+	if UI.compact():
+		_panel.custom_minimum_size.y = 372 if beat or whole_bars else 232
+	else:
+		_panel.custom_minimum_size.y = 440 if whole_bars else 330
 	_click()
 	_refresh_list(true)
 
@@ -443,6 +496,13 @@ func _refresh_list(force: bool) -> void:
 			for child in _list.get_children():
 				child.queue_free()
 			_beat_tools()
+			_shown_key = "-"
+		return
+	if bar_mode:
+		if force:
+			for child in _list.get_children():
+				child.queue_free()
+			bars.show(_list)
 			_shown_key = "-"
 		return
 	var items := _items_near()
@@ -558,6 +618,11 @@ func _chord_row(c: Dictionary) -> HFlowContainer:
 	kinds.item_selected.connect(func(i): _edit(c, func(): _set_chord(c, _root_pc(c), QUALITIES[i][0])))
 	row.add_child(kinds)
 	row.add_child(_small(tr("Snap to beat"), func(): _edit(c, func(): c["t"] = _snap(float(c["t"])))))
+	if not _track().get("notes", []).is_empty():
+		var strummed: bool = Songs.strummed(_track()).has(c)
+		var strum := _small(tr("Don't strum it") if strummed else tr("Strum it"), func(): _edit(c, func(): c["strum"] = not strummed))
+		strum.tooltip_text = tr("A chord in a part with notes only names what they make, unless it's strummed.")
+		row.add_child(strum)
 	row.add_child(_from_level(c))
 	row.add_child(_small(tr("Delete"), func(): _edit(c, func(): _track()["chords"].erase(c))))
 	return row
@@ -654,6 +719,7 @@ func _set_piece(n: Dictionary, piece: String) -> void:
 func _set_pitch(n: Dictionary, midi: int) -> void:
 	midi = clampi(midi, 21, 108)
 	_last_pitch = midi
+	n.erase("alt")  # its places in other tunings were for the old pitch (targets.gd finds new ones)
 	if n.has("string") and int(n["string"]) >= 0 and not tuning.is_empty():
 		var fret := midi - int(tuning["strings"][int(n["string"])])
 		if fret < 0 or fret > 24:
@@ -689,6 +755,7 @@ func _place_on_neck(n: Dictionary, midi: int) -> void:
 func _add_item() -> void:
 	_remember()
 	var track := _track()
+	Passage.keep_strumming(track)
 	if not track.has("notes"):
 		track["notes"] = []
 	var t := _snap(playhead)
@@ -709,7 +776,8 @@ func _add_chord() -> void:
 	_remember()
 	var track := _track()
 	var per_bar := int(song["chart"]["tempo"].get("beatsPerBar", 4))
-	var c := {"t": _snap(playhead), "d": _beat_length() * per_bar, "diff": 1, "own": true}  # a bar long
+	Passage.keep_strumming(track)
+	var c := {"t": _snap(playhead), "d": _beat_length() * per_bar, "diff": 1, "own": true, "strum": true}  # a bar long
 	_set_chord(c, 0, "")
 	track["chords"].append(c)
 	track["chords"].sort_custom(func(a, b): return a["t"] < b["t"])

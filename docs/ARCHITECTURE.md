@@ -246,6 +246,28 @@ delay as long as one swing, the rest of a sample made up by an all-pass filter s
 densest four minutes take under a second. `part_player.gd` does it on a thread and again when the notes change:
 another difficulty, Follow me, or a fix in the chart editor.
 
+### Whole bars in the chart editor
+`passage.gd` copies, pastes, silences and moves bars, and writes down what was played; `screens/editor/bar_tools.gd`
+has the buttons. Places are counted in beats, so bars fit where they're pasted however the tempo moved, and a note
+up to half a sixteenth early still belongs to the bar it leads into (in real charts they often are). A part made
+only of chords becomes one where each chord says whether it's strummed (`strum`), so notes can stand beside it.
+
+### Playing a part in
+`recorder.gd` keeps what's played: MIDI notes as they come, and for guitar and bass the sound itself. Nothing is
+decided while you play. `by_ear.gd` listens afterwards, when it's known where each stroke ends:
+
+* A stroke is where much that's new appears all over the spectrum at once (spectral flux, 5 ms steps). Going by
+  loudness missed soft low notes after bright ones. A click with nothing sounding after it is a muted string.
+* What was ringing just before is taken off, note by note, and what's left is judged. It's one string if every peak
+  is an overtone of one note, and a strum if there's a peak that isn't.
+* A strum is one of the chords the part already has, the one written there if it's close. Naming chords with no
+  such list was wrong one time in five even with clean sound.
+* A pitch that moves on while the string still rings is a hammer-on or pull-off.
+
+It runs on threads and takes about a second for ten bars. Then the notes go to the nearest sixteenth or triplet (or
+stay put), get strings and frets with as little moving of the hand as possible, and their levels are chosen like
+everybody else's.
+
 ### Attacks
 `live_audio.gd` notices an attack when the level rises well above what was ringing, which takes 10 to
 30 ms over a ringing note. `_attack_age` then looks back for the first moment louder than a whole wave

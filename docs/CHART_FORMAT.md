@@ -105,7 +105,8 @@ pitches are **MIDI note numbers** (60 = middle C, 40 = low E on a guitar).
   recording uses; alternatives (a common standard tuning, or the runner-up) let a
   player keep their guitar as it is. Every note and chord then carries its
   position in each alternative under `alt`, so the game never re-fingers a part.
-  A note with no entry for an alternative is left out when playing in it.
+  A note with no entry for an alternative is left out when playing in it. One with no
+  `alt` at all (added in the chart editor) is placed by the game.
 * `notes[].tech` (guitar and bass, optional): `"hammer"`, `"pull"` or `"slide"` for a note
   played with the fretting hand from the one before it (no pick attack: the game judges it
   by its pitch), or `"bend"` with `notes[].bend` its size in semitones (0.5 steps). A
@@ -123,7 +124,9 @@ pitches are **MIDI note numbers** (60 = middle C, 40 = low E on a guitar).
   analyser finds repeated parts, else "Bars 1–4". `bars` gives the first and last bar
   (1-based); older charts may not have it.
 * A track can have notes, chords or both. With only chords, the app plays chord
-  gems: strum the shape on guitar, press the triad on keys.
+  gems: strum the shape on guitar, press the triad on keys. With both, the chords
+  only name what the notes make, except the ones with `"strum": true`. Once any chord
+  has `strum`, just those are played (the chart editor writes it).
 
 ## Optional sections (added in 0.2; older readers ignore them)
 

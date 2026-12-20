@@ -295,3 +295,24 @@ static func refret(targets: Array, strings: Array, max_fret: int, chords_by_tone
 		parts.sort_custom(func(a, b): return a["string"] < b["string"])
 		if not parts.is_empty():
 			targets[e]["parts"] = parts
+
+
+static func place(notes: Array, strings: Array, max_fret: int) -> Array:
+	## A string and fret for each of a chart's notes, in order of time, so that the hand moves little. Returns the
+	## notes that didn't fit: more at once than the strings can play.
+	var targets := []
+	for i in notes.size():
+		if i == 0 or float(notes[i]["t"]) - float(notes[i - 1]["t"]) > 0.001:
+			targets.append({"t": float(notes[i]["t"]), "kind": "note", "parts": []})
+		targets[-1]["parts"].append({"midi": int(notes[i]["midi"]), "note": i})
+	refret(targets, strings, max_fret)
+	var left := range(notes.size())
+	for t in targets:
+		for p in t["parts"]:
+			if p.has("string"):
+				var n: Dictionary = notes[p["note"]]
+				n["string"] = int(p["string"])
+				n["fret"] = int(p["fret"])
+				n["midi"] = int(p["midi"])
+				left.erase(p["note"])
+	return left.map(func(i): return notes[i])

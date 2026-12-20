@@ -15,6 +15,7 @@ const Harmony := preload("res://scripts/harmony.gd")
 const Words := preload("res://scripts/words.gd")
 
 const GROUP_WINDOW := 0.035
+const FRETS := 22  ## how high up the neck a note without a place may go
 ## Notes played with the fretting hand (no new pick attack) and bends.
 const LEGATO := ["hammer", "pull", "slide"]
 const TECH_WORD := {"hammer": "hammer-on", "pull": "pull-off", "slide": "slide", "bend": "bend",
@@ -79,6 +80,18 @@ static func _strum_times(chord: Dictionary, beats: Array, difficulty: int) -> Ar
 			if i % every == 0:
 				out.append(float(b))
 	return out
+
+
+static func _knows_tunings(note: Dictionary, edited: bool) -> bool:
+	## Whether the note has places in other tunings (from the analyser) that still hold: not if it was added in the
+	## chart editor, or had its pitch corrected there (which once left the old places behind).
+	if not note.has("alt"):
+		return false
+	for id in note["alt"] if edited else {}:
+		var pos = note["alt"][id]
+		if pos != null and posmod(int(pos[2]) - int(note["midi"]), 12) != 0:
+			return false
+	return true
 
 
 static func _bass_position(midi: int, tuning: Dictionary) -> Dictionary:
@@ -159,14 +172,19 @@ static func build(song: Dictionary, play_as: String, difficulty: int, keyboard :
 	var chords: Array = track.get("chords", [])
 
 	var notes := []
+	var edited: bool = song["chart"].get("analysis", {}).get("edited", false)
+	var unplaced := []  # put there or changed in the chart editor: no place yet in the tuning chosen
 	for n in track.get("notes", []):
 		if int(n.get("diff", 1)) > difficulty:
 			continue
 		if n.get("tech", "") == "harmonic" and (alt_id != "" or not own.is_empty()):  # on other strings: a note like any other
 			n = n.duplicate()
 			n.erase("tech")
-		if alt_id != "":
-			var pos = n.get("alt", {}).get(alt_id)
+		if alt_id != "" and not _knows_tunings(n, edited):
+			n = n.duplicate()
+			unplaced.append(n)
+		elif alt_id != "":
+			var pos = n["alt"].get(alt_id)
 			if pos == null:
 				continue
 			n = n.duplicate()
@@ -174,6 +192,10 @@ static func build(song: Dictionary, play_as: String, difficulty: int, keyboard :
 			n["fret"] = int(pos[1])
 			n["midi"] = int(pos[2])
 		notes.append(n)
+	if not unplaced.is_empty():
+		unplaced.sort_custom(func(a, b): return a["t"] < b["t"])
+		for n in Fretting.place(unplaced, tuning["strings"], FRETS):
+			notes.erase(n)
 	if not notes.is_empty():
 		notes.sort_custom(func(a, b): return a["t"] < b["t"] or (a["t"] == b["t"] and a["midi"] < b["midi"]))
 		var i := 0
@@ -226,15 +248,17 @@ static func build(song: Dictionary, play_as: String, difficulty: int, keyboard :
 				for n in group:
 					longest = maxf(longest, n["d"])
 				out.append(_target(first["t"], longest, "chord", parts, chord_name, "%s chord" % chord_name))
-	else:
+	var strums := Songs.strummed(track, difficulty)
+	if not strums.is_empty():
 		var beats: Array = song["chart"]["tempo"]["beats"]
-		for chord in chords:
+		var taken := out.map(func(t): return float(t["t"]))  # a note there is played instead of the strum
+		for chord in strums:
 			if int(chord.get("diff", 1)) > difficulty:
 				continue
 			var parts := []
 			var frets = chord.get("frets")
 			if alt_id != "":
-				frets = chord.get("alt", {}).get(alt_id, {}).get("frets")
+				frets = chord["alt"].get(alt_id, {}).get("frets") if chord.has("alt") else ChordShapes.on_strings(chord, tuning["strings"])
 			if capo > 0:
 				frets = ChordShapes.shape(ChordShapes.root_of(chord) - capo, ChordShapes.suffix_of(chord))
 			if instrument == "guitar" and frets:
@@ -258,6 +282,9 @@ static func build(song: Dictionary, play_as: String, difficulty: int, keyboard :
 				name = _shape_name(chord, capo, flats)
 				about = Words.t("%s shape (sounds %s)") % [name, chord["name"]]
 			for t in _strum_times(chord, beats, difficulty):
+				var after: int = taken.bsearch(t)
+				if (after < taken.size() and taken[after] - t < 0.05) or (after > 0 and t - taken[after - 1] < 0.05):
+					continue
 				if parts.size() > 1:
 					out.append(_target(t, minf(chord["d"], 0.5), "chord", parts.duplicate(true), name, about))
 				else:

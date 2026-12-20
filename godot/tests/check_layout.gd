@@ -210,6 +210,8 @@ func _every_screen(size_name: String) -> void:
 		await _look("editor " + place)
 		main.current.show_beat(true)
 		await _look("editor, beat and bars " + place)
+		main.current.show_bars(true)
+		await _look("editor, whole bars " + place)
 		await _play(instrument, place)
 		var lesson: Dictionary = Lessons.tutorials()[instrument][0]
 		main.show_play(lesson["song"], lesson["play_as"], lesson)

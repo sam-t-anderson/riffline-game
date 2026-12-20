@@ -52,6 +52,12 @@ static func apply(chart: Dictionary, again := false) -> void:
 		_pads(chart["pads"], drum_times, tempo)
 
 
+static func choose(notes: Array, play_as: String, tempo: Dictionary) -> void:
+	## The difficulties of some new notes, the way the whole song's were chosen.
+	notes.sort_custom(_sooner)
+	_assign(notes, play_as, tempo)
+
+
 static func times_of(chart: Dictionary, play_as: String) -> Dictionary:
 	## Everything the song has for a part, whatever the difficulty: drum, pad or note name (0-11) -> its times in
 	## order. Playing more of the song than the chart asks for isn't a mistake.

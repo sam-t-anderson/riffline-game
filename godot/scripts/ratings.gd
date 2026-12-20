@@ -121,11 +121,12 @@ static func _events(song: Dictionary, play_as: String, difficulty: int) -> Array
 			work += 0.06 * minf(7.0, float(g[1][0].get("fret", 0))) + (0.4 if str(g[1][0].get("tech", "")) != "" else 0.0)
 		before = middle
 		out.append([g[0], work])
-	if not groups.is_empty():
+	var strums := Songs.strummed(track, difficulty)
+	if strums.is_empty():
 		return out
 	var beats: Array = song["chart"]["tempo"]["beats"]
 	var last := ""
-	for c in track.get("chords", []):
+	for c in strums:
 		if int(c.get("diff", 1)) > difficulty:
 			continue
 		var name := str(c.get("name", ""))
@@ -138,6 +139,7 @@ static func _events(song: Dictionary, play_as: String, difficulty: int) -> Array
 		for t in Targets._strum_times(c, beats, difficulty):
 			out.append([t, work])
 			work = minf(work, 0.4)  # strumming the shape you're already holding
+	out.sort_custom(func(a, b): return a[0] < b[0])
 	return out
 
 

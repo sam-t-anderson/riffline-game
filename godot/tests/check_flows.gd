@@ -57,6 +57,9 @@ func _run() -> void:
 	_jobs()
 	await _notes_from_files()
 	await _hear_the_part()
+	await _whole_bars()
+	await _strum_in()
+	await _editor_keys()
 	await _daily()
 	main.queue_free()
 	await process_frame
@@ -485,6 +488,168 @@ func _hear_the_part() -> void:
 	check(main.transport.players.keys().filter(func(k): return str(k).begins_with("guide:")).size() == before - 1, "the kicks taken out aren't heard any more")
 	editor.dirty = false
 	main.show_library()
+
+
+func _whole_bars() -> void:
+	## The chart editor's bar tools: a bar copied, and two played in on the drums, on keys and cancelled.
+	var demo := Songs.load_song("res://songs/demo", "builtin")
+	main.settings.data["drum_map"] = load("res://scripts/settings.gd").new().data["drum_map"]
+	main.show_editor(demo, "drums", 3.0)
+	var editor: Control = main.current
+	await _wait(0.1)
+	editor.show_bars(true)
+	var bars: RefCounted = editor.bars
+	var lines: Array = editor.chart["tempo"]["downbeats"]
+	check(bars.first == bars.last and bars.start() <= 3.0 and bars.end() > 3.0, "the bar at the playhead is chosen to begin with")
+	var within := func(screen: Control, i: int, j := -1) -> Array:
+		return screen.chart["tracks"][screen.play_as]["notes"].filter(func(n): return screen.Passage.inside(screen._beats(), n, lines[i], lines[maxi(i, j) + 1]))
+	var whole: int = editor.chart["tracks"]["drums"]["notes"].size()
+	bars.choose(4, 4)
+	bars.empty()
+	check(within.call(editor, 4).is_empty() and editor.dirty, "a bar emptied")
+	bars.choose(2, 2)
+	bars.copy()
+	bars.choose(4, 4)
+	bars.paste()
+	check(within.call(editor, 4).size() == within.call(editor, 2).size() and not within.call(editor, 4).is_empty(), "and filled from another: %d hits" % within.call(editor, 4).size())
+	editor._undo()
+	editor._undo()
+	check(editor.chart["tracks"]["drums"]["notes"].size() == whole, "both undone")
+	# Two bars on the drums: kicks and snares on the beats, a little late.
+	bars.choose(1, 2)
+	var from: float = bars.start()
+	var beat: float = (bars.end() - from) / 8.0
+	bars.record()
+	check(editor.playing and main.transport.now() < from - beat * 3.0 and bars.shown().size() < editor.targets.size(), "the song starts a bar early, with the old notes out of the way")
+	var hits := range(8).map(func(i): return [from + i * beat + 0.012, 36 if i % 2 == 0 else 38])
+	await _play_along(hits, bars)
+	var got: Array = within.call(editor, 1, 2)
+	check(got.map(func(n): return n["piece"]) == ["kick", "snare", "kick", "snare", "kick", "snare", "kick", "snare"], "what was played is the part now: %s" % [got.map(func(n): return n["piece"])])
+	check(got.size() == 8 and range(8).all(func(i): return absf(got[i]["t"] - (from + i * beat)) < 0.03), "on the beats")
+	check(not editor.playing and is_equal_approx(editor.playhead, from) and bars.recorder == null, "it stops by itself and goes back to the start")
+	# Nothing played, or stopped halfway: as it was.
+	var before := JSON.stringify(editor.chart["tracks"])
+	bars.choose(0, 0)
+	bars.record()
+	await _wait(0.3)
+	editor._toggle_play()
+	check(bars.recorder == null and not editor.playing and JSON.stringify(editor.chart["tracks"]) == before, "stopped halfway, nothing changes")
+	check(not main.input_hub.note.is_connected(bars._on_note), "and nobody listens any more")
+	editor.dirty = false
+	main.show_editor(demo, "keys", 3.0)
+	editor = main.current
+	await _wait(0.1)
+	editor.show_bars(true)
+	bars = editor.bars
+	bars.choose(1, 1)
+	from = bars.start()
+	beat = (bars.end() - from) / 4.0
+	bars.record()
+	await _play_along([[from, 60], [from, 64], [from + beat, 62, beat * 2.0]], bars)
+	got = within.call(editor, 1)
+	check(got.map(func(n): return int(n["midi"])) == [60, 64, 62] and got.size() == 3 and absf(got[2]["d"] - beat * 2.0) < beat / 3.0, "keys, held as long as they were held: %s" % [got])
+	editor.dirty = false
+	main.show_library()
+
+
+func _editor_keys() -> void:
+	## The editor's shortcuts work for somebody who plays on the computer keyboard, where many of those keys are drums or
+	## piano keys; they're that only while recording.
+	var press := func(code: int, ctrl := false) -> void:
+		for down in [true, false]:
+			var e := InputEventKey.new()
+			e.keycode = code
+			e.pressed = down
+			e.ctrl_pressed = ctrl
+			root.push_input(e, true)
+	main.settings.data["computer_keyboard"] = true
+	main.input_hub.keyboard_enabled = true
+	main.input_hub.keyboard_mode = "drums"
+	main.show_editor(Songs.load_song("res://songs/demo", "builtin"), "drums", 3.0)
+	var editor: Control = main.current
+	await _wait(0.1)
+	press.call(KEY_SPACE)
+	check(editor.playing, "Space plays")
+	press.call(KEY_SPACE)
+	editor.show_bars(true)
+	editor.bars.choose(1, 1)
+	press.call(KEY_C, true)
+	press.call(KEY_V, true)
+	check(not editor.playing and editor.undo.size() == 1, "Ctrl+C and Ctrl+V copy and paste")
+	press.call(KEY_Z, true)
+	check(editor.undo.is_empty(), "Ctrl+Z undoes")
+	editor.bars.record()
+	press.call(KEY_SPACE)
+	check(editor.playing and editor.bars.recorder.notes.map(func(n): return n["piece"]) == ["kick"], "while recording, Space is the kick drum")
+	press.call(KEY_ESCAPE)
+	check(not editor.playing and editor.bars.recorder == null and main.current == editor, "and Escape stops")
+	editor.dirty = false
+	main.show_library()
+	await process_frame
+	check(main.input_hub.keyboard_enabled, "outside the editor the keyboard plays again")
+	main.settings.data["computer_keyboard"] = false
+	main.input_hub.keyboard_enabled = false
+
+
+func _strum_in() -> void:
+	## A guitar's strums, as sound: the rhythm that was played, with the chords the part has.
+	var demo := Songs.load_song("res://songs/demo", "builtin")
+	var was: bool = main.live_audio.active
+	main.live_audio.active = true
+	main.live_audio.mix_rate = 22050.0
+	main.show_editor(demo, "guitar", 3.0)
+	var editor: Control = main.current
+	await _wait(0.1)
+	editor.show_bars(true)
+	var bars: RefCounted = editor.bars
+	bars.choose(2, 2)
+	var strings: Array = editor.tuning["strings"]
+	var chord: Dictionary = editor.chart["tracks"]["guitar"]["chords"].filter(func(c): return float(c["t"]) <= bars.start() + 0.1 and float(c["t"]) + float(c["d"]) > bars.start() + 0.2)[0]
+	var beat: float = (bars.end() - bars.start()) / 4.0
+	var times := [0.0, 1.0, 1.5, 2.0, 3.0].map(func(b): return bars.start() + b * beat)
+	bars.record()
+	var began: float = main.transport.now()
+	var pcm := PackedFloat32Array()
+	pcm.resize(int((bars.end() - began + 1.0) * 22050.0))
+	for t in times:
+		for s in strings.size():
+			if chord["frets"][s] != null:
+				var sound: PackedFloat32Array = load("res://scripts/part_sound.gd").pluck(int(strings[s]) + int(chord["frets"][s]), false)
+				for i in int(beat * 0.45 * 22050.0):
+					pcm[int((t - began + s * 0.004) * 22050.0) + i] += sound[i] * 0.12
+	var fed := 0
+	while bars.busy():
+		if bars.recorder:
+			var upto := mini(pcm.size(), int((main.transport.now() - began) * 22050.0))
+			var block := PackedVector2Array()
+			for i in range(fed, upto):
+				block.append(Vector2(pcm[i], pcm[i]))
+			if not block.is_empty():
+				main.live_audio.on_sound.call(block, Time.get_ticks_usec() - int(block.size() / 22050.0 * 1e6))
+			fed = upto
+		await process_frame
+	var got: Array = editor.targets.filter(func(t): return editor.Passage.inside(editor._beats(), t, bars.start(), bars.end()))
+	check(got.map(func(t): return t["label"]) == [chord["name"], chord["name"], chord["name"], chord["name"], chord["name"]] and range(got.size()).all(func(i): return absf(got[i]["t"] - times[i]) < 0.03),
+		"five strums of %s, where they were played: %s" % [chord["name"], got.map(func(t): return [t["label"], t["t"]])])
+	check(editor.targets.size() > 40, "and the rest of the song is still strummed")
+	check(not main.live_audio.on_sound.is_valid(), "nobody listens any more")
+	main.live_audio.active = was
+	editor.dirty = false
+	main.show_library()
+
+
+func _play_along(hits: Array, bars: RefCounted) -> void:
+	## [song time, MIDI note, seconds held (0.1)] into the game as they come due, until the recording ends.
+	var due := []
+	for h in hits:
+		due.append([h[0], h[1], true])
+		due.append([h[0] + (h[2] if h.size() > 2 else 0.1), h[1], false])
+	due.sort_custom(func(a, b): return a[0] < b[0])
+	while bars.busy():
+		while not due.is_empty() and main.transport.now() >= due[0][0]:
+			var d: Array = due.pop_front()
+			main.input_hub.note.emit(d[1], 0.8 if d[2] else 0.0, d[2], Time.get_ticks_usec(), "Bot")
+		await process_frame
 
 
 func _until(done: Callable) -> void:

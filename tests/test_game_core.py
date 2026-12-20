@@ -5,7 +5,7 @@ import pytest
 
 from riffline.game.judge import AudioObservation, Judge
 from riffline.game.pitch import CHORD_FIT, chord_fit, chord_presence, chroma, decimate, hz_to_midi, yin
-from riffline.game.song import builtin_songs
+from riffline.game.song import Song, builtin_songs
 from riffline.game.targets import Part, Target, build_targets
 
 
@@ -278,3 +278,25 @@ def test_live_input_hears_one_attack_per_ringing_low_note(monkeypatch):
             onsets.append(live.last_onset)
     assert len(onsets) == 2, onsets
     assert abs(onsets[0] - 0.1) < 0.02 and abs(onsets[1] - 0.9) < 0.02
+
+
+def test_chords_beside_notes_are_played_only_when_they_say_so():
+    """A chart somebody edited: one note added to a part made of chords leaves its strums."""
+    chords = [{"t": t, "d": 2.0, "name": n, "root": n, "quality": "maj", "diff": 1, "midi": [45, 49, 52], "frets": [None, 0, 2, 2, 2, 0]}
+              for t, n in ((0.0, "A"), (2.0, "D"))]
+    note = {"t": 1.25, "d": 0.2, "midi": 45, "string": 1, "fret": 0, "diff": 1}
+    chart = {"song": {"title": "x", "durationSec": 4.0}, "key": {"tonic": "A", "mode": "major"}, "sections": [],
+             "tempo": {"bpm": 120.0, "beats": [i * 0.5 for i in range(9)], "downbeats": [0.0, 2.0]},
+             "tracks": {"guitar": {"instrument": "guitar", "tuning": None, "notes": [], "chords": chords}}}
+
+    def played() -> int:
+        return len(build_targets(Song("x", chart, None, "library"), "guitar", 4).targets)
+
+    assert played() == 8
+    chart["tracks"]["guitar"]["notes"] = [note]
+    assert played() == 1  # the analyser's chords only name the notes
+    for c in chords:
+        c["strum"] = True
+    assert played() == 9
+    chords[1]["strum"] = False
+    assert played() == 5
