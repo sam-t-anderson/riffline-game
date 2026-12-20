@@ -54,6 +54,19 @@ static func signs(brought: Dictionary, pitches: Array, every: PackedFloat32Array
 		log((under + 1e-4) / (base + second + 1e-4)), log(brought["flux"] + 1e-3), of_it / total, log(newest / loudest + 1e-3)])
 
 
+static func own(brought: Dictionary, pitches: Array) -> float:
+	## How much of these notes, overtones and all, isn't the song coming back from the loudspeakers (0 to 1).
+	var left := 0.0
+	var all := 1e-6
+	for midi in pitches:
+		for o in OVERTONES:
+			var i: int = midi + o[0] - LOWEST
+			if i >= 0 and i < brought["new"].size():
+				left += brought["new"][i]
+				all += brought["with song"][i]
+	return left / all
+
+
 static func all_strings(fresh: PackedFloat32Array) -> PackedFloat32Array:
 	## For every note, how much of what's new its overtones could be.
 	var out := PackedFloat32Array()

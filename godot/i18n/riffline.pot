@@ -1450,7 +1450,7 @@ msgid "Couldn't import %s: %s"
 msgstr ""
 
 #: main.gd
-msgid "Playing into a microphone? Use headphones, or the game hears itself and scores that."
+msgid "Playing into a microphone? Use headphones: the game's notes are hard to tell from yours."
 msgstr ""
 
 #: midi_export.gd
@@ -1808,6 +1808,10 @@ msgstr ""
 
 #: screens/calibrate.gd
 msgid "Play the open strings. Tune up first (Learn this song has a tuner), and keep the other strings quiet."
+msgstr ""
+
+#: screens/calibrate.gd
+msgid "Use headphones for this, so the microphone doesn't hear the click."
 msgstr ""
 
 #: screens/calibrate.gd
@@ -2585,7 +2589,7 @@ msgid "Connect your Launchpad by USB and switch it to its Drum layout."
 msgstr ""
 
 #: screens/lessons.gd
-msgid "Plug in a microphone and turn on listening in Settings. Headphones keep the song out of it."
+msgid "Plug in a microphone and turn on listening in Settings. Loudspeakers are fine; headphones are better."
 msgstr ""
 
 #: screens/lessons.gd
@@ -4568,7 +4572,7 @@ msgid "Plug your %s into your audio interface and turn its volume up. For an aco
 msgstr ""
 
 #: screens/welcome.gd
-msgid "Plug in a microphone: a USB mic, or one through your audio interface (a headset or laptop mic works too). Headphones stop the song leaking into it."
+msgid "Plug in a microphone: a USB mic, or one through your audio interface (a headset or laptop mic works too). Loudspeakers are fine; headphones are better."
 msgstr ""
 
 #: screens/welcome.gd

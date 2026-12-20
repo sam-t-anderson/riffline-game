@@ -235,7 +235,7 @@ func _start() -> void:
 		p["judge"].octave_lenient = s["vocals_any_octave"] if p["play_as"] == "vocals" else s["octave_lenient"]
 		p["judge"].pitch_tolerance = Instruments.VOCAL_TOLERANCE[clampi(p["difficulty"], 1, 4) - 1]
 		p["judge"].syllable_window = Instruments.SYLLABLE_WINDOW[clampi(p["difficulty"], 1, 4) - 1]
-		p["judge"].miss_delay = 0.25 if p["play_as"] in ["guitar", "bass"] else 0.0
+		p["judge"].miss_delay = {"guitar": 0.25, "bass": 0.25, "vocals": VoiceInput.LATE}.get(p["play_as"], 0.0)
 		p["judge"].reference_cents = song["chart"]["reference"].get("offsetCents", 0.0)
 		p["judge"].judged.connect(_on_judged.bind(i))
 		p["bursts"] = []
@@ -244,6 +244,7 @@ func _start() -> void:
 		p["pressed_lanes"] = {}
 		p["voice"] = []
 		p["strings_in"] = StringInput.new(p["play_as"])
+		p["voice_in"] = VoiceInput.new()
 		var field := Playfield.new()
 		field.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var kit: Dictionary = song["chart"].get("pads", {}) if p["play_as"] == "pads" else {}
@@ -423,7 +424,7 @@ func _process(delta: float) -> void:
 		var judge: Judge = p["judge"]
 		var arriving: float = now - Calibration.delay_seconds(main.settings.data, p["play_as"]) * t.speed
 		if p.get("live") and not paused:
-			_listen(p, now, delta)
+			_listen(p, now)
 		judge.update(arriving)
 		p["field"].scene = {
 			"now": now, "callout": p["fx"].callout, "targets": p["targets"], "beats": tempo["beats"], "downbeats": downbeats,
@@ -441,22 +442,18 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
-func _listen(p: Dictionary, now: float, delta: float) -> void:
+func _listen(p: Dictionary, now: float) -> void:
 	## Guitar, bass or a microphone on this player's own audio input (as on the play screen).
 	var speed: float = main.transport.speed
 	if p["play_as"] != "vocals":
 		p["strings_in"].listen(p["live"], p["judge"], main.settings.data, now, speed, _song_time)
 		return
-	var heard: Dictionary = p["live"].analyse(440.0)
-	var delay: float = Calibration.audio_delay_seconds(main.settings.data, "vocals",
-		heard["midi"] if heard["clarity"] >= 0.6 else NAN) * speed
-	var at: float = now - delay
-	var r := VoiceInput.listen(p["live"], heard, p["judge"], at, delta * speed,
-		func(usec: int) -> float: return _song_time(usec) - delay,
+	var singer: VoiceInput = p["voice_in"]
+	singer.listen(p["live"], p["judge"], main.settings.data, speed, main.transport.playing, _song_time,
 		(p["field"].layout["low"] + p["field"].layout["high"]) / 2.0)
-	p["voice_on"] = r["on"]
-	p["voice"].append([at, r["shown"]])
-	while p["voice"].size() > 400 or (not p["voice"].is_empty() and p["voice"][0][0] < at - 1.5):
+	p["voice_on"] = singer.on
+	p["voice"].append_array(singer.points)
+	while p["voice"].size() > 400 or (not p["voice"].is_empty() and p["voice"][0][0] < now - 1.7):
 		p["voice"].pop_front()
 
 

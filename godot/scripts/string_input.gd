@@ -20,11 +20,14 @@ const LATE := 0.128  ## ...and the second
 const NEED_EARLY := 0.85  ## how likely a note has to be, right when it's due...
 const NEED := 0.55
 const FAR := 0.35  ## ...and how much likelier at the very edge of being on time: it may be the one before
+const OWN := 0.5  ## beside loudspeakers: how much of a note has to be more than the song's own
 const SAME := 0.05  ## seconds: attacks this close are one
 const SURE := 0.8  ## clarity of a pitch that counts as known
 
 var play_as: String
 var ear := StringEar.new()
+var _brought := {}  ## what the latest attack looked at brought, and...
+var _brought_by := Vector2i(-1, -1)  ## ...which that was: [its sample, whether it was the early look]
 var _looked := {}  ## attacks (their sample) that had their first look
 var _done := -1  ## attacks up to this sample are dealt with
 var _counted := -INF  ## song time of the latest attack that was a hit
@@ -53,7 +56,7 @@ func listen(live: Node, judge, settings: Dictionary, now: float, speed: float, s
 	var known: bool = heard["clarity"] >= SURE and not is_nan(heard["midi"])
 	if onset >= 0 and is_nan(_onset_t) and (known or heard["chroma"].max() > 0.0):
 		_onset_t = float(song_time.call(onset)) - Calibration.audio_delay_seconds(settings, play_as, heard["midi"] if known else NAN) * speed
-	if not is_nan(_onset_t) and absf(_onset_t - _counted) > SAME:
+	if not is_nan(_onset_t) and absf(_onset_t - _counted) > SAME and _is_own(live, onset, roundi(heard["midi"]) if known else -1, judge, _onset_t):
 		if not judge.audio(arriving, _onset_t, heard["midi"], heard["clarity"], heard["chroma"]).is_empty():
 			_counted = _onset_t
 	if live.ear != ear:
@@ -69,9 +72,35 @@ func listen(live: Node, judge, settings: Dictionary, now: float, speed: float, s
 	if rounded != _pitch:
 		_pitch = rounded
 		_pitch_t = arriving - LEGATO_LAG.get(play_as, 0.03) * speed if known else NAN
-	if known and not is_nan(_pitch_t):
+	if known and not is_nan(_pitch_t) and not (ear.room.comes_back and ear.room.own(10) < OWN):
 		judge.legato(_pitch_t, heard["midi"], heard["clarity"])
 	return heard
+
+
+func _what(attack: Array, early: bool) -> Dictionary:
+	var which := Vector2i(attack[0], int(early))
+	if which != _brought_by:
+		_brought_by = which
+		_brought = ear.brought(attack, EARLY if early else LATE)
+	return _brought
+
+
+func _is_own(live: Node, onset: int, clear: int, judge, time: float) -> bool:
+	## Whether a note came from the player, and not from the loudspeakers: the song has the same part in it.
+	if not ear.room.comes_back:
+		return true
+	for attack in ear.attacks:
+		if absf(live.usec_of(ear.sample_of(attack)) - onset) > SAME * 1e6 or not ear.ready_for(attack, EARLY):
+			continue
+		var pitches := [clear]
+		if clear < 0:
+			var due: Array = judge.due(time)
+			if due.is_empty():
+				return false
+			pitches = due[0]["parts"].map(func(p): return int(p["midi"]))
+		if NoteCheck.own(_what(attack, not ear.ready_for(attack, LATE)), pitches) >= OWN:
+			return true
+	return false
 
 
 func _look_at(attack: Array, clear: int, live: Node, judge, settings: Dictionary, speed: float, song_time: Callable) -> void:
@@ -89,7 +118,7 @@ func _look_at(attack: Array, clear: int, live: Node, judge, settings: Dictionary
 	var due: Array = judge.due(time - Calibration.delay_seconds(settings, play_as) * speed)
 	if due.is_empty():
 		return
-	var brought := ear.brought(attack, EARLY if early else LATE)
+	var brought := _what(attack, early)
 	var every := NoteCheck.all_strings(brought["new"])
 	# The pitch that's heard, when there's a clear one: a fret beside the one that's due sounds much like it, but then
 	# this is likelier still.
@@ -106,6 +135,8 @@ func _look_at(attack: Array, clear: int, live: Node, judge, settings: Dictionary
 		if kind == "note" and instead > likely and clear != pitches[0] and not (judge.octave_lenient and posmod(clear - pitches[0], 12) == 0):
 			continue
 		var off: float = clampf((absf(time - float(target["t"])) - 0.04) / 0.1, 0.0, 1.0) if not judge.wait_mode else 0.0
+		if ear.room.comes_back and NoteCheck.own(brought, pitches) < OWN:
+			continue
 		if likely >= minf(0.97, (NEED_EARLY if early else NEED) + FAR * off) and likely > most + (0.0 if best.is_empty() else 0.25):
 			best = target
 			most = likely

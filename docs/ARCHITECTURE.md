@@ -290,7 +290,31 @@ Tune asks the same about the string it's waiting for.
 * Beside that, a string that sounds alone is known by its pitch, sooner still, and a pitch that moves without an attack
   is a hammer-on, pull-off or slide. One attack is never two hits.
 
-It takes 6 to 7% of one processor core on a desktop PC.
+It takes about 5% of one processor core on a desktop PC.
+
+### Hearing singers
+`voice_ear.gd` looks at the spectrum 30 times a second for the pitch whose overtones are all there, with little between
+them. `voice_input.gd` gives each look to the judge with the time it's from, so that it doesn't matter when it was
+recognised. Rapped syllables come from the loudness (`live_audio.gd`), as long as somebody is there.
+
+### Loudspeakers in the same room
+A microphone hears the song too, with the part that's being played in it. But the game knows what it plays:
+`live_audio.gd` captures that beside the microphone, sample for sample, and `room.gd` finds out how it comes back.
+
+* **How late:** at which delay new sound in the song turns up as new sound in the microphone, in each part of the
+  spectrum on its own. The loudness alone isn't enough: a steady rhythm matches itself an eighth note later.
+* **How strongly, at each place in the spectrum:** out of 150 moments of the last ten seconds in which the song sounded
+  there, those where the microphone had least next to it are the song alone. Two limits keep the player out of that: a
+  room has no high peaks, and loudspeakers bring back the whole song, not only the bass line somebody is playing along with.
+
+That much, and a margin, is taken off: from the spectrum a voice is looked for in, and from what an attack brought on a
+guitar. There a note also has to be at least half the player's own. With headphones or a cable nothing comes back, so
+nothing is taken off. A song that comes back more than 0.6 s late isn't recognised, and then everything counts as the
+player's.
+
+### Quiet inputs
+Sound cards differ tenfold in how much they give. What counts as silence therefore goes by the last six seconds: 3% of
+the loud moments, and never more than the noise gate in Settings. If the player has raised that gate, it's used as it is.
 
 ### Attacks
 For everything that isn't judged (menus, the tuner, the pitch shown), `live_audio.gd` notices an attack when the level rises well above what was ringing, which takes 10 to

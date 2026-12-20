@@ -105,7 +105,7 @@ func finish(t: float) -> Callable:
 	var speed: float = _main.transport.speed
 	var from := Calibration.median(_starts)
 	var how := {"strings": _track.get("tuning", {}).get("strings", []), "chords": _track.get("chords", []).duplicate(true) if strums else [],
-		"from": from, "speed": speed, "cents": _cents, "gate": _main.live_audio.gate}
+		"from": from, "speed": speed, "cents": _cents, "gate": _main.live_audio.threshold}
 	return func() -> Array:
 		var heard: Array = ByEar.sung(pcm, rate, how) if part == "vocals" else ByEar.hear(pcm, rate, part, how)
 		for n in heard:

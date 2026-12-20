@@ -149,7 +149,7 @@ func _step_connect() -> void:
 	if _uses_audio():
 		var how := tr("Plug your %s into your audio interface and turn its volume up. For an acoustic, a microphone works too.") % Instruments.name_of(play_as).to_lower()
 		if play_as == "vocals":
-			how = tr("Plug in a microphone: a USB mic, or one through your audio interface (a headset or laptop mic works too). Headphones stop the song leaking into it.")
+			how = tr("Plug in a microphone: a USB mic, or one through your audio interface (a headset or laptop mic works too). Loudspeakers are fine; headphones are better.")
 		_body.add_child(UI.label(how, 17, D.TEXT, false, true))
 		_body.add_child(UI.toggle(tr("Listen to my audio interface"), s["audio_input"], func(v):
 			s["audio_input"] = v

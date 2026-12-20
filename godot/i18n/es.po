@@ -1493,8 +1493,8 @@ msgid "Couldn't import %s: %s"
 msgstr "No se pudo importar %s: %s"
 
 #: main.gd
-msgid "Playing into a microphone? Use headphones, or the game hears itself and scores that."
-msgstr "¿Tocas ante un micrófono? Usa auriculares, o el juego se oirá a sí mismo y puntuará eso."
+msgid "Playing into a microphone? Use headphones: the game's notes are hard to tell from yours."
+msgstr "¿Tocas delante de un micrófono? Usa auriculares: cuesta distinguir las notas del juego de las tuyas."
 
 #: midi_export.gd
 #: take_file.gd
@@ -1852,6 +1852,10 @@ msgstr "%d segundos"
 #: screens/calibrate.gd
 msgid "Play the open strings. Tune up first (Learn this song has a tuner), and keep the other strings quiet."
 msgstr "Toca las cuerdas al aire. Afina primero (Aprender esta canción tiene un afinador) y que no suenen las demás cuerdas."
+
+#: screens/calibrate.gd
+msgid "Use headphones for this, so the microphone doesn't hear the click."
+msgstr "Usa auriculares para esto, para que el micrófono no oiga el clic."
 
 #: screens/calibrate.gd
 msgid "You can skip one you don't have, or finish early: what's been measured is kept."
@@ -2628,8 +2632,8 @@ msgid "Connect your Launchpad by USB and switch it to its Drum layout."
 msgstr "Conecta el Launchpad por USB y ponlo en su disposición Drum."
 
 #: screens/lessons.gd
-msgid "Plug in a microphone and turn on listening in Settings. Headphones keep the song out of it."
-msgstr "Conecta un micrófono y activa la escucha en Ajustes. Con auriculares, la canción no se cuela."
+msgid "Plug in a microphone and turn on listening in Settings. Loudspeakers are fine; headphones are better."
+msgstr "Conecta un micrófono y activa la escucha en Ajustes. Con altavoces funciona; con auriculares, mejor."
 
 #: screens/lessons.gd
 #: screens/menu.gd
@@ -4615,8 +4619,8 @@ msgid "Plug your %s into your audio interface and turn its volume up. For an aco
 msgstr "Conecta %s a tu interfaz de audio y sube el volumen. Para una acústica también vale un micrófono."
 
 #: screens/welcome.gd
-msgid "Plug in a microphone: a USB mic, or one through your audio interface (a headset or laptop mic works too). Headphones stop the song leaking into it."
-msgstr "Conecta un micrófono: uno USB, o uno por tu interfaz de audio (también vale el de unos auriculares o el del portátil). Con auriculares, la canción no se cuela."
+msgid "Plug in a microphone: a USB mic, or one through your audio interface (a headset or laptop mic works too). Loudspeakers are fine; headphones are better."
+msgstr "Conecta un micrófono: uno USB o uno a través de tu interfaz de audio (también sirve el de unos cascos o el del portátil). Con altavoces funciona; con auriculares, mejor."
 
 #: screens/welcome.gd
 msgid "Sing a note…"

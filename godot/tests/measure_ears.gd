@@ -33,11 +33,20 @@ func _init() -> void:
 	for name in args.slice(2):
 		var about: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(folder.path_join(name + ".json")))
 		var pcm := FileAccess.get_file_as_bytes(folder.path_join(name + ".f32")).to_float32_array()
+		var song := PackedFloat32Array()  # what came out of the loudspeakers, if there were any
+		if FileAccess.file_exists(folder.path_join(name + ".song")):
+			song = FileAccess.get_file_as_bytes(folder.path_join(name + ".song")).to_float32_array()
+		var limit := float(OS.get_environment("MEASURE_SECONDS")) * (2.0 if about["part"] == "bass" else 1.0)
+		if limit > 0.0 and limit < about["seconds"]:  # only the beginning, for a quick look
+			pcm = pcm.slice(0, int(limit * about["rate"]))
+			about["seconds"] = limit
+			about["notes"] = about["notes"].filter(func(n): return n[0] < limit - 0.6)
+			about["chords"] = about["chords"].filter(func(c): return c[0] < limit - 0.6)
 		if mode == "signs":
 			var f := FileAccess.open(folder.path_join(name + ".signs"), FileAccess.WRITE)
-			f.store_buffer(_signs(about, pcm).to_byte_array())
+			f.store_buffer(_signs(about, pcm, song).to_byte_array())
 		else:
-			var out := _write(about, pcm) if mode == "write" else _judge(about, pcm)
+			var out := _write(about, pcm) if mode == "write" else _judge(about, pcm, song)
 			var f := FileAccess.open(folder.path_join("%s.%s" % [name, mode]), FileAccess.WRITE)
 			f.store_string(JSON.stringify(out))
 		print("done ", name)
@@ -68,13 +77,17 @@ func _chords(about: Dictionary) -> Array:
 		return chord)
 
 
-func _play(live: Node, pcm: PackedFloat32Array, rate: float, frame: Callable) -> void:
+func _play(live: Node, pcm: PackedFloat32Array, rate: float, frame: Callable, song := PackedFloat32Array()) -> void:
+	## `song`: what the game was playing meanwhile, where the recording has loudspeakers in it.
 	var step := int(rate * FRAME)
 	for at in range(step, pcm.size() + 1, step):
 		var block := PackedVector2Array()
 		for i in range(at - step, at):
 			block.append(Vector2(pcm[i], pcm[i]))
-		live.hear(block, int(at / rate * 1e6))
+		var played := PackedVector2Array()
+		for i in range(at - step, at) if at <= song.size() else []:
+			played.append(Vector2(song[i], song[i]))
+		live.hear(block, int(at / rate * 1e6), played)
 		frame.call(at / rate)
 
 
@@ -88,7 +101,7 @@ func _listener(about: Dictionary) -> Node:
 	return live
 
 
-func _judge(about: Dictionary, pcm: PackedFloat32Array) -> Dictionary:
+func _judge(about: Dictionary, pcm: PackedFloat32Array, song: PackedFloat32Array) -> Dictionary:
 	## {"right", "wrong": [[time, length, pitches, hit, when]]}, for singing at two difficulties.
 	var out := {}
 	var part: String = about["part"]
@@ -104,15 +117,17 @@ func _judge(about: Dictionary, pcm: PackedFloat32Array) -> Dictionary:
 			var judge = Judge.new(targets)
 			if part == "vocals":
 				judge.pitch_tolerance = Instruments.VOCAL_TOLERANCE[level - 1]
+				judge.miss_delay = VoiceInput.LATE
+				var singer := VoiceInput.new()
 				_play(live, pcm, about["rate"], func(now: float) -> void:
-					VoiceInput.listen(live, live.analyse(440.0), judge, now, FRAME, clock, 60.0)
-					judge.update(now))
+					singer.listen(live, judge, settings, 1.0, true, clock, 60.0)
+					judge.update(now), song)
 			else:
 				judge.miss_delay = 0.25
 				var ears := StringInput.new(part)
 				_play(live, pcm, about["rate"], func(now: float) -> void:
 					ears.listen(live, judge, settings, now, 1.0, clock)
-					judge.update(now))
+					judge.update(now), song)
 			judge.update(about["seconds"] + 2.0)
 			live.free()
 			out["%s%s" % ["wrong" if off else "right", str(level) if part == "vocals" else ""]] = targets.map(func(t):
@@ -132,7 +147,7 @@ func _write(about: Dictionary, pcm: PackedFloat32Array) -> Dictionary:
 	return out
 
 
-func _signs(about: Dictionary, pcm: PackedFloat32Array) -> PackedFloat32Array:
+func _signs(about: Dictionary, pcm: PackedFloat32Array, song: PackedFloat32Array) -> PackedFloat32Array:
 	## Rows of fifteen: which target, how many semitones off, how many pitches, seconds from it to the attack, 0,
 	## seconds listened, and note_check.gd's nine signs. For every attack near a target; a wrong note only where
 	## nobody played it.
@@ -164,7 +179,7 @@ func _signs(about: Dictionary, pcm: PackedFloat32Array) -> PackedFloat32Array:
 						if off != 0 and _was_played(pitches, near):
 							continue
 						rows.append_array(PackedFloat32Array([i, off, pitches.size(), time - t["t"], 0.0, seconds]))
-						rows.append_array(NoteCheck.signs(brought, pitches, every)))
+						rows.append_array(NoteCheck.signs(brought, pitches, every)), song)
 	live.free()
 	return rows
 

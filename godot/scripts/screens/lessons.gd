@@ -12,7 +12,7 @@ const HOW_TO_CONNECT := {
 	"keys": "Connect your keyboard by USB (MIDI). No keyboard? Turn on the computer keyboard in Settings.",
 	"drums": "Connect your e-kit by USB (MIDI). Re-map pads in Settings if a drum doesn't register.",
 	"pads": "Connect your Launchpad by USB and switch it to its Drum layout.",
-	"vocals": "Plug in a microphone and turn on listening in Settings. Headphones keep the song out of it.",
+	"vocals": "Plug in a microphone and turn on listening in Settings. Loudspeakers are fine; headphones are better.",
 }
 
 var main: Node

@@ -5,7 +5,7 @@
     python scripts/check_all.py --skip-plays                 # only the Python, Godot, layout and walk-through tests
 
 The test plays and their skills are read from .github/workflows/ci.yml, so this runs what CI does
-(and two more, HERE_ONLY).
+(and some more, HERE_ONLY).
 Exits with 1 if anything failed, and prints what. The iOS plugin's parser test needs a C++ compiler
 (g++ or clang++) and is reported as skipped without one.
 """
@@ -23,7 +23,8 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-HERE_ONLY = [("guitar-capo", "perfect"), ("vocals-harmony", "perfect")]  # left out of CI to save its minutes
+HERE_ONLY = [("guitar-capo", "perfect"), ("vocals-harmony", "perfect"),  # left out of CI to save its minutes
+             ("guitar-room", "good"), ("vocals-room", "good"), ("guitar-room", "silent"), ("vocals-room", "silent")]
 PLAY_SECONDS = 150  # a test play takes about 45 s; a stuck one is stopped
 
 
@@ -96,7 +97,7 @@ def parser_test() -> tuple[bool | None, str]:
 def play(godot: str, instrument: str, skill: str, folder: Path) -> tuple[bool, str]:
     report = folder / (re.sub(r"\W", "_", f"{instrument}_{skill}") + ".json")
     _, out = run([godot, "--headless", "--audio-driver", "Dummy", "--path", "godot", "--", f"--playtest={instrument}",
-                  f"--playtest-skill={skill}", "--playtest-fail=normal", f"--playtest-out={report}"], PLAY_SECONDS)
+                  f"--playtest-skill={skill}", f"--playtest-fail={'off' if skill == 'silent' else 'normal'}", f"--playtest-out={report}"], PLAY_SECONDS)
     errors = [line for line in out.splitlines() if "SCRIPT ERROR" in line][:3]
     if not report.exists():
         return False, "\n".join(["no report"] + errors + out.splitlines()[-5:])

@@ -86,6 +86,7 @@ var _banner_until := 0
 var meter: FailMeter  ## null unless failing songs is on (never in lessons)
 var _in_song := {}  ## everything the song has for this part, whatever the difficulty (Levels.times_of)
 var strings_in: StringInput  ## guitar and bass: hears what's played by its sound
+var voice_in: VoiceInput  ## ...and a singer
 var offsets: Array = []  ## hit time minus note time, for every hit this run (the timing chart)
 var assisted := false  ## autoplay, wait mode or a slower speed was used: not a personal best
 var follow: Follow  ## the difficulty goes with how you play, or null
@@ -179,6 +180,7 @@ func _ready() -> void:
 		main.live_audio.on_sound = listening.keep_sound
 	main.live_audio.profile = play_as if play_as in ["bass", "vocals"] else "guitar"
 	strings_in = StringInput.new(play_as)
+	voice_in = VoiceInput.new()
 	if not lesson.is_empty():
 		guide.start_step(0)
 		return
@@ -194,6 +196,8 @@ func _exit_tree() -> void:
 	listening.leave()
 	tone.leave()
 	main.live_audio.on_sound = Callable()
+	main.live_audio.let_go(strings_in.ear)
+	main.live_audio.let_go(voice_in.ear)
 	main.transport.pause()
 	if led:
 		led.stop()
@@ -234,7 +238,7 @@ func rebuild() -> void:
 	judge.octave_lenient = s["vocals_any_octave"] if play_as == "vocals" else s["octave_lenient"]
 	judge.pitch_tolerance = Instruments.VOCAL_TOLERANCE[clampi(difficulty, 1, 4) - 1]
 	judge.syllable_window = Instruments.SYLLABLE_WINDOW[clampi(difficulty, 1, 4) - 1]
-	judge.miss_delay = 0.25 if play_as in ["guitar", "bass"] else 0.0  # pitch needs audio after the attack
+	judge.miss_delay = {"guitar": 0.25, "bass": 0.25, "vocals": VoiceInput.LATE}.get(play_as, 0.0)  # it takes sound to know
 	judge.reference_cents = song["chart"]["reference"].get("offsetCents", 0.0)
 	judge.judged.connect(_on_judged)
 	_relayout()
@@ -397,21 +401,14 @@ func _on_pedal(down: bool, time_usec: int) -> void:
 		listening.take.pedal(_song_time(time_usec) - _delay(), down)
 
 
-func _listen_to_voice(now: float, delta: float) -> void:
-	## Vocals: what's heard now was sung `delay` ago; it builds up the note being sung then.
-	heard = main.live_audio.analyse(440.0)
-	var clear: bool = heard["clarity"] >= 0.6 and not is_nan(heard["midi"])
-	var speed: float = main.transport.speed
-	var delay: float = Calibration.audio_delay_seconds(main.settings.data, "vocals", heard["midi"] if clear else NAN) * speed
-	var sung_at: float = now - delay
-	var dt := delta * speed if main.transport.playing else delta
-	var r := VoiceInput.listen(main.live_audio, heard, judge, sung_at, dt,
-		func(usec: int) -> float: return _song_time(usec) - delay, (playfield.layout["low"] + playfield.layout["high"]) / 2.0)
-	_voice_on = r["on"]
-	_voice.append([sung_at, r["shown"]])
+func _listen_to_voice(now: float) -> void:
+	heard = voice_in.listen(main.live_audio, judge, main.settings.data, main.transport.speed, main.transport.playing, _song_time,
+		(playfield.layout["low"] + playfield.layout["high"]) / 2.0)
+	_voice_on = voice_in.on
+	_voice.append_array(voice_in.points)
 	if listening.taking():
-		listening.take.voice.append([sung_at, r["shown"]])
-	while not _voice.is_empty() and (_voice[0][0] < sung_at - VOICE_TRAIL or _voice.size() > 400):
+		listening.take.voice.append_array(voice_in.points)
+	while not _voice.is_empty() and (_voice[0][0] < now - VOICE_TRAIL - 0.2 or _voice.size() > 400):
 		_voice.pop_front()  # (the count limit matters while wait mode holds the clock still)
 
 
@@ -646,7 +643,7 @@ func _process(_delta: float) -> void:
 		heard = strings_in.listen(main.live_audio, judge, main.settings.data, now, transport.speed, _song_time)
 	if play_as == "vocals" and main.live_audio.active and not paused:
 		judge.holding = waiting
-		_listen_to_voice(now, _delta)
+		_listen_to_voice(now)
 	if autoplay and not paused:
 		judge.autoplay(now)
 	if judge.wait_mode and not paused and not guide.passed:

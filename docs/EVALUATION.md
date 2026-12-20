@@ -167,21 +167,51 @@ them were used for learning and trying things; these are the other half, which n
 
 | Played exactly right | Before | Now | Played a semitone off, now |
 |---|---|---|---|
-| Acoustic guitar solos (GuitarSet, 15): single notes | 78% | 98% | 9% |
-| Acoustic guitar backing (GuitarSet, 15): chords | 62% | 90% | 5% |
-| ...and the single notes between them | 40% | 68% | 7% |
-| Electric guitar, a band's parts (Guitar-TECHS, 6, direct and from the amp): single notes | 33% | 87% | 4% |
-| ...chords | 66% | 89% | 10% |
-| Bass: the solos and electric parts at half speed, an octave lower | 49% | 74% | 3% |
+| Acoustic guitar solos (GuitarSet, 15): single notes | 78% | 98% | 10% |
+| Acoustic guitar backing (GuitarSet, 15): chords | 62% | 89% | 5% |
+| ...and the single notes between them | 40% | 70% | 7% |
+| Electric guitar, a band's parts (Guitar-TECHS, 6, direct and from the amp): single notes | 33% | 89% | 5% |
+| ...chords | 66% | 93% | 12% |
+| Bass: the solos and electric parts at half speed, an octave lower | 49% | 76% | 4% |
 
 Playing something else altogether, 6% of single notes and 14% of chords count by chance (3 and 6% before). Hits are
 judged 5 to 20 ms early, which may be the collections' own timing (with synthesized strings it's under 1). There's no open collection of bass
 guitar with its notes, hence the half speed.
 
-**Singing** needed no change. Of 20 recordings of people singing alone (vocadito) 92% of the notes count on Easy and
-83% on Expert; three semitones off, 7 and 1%.
+**Singing:** of 20 recordings of people singing alone (vocadito) 94% of the notes count on Easy and 90% on Expert (92 and
+83% before `voice_ear.gd`); three semitones off, 4 and 0%.
 
-`scripts/measure_ears.py` does all this again, and learns the weights, given the same recordings.
+#### At home
+
+Those recordings are cleaner than most homes. So the same half once more, as it would sound there: distorted, with mains
+hum, through a cheap microphone, from a sound card that gives a twentieth of the level, and with a song coming out of
+loudspeakers in the same room (three real songs without the part that's played, through a made-up room, 30 ms late). 15
+seconds each of 16 to 21 recordings per row; before and now, with what counts a semitone off (for singing three) now:
+
+| | Guitar solos | Guitar chords | Bass | Singing, Easy | Singing, Expert |
+|---|---|---|---|---|---|
+| A little distorted | 99 → 99% (8) | 93 → 94% (10) | 88 → 90% (5) | | |
+| Very distorted | 100 → 100% (8) | 93 → 92% (13) | 90 → 91% (7) | | |
+| Hum and hiss | 99 → 99% (6) | 92 → 91% (4) | 86 → 86% (2) | 92 → 93% (4) | 79 → 89% |
+| Cheap microphone | 98 → 99% (11) | 90 → 91% (6) | 88 → 87% (9) | 90 → 94% (4) | 78 → 89% |
+| Very quiet input | 44 → 98% (6) | 57 → 82% (4) | 40 → 85% (3) | 22 → 93% (4) | 17 → 88% |
+| Loudspeakers, 12 dB quieter than the player | 98 → 99% (5) | 91 → 91% (9) | 88 → 86% (8) | 86 → 92% (3) | 72 → 85% |
+| ...6 dB quieter | 97 → 98% (7) | 89 → 87% (11) | 85 → 85% (7) | 51 → 90% (3) | 37 → 83% |
+| ...as loud as the player | 90 → 94% (5) | 81 → 83% (13) | 79 → 79% (7) | 13 → 83% (6) | 8 → 75% |
+
+Distortion and hum turned out not to matter. Quiet inputs and loudspeakers did, above all for singers. The other way
+round, the song's own guitarist or singer mustn't score for somebody who isn't playing. With nobody there, and the part at a quarter
+of its loudness as the game has it, 46% of the guitar chords, 19% of the single notes and 15% of the bass notes used to count; now it's
+13, 8 and 10%, about what something else altogether gets by chance. Of the sung notes 8% count (4% before).
+
+It has a price where the player plays exactly what's on the recording, since then the two are hard to tell apart. With the
+recordings' own guitarists, bassists and singers as the players and the loudspeakers 6 dB down, 92% of the chords count (98%
+before), 79% of the single notes (79%), 59% of the bass notes (46%) and 88% of the sung ones on Easy (69%).
+
+The rooms are calculated, not recorded, and all of them are small. Nobody has tried it at home yet.
+
+`scripts/measure_ears.py` does all this again (its loudspeakers play the demo song, or any other that's been analysed), and
+learns the weights, given the same recordings.
 
 ### Parts played in (December 2026)
 
@@ -202,7 +232,8 @@ where the others always sound along a little: the best way found was wrong for 2
 With synthesized strings, varying in tone, loudness and picking, single notes and basses come out 99 to 100% right, and
 through the chart editor with the song running 268 of 268. Drums and keys over MIDI: 261 of 261.
 
-Not measured: amplifiers with a lot of distortion, real bass guitars, and music from loudspeakers in the same room.
+Not measured: real amplifiers with a lot of distortion, real bass guitars, and real rooms with loudspeakers in them. When
+playing a part in, the song isn't taken off the microphone; that still needs headphones.
 
 ### Tried and not kept
 

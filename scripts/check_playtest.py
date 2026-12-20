@@ -11,6 +11,7 @@ Rules, per instrument:
   perfect  every note recognised (95% for heard instruments: CI's virtual machines are noisy), not failed
   good     at least 90% recognised; skipped or wrong notes credited at most once (a stray can land)
   bad      with the fail meter on, the song is failed before the end
+  silent   nobody plays (but the song may come out of loudspeakers): at most one note in five counts, while it gets to know the room
 """
 from __future__ import annotations
 
@@ -56,6 +57,8 @@ def problems(report: dict) -> list[str]:
                 out.append(f"{key}: only {r['recognised_%']}% recognised")
             if credited > 1:
                 out.append(f"{key}: {credited} skipped or wrong notes were counted as hits")
+        if skill == "silent" and credited > 0.2 * c["intended_misses"]:
+            out.append(f"{key}: {credited} notes counted although nobody played")
         if skill == "bad" and r.get("fail_mode", "off") != "off" and not r["failed"]:
             out.append(f"{key}: a mostly-missing run got through with failing on")
     return out

@@ -8,15 +8,21 @@ const Pitch := preload("res://scripts/pitch.gd")
 const INPUT_BUS := "Input"
 var bus_name := INPUT_BUS  ## band mode gives a second listener its own bus ("Input2")
 const RING := 16384
+const USUAL_GATE := 0.008
 const PROFILES := {"bass": [28.0, 450.0, 6000.0], "guitar": [70.0, 1400.0, 12000.0],
 	"vocals": [70.0, 1100.0, 12000.0]}
 
 var active := false
 var on_sound := Callable()  ## called with everything heard: (samples, when the first one was, in usec)
 var ear: RefCounted  ## guitar and bass while playing: listens for the notes that are due (string_ear.gd)
+var voice: RefCounted  ## a singer's microphone while playing: finds the pitch, also beside loudspeakers (voice_ear.gd)
 var profile := "guitar"
 var lowest := 0.0  ## Hz: listen this far down, for strings below the profile's range (see listen_for)
-var gate := 0.008
+var gate := USUAL_GATE:  ## the player's setting: quieter than this is silence...
+	set(value):
+		gate = value
+		threshold = value
+var threshold := USUAL_GATE  ## ...or than this, on an input that turns out to be quiet (_find_silence)
 var channel := 0
 var level := 0.0
 var last_onset_usec := -1  ## when the latest attack began
@@ -27,10 +33,15 @@ var mix_rate := 48000.0
 
 var _player: AudioStreamPlayer
 var _capture: AudioEffectCapture
+var _song: AudioEffectCapture  ## what the game itself plays, for telling it from the player
+var _song_missing := 0  ## frames in a row without any of it
 var _spectrum: AudioEffectSpectrumAnalyzerInstance
 var _ring := PackedFloat32Array()
 var _write := 0
 var _levels: Array = []  ## [time_usec, level]
+var _moments := PackedFloat32Array()  ## the loudest of each twentieth of a second, the last six seconds
+var _moment := 0.0  ## ...and of the one going on
+var _moment_left := 0
 var _peaks: Array = []  ## peak |sample| of the newest blocks, spanning one period of the lowest note
 var _written := 0  ## samples captured so far
 var _arrivals: Array = []  ## see _keep_time
@@ -73,13 +84,15 @@ func start(device := "Default") -> void:
 		var analyzer := AudioEffectSpectrumAnalyzer.new()
 		analyzer.fft_size = AudioEffectSpectrumAnalyzer.FFT_SIZE_4096
 		AudioServer.add_bus_effect(bus, analyzer)
-		AudioServer.set_bus_volume_db(bus, -80.0)  # listen only; don't play the input back
+		AudioServer.set_bus_mute(bus, true)  # listen only; don't play the input back
 	_capture = AudioServer.get_bus_effect(bus, 0) as AudioEffectCapture
 	_spectrum = AudioServer.get_bus_effect_instance(bus, 1) as AudioEffectSpectrumAnalyzerInstance
 	mix_rate = AudioServer.get_mix_rate()
 	_ring.resize(RING)
 	_ring.fill(0.0)
 	_arrivals.clear()
+	_moments.clear()
+	threshold = gate
 	_dips.clear()
 	syllables.clear()
 	sounding.clear()
@@ -112,26 +125,45 @@ func stop() -> void:
 		_player.stop()
 		_player.queue_free()
 		_player = null
+	ear = null
+	voice = null
+	_forget_the_song()
 	active = false
+
+
+func _exit_tree() -> void:
+	stop()
 
 
 func _process(_delta: float) -> void:
 	if not active or _capture == null:
 		return
 	var frames := _capture.get_frames_available()
+	if _song and frames > 0:
+		var played := _song.get_frames_available()
+		_song_missing = 0 if played > 0 else _song_missing + 1
+		if _song_missing > 10:  # better the player alone than nothing
+			_forget_the_song()
+		else:
+			frames = mini(frames, played)  # both run off one clock; keep them side by side
 	if frames <= 0:
 		return
-	hear(_capture.get_buffer(frames), Time.get_ticks_usec() - int(AudioServer.get_output_latency() * 1e6))
+	hear(_capture.get_buffer(frames), Time.get_ticks_usec() - int(AudioServer.get_output_latency() * 1e6),
+		_song.get_buffer(frames) if _song else PackedVector2Array())
 
 
-func hear(buf: PackedVector2Array, now: int) -> void:
-	## Some sound, the last of it heard at `now` (usec).
+func hear(buf: PackedVector2Array, now: int, song := PackedVector2Array()) -> void:
+	## Some sound, the last of it heard at `now` (usec), and what the game was playing as it came in.
 	var block := 256
 	_written += buf.size()
 	_keep_time(now)
 	_written -= buf.size()
 	if ear:
-		ear.feed(buf, channel)
+		ear.gate = threshold
+		ear.feed(buf, channel, song)
+	if voice:
+		voice.gate = threshold
+		voice.feed(buf, channel, song)
 	if on_sound.is_valid():
 		on_sound.call(buf, _sample_zero + int(_written / mix_rate * 1e6))
 	for start in range(0, buf.size(), block):
@@ -143,6 +175,7 @@ func hear(buf: PackedVector2Array, now: int) -> void:
 			_write = (_write + 1) % RING
 			peak = maxf(peak, absf(v))
 		_written += stop - start
+		_find_silence(peak, stop - start)
 		# The level is the waveform's peak over at least one period of the lowest note. A block
 		# alone is shorter than a low string's period, so its level would rise and fall with the
 		# wave and a ringing note would keep looking like new attacks.
@@ -162,7 +195,7 @@ func hear(buf: PackedVector2Array, now: int) -> void:
 		for entry in _levels:
 			if t - entry[0] > 25000 and entry[0] >= _detected_usec + 30000:
 				floor_level = minf(floor_level, entry[1])
-		if level > gate * 2.0 and level > floor_level * 1.8 and t - _detected_usec > 90000:
+		if level > threshold * 2.0 and level > floor_level * 1.8 and t - _detected_usec > 90000:
 			_detected_usec = t
 			last_onset_usec = t - _attack_age()
 			_onset_written = _written - (stop - start)
@@ -170,11 +203,71 @@ func hear(buf: PackedVector2Array, now: int) -> void:
 			_hear_syllable(int((_written - (stop - start)) / mix_rate * 1e6))
 
 
+func _find_silence(peak: float, samples: int) -> void:
+	## Many sound cards give a guitar or microphone at a tenth or less of what others do, and all of it would pass for
+	## silence. So what counts as silence goes by the last few seconds: well under the loud moments, and over the
+	## room's own noise where a pause lets it through. Only when loud and quiet differ, unlike in a steady hum.
+	_moment = maxf(_moment, peak)
+	_moment_left -= samples
+	if _moment_left > 0:
+		return
+	_moment_left = int(mix_rate / 20.0)
+	_moments.append(_moment)
+	_moment = 0.0
+	if _moments.size() > 120:
+		_moments = _moments.slice(-120)
+	if _moments.size() < 10 or _moments.size() % 5 != 0 and _moments.size() < 120:
+		return
+	var sorted := _moments.duplicate()
+	sorted.sort()
+	var quiet := sorted[sorted.size() / 10]
+	var loud := sorted[sorted.size() * 19 / 20]
+	if loud > quiet * 2.5 and gate <= USUAL_GATE:  # (who raised it has a reason)
+		var noise := sorted[2] * 1.5 if sorted[2] < loud * 0.06 else 0.0
+		var wanted := clampf(maxf(noise, loud * 0.03), gate * 0.08, gate)
+		threshold = wanted if wanted < threshold else lerpf(threshold, wanted, 0.05)
+
+
 func listen_with(with: RefCounted) -> void:
 	ear = with
-	ear.gate = gate
+	ear.gate = threshold
 	ear.begin = _written
 	ear.start(mix_rate)
+	_hear_the_song()
+
+
+func listen_to_singer(with: RefCounted) -> void:
+	voice = with
+	voice.gate = threshold
+	voice.begin = _written
+	voice.start(mix_rate)
+	_hear_the_song()
+
+
+func let_go(of: RefCounted) -> void:
+	## Whoever had that ear doesn't need it any more.
+	if ear == of:
+		ear = null
+	if voice == of:
+		voice = null
+	if ear == null and voice == null:
+		_forget_the_song()
+
+
+func _hear_the_song() -> void:
+	if _song == null and _capture and active:
+		_song = AudioEffectCapture.new()
+		_song_missing = 0
+		AudioServer.add_bus_effect(0, _song)
+		_capture.clear_buffer()
+
+
+func _forget_the_song() -> void:
+	for i in AudioServer.get_bus_effect_count(0) if _song else 0:
+		if AudioServer.get_bus_effect(0, i) == _song:
+			AudioServer.remove_bus_effect(0, i)
+			break
+	_song = null
 
 
 func usec_of(sample: int) -> int:
@@ -199,7 +292,7 @@ func _attack_age() -> int:
 	for k in wave:
 		before = maxf(before, peaks[k])
 	for k in range(wave, peaks.size()):
-		if peaks[k] > before * 1.3 and peaks[k] > gate:
+		if peaks[k] > before * 1.3 and peaks[k] > threshold:
 			return int((peaks.size() - k) * hop / mix_rate * 1e6)
 		before = 0.0
 		for i in range(k - wave + 1, k + 1):
@@ -225,11 +318,11 @@ func _hear_syllable(at: int) -> void:
 	_dips.append([at, level])
 	while _dips[0][0] < at - 150000:
 		_dips.pop_front()
-	if level > gate:
+	if level > threshold:
 		sounding.append([_sample_zero + at, _sample_zero + at + int(256e6 / mix_rate)])
 		if sounding.size() > 256:
 			sounding.pop_front()
-	if level <= gate * 1.5 or at - _syllable_at < 90000:
+	if level <= threshold * 1.5 or at - _syllable_at < 90000:
 		return
 	var dip := level
 	for entry in _dips:
@@ -310,14 +403,14 @@ func analyse(a4 := 440.0) -> Dictionary:
 	var rate := mix_rate / factor
 	var low := lowest_hz()
 	var n := mini(RING, int(ceil(rate * 3.0 / low)) * factor)
-	if active and level > gate and since >= n:
+	if active and level > threshold and since >= n:
 		var found := Pitch.yin(Pitch.decimate(latest(n), factor), rate, low, p[1])
 		hz = found.x
 		clarity = found.y
 	var chroma := []
 	chroma.resize(12)
 	chroma.fill(0.0)
-	if active and level > gate and since >= int(CHROMA_SECONDS * mix_rate):
+	if active and level > threshold and since >= int(CHROMA_SECONDS * mix_rate):
 		if _chroma_onset != _onset_written:
 			_chroma = _chord_chroma(a4)
 			_chroma_onset = _onset_written
