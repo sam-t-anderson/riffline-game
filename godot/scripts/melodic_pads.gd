@@ -30,10 +30,9 @@ static func base_for(song: Dictionary) -> int:
 	var track := Songs.track(song, "keys")
 	for n in track.get("notes", []):
 		pitches.append(int(n["midi"]))
-	if pitches.is_empty():
-		for c in track.get("chords", []):
-			for m in c.get("midi", []):
-				pitches.append(int(m))
+	for c in Songs.strummed(track):
+		for m in c.get("midi", []):
+			pitches.append(int(m))
 	if pitches.is_empty():
 		return 48
 	pitches.sort()

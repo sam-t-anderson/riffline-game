@@ -140,6 +140,15 @@ static func track(song: Dictionary, play_as: String) -> Dictionary:
 	return tracks.get("drums" if play_as == "pads" else play_as, {})
 
 
+static func strummed(track: Dictionary, difficulty := 99) -> Array:
+	## The chords that are played as chords: every one in a part without notes (on this difficulty), else those that
+	## say so ("strum"). The others only name what the notes make.
+	var chords: Array = track.get("chords", [])
+	if chords.any(func(c): return c.has("strum")):
+		return chords.filter(func(c): return c.get("strum", false))
+	return [] if track.get("notes", []).any(func(n): return int(n.get("diff", 1)) <= difficulty) else chords
+
+
 static func pad_label(sound: Dictionary) -> String:
 	## A pad's name: a drum's in the player's language; a note or a chord as it is.
 	return Words.t(sound["label"]) if sound.get("group", "drums") == "drums" and not sound.has("midi") else str(sound["label"])

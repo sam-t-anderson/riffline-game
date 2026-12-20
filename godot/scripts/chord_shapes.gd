@@ -58,6 +58,14 @@ static func shape(root_pc: int, suffix: String) -> Array:
 	return barre(root_pc, [0, 4, 7], STANDARD)
 
 
+static func on_strings(chord: Dictionary, strings: Array) -> Array:
+	## Frets for a chord in any tuning.
+	for q in QUALITIES:
+		if q[0] == suffix_of(chord):
+			return barre(root_of(chord), q[2], strings)
+	return barre(root_of(chord), [0, 4, 7], strings)
+
+
 static func open_share(chords: Array, capo: int) -> float:
 	## How much of the song's chord time is open shapes with a capo on that fret (0: none).
 	var all := 0.0

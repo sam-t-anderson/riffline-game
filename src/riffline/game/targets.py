@@ -127,10 +127,14 @@ def build_targets(song: Song, play_as: str, difficulty: int,
                 name = chord["name"] if chord else "+".join(pc_name(n["midi"], flats) for n in group)
                 add(t=first["t"], d=max(n["d"] for n in group), kind="chord", parts=parts,
                     label=ascii_music(name), detail=f"{ascii_music(name)} chord")
+    if any("strum" in c for c in chords):  # a chart somebody edited: each chord says whether it's played
+        strummed = [c for c in chords if c.get("strum")]
     else:
-        # Chord-only track: strum the shape (guitar), play the root (bass), press the triad (keys).
+        strummed = [] if notes else chords
+    if strummed:
+        # Strum the shape (guitar), play the root (bass), press the triad (keys).
         beats = song.chart["tempo"]["beats"]
-        for chord in chords:
+        for chord in strummed:
             if chord.get("diff", 1) > difficulty:
                 continue
             if instrument == "guitar" and chord.get("frets"):

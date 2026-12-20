@@ -1962,6 +1962,168 @@ msgstr ""
 msgid "Again"
 msgstr ""
 
+#: screens/editor/bar_tools.gd
+msgid "This song's bars aren't known. Put its beat right first (Beat and bars)."
+msgstr ""
+
+#: screens/editor/bar_tools.gd
+msgid "Click a bar, then another to take all between them."
+msgstr ""
+
+#: screens/editor/bar_tools.gd
+msgid "Copy"
+msgstr ""
+
+#: screens/editor/bar_tools.gd
+msgid "Paste here"
+msgstr ""
+
+#: screens/editor/bar_tools.gd
+msgid "Empty them"
+msgstr ""
+
+#: screens/editor/bar_tools.gd
+msgid "Octave lower"
+msgstr ""
+
+#: screens/editor/bar_tools.gd
+msgid "Octave higher"
+msgstr ""
+
+#: screens/editor/bar_tools.gd
+msgid "Only its chords"
+msgstr ""
+
+#: screens/editor/bar_tools.gd
+msgid "The notes go, and the chords written there are strummed on the beat."
+msgstr ""
+
+#: screens/editor/bar_tools.gd
+msgid "Loop them"
+msgstr ""
+
+#: screens/editor/bar_tools.gd
+msgid "Change every"
+msgstr ""
+
+#: screens/editor/bar_tools.gd
+msgid "to"
+msgstr ""
+
+#: screens/editor/bar_tools.gd
+msgid "Change"
+msgstr ""
+
+#: screens/editor/bar_tools.gd
+msgid "Play them in"
+msgstr ""
+
+#: screens/editor/bar_tools.gd
+msgid "Stop"
+msgstr ""
+
+#: screens/editor/bar_tools.gd
+msgid "Record"
+msgstr ""
+
+#: screens/editor/bar_tools.gd
+msgid "To sixteenths"
+msgstr ""
+
+#: screens/editor/bar_tools.gd
+msgid "To triplets"
+msgstr ""
+
+#: screens/editor/bar_tools.gd
+msgid "As I play"
+msgstr ""
+
+#: screens/editor/bar_tools.gd
+msgid "Single notes only"
+msgstr ""
+
+#: screens/editor/bar_tools.gd
+msgid "For a melody or picked notes that ring into each other. Off, a strum becomes the chord it sounds like, out of the ones in this part."
+msgstr ""
+
+#: screens/editor/bar_tools.gd
+msgid "Writing down what you played…"
+msgstr ""
+
+#: screens/editor/bar_tools.gd
+msgid "Get ready: a bar of the song comes first."
+msgstr ""
+
+#: screens/editor/bar_tools.gd
+msgid "The song plays a bar before these, then play along. What you play replaces what's there (Undo brings it back)."
+msgstr ""
+
+#: screens/editor/bar_tools.gd
+msgid "With a microphone, wear headphones."
+msgstr ""
+
+#: screens/editor/bar_tools.gd
+msgid "For a guitar or bass, turn the audio input on in Settings; a MIDI keyboard works too."
+msgstr ""
+
+#: screens/editor/bar_tools.gd
+#: words.gd
+#, c-format
+msgid "Bar %d"
+msgstr ""
+
+#: screens/editor/bar_tools.gd
+#: words.gd
+#, c-format
+msgid "Bars %d–%d"
+msgstr ""
+
+#: screens/editor/bar_tools.gd
+msgid "Copied. Click the bar where they should go, then Paste here."
+msgstr ""
+
+#: screens/editor/bar_tools.gd
+msgid "Those bars are empty. Pasting them empties others."
+msgstr ""
+
+#: screens/editor/bar_tools.gd
+msgid "There was nothing in them."
+msgstr ""
+
+#: screens/editor/bar_tools.gd
+msgid "No notes there can go that way."
+msgstr ""
+
+#: screens/editor/bar_tools.gd
+msgid "No chords are written there."
+msgstr ""
+
+#: screens/editor/bar_tools.gd
+msgid "There's none in those bars."
+msgstr ""
+
+#: screens/editor/bar_tools.gd
+#, c-format
+msgid "Recording: %d note so far"
+msgid_plural "Recording: %d notes so far"
+msgstr[0] ""
+msgstr[1] ""
+
+#: screens/editor/bar_tools.gd
+msgid "I heard nothing in those bars, so they're as they were."
+msgstr ""
+
+#: screens/editor/bar_tools.gd
+#, c-format
+msgid "%d note written down. Undo brings the old ones back."
+msgid_plural "%d notes written down. Undo brings the old ones back."
+msgstr[0] ""
+msgstr[1] ""
+
+#: screens/editor/bar_tools.gd
+msgid "Stopped. Nothing was changed."
+msgstr ""
+
 #: screens/editor.gd
 msgid "Editing"
 msgstr ""
@@ -2004,6 +2166,14 @@ msgstr ""
 
 #: screens/editor.gd
 msgid "+ Chord here"
+msgstr ""
+
+#: screens/editor.gd
+msgid "Whole bars"
+msgstr ""
+
+#: screens/editor.gd
+msgid "Copy, move or empty bars, or play them in on your instrument."
 msgstr ""
 
 #: screens/editor.gd
@@ -2175,6 +2345,18 @@ msgstr ""
 
 #: screens/editor.gd
 msgid "Root +"
+msgstr ""
+
+#: screens/editor.gd
+msgid "Don't strum it"
+msgstr ""
+
+#: screens/editor.gd
+msgid "Strum it"
+msgstr ""
+
+#: screens/editor.gd
+msgid "A chord in a part with notes only names what they make, unless it's strummed."
 msgstr ""
 
 #: screens/editor.gd
@@ -4735,17 +4917,7 @@ msgstr ""
 
 #: words.gd
 #, c-format
-msgid "Bar %d"
-msgstr ""
-
-#: words.gd
-#, c-format
 msgid "bar %d"
-msgstr ""
-
-#: words.gd
-#, c-format
-msgid "Bars %d–%d"
 msgstr ""
 
 #: words.gd

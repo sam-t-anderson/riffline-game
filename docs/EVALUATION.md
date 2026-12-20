@@ -158,6 +158,28 @@ crashed the reader.
 Not measured: lining up scores somebody else wrote with a recording of the same song. Those differ from the
 recording in ways the ones above don't; the steps above are guesses at those.
 
+### Parts played in (December 2026)
+
+How much `by_ear.gd` writes down right of a guitar or bass played along with the song. The parts are the ones found
+in Follow You, Clarity and Wake Me Up (24 seconds of each), played by synthesized strings that differ from run to
+run in tone, loudness (each stroke up to twice as loud as the next), how fast they die away and how the pick
+crosses them. Right means the right note or chord within 60 ms. Two runs with sounds it wasn't tuned on:
+
+| Played | Right | Extra |
+|---|---|---|
+| Bass line (188 notes) | 100% | 0 |
+| Bass with hammer-ons (210) | 100% | 0 |
+| Guitar, single notes (314) | 99% | 2 |
+| Guitar, notes left to ring into each other (314) | 97% | 8 |
+| ...with "Single notes only" switched on (314) | 99% | 3 |
+| Guitar strums, up to sixteenths (426) | 91% | 38 |
+
+Most strums that go wrong become a near relative (G for Bm) or their lowest string alone. Through the chart editor
+with the song running, the demo's bass line and strums, the bass line of Clarity and a guitar line of Follow You came
+out whole, 268 of 268, at most 14 ms from where they were played. Drums and keys over MIDI: 261 of 261.
+
+Not measured: real guitars and basses, amplifiers with a lot of distortion, and microphones in a room.
+
 ### Tried and not kept
 
 * **Template chords on solo recordings** (GuitarSet, 40): sevenths 28.8 → 37.6 but

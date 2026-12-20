@@ -32,6 +32,9 @@ you play along on the real thing.
 * **Hear your part:** let the game play your guitar, bass, keys or drum part along with the song, at any
   speed and difficulty, to know how it should sound before you play it. In the chart editor it's the quickest
   way to find a wrong note. (With a microphone, wear headphones: it would hear the game's notes too.)
+* **Fix a chart by playing it:** where the analyser got a passage wrong, pick the bars in the chart editor, press
+  Record and play it right, on drums, keys, a guitar or a bass. It's written down on the beat, with strings,
+  frets and difficulty levels. You can also copy good bars over bad ones, or move them an octave.
 * **Practise the hard part:** after a song, see how every bar went and loop the
   few that gave you trouble, slower at first.
 * **Today's practice:** about ten minutes in three steps: your next lesson, the bars

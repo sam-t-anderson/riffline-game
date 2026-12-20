@@ -169,6 +169,9 @@ and Steam. See MOBILE.md.
 - [ ] Notes from files other people wrote, tried on their recordings; drums in Guitar Pro 6 files
 - [x] Hear your part: the game plays guitar, bass, keys or drums along with the song, and the notes of a chart
       in the editor
+- [x] Whole bars in the chart editor: copy, paste, empty, move by octaves, change one drum for another
+- [x] A passage played in on your instrument becomes the chart, from MIDI or from the sound of a guitar or bass
+- [ ] Playing in tried with real guitars and basses (measured on synthesized ones); singing a part in
 - [x] Low tunings heard: open strings under E (Drop C and below) count on guitar
 - [ ] Levels tried by players of each instrument, and tuned to what they say
 - [x] Follow me: difficulty that goes up and down with how you play

@@ -8,6 +8,7 @@
 ## the chord's name. Lyrics go in only when asked for, as for a song pack.
 extends RefCounted
 
+const Songs := preload("res://scripts/songs.gd")
 const Words := preload("res://scripts/words.gd")
 
 const PPQ := 480
@@ -206,12 +207,11 @@ static func _part(part: String, track: Dictionary, clock: TickMap, include_lyric
 	for n in track.get("notes", []):
 		var end := float(n["t"]) + (float(n["d"]) if n.has("d") else 0.1)
 		notes.append([float(n["t"]), end, int(n["midi"]), _velocity(n)])
-	var chords: Array = track.get("chords", [])
-	for c in chords:
+	for c in track.get("chords", []):
 		events.append([clock.tick(float(c["t"])), 2, _meta(0x01, str(c.get("name", "")).to_utf8_buffer())])
-		if track.get("notes", []).is_empty():
-			for m in c.get("midi", []):
-				notes.append([float(c["t"]), float(c["t"]) + float(c["d"]), int(m), _velocity(c)])
+	for c in Songs.strummed(track):
+		for m in c.get("midi", []):
+			notes.append([float(c["t"]), float(c["t"]) + float(c["d"]), int(m), _velocity(c)])
 	if part == "vocals" and include_lyrics:
 		for w in track.get("lyrics", []):
 			events.append([clock.tick(float(w["t"])), 2, _meta(0x05, str(w["text"]).to_utf8_buffer())])
