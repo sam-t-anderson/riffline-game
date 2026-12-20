@@ -3,6 +3,7 @@
 ##   godot --headless --audio-driver Dummy --path godot --script res://tests/check_flows.gd
 extends SceneTree
 
+const D := preload("res://scripts/draw.gd")
 const Songs := preload("res://scripts/songs.gd")
 const SafeFile := preload("res://scripts/safe_file.gd")
 const KIT := "Test kit"
@@ -69,6 +70,7 @@ func _run() -> void:
 	await _left_over()
 	await _input_gone()
 	await _daily()
+	await _computer_asks()
 	main.queue_free()
 	await process_frame
 	for name in ["mine/chart.original.json", "mine/chart.json", "mine/chart.json.bak", "mine", "song-index.json", ""]:
@@ -916,6 +918,36 @@ func _input_gone() -> void:
 	check(not live.lost and live.active and "is back" in main._toast_label.text, "and is told when it's back")
 	Live.pretend_devices = []
 	live.stop()
+	main.show_menu()
+
+
+func _computer_asks() -> void:
+	## Windows' own accessibility settings: less motion and more contrast come on by themselves, until the player chooses.
+	var s: Dictionary = main.settings.data
+	var was := [s["reduce_motion"], s["high_contrast"], s["follow_system"]]
+	s.merge({"reduce_motion": false, "high_contrast": false, "follow_system": true}, true)
+	main.pretend_system = {"motion": true, "contrast": true}
+	var before: Theme = main.theme
+	main.apply_look_and_sound()
+	check(s["reduce_motion"] and s["high_contrast"] and D.high_contrast and D.MUTED != D.MUTED_USUAL and main.theme != before,
+		"less motion and more contrast come on when the computer asks for them")
+	main.show_settings()
+	await _wait(0.1)
+	var contrast: CheckButton = null
+	for b in main.current.find_children("*", "CheckButton", true, false):
+		if b.text == tr("High contrast (brighter words and edges)"):
+			contrast = b
+	check(contrast != null and contrast.button_pressed, "Settings shows high contrast on")
+	contrast.button_pressed = false
+	await _wait(0.1)
+	main.apply_look_and_sound()
+	check(not s["high_contrast"] and not s["follow_system"] and not D.high_contrast and D.MUTED == D.MUTED_USUAL,
+		"the player turning it off wins over the computer")
+	var toast: Label = main._toast_label
+	check(toast.accessibility_live == AccessibilityServer.LIVE_POLITE, "a screen reader is told what comes up in the corner")
+	main.pretend_system = {}
+	s.merge({"reduce_motion": was[0], "high_contrast": was[1], "follow_system": was[2]}, true)
+	main.apply_look_and_sound()
 	main.show_menu()
 
 

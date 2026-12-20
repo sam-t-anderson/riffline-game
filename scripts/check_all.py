@@ -19,7 +19,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -123,6 +123,7 @@ def play(godot: str, instrument: str, skill: str, folder: Path) -> tuple[bool, s
 
 
 def main() -> int:
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # (results hold ★ and accents; a Windows console wouldn't take them)
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--godot", default=os.environ.get("GODOT") or shutil.which("godot") or "")
     parser.add_argument("--only", default="", help="test plays to run, comma-separated")
@@ -148,18 +149,28 @@ def main() -> int:
         jobs = {tests.submit(python_tests): "Python tests", tests.submit(godot_tests, options.godot): "Godot tests",
                 tests.submit(flows, options.godot): "Walk-throughs",
                 **{tests.submit(damage, options.godot, seed): f"Damaged files, seed {seed}" for seed in (1, 2)}, tests.submit(parser_test): "iOS MIDI parser"}
-        jobs.update({tests.submit(layouts, options.godot, size): f"Screen layouts at {size}" for size in screen_sizes()})
-        # The same in the tryout (every text a third longer: godot/scripts/words.gd) and in each language.
-        for language in ["xx"] + [p.stem for p in sorted((ROOT / "godot/i18n").glob("*.po"))]:
-            jobs.update({tests.submit(layouts, options.godot, size, language): f"Screen layouts at {size} in {language}"
-                         for size in screen_sizes()})
-        jobs.update({pool.submit(play, options.godot, i, s, Path(tmp)): f"play {i} ({s})" for i, s in plays})
-        for job in as_completed(jobs):
-            name = jobs[job]
-            ok, detail = job.result()
-            mark = "skip" if ok is None else ("ok" if ok else "FAIL")
-            (skipped if ok is None else failed if not ok else []).append(name)
-            print(f"{mark:5s}{name}: {detail if not ok or len(detail) < 160 else detail.splitlines()[0]}", flush=True)
+        # Every screen at every size, in the tryout (every text a third longer: godot/scripts/words.gd) and in each
+        # language. They keep many processors busy, and the test plays hear in real time: so they start once the
+        # plays are over, or a busy computer would make a play miss notes that it hears perfectly well otherwise.
+        later = [(size, language) for language in ["en", "xx"] + [p.stem for p in sorted((ROOT / "godot/i18n").glob("*.po"))]
+                 for size in screen_sizes()]
+        playing = {pool.submit(play, options.godot, i, s, Path(tmp)): f"play {i} ({s})" for i, s in plays}
+        jobs.update(playing)
+        pending = set(jobs)
+        while pending:
+            done, pending = wait(pending, return_when=FIRST_COMPLETED)
+            for job in done:
+                name = jobs[job]
+                ok, detail = job.result()
+                mark = "skip" if ok is None else ("ok" if ok else "FAIL")
+                (skipped if ok is None else failed if not ok else []).append(name)
+                print(f"{mark:5s}{name}: {detail if not ok or len(detail) < 160 else detail.splitlines()[0]}", flush=True)
+            if later and all(job.done() for job in playing):
+                for size, language in later:
+                    job = tests.submit(layouts, options.godot, size, language)
+                    jobs[job] = f"Screen layouts at {size}" + ("" if language == "en" else f" in {language}")
+                    pending.add(job)
+                later = []
     total = len(jobs)
     print(f"\n{total - len(failed) - len(skipped)} of {total} passed in {time.time() - started:.0f} s"
           + (f"; skipped: {', '.join(skipped)}" if skipped else ""))

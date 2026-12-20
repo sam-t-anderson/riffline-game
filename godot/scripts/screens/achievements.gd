@@ -26,6 +26,7 @@ func _ready() -> void:
 	top.add_child(UI.button(tr("Back"), func(): main.show_progress(), false, Vector2(120, 46)))
 	root.add_child(top)
 	var scroll := ScrollContainer.new()
+	scroll.follow_focus = true  # (moving through it with keys, a pad or a screen reader shows what's chosen)
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	root.add_child(scroll)

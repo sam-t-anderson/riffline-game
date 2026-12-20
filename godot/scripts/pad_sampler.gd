@@ -2,6 +2,7 @@
 ## Twelve voices, so fast rolls and combinations don't cut each other off.
 extends Node
 
+const QuietPlayer := preload("res://scripts/quiet_player.gd")
 const VOICES := 12
 
 var gain_db := 0.0  ## louder or quieter than usual, while listening back
@@ -67,7 +68,7 @@ func sounds() -> Dictionary:
 func _make_players() -> void:
 	if _players.is_empty():
 		for i in VOICES:
-			var p := AudioStreamPlayer.new()
+			var p: AudioStreamPlayer = QuietPlayer.new()
 			p.bus = "Effects" if AudioServer.get_bus_index("Effects") >= 0 else "Master"
 			add_child(p)
 			_players.append(p)

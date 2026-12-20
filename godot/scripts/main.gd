@@ -66,6 +66,8 @@ var insets := Vector4.ZERO  ## left, top, right, bottom: kept clear of a notch a
 # Shown above every screen: notifications and import progress.
 var _overlay: CanvasLayer
 var _toast: PanelContainer
+var _themed: Array = []  ## what has its own copy of the theme (on a CanvasLayer)
+var pretend_system := {}  ## tests: "motion" / "contrast" -> what the computer asks for
 var _toast_label: Label
 var _toast_until := 0
 var _unsaved_told := 0  ## not again before this (ms)
@@ -184,9 +186,25 @@ func _warm_up() -> void:
 		ResourceLoader.load_threaded_request(path, "", false)
 
 
+func system_asks(what: String) -> bool:
+	## What the computer's own accessibility settings ask for: "motion" (less of it) or "contrast" (more).
+	if pretend_system.has(what):
+		return pretend_system[what]
+	var said := DisplayServer.accessibility_should_reduce_animation() if what == "motion" else DisplayServer.accessibility_should_increase_contrast()
+	return said == 1  # (0: no; -1: it can't tell)
+
+
 func apply_look_and_sound() -> void:
 	## Colour-blind colours, volumes, UI size and the window (called at start and from Settings).
 	var s: Dictionary = settings.data
+	if s["follow_system"]:  # Windows' "animation effects" off, or a contrast theme on
+		s["reduce_motion"] = s["reduce_motion"] or system_asks("motion")
+		s["high_contrast"] = s["high_contrast"] or system_asks("contrast")
+	if D.high_contrast != s["high_contrast"]:
+		D.set_contrast(s["high_contrast"])
+		theme = UI.make_theme()
+		for layer in _themed:
+			layer.theme = theme
 	D.colour_blind = s["colour_blind"]
 	Instruments.colour_blind = s["colour_blind"]
 	Instruments.apply_kit_layout(s["kit_layout"])
@@ -663,6 +681,7 @@ func _build_overlay() -> void:
 	_overlay.add_child(bottom)
 	_toast = PanelContainer.new()
 	_toast_label = UI.label("", 16, D.TEXT, true, true)
+	_toast_label.accessibility_live = AccessibilityServer.LIVE_POLITE  # a screen reader says what comes up here
 	_toast.add_child(UI.margin(_toast_label, 14))
 	_toast.visible = false
 	_toast.add_theme_stylebox_override("panel", UI._glow(UI._style(Color(D.SURFACE_HI, 0.96), 12, Color(D.ACCENT, 0.8), 1),
@@ -677,6 +696,7 @@ func _build_overlay() -> void:
 	top.offset_top = 12
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top.theme = theme
+	_themed.append(top)
 	for part in [_toast, _toast.get_child(0), _toast_label]:
 		part.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -687,6 +707,7 @@ func _build_overlay() -> void:
 	box.add_theme_constant_override("separation", 8)
 	_import_label = UI.label("", 14, D.TEXT, true, true)
 	_import_bar = ProgressBar.new()
+	_import_bar.accessibility_name = tr("Progress")
 	_import_bar.max_value = 1.0
 	_import_bar.show_percentage = false
 	_import_bar.custom_minimum_size = Vector2(0, 10)
@@ -696,6 +717,7 @@ func _build_overlay() -> void:
 	_import_panel.visible = false
 	bottom.add_child(_import_panel)
 	bottom.theme = theme  # a CanvasLayer breaks theme inheritance, so pass it on
+	_themed.append(bottom)
 
 
 func _notification(what: int) -> void:

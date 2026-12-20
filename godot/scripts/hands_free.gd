@@ -78,7 +78,7 @@ func listening() -> bool:
 func legend() -> String:
 	var out := []
 	for i in actions.size():
-		out.append(tr("%s twice: %s") % [spots[i][1], str(actions[i][0]).to_lower() if i else actions[i][0]])
+		out.append(tr("%s twice: %s") % [spots[i][1], Words.in_sentence(str(actions[i][0])) if i else actions[i][0]])
 	return "   ·   ".join(out)
 
 

@@ -2,6 +2,7 @@
 ## better grade, and the way to the achievements.
 extends Control
 
+const Words := preload("res://scripts/words.gd")
 const D := preload("res://scripts/draw.gd")
 const UI := preload("res://scripts/ui.gd")
 const Songs := preload("res://scripts/songs.gd")
@@ -38,6 +39,7 @@ func _ready() -> void:
 	top.add_child(UI.button(tr("Back"), func(): main.show_menu(), false, Vector2(120, 46)))
 	root.add_child(top)
 	var scroll := ScrollContainer.new()
+	scroll.follow_focus = true  # (moving through it with keys, a pad or a screen reader shows what's chosen)
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	var page := VBoxContainer.new()
@@ -124,7 +126,7 @@ func _show_trend() -> void:
 	var chart := Trend.new()
 	chart.weeks = Progress.weekly(runs, today, TREND_WEEKS)
 	_trend_box.add_child(chart)
-	var words := tr("No finished songs on %s yet.") % Instruments.name_of(_instrument).to_lower()
+	var words := tr("No finished songs on %s yet.") % Words.in_sentence(Instruments.name_of(_instrument))
 	if not runs.is_empty():
 		words = tr_n("%d finished run.", "%d finished runs.", runs.size()) % runs.size() + " " + tr_n("%d song played.", "%d songs played.", _count_songs(runs)) % _count_songs(runs)
 	_trend_box.add_child(UI.label(words, 14, D.MUTED, false, true))

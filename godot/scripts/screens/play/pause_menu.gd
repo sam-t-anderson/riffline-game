@@ -80,6 +80,7 @@ static func build(play: Control) -> Control:
 	right.add_child(by_section)
 	var cleared := []  # what else to do when looping stops
 	var sections := ItemList.new()
+	sections.accessibility_name = Words.t("Practice: pick a section to loop it")
 	sections.custom_minimum_size = Vector2(0, 120)
 	sections.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	for sec in play.song["chart"]["sections"]:

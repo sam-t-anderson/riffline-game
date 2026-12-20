@@ -2,6 +2,7 @@
 ## the song; and, for a singer, holding the note the song is waiting for.
 extends RefCounted
 
+const QuietPlayer := preload("res://scripts/quiet_player.gd")
 const GuideTone := preload("res://scripts/guide_tone.gd")
 const PartSound := preload("res://scripts/part_sound.gd")
 const PartPlayer := preload("res://scripts/part_player.gd")
@@ -68,7 +69,7 @@ func _hold() -> void:
 	if _held == null:
 		if midi < 0:
 			return
-		_held = AudioStreamPlayer.new()
+		_held = QuietPlayer.new()
 		_held.bus = "Music"
 		_held.volume_db = LEVEL
 		play.add_child(_held)

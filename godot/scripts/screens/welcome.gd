@@ -49,6 +49,7 @@ func _ready() -> void:
 	_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var scroll := ScrollContainer.new()
+	scroll.follow_focus = true  # (moving through it with keys, a pad or a screen reader shows what's chosen)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var room := UI.slant_room(_body)
@@ -111,6 +112,8 @@ func _step_instrument() -> void:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		b.tooltip_text = tr(tile[2])
+		b.accessibility_name = tr(tile[1])
+		b.accessibility_description = tr(tile[2])
 		var words := VBoxContainer.new()
 		words.alignment = BoxContainer.ALIGNMENT_CENTER
 		words.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -145,9 +148,9 @@ func _uses_audio() -> bool:
 func _step_connect() -> void:
 	var s: Dictionary = main.settings.data
 	var play_as: String = s["play_as"]
-	_dots(tr("Connect your %s") % Instruments.name_of(play_as).to_lower())
+	_dots(tr("Connect your %s") % Words.in_sentence(Instruments.name_of(play_as)))
 	if _uses_audio():
-		var how := tr("Plug your %s into your audio interface and turn its volume up. For an acoustic, a microphone works too.") % Instruments.name_of(play_as).to_lower()
+		var how := tr("Plug your %s into your audio interface and turn its volume up. For an acoustic, a microphone works too.") % Words.in_sentence(Instruments.name_of(play_as))
 		if play_as == "vocals":
 			how = tr("Plug in a microphone: a USB mic, or one through your audio interface (a headset or laptop mic works too). Loudspeakers are fine; headphones are better.")
 		_body.add_child(UI.label(how, 17, D.TEXT, false, true))
@@ -167,6 +170,7 @@ func _step_connect() -> void:
 			main.apply_input_settings())
 		_body.add_child(devices)
 		_level = ProgressBar.new()
+		_level.accessibility_name = tr("Input level")
 		_level.show_percentage = false
 		_level.max_value = 1.0
 		_level.custom_minimum_size = Vector2(0, 14)

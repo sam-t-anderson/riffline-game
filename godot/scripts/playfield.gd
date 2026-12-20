@@ -2,6 +2,7 @@
 ## Mirrors src/riffline/game/render.py and kit.py.
 extends Control
 
+const Unspoken := preload("res://scripts/unspoken.gd")
 const Instruments := preload("res://scripts/instruments.gd")
 const Lyrics := preload("res://scripts/lyrics.gd")
 const D := preload("res://scripts/draw.gd")
@@ -30,6 +31,11 @@ var _level_since := 9.0
 
 
 # ---- layouts ------------------------------------------------------------------------------
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_ACCESSIBILITY_UPDATE:
+		Unspoken.picture(self)  # (for a screen reader)
 
 static func make_layout(play_as: String, mode: String, targets: Array, tuning: Dictionary, keyboard: Vector2i,
 		flats: bool, drum_style: String, lefty := false, other := []) -> Dictionary:

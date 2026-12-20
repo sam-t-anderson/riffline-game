@@ -219,6 +219,22 @@ song when it's finished, the bars after four times round.
 is a pause (0.8 s), two quick hits on one thing, and nothing else for 0.45 s, so playing on doesn't
 make one. Touch and the computer keyboard don't count: they have the buttons.
 
+### Screen readers
+Godot 4.8 gives screen readers (through AccessKit: UI Automation on Windows) the buttons, fields and lists by
+their own words. The rest needs help:
+* A drawn picture (a chart, the tuner, the highway, the rating dots) sets its `accessibility_name` (and a
+  `_description` where there's more to say) when it draws, and is presented as an image by
+  `Unspoken.picture()`. Godot leaves out a plain Control otherwise, name or not.
+* A button that shows only a sign (II, ▶ / ❚❚, + ½) gets a name through `Unspoken.sign()`, which also stops
+  Godot reading the sign after it.
+* Sound players are `QuietPlayer`s: Godot would give each a nameless group to read out.
+* The message in the corner (`main.notify`) is a polite live region, read out as it comes up.
+* Every ScrollContainer follows the focus, so moving through a long screen with keys brings the choice into
+  view, and a screen reader can reach what's below.
+* `check_layout.gd` reports a control without a name, a picture without a description and a ScrollContainer
+  that doesn't follow the focus, on every screen in every language. `main.system_asks()` reads Windows'
+  "animation effects" and contrast themes (1 yes, 0 no, -1 can't tell).
+
 ### Many songs, long songs
 * `main.gd` loads a screen when it's first needed, and the likely ones (song list, playing, editor, settings, lessons) in
   the background while the menu shows: loading them all at once made the game take a second to start.

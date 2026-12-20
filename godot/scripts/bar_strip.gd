@@ -2,6 +2,7 @@
 ## click another to stretch the loop to it. On the results screen and in the pause menu.
 extends Control
 
+const Unspoken := preload("res://scripts/unspoken.gd")
 const D := preload("res://scripts/draw.gd")
 const Songs := preload("res://scripts/songs.gd")
 const Words := preload("res://scripts/words.gd")
@@ -16,6 +17,11 @@ var from := -1  ## the bars chosen, or -1
 var to := -1
 var _hover := -1
 
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_ACCESSIBILITY_UPDATE:
+		Unspoken.picture(self)  # (for a screen reader)
 
 static func measure(song: Dictionary, targets: Array) -> Array:
 	## [{"start", "end", "section", "notes", "judged", "hit"}] for every bar of the song.
@@ -75,6 +81,7 @@ static func color_of(bar: Dictionary) -> Color:
 
 
 func _ready() -> void:
+	accessibility_name = tr("Bar by bar")
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	resized.connect(_fit)
 	mouse_exited.connect(func():

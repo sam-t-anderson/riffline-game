@@ -17,12 +17,18 @@ const NAMES := {"en": "English", "es": "Español", "fr": "Français", "de": "Deu
 	"tr": "Türkçe", "hu": "Magyar", "ro": "Română", "ru": "Русский", "uk": "Українська", "ja": "日本語", "ko": "한국어",
 	"zh": "中文", "xx": "Tryout"}
 
+const CAPITAL_NOUNS := ["de"]  ## languages where a name keeps its capital inside a sentence
 static var current := ENGLISH
 static var _loaded: Translation
 
 
 static func t(text: String) -> String:
 	return TranslationServer.translate(text)
+
+
+static func in_sentence(name: String) -> String:
+	## A name (Guitar, The tune) inside a sentence: small, except in a language that writes nouns with a capital.
+	return name if current in CAPITAL_NOUNS else name.to_lower()
 
 
 static func available() -> Array:

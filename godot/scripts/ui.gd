@@ -392,8 +392,11 @@ static func slider(text: String, value: float, lo: float, hi: float, step: float
 	s.step = step
 	s.value = value
 	s.custom_minimum_size = Vector2(0, 32)
+	s.accessibility_name = text  # (what a screen reader says, with the value as the game shows it)
+	s.accessibility_description = fmt.call(value)
 	s.value_changed.connect(func(v):
 		shown.text = fmt.call(v)
+		s.accessibility_description = shown.text
 		on_change.call(v))
 	box.add_child(head)
 	box.add_child(s)

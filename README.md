@@ -109,8 +109,13 @@ you play along on the real thing.
   play its pitch, without picking it.
 * **Songs to your phone:** "Send to a phone" on the computer and "Get songs from a
   computer" on the phone or tablet move songs over your Wi-Fi with a six-digit code.
-* **Other languages:** every text in the game can be translated. Spanish is there as a first draft, and
-  [anyone can improve it or add another](docs/TRANSLATING.md) without building anything.
+* **Other languages:** every text in the game can be translated. Spanish, French, German and Brazilian
+  Portuguese are there as first drafts, and [anyone can improve them or add another](docs/TRANSLATING.md)
+  without building anything.
+* **Screen readers:** menus, settings, song lists and results can be used with a screen reader (NVDA,
+  Narrator): every button and setting has a name, the charts and the tuner say what they show, and messages
+  are read out as they come up. "Reduce motion" and "High contrast" come on by themselves when Windows asks
+  for them.
 * **Achievements:** 22 of them, from your first song to a full combo on Expert; on Steam
   they show there too.
 * **Song structure:** the analyser names the parts of a song (Intro, Verse 1,

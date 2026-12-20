@@ -150,6 +150,7 @@ func show() -> void:
 		name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		line.add_child(name)
 		var bar := ProgressBar.new()
+		bar.accessibility_name = "%s: %d%%" % [Words.section(sec["name"]), roundi(a * 100.0)]
 		bar.show_percentage = false
 		bar.max_value = 1.0
 		bar.value = a

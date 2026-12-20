@@ -40,6 +40,8 @@ var data := {
 	"metronome": false,  ## clicks on every beat while playing
 	"even_volume": true,  ## play every song at about the same loudness
 	"reduce_motion": false,  ## a still backdrop and quick screen changes
+	"high_contrast": false,  ## brighter quieter words and edges (draw.gd set_contrast)
+	"follow_system": true,  ## the two above come on when the computer asks for them, until the player chooses
 	"ui_scale": 1.0,  ## size of menus and text: 0.75 to 1.5
 	"fullscreen": false,
 	"vsync": true,  ## play a snippet of the selected song in the song list

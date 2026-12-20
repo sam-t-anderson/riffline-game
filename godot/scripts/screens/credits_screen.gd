@@ -29,6 +29,7 @@ func _ready() -> void:
 	body.add_theme_constant_override("separation", 20)
 	root.add_child(body)
 	_list = ItemList.new()
+	_list.accessibility_name = tr("Credits")
 	_list.custom_minimum_size = Vector2(290 if small else 360, 0)
 	_list.add_theme_font_size_override("font_size", 17)
 	for p in pages:

@@ -9,6 +9,7 @@ extends Node
 
 signal ended
 
+const QuietPlayer := preload("res://scripts/quiet_player.gd")
 const CountIn := preload("res://scripts/count_in.gd")
 const MUSIC_BUS := "Music"
 
@@ -61,7 +62,7 @@ func _clear() -> void:
 
 
 func _add_player(name: String, stream: AudioStream) -> void:
-	var p := AudioStreamPlayer.new()
+	var p: AudioStreamPlayer = QuietPlayer.new()
 	p.stream = stream
 	p.bus = MUSIC_BUS
 	add_child(p)
@@ -188,7 +189,7 @@ func _play_count() -> void:
 	if ahead.is_empty() or silent:
 		return
 	if _count_player == null:
-		_count_player = AudioStreamPlayer.new()
+		_count_player = QuietPlayer.new()
 		_count_player.bus = "Click"
 		add_child(_count_player)
 	var wait := AudioServer.get_time_to_next_mix()  # when this will really start sounding

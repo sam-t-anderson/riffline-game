@@ -7,6 +7,8 @@
 ## Riffline's folder in the Files app.
 extends Control
 
+const Unspoken := preload("res://scripts/unspoken.gd")
+const QuietPlayer := preload("res://scripts/quiet_player.gd")
 const LISTENER := 2  # the same as in src/riffline/engine/voices.py (a test compares them)
 const D := preload("res://scripts/draw.gd")
 const UI := preload("res://scripts/ui.gd")
@@ -106,6 +108,8 @@ func _ready() -> void:
 	var favs := CheckButton.new()
 	favs.text = "★" if small else tr("★ Favourites")
 	favs.tooltip_text = tr("Only favourites")
+	if small:  # (only a star: a screen reader says the words)
+		Unspoken.sign(favs, tr("Only favourites"))
 	sort.clip_text = true
 	sort.fit_to_longest_item = not small
 	favs.button_pressed = s["favourites_only"]
@@ -115,6 +119,7 @@ func _ready() -> void:
 	sort_row.add_child(favs)
 	left.add_child(sort_row)
 	_list = ItemList.new()
+	_list.accessibility_name = tr("Songs")
 	_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_list.add_theme_font_size_override("font_size", 17)
 	_list.max_text_lines = 2
@@ -161,6 +166,7 @@ func _ready() -> void:
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var scroll := ScrollContainer.new()
+	scroll.follow_focus = true  # (moving through it with keys, a pad or a screen reader shows what's chosen)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_details = VBoxContainer.new()
 	_details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -353,6 +359,8 @@ func _select(index: int) -> void:
 	fav.button_pressed = main.scores.is_favourite(song["id"])
 	var small := UI.compact()
 	fav.text = ("★" if small else tr("★ Favourite")) if fav.button_pressed else ("☆" if small else tr("☆ Add to favourites"))
+	if small:
+		Unspoken.sign(fav, tr("Favourite"))
 	fav.tooltip_text = tr("Favourite")
 	fav.custom_minimum_size = Vector2(56 if small else 200, 40)
 	fav.toggled.connect(func(on):
@@ -584,7 +592,7 @@ func _start_preview(song: Dictionary) -> void:
 		var stream := AudioStreamOggVorbis.load_from_buffer(FileAccess.get_file_as_bytes(files[name]))
 		if stream == null:
 			continue
-		var p := AudioStreamPlayer.new()
+		var p: AudioStreamPlayer = QuietPlayer.new()
 		p.stream = stream
 		p.volume_db = -60.0
 		add_child(p)

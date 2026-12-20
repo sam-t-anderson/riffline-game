@@ -2,6 +2,7 @@
 ## as many weeks as there's room for, up to a year.
 extends Control
 
+const Unspoken := preload("res://scripts/unspoken.gd")
 const D := preload("res://scripts/draw.gd")
 const Progress := preload("res://scripts/progress.gd")
 const LEVELS := [1.0, 10.0, 20.0, 40.0]  ## minutes for each step of brightness
@@ -13,6 +14,11 @@ var days: Dictionary = {}  ## scores.gd's "days"
 var today := ""
 var weeks: Array = []  ## progress.gd's calendar()
 
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_ACCESSIBILITY_UPDATE:
+		Unspoken.picture(self)  # (for a screen reader)
 
 func _ready() -> void:
 	custom_minimum_size = Vector2(0, 7 * STEP.y + 20)
@@ -46,6 +52,13 @@ func _get_tooltip(at: Vector2) -> String:
 
 
 func _draw() -> void:
+	var played := 0
+	for week in weeks:
+		for day in week:
+			played += int(not day.is_empty() and float(day["minutes"]) >= 0.5)
+	var said := tr_n("Practised on %d day of the last %d weeks", "Practised on %d days of the last %d weeks", played) % [played, weeks.size()]
+	if accessibility_name != said:  # (for a screen reader)
+		accessibility_name = said
 	const MONTHS := ["", "JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"]
 	for d in [0, 2, 4, 6]:
 		D.text(self, Vector2(32, 20.0 + d * 17.0 + 7.0), [tr("MON"), "", tr("WED"), "", tr("FRI"), "", tr("SUN")][d], 12, D.MUTED, "right", "middle", false, D.condensed())

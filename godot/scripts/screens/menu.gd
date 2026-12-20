@@ -2,6 +2,7 @@
 ## and chips along the bottom for what's connected and how practice is going.
 extends Control
 
+const Unspoken := preload("res://scripts/unspoken.gd")
 const D := preload("res://scripts/draw.gd")
 const UI := preload("res://scripts/ui.gd")
 
@@ -14,7 +15,13 @@ var _buttons: Array = []
 var _chips := ""  ## the status line, redrawn when it changes
 
 
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_ACCESSIBILITY_UPDATE:
+		Unspoken.picture(self, AccessibilityServer.ROLE_PANEL)  # (for a screen reader)
+
 func _ready() -> void:
+	accessibility_name = "Riffline"
 	var small := UI.compact()
 	_menu = VBoxContainer.new()
 	_menu.add_theme_constant_override("separation", 12)
@@ -120,7 +127,11 @@ func _draw() -> void:
 	# Status chips along the bottom.
 	var cx := x
 	var cy := h - 46.0
-	for chip in _status_chips():
+	var chips := _status_chips()
+	var said := ", ".join(chips.map(func(c): return c[0]))
+	if accessibility_description != said:  # (for a screen reader: what the menu shows besides its buttons)
+		accessibility_description = said
+	for chip in chips:
 		var label: String = chip[0]
 		var tw := D.font().get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
 		var r := Rect2(cx, cy, tw + 42.0, 30.0)
