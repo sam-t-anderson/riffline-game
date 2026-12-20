@@ -36,9 +36,15 @@ static func write(path: String, text: String, keep_last := false) -> bool:
 static func write_bytes(path: String, bytes: PackedByteArray, keep_last := false) -> bool:
 	## False if it couldn't be saved: then what was there before is still there. `keep_last`: as .bak, too.
 	var saved := _write(path, bytes, keep_last)
-	if not saved:
+	if not saved and OS.get_thread_caller_id() == OS.get_main_thread_id():
 		unsaved = path.get_file()
+	elif not saved:  # (the game looks at `unsaved` every frame)
+		_unsaved_now.call_deferred(path.get_file())
 	return saved
+
+
+static func _unsaved_now(file: String) -> void:
+	unsaved = file
 
 
 static func _write(path: String, bytes: PackedByteArray, keep_last: bool) -> bool:

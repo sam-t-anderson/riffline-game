@@ -165,7 +165,7 @@ func _offer_draft() -> void:
 	dialog.ok_button_text = tr("Go on with them")
 	dialog.cancel_button_text = tr("Throw them away")
 	dialog.confirmed.connect(func():
-		_remember()
+		_remember(true)
 		draft["song"] = chart["song"]  # its title may have been changed since
 		Levels.apply(draft)
 		chart = draft
@@ -333,12 +333,18 @@ func _items_near() -> Array:
 	return out
 
 
-func _remember() -> void:
+func _remember(everything := false) -> void:
+	## Before a change, for Undo: this part, or `everything` the beat and the bars change too. A whole copy of a
+	## long song takes a tenth of a second and megabytes.
 	var kept := {}
-	for key in ["tracks", "tempo", "sections", "pads"]:
-		if chart.has(key):
-			kept[key] = chart[key]
-	undo.append(JSON.stringify(kept))
+	if everything:
+		for key in ["tracks", "tempo", "sections", "pads"]:
+			if chart.has(key):
+				kept[key] = chart[key].duplicate(true)
+	else:
+		var part := "drums" if play_as == "pads" else play_as
+		kept["part"] = [part, _track().duplicate(true)]
+	undo.append(kept)
 	if undo.size() > 100:
 		undo.pop_front()
 	dirty = true
@@ -503,7 +509,7 @@ func set_beat(tempo: Dictionary) -> void:
 	if tempo.is_empty() or tempo["beats"].size() < 2:
 		main.notify(tr("Those taps were too few or too uneven. Tap at least %d beats in a row.") % BeatFix.FEWEST_TAPS)
 		return
-	_remember()
+	_remember(true)
 	BeatFix.apply(chart, tempo)
 	taps.clear()
 	_changed()
@@ -902,7 +908,11 @@ static func guitar_shape(root_pc: int, intervals: Array, strings: Array) -> Arra
 func _undo() -> void:
 	if undo.is_empty():
 		return
-	chart.merge(JSON.parse_string(undo.pop_back()), true)
+	var kept: Dictionary = undo.pop_back()
+	if kept.has("part"):
+		chart["tracks"][kept["part"][0]] = kept["part"][1]
+	else:
+		chart.merge(kept, true)
 	dirty = true
 	_changed()
 
@@ -926,7 +936,7 @@ func _restore() -> void:
 	var original: Variant = SafeFile.read_json(String(song["folder"]).path_join("chart.original.json"), ChartShape.mend, [])
 	if original == null:
 		return
-	_remember()
+	_remember(true)
 	original["song"] = chart["song"]  # its title may have been changed since
 	Levels.apply(original)
 	chart = original

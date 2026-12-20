@@ -179,6 +179,8 @@ and Steam. See MOBILE.md.
 - [x] No headphones needed anywhere: parts played in, Listen back and saved performances without the song from the
       loudspeakers; a microphone's delay found while playing, or by Tune with nobody playing
 - [ ] The same in a real home: real bass guitars, amplifiers and rooms
+- [x] Hundreds of songs and songs of 20 minutes: a quick start, a quick list and search, saving that doesn't hold
+      anything up (`scripts/big_library.py`, `godot/tests/measure_speed.gd`)
 - [x] Safe against crashes, power cuts, full disks and damaged files: nothing is written over, unsaved chart fixes and
       waiting imports survive, an unplugged microphone pauses the song
 - [x] Any alphabet in titles, lyrics, file names and user folders; lyrics in old encodings, lines without spaces

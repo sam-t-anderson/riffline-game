@@ -41,7 +41,7 @@ static func songs(library: String, load_song: Callable) -> Array:
 	var out := []
 	for name in _entries:
 		out.append({"id": name, "folder": library.path_join(name), "origin": "library", "summary": true,
-			"chart": _entries[name]["chart"], "ratings": _entries[name]["ratings"]})
+			"chart": _entries[name]["chart"], "ratings": _entries[name]["ratings"], "added": int(_entries[name]["stamp"])})
 	return out
 
 
@@ -55,6 +55,7 @@ static func _refresh(library: String, load_song: Callable) -> void:
 		return
 	var changed := false
 	var here := {}
+	var due := []  # [name, stamp, size] of the ones to read
 	for name in dir.get_directories():
 		if _stop:
 			break
@@ -63,20 +64,29 @@ static func _refresh(library: String, load_song: Callable) -> void:
 			continue
 		here[name] = true
 		var stamp := int(FileAccess.get_modified_time(path))
-		var file := FileAccess.open(path, FileAccess.READ)
-		var size := file.get_length() if file else 0
+		var size := int(FileAccess.get_size(path))
 		var known: Dictionary = _entries.get(name, {})
-		if not known.is_empty() and int(known["stamp"]) == stamp and int(known["size"]) == size:
-			continue
-		file = null
-		var song: Dictionary = load_song.call(library.path_join(name), "library")
-		if song.is_empty():
-			here.erase(name)
+		if known.is_empty() or int(known["stamp"]) != stamp or int(known["size"]) != size:
+			due.append([name, stamp, size])
+	# Read on every core: after an update that changes the summaries, that's every song.
+	var read := []
+	read.resize(due.size())
+	var one := func(i: int) -> void:
+		if not _stop:
+			var song: Dictionary = load_song.call(library.path_join(due[i][0]), "library")
+			read[i] = summary(song) if not song.is_empty() else {}
+	WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(one, due.size()))
+	for i in due.size():
+		var name: String = due[i][0]
+		var entry: Dictionary = read[i] if read[i] != null else {}
+		if entry.is_empty():
+			if read[i] != null:
+				here.erase(name)
 			continue
 		changed = true
-		var entry := summary(song)
+		var path := library.path_join(name).path_join("chart.json")
 		entry["stamp"] = int(FileAccess.get_modified_time(path))  # (a damaged one has been replaced just now)
-		entry["size"] = FileAccess.get_file_as_bytes(path).size() if int(entry["stamp"]) != stamp else size
+		entry["size"] = int(FileAccess.get_size(path))
 		_entries[name] = entry
 	for name in _entries.keys():
 		if not here.has(name) and not _stop:

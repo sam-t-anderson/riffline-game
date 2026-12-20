@@ -44,6 +44,11 @@ var select_id := ""
 var open_import := false
 var songs: Array = []
 var _shown: Array = []  ## indexes into `songs` after the search filter
+var _order: Array = []  ## indexes into `songs` in the order chosen...
+var _order_by := ""  ## ...which was this
+var _added := {}  ## song id -> when it came
+var _words := {}  ## song id -> its title and artist, to search
+var _details_of := ""  ## the song whose details are showing
 var _list: ItemList
 var _search: LineEdit
 var _details: VBoxContainer
@@ -209,20 +214,25 @@ static func sort_songs(list: Array, by: String, scores, added: Dictionary, rate 
 	return order
 
 
-func _fill_list() -> void:
+func _fill_list(again := false) -> void:
+	## `again`: build the details of the chosen song again too.
 	var query := Songs.plain(_search.text.strip_edges())
 	var s: Dictionary = main.settings.data
 	_list.clear()
 	_covers_due.clear()
 	_shown.clear()
-	var added := {}
-	for song in songs:
-		added[song["id"]] = FileAccess.get_modified_time(str(song["folder"]).path_join("chart.json"))
-	for i in sort_songs(songs, s["library_sort"], main.scores, added, _rating_of):
+	if _added.size() != songs.size():
+		_added.clear()
+		for song in songs:  # (the song index knows it already for the library's own)
+			_added[song["id"]] = song.get("added", FileAccess.get_modified_time(str(song["folder"]).path_join("chart.json")))
+	if _order_by != s["library_sort"] or _order.size() != songs.size():
+		_order = sort_songs(songs, s["library_sort"], main.scores, _added, _rating_of)
+		_order_by = s["library_sort"]
+	for i in _order:
 		var song: Dictionary = songs[i]
 		var chart: Dictionary = song["chart"]
 		var who: String = chart["song"].get("artist", "")
-		if query != "" and not (query in Songs.plain(Songs.title(song)) or query in Songs.plain(who)):
+		if query != "" and not query in _words_of(song):
 			continue
 		var fav: bool = main.scores.is_favourite(song["id"])
 		if s["favourites_only"] and not fav:
@@ -236,6 +246,7 @@ func _fill_list() -> void:
 	if _shown.is_empty():
 		for child in _details.get_children() + _footer.get_children():
 			child.queue_free()
+		_details_of = ""
 		return
 	var pick := 0
 	for j in _shown.size():
@@ -243,7 +254,22 @@ func _fill_list() -> void:
 			pick = j
 	_list.select(pick)
 	_list.ensure_current_is_visible.call_deferred()  # a long list opens at the song
-	_select(_shown[pick])
+	if again or songs[_shown[pick]]["id"] != _details_of:
+		_select(_shown[pick])  # (while somebody types, the song that's shown usually stays)
+
+
+func _forget_order() -> void:
+	## The songs have changed.
+	_order.clear()
+	_added.clear()
+	_words.clear()
+
+
+func _words_of(song: Dictionary) -> String:
+	## What a search looks in, as Songs.plain makes it, worked out once.
+	if not _words.has(song["id"]):
+		_words[song["id"]] = Songs.plain(Songs.title(song)) + "\n" + Songs.plain(str(song["chart"]["song"].get("artist", "")))
+	return _words[song["id"]]
 
 
 func _index_of(id: String) -> int:
@@ -260,6 +286,7 @@ func _rating_of(song: Dictionary) -> float:
 
 func _rate_again() -> void:
 	## The instrument or difficulty changed: the dots in the list follow.
+	_order_by = ""  # (sorted by how hard they are, the order changes too)
 	_covers_due.clear()
 	for row in _shown.size():
 		_covers_due.append([row, songs[_shown[row]]])
@@ -269,6 +296,7 @@ func on_song_imported(song_id: String) -> void:
 	## Called by main when an import finishes while this screen is open.
 	select_id = song_id
 	songs = Songs.list_songs()
+	_forget_order()
 	_search.text = ""
 	_fill_list()
 
@@ -291,6 +319,7 @@ func _select(index: int) -> void:
 		child.queue_free()
 	var song: Dictionary = Songs.full(songs[index])
 	select_id = songs[index]["id"]
+	_details_of = select_id
 	if song.is_empty():  # deleted while the list was open
 		_details.add_child(UI.label(tr("This song isn't there any more."), 17, D.MUTED))
 		return
@@ -328,7 +357,7 @@ func _select(index: int) -> void:
 	fav.custom_minimum_size = Vector2(56 if small else 200, 40)
 	fav.toggled.connect(func(on):
 		main.scores.set_favourite(song["id"], on)
-		_fill_list())
+		_fill_list(true))
 	fav_row.add_child(fav)
 	fav_row.add_child(_setlist_menu(song))
 	var best_label := UI.label("", 15, D.TEXT)
