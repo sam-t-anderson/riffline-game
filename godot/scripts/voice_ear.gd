@@ -42,7 +42,7 @@ var _rest_count := 0
 var _index := PackedInt32Array()  ## for each pitch looked for and overtone: where it is in the spectrum...
 var _share := PackedFloat32Array()  ## ...and how far towards the next place
 var _bound: float  ## the first is LOWEST at this a4
-var _room: Room
+var room: Room  ## what comes back from the loudspeakers
 var _loudest := 0.0
 
 
@@ -57,7 +57,7 @@ func start(mix_rate: float, per_second := PER_SECOND) -> void:
 	_next = SIZE
 	_rest = Vector2.ZERO
 	_rest_count = 0
-	_room = Room.new(per_second, 1, SIZE / 2, rate / SIZE, COVER)
+	room = Room.new(per_second, 1, SIZE / 2, rate / SIZE, COVER)
 	_loudest = 0.0
 	midi = NAN
 	looks.clear()
@@ -124,7 +124,7 @@ func _look(from: int) -> void:
 	var both := Fourier.levels(heard, played, SIZE)
 	var mic: PackedFloat32Array = both[0]
 	var song: PackedFloat32Array = both[1]
-	var left := _room.look(mic, song)
+	var left := room.look(mic, song)
 	# As the square root of each level: soft overtones count too.
 	var energy := 0.0
 	var all := 1e-12

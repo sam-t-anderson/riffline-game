@@ -10,7 +10,7 @@ const Words := preload("res://scripts/words.gd")
 
 const FORMAT := "riffline-backup"
 ## Settings that belong to this device rather than to the player.
-const STAYS := ["audio_input", "audio_input_device", "audio_channel", "input_gate", "input_delay", "input_delay_detail",
+const STAYS := ["audio_input", "audio_input_device", "audio_channel", "input_gate", "input_delay", "input_delay_detail", "input_delay_found",
 	"engine_command", "ui_scale", "fullscreen", "vsync", "computer_keyboard", "onboarded", "pad_lights", "daily"]
 
 

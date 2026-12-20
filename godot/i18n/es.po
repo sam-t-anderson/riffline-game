@@ -1854,12 +1854,20 @@ msgid "Play the open strings. Tune up first (Learn this song has a tuner), and k
 msgstr "Toca las cuerdas al aire. Afina primero (Aprender esta canción tiene un afinador) y que no suenen las demás cuerdas."
 
 #: screens/calibrate.gd
-msgid "Use headphones for this, so the microphone doesn't hear the click."
-msgstr "Usa auriculares para esto, para que el micrófono no oiga el clic."
+msgid "To sing along to the click, use headphones, so the microphone doesn't hear it."
+msgstr "Para cantar con el clic, usa auriculares, para que el micrófono no lo oiga."
 
 #: screens/calibrate.gd
 msgid "You can skip one you don't have, or finish early: what's been measured is kept."
 msgstr "Puedes saltarte lo que no tengas o terminar antes: se guarda lo que ya se ha medido."
+
+#: screens/calibrate.gd
+msgid "With a microphone that hears your loudspeakers, the game can measure by itself: it plays a few peeps, and you don't play anything."
+msgstr "Con un micrófono que oiga tus altavoces, el juego puede medirlo solo: hace sonar unos pitidos y tú no tocas nada."
+
+#: screens/calibrate.gd
+msgid "Measure by itself"
+msgstr "Medir solo"
 
 #: screens/calibrate.gd
 msgid "Skip this one"
@@ -1868,6 +1876,14 @@ msgstr "Saltar esta"
 #: screens/calibrate.gd
 msgid "Finish now"
 msgstr "Terminar ya"
+
+#: screens/calibrate.gd
+msgid "The microphone didn't hear the loudspeakers"
+msgstr "El micrófono no ha oído los altavoces"
+
+#: screens/calibrate.gd
+msgid "Turn them up, or bring the microphone closer. With headphones or a cable, measure by playing along to the click."
+msgstr "Súbeles el volumen o acerca el micrófono. Con auriculares o un cable, mídelo tocando con el clic."
 
 #: screens/calibrate.gd
 msgid "Nothing was heard"
@@ -1907,6 +1923,10 @@ msgstr "Tu bajo llega al juego %d ms tarde"
 #, c-format
 msgid "Your voice reaches the game %d ms late"
 msgstr "Tu voz llega al juego %d ms tarde"
+
+#: screens/calibrate.gd
+msgid "That's how long sound takes out of your loudspeakers and back in through the microphone. Saving takes it off every note you play."
+msgstr "Es lo que tarda el sonido en salir por los altavoces y volver por el micrófono. Al guardar, se descuenta de cada nota que toques."
 
 #: screens/calibrate.gd
 #, c-format
@@ -1962,6 +1982,14 @@ msgstr "Por ahora: %d ms tarde"
 #, c-format
 msgid "give or take %d ms, from %d readings"
 msgstr "con un margen de %d ms, de %d lecturas"
+
+#: screens/calibrate.gd
+msgid "Listening to the loudspeakers…"
+msgstr "Escuchando los altavoces…"
+
+#: screens/calibrate.gd
+msgid "You don't have to play anything."
+msgstr "No tienes que tocar nada."
 
 #: screens/credits_screen.gd
 msgid "Credits and licences"
@@ -2132,8 +2160,8 @@ msgid "The song plays a bar before these, then sing along. Your tune replaces wh
 msgstr "La canción suena un compás antes de estos; después, canta con ella. Tu melodía sustituye la que hay (Deshacer la recupera); la letra se queda."
 
 #: screens/editor/bar_tools.gd
-msgid "Wear headphones, or the microphone hears the song too."
-msgstr "Usa auriculares, o el micrófono oirá también la canción."
+msgid "Loudspeakers are fine: the song is taken out of the recording."
+msgstr "Con altavoces funciona: la canción se quita de la grabación."
 
 #: screens/editor/bar_tools.gd
 msgid "To sing, turn the audio input on in Settings. You can also play the tune on a MIDI keyboard."
@@ -2142,10 +2170,6 @@ msgstr "Para cantar, activa la entrada de audio en Ajustes. También puedes toca
 #: screens/editor/bar_tools.gd
 msgid "The song plays a bar before these, then play along. What you play replaces what's there (Undo brings it back)."
 msgstr "La canción suena un compás antes de estos; después, toca con ella. Lo que toques sustituye lo que hay (Deshacer lo recupera)."
-
-#: screens/editor/bar_tools.gd
-msgid "With a microphone, wear headphones."
-msgstr "Con un micrófono, usa auriculares."
 
 #: screens/editor/bar_tools.gd
 msgid "For a guitar or bass, turn the audio input on in Settings; a MIDI keyboard works too."
@@ -3543,6 +3567,10 @@ msgid "How loud you are against the song"
 msgstr "Cuánto se te oye frente a la canción"
 
 #: screens/play/listening.gd
+msgid "Ready"
+msgstr "Listo"
+
+#: screens/play/listening.gd
 msgid "Getting it ready…"
 msgstr "Preparándolo…"
 
@@ -3963,6 +3991,11 @@ msgid "%d%% on that pass"
 msgstr "%d%% en esa pasada"
 
 #: screens/play.gd
+#, c-format
+msgid "Your microphone is %d ms late here. The game allows for that from now on."
+msgstr "Tu micrófono llega %d ms tarde aquí. El juego ya lo tiene en cuenta."
+
+#: screens/play.gd
 msgid "Your MIDI instrument was disconnected. Plug it back in, then resume."
 msgstr "Se ha desconectado tu instrumento MIDI. Vuelve a conectarlo y sigue."
 
@@ -4308,8 +4341,8 @@ msgid "Input delay"
 msgstr "Retraso de entrada"
 
 #: screens/settings_screen.gd
-msgid "If your notes register late (a wireless connection, an audio interface, an e-kit module), set how late here, or press Tune to measure it: you play along to a click and the game times every key, string, drum or pad."
-msgstr "Si tus notas llegan tarde (conexión inalámbrica, interfaz de audio, módulo de batería), indica aquí cuánto o pulsa Ajustar para medirlo: tocas con un clic y el juego mide cada tecla, cuerda, tambor o pad."
+msgid "If your notes register late (a wireless connection, an audio interface, an e-kit module), set how late here, or press Tune to measure it: you play along to a click and the game times every key, string, drum or pad. A microphone that hears your loudspeakers needs neither: the game finds out while you play."
+msgstr "Si tus notas llegan tarde (una conexión inalámbrica, una interfaz de audio, el módulo de una batería), indica aquí cuánto, o pulsa Ajustar para medirlo: tocas con un clic y el juego cronometra cada tecla, cuerda, tambor o pad. Un micrófono que oiga tus altavoces no necesita nada de eso: el juego lo averigua mientras tocas."
 
 #: screens/settings_screen.gd
 #, c-format

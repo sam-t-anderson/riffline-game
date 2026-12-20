@@ -30,7 +30,7 @@ def problems(report: dict) -> list[str]:
                 out.append(f"{key}: the band results never showed")
             continue
         if key.startswith("tune-"):
-            if abs(r["measured_ms"] - r["injected_ms"]) > 60 or r["under_5_readings"]:
+            if abs(r["measured_ms"] - r["injected_ms"]) > (25 if key.endswith("-alone") else 60) or r["under_5_readings"]:
                 out.append(f"{key}: Tune measured {r['measured_ms']} ms for a {r['injected_ms']} ms delay")
             continue
         name, skill = key.split("/")
@@ -53,7 +53,7 @@ def problems(report: dict) -> list[str]:
             if r["failed"]:
                 out.append(f"{key}: a perfect run was failed")
         if skill == "good":
-            if r["recognised_%"] < 90.0:
+            if r["recognised_%"] < (80.0 if name.endswith("-late") else 90.0):  # (a few notes go by before it's known how late)
                 out.append(f"{key}: only {r['recognised_%']}% recognised")
             if credited > 1:
                 out.append(f"{key}: {credited} skipped or wrong notes were counted as hits")
@@ -74,7 +74,7 @@ def main() -> int:
                 found.append(f"{sys.argv[2]}/player{i + 1}: missing from the report (the bot stopped)")
     elif len(sys.argv) > 3:
         for skill in sys.argv[3].split(","):
-            if f"{sys.argv[2]}/{skill}" not in report:
+            if f"{sys.argv[2]}/{skill}" not in report and sys.argv[2] not in report:  # (Tune has no skill)
                 found.append(f"{sys.argv[2]}/{skill}: missing from the report (the bot stopped)")
     for key, r in sorted(report.items()):
         if key.startswith("band:"):

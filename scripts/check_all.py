@@ -24,7 +24,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 HERE_ONLY = [("guitar-capo", "perfect"), ("vocals-harmony", "perfect"),  # left out of CI to save its minutes
-             ("guitar-room", "good"), ("vocals-room", "good"), ("guitar-room", "silent"), ("vocals-room", "silent")]
+             ("guitar-room", "good"), ("vocals-room", "good"), ("guitar-room", "silent"), ("vocals-room", "silent"),
+             ("guitar-late", "good"), ("vocals-late", "good"), ("tune-vocals-alone", "good")]
 PLAY_SECONDS = 150  # a test play takes about 45 s; a stuck one is stopped
 
 

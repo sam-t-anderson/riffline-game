@@ -17,6 +17,7 @@ var data := {
 	"input_delay": {"keys": 0.0, "drums": 0.0, "pads": 0.0, "guitar": 0.0, "bass": 0.0, "vocals": 0.0},
 	"vocals_any_octave": true,  ## sing in your own octave: any octave of the note counts
 	"input_delay_detail": {},  ## instrument -> {input id: ms more or less than its delay}, from Tune
+	"input_delay_found": {},  ## instrument -> its delay as the game found it out by itself (Calibration.find_out)
 	"fail_mode": "off",
 	"note_speed": 1.0,  ## how fast notes travel: 1.0 shows 2.4 s of the song
 	"colour_blind": false,  ## Okabe-Ito colours for judgements and lanes

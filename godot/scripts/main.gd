@@ -127,7 +127,7 @@ func _ready() -> void:
 	if playtest.has("playtest"):
 		var bot := PlaytestScript.new()
 		bot.main = self
-		bot.delay = float(playtest.get("playtest-delay", "0")) / 1000.0
+		bot.given_delay = float(playtest.get("playtest-delay", "0")) / 1000.0
 		bot.song_folder = playtest.get("playtest-song", "")
 		bot.level = clampi(int(playtest.get("playtest-level", "4")), 1, 4)
 		add_child(bot)

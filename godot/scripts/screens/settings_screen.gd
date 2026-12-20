@@ -3,6 +3,7 @@ extends Control
 
 const D := preload("res://scripts/draw.gd")
 const UI := preload("res://scripts/ui.gd")
+const Calibration := preload("res://scripts/calibration.gd")
 const Instruments := preload("res://scripts/instruments.gd")
 
 var main: Node
@@ -114,7 +115,8 @@ func _ready() -> void:
 	left.add_child(UI.label(tr("Input delay"), 18, D.TEXT, true))
 	left.add_child(UI.label(tr("If your notes register late (a wireless connection, an audio interface, an e-kit "
 		+ "module), set how late here, or press Tune to measure it: you play along to a click and the game "
-		+ "times every key, string, drum or pad."), 14, D.MUTED, false, true))
+		+ "times every key, string, drum or pad. A microphone that hears your loudspeakers needs neither: the game finds "
+		+ "out while you play."), 14, D.MUTED, false, true))
 	for instrument in Instruments.PLAY_AS:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 12)
@@ -122,7 +124,9 @@ func _ready() -> void:
 		var slider := UI.slider(Instruments.name_of(instrument) + (tr("  (tuned per %s)") % Instruments.input_word(instrument)
 			if fine else ""),
 			float(s["input_delay"][instrument]), -50, 400, 1, func(v): return tr("%d ms") % roundi(v),
-			func(v): s["input_delay"][instrument] = v)
+			func(v):
+				s["input_delay"][instrument] = v
+				s["input_delay_found"][instrument] = Calibration.BY_HAND)
 		slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(slider)
 		row.add_child(UI.button(tr("Tune"), main.show_calibration.bind(instrument), false, Vector2(96, 46)))

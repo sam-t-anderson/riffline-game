@@ -119,6 +119,7 @@ func _initialize() -> void:
 	test_by_ear()
 	test_string_ears()
 	test_home_ears()
+	test_loopback()
 	test_open_hats()
 	test_rename()
 	test_setlists()
@@ -927,6 +928,7 @@ func _judged(pcm: PackedFloat32Array, play_as: String, targets: Array, strings: 
 	live.profile = play_as
 	live.mix_rate = rate
 	live._ring.resize(Live.RING)
+	live.at_once = true
 	live.active = true
 	live.listen_for(strings)
 	var judge = Judge.new(targets)
@@ -1025,6 +1027,100 @@ func test_home_ears() -> void:
 	for v in mine:
 		quiet.append(v * 0.05)
 	check(_judged(quiet, "guitar", picked.call(), ChordShapes.STANDARD).count(true) >= 10, "a sound card that gives very little")
+	# Afterwards the song can be taken out of the recording itself.
+	var WithoutSong := load("res://scripts/without_song.gd")
+	song = _mixed(backing, _sung(tune.map(func(n): return [n[0] + 0.013, n[1] + 0.07, n[2] - 0.02]), 8.6), 0.3)  # (nobody sings just like the record)
+	var beside := _mixed(singing, song, 1.0, late)
+	var sung := ByEar.sung(beside, rate, {"song": song})
+	check(sung.map(func(n): return n["midi"]) == tune.map(func(n): return n[1]), "sung in beside loudspeakers as loud as the singer: %s" % [sung.map(func(n): return n["midi"])])
+	var apart_db := func(sound: PackedFloat32Array) -> float:  # how far the singer stands out
+		var own := 0.0
+		var rest := 1e-9
+		for i in range(int(2.5 * rate), int(7.9 * rate), 3):
+			own += singing[i] * singing[i]
+			rest += pow(sound[i] - singing[i], 2.0)
+		return 10.0 * log(own / rest) / log(10.0)
+	var alone: PackedFloat32Array = WithoutSong.clean(beside, song, rate)
+	check(alone.size() == beside.size() and apart_db.call(alone) > apart_db.call(beside) + 10.0, "the song is gone from it: %.1f dB, was %.1f" % [apart_db.call(alone), apart_db.call(beside)])
+	check(WithoutSong.clean(singing, song, rate) == singing, "with headphones it stays as it was")
+	var long := PackedFloat32Array()
+	var long_song := PackedFloat32Array()
+	for i in 4:
+		long.append_array(beside)
+		long_song.append_array(song)
+	check(WithoutSong.clean(long, long_song, rate).size() == long.size(), "a long one, in pieces")
+	var take = load("res://scripts/take.gd").new()
+	take.beside = true
+	for at in range(0, beside.size() - 735, 735):
+		var mic := PackedVector2Array()
+		var played := PackedVector2Array()
+		for i in range(at, at + 735):
+			mic.append(Vector2(beside[i], 0.0))
+			played.append(Vector2(song[i], song[i]))
+		take.sound(mic, 0, rate, at / rate + 0.08, 1.0, played)
+	take.earlier(0.08)
+	var track: AudioStreamWAV = take.microphone()
+	var kept := PackedFloat32Array()
+	for i in track.data.size() / 2:
+		kept.append(track.data.decode_s16(i * 2) / 32768.0)
+	kept.resize(beside.size())
+	check(apart_db.call(kept) > apart_db.call(beside) + 10.0, "nor is it in what's listened back to, and moving that earlier worked: %.1f dB" % apart_db.call(kept))
+
+
+func test_loopback() -> void:
+	## How late the loudspeakers are, found out from a song; what that does to the settings, and to the next song.
+	var rate := 44100.0
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var events := []
+	for i in 32:
+		for m in [[52, 59, 64], [57, 60, 64], [55, 59, 62], [50, 57, 62]][i / 4 % 4]:
+			events.append([0.2 + i * 0.25, m, 0.4, 0.08])
+	var song := _played(events, 9.0, false)
+	for hit in 34:
+		for i in 3000:
+			song[int((0.2 + hit * 0.25) * rate) + i] += rng.randfn(0.0, 0.06) * exp(-i / 600.0)
+	var mine := _sung([[1.0, 60, 2.0], [3.5, 64, 2.0], [6.0, 62, 2.0]], 9.0)
+	var find := func(mic: PackedFloat32Array) -> RefCounted:
+		var loop: RefCounted = load("res://scripts/loopback.gd").new()
+		loop.start(rate)
+		for at in range(0, mic.size() - 735, 735):
+			var a := PackedVector2Array()
+			var b := PackedVector2Array()
+			for i in range(at, at + 735):
+				a.append(Vector2(0.0, mic[i]))
+				b.append(Vector2(song[i], song[i]))
+			loop.feed(a, 1, b)
+			loop.finish()
+		return loop
+	var late := int(0.1234 * rate)
+	var found: RefCounted = find.call(_mixed(mine, song, 0.3, late))
+	check(absf(found.seconds - 0.1234) < 0.001, "somebody sings beside loudspeakers: they're %.1f ms late" % (found.seconds * 1000.0))
+	var none: RefCounted = find.call(mine)
+	check(is_nan(none.seconds) and none.height < 8.0, "with headphones there's nothing to find")
+	var Calibration := load("res://scripts/calibration.gd")
+	var s := {"input_delay": {"vocals": 0.0}, "input_delay_detail": {}, "input_delay_found": {}}
+	check(Calibration.find_out(s, "vocals", 0.0844) and s["input_delay"]["vocals"] == 84.0, "the delay nobody has set is found out")
+	check(not Calibration.find_out(s, "vocals", 0.087) and Calibration.find_out(s, "vocals", 0.12) and s["input_delay"]["vocals"] == 120.0, "and again when it's another")
+	check(not Calibration.find_out(s, "vocals", NAN), "but not without loudspeakers")
+	s["input_delay"]["vocals"] = 50.0
+	check(not Calibration.find_out(s, "vocals", 0.12) and s["input_delay"]["vocals"] == 50.0, "one the player has set stays")
+	s = {"input_delay": {"guitar": 0.0}, "input_delay_detail": {}, "input_delay_found": {"guitar": Calibration.BY_HAND}}
+	check(not Calibration.find_out(s, "guitar", 0.12), "even if that's none at all")
+	var Room := load("res://scripts/room.gd")
+	var room: RefCounted = Room.new(30.0, 1, 128, 43.0, 3.0)
+	check(not room.known(), "a room has to be heard for a while")
+	for i in 300:
+		var played := PackedFloat32Array()
+		for k in 128:
+			played.append(0.02 * rng.randf() * float(i / 10 % 2))
+		var back := PackedFloat32Array()
+		for v in played:
+			back.append(v * 0.5)
+		room.look(back, played)
+	var next: RefCounted = Room.new(30.0, 1, 128, 43.0, 3.0)
+	next.begin_with(room.memory())
+	check(room.known() and next.comes_back and next.late == room.late and next.back[60] > 0.2, "the next song begins knowing it")
 
 
 func test_string_ears() -> void:

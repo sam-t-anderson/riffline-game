@@ -10,6 +10,7 @@ extends RefCounted
 
 const ChordShapes := preload("res://scripts/chord_shapes.gd")
 const Pitch := preload("res://scripts/pitch.gd")
+const WithoutSong := preload("res://scripts/without_song.gd")
 
 const HOP := 0.005  ## seconds
 const APART := 0.055  ## seconds between strokes at least: a strum takes a moment to cross the strings
@@ -33,7 +34,11 @@ const WRITTEN_THERE := 0.08  ## how much nearer the chord in the chart may be th
 static func hear(pcm: PackedFloat32Array, rate: float, play_as: String, how: Dictionary) -> Array:
 	## [{"at", "until" (seconds into `pcm`), "vel" and "midi" or "chord"}]. `how`: "strings" (MIDI), "chords" if it's
 	## strums (the part's, to name them by), "from" and "speed" (song time = from + at * speed), "cents" the recording
-	## is off A = 440 and "gate" (quieter than this is silence). Takes a moment; best on a thread.
+	## is off A = 440, "gate" (quieter than this is silence) and "song": what the game was playing meanwhile, sample for
+	## sample, if it's known, as loudspeakers may have brought it into the recording. Takes a moment; best on a thread.
+	var alone := _alone(pcm, rate, how)
+	pcm = alone[0]
+	rate = alone[1]
 	var factor := maxi(1, roundi(rate / (6000.0 if play_as == "bass" else 12000.0)))
 	var x := Pitch.decimate(pcm, factor)
 	var fs := rate / factor
@@ -62,7 +67,10 @@ static func hear(pcm: PackedFloat32Array, rate: float, play_as: String, how: Dic
 
 static func sung(pcm: PackedFloat32Array, rate: float, how: Dictionary) -> Array:
 	## A tune sung into a microphone: [{"at", "until", "vel", "midi"}]. A new note starts after a breath or a
-	## consonant, and when the voice has gone to another pitch and stayed. `how`: "cents" and "gate" as in hear().
+	## consonant, and when the voice has gone to another pitch and stayed. `how`: "cents", "gate" and "song" as in hear().
+	var alone := _alone(pcm, rate, how)
+	pcm = alone[0]
+	rate = alone[1]
 	var factor := maxi(1, roundi(rate / 12000.0))
 	var x := Pitch.decimate(pcm, factor)
 	var fs := rate / factor
@@ -98,6 +106,15 @@ static func sung(pcm: PackedFloat32Array, rate: float, how: Dictionary) -> Array
 	for n in notes:
 		n["vel"] = 0.45 + 0.55 * n["vel"] / loudest
 	return notes
+
+
+static func _alone(pcm: PackedFloat32Array, rate: float, how: Dictionary) -> Array:
+	## [the recording without the song, samples a second]
+	var song: PackedFloat32Array = how.get("song", PackedFloat32Array())
+	if song.is_empty() or song.size() != pcm.size():
+		return [pcm, rate]
+	var factor := maxi(1, roundi(rate / WithoutSong.RATE))
+	return [WithoutSong.clean(Pitch.decimate(pcm, factor), Pitch.decimate(song, factor), rate / factor), rate / factor]
 
 
 static func _held_pitches(track: PackedVector2Array) -> Array:

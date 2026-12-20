@@ -9,6 +9,8 @@
 ##   vocals-harmony: the same voice, singing a third above the tune.
 ##   vocals-rap: the same, with a rapped verse in the middle (syllables in time, any pitch).
 ##   guitar-room, vocals-room: the song comes out of loudspeakers beside the microphone.
+##   guitar-late, vocals-late: the same, as late as somebody is who plays along with the loudspeakers; the game finds out.
+##   tune-vocals-alone, tune-guitar-alone: the game measures by itself, with loudspeakers beside the microphone.
 ##   tune-keys, tune-drums, tune-pads, tune-guitar, tune-bass, tune-vocals: run Tune and save it.
 ##
 ## --playtest-delay makes the bot's instrument that much late (drums and pads also have some
@@ -28,6 +30,7 @@ extends Node
 
 const Songs := preload("res://scripts/songs.gd")
 const Instruments := preload("res://scripts/instruments.gd")
+const Calibration := preload("res://scripts/calibration.gd")
 
 const SKILLS := {
 	"perfect": {"label": "perfect", "bias": 0.0, "spread": 0.0, "miss": 0.0, "wrong": 0.0, "extra": 0.0, "chord_spread": 0.0},
@@ -39,6 +42,7 @@ const SKILLS := {
 }
 const BUFFER_SECONDS := 0.05
 const ROOM_BUFFER := 0.15  ## beside loudspeakers the microphone mustn't have gaps: there, one chunk of sound more...
+const ROOM_DELAY := 0.285  ## how late the song comes back there, all told
 const ROOM_LATER := 0.093  ## ...which is this long
 const ROOM := 0.25  ## how loud the loudspeakers are in the microphone
 const VOICE_AHEAD := 0.15  ## a voice is scheduled this far ahead, so it can start at an exact sample
@@ -62,7 +66,8 @@ var _cone := Vector2.ZERO  ## the latest sample that went into the loudspeakers,
 var _shot_dir := ""
 var song_folder := ""  ## a song to play in place of the demo (--playtest-song)
 var level := 4  ## Easy (1) to Expert (--playtest-level)
-var delay := 0.0  ## seconds the bot's instrument is late (--playtest-delay)
+var given_delay := 0.0  ## seconds the bot's instrument is late (--playtest-delay)...
+var delay := 0.0  ## ...in what's being played now
 
 
 func run(instruments: Array, skills: Array, fail_mode: String, out_path: String) -> void:
@@ -80,13 +85,18 @@ func run(instruments: Array, skills: Array, fail_mode: String, out_path: String)
 	for k in s["input_delay"]:
 		s["input_delay"][k] = 0.0
 	s["input_delay_detail"] = {}
+	s["input_delay_found"] = {}
 	s["computer_keyboard"] = true
 	s["pad_lights"] = false
 	s["fail_mode"] = fail_mode
 	AudioServer.set_bus_mute(0, true)  # silent; the clock still runs from the audio driver
+	delay = given_delay
 	for name in instruments:
 		if name.begins_with("band:"):
 			await _band(name.trim_prefix("band:").split("+"))
+			continue
+		if name.ends_with("-alone"):
+			await _tune_alone(name.trim_prefix("tune-").trim_suffix("-alone"))
 			continue
 		if name.begins_with("tune-"):
 			await _tune(name.trim_prefix("tune-"))
@@ -117,7 +127,7 @@ func _play(name: String, skill_name: String) -> void:
 	var key := "%s/%s" % [name, skill_name]
 	var play_as: String = {"drums-keyboard": "drums", "keys-touch": "keys", "pads-melodic": "pads",
 		"bass-legato": "bass", "vocals-rap": "vocals", "guitar-capo": "guitar", "vocals-harmony": "vocals",
-		"guitar-room": "guitar", "vocals-room": "vocals"}.get(name, name)
+		"guitar-room": "guitar", "vocals-room": "vocals", "guitar-late": "guitar", "vocals-late": "vocals"}.get(name, name)
 	var song := _song_for(name)
 	if name == "bass-legato":
 		song = _with_legato(song)
@@ -130,12 +140,19 @@ func _play(name: String, skill_name: String) -> void:
 	_touch = name == "keys-touch"
 	if _touch:
 		main.settings.data["mode"] = "diagram"  # the keyboard is drawn (and tappable) in Diagram view
+	delay = given_delay
+	if name.ends_with("-late"):
+		delay = ROOM_DELAY
+		main.settings.data["input_delay"][play_as] = 0.0
+		main.settings.data["input_delay_found"].erase(play_as)
+	elif name.ends_with("-room"):  # (this bot isn't late, unlike anybody who plays along with what they hear)
+		main.settings.data["input_delay_found"][play_as] = Calibration.BY_HAND
 	var play: Control = main.show_play(song, play_as)
 	for i in 3:
 		await get_tree().process_frame
 	# After the screen change: leaving Settings re-applies the input settings (the real microphone).
 	if play_as in ["guitar", "bass", "vocals"]:
-		var room := name.ends_with("-room")
+		var room := name.ends_with("-room") or name.ends_with("-late")
 		_playback = main.live_audio.start_virtual(ROOM_BUFFER if room else BUFFER_SECONDS)
 		main.live_audio.gate = 0.004
 		_voices.clear()
@@ -461,6 +478,38 @@ func _tune(instrument: String) -> void:
 		screen.save()
 		report[key]["saved_ms"] = s["input_delay"][instrument]
 	print("  %s: measured %s ms (bot is %d ms late)" % [key, result.get("delay_ms", 0.0), roundi(delay * 1000.0)])
+	main.live_audio.stop()
+
+
+func _tune_alone(instrument: String) -> void:
+	## Tune by itself, beside loudspeakers. What it finds has to be when the microphone hears each peep, as Tune would time it
+	## if a player struck with it.
+	_playback = main.live_audio.start_virtual(ROOM_BUFFER)
+	main.live_audio.gate = 0.004
+	_voices.clear()
+	_sample = 0
+	_in_the_room(true)
+	var screen: Control = main.show_calibration(instrument)
+	for i in 3:
+		await get_tree().process_frame
+	screen.start_alone()
+	var heard := []
+	var seen := -1
+	while is_instance_valid(screen) and screen.state == "alone":
+		_feed_audio()
+		for attack in screen._ear.attacks:
+			if attack[0] > seen:
+				seen = attack[0]
+				var t: float = screen._time_of(main.live_audio.usec_of(screen._ear.sample_of(attack)))
+				var late := fposmod(t - screen.peep_at(0), screen.PEEP_EVERY)
+				heard.append(late)
+		await get_tree().process_frame
+	var key := "tune-%s-alone" % instrument
+	heard.sort()
+	report[key] = {"measured_ms": screen.result["delay_ms"], "injected_ms": roundf(1000.0 * heard[heard.size() / 2]) if not heard.is_empty() else -1.0,
+		"readings": screen.result["count"], "under_5_readings": [] if screen.result["count"] > 3 else ["peeps"]}
+	print("  %s: %s" % [key, report[key]])
+	_in_the_room(false)
 	main.live_audio.stop()
 
 
@@ -816,7 +865,7 @@ func _heard_back(play: Control, targets: Array, fired: Dictionary) -> Dictionary
 		for t in targets:
 			if t["state"] != "hit" or not fired.has(t["id"]):
 				continue
-			var at: float = float(t["t"]) + float(fired[t["id"]]) if t["kind"] == "sung" else float(t["hit_time"])
+			var at: float = float(t["t"]) + float(fired[t["id"]]) - play._delay() if t["kind"] == "sung" else float(t["hit_time"])
 			var levels := []  # the sound's level every 4 ms around then
 			for k in range(-40, 41):
 				var from := int(at * wav.mix_rate) + k * step

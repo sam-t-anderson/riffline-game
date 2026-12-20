@@ -176,7 +176,7 @@ func brought(attack: Array, seconds: float) -> Dictionary:
 	## cards differ tenfold.
 	var n := int(seconds * rate) / 2 * 2
 	var gap := int(GAP * rate)
-	var late := room.late * 2 * _hop
+	var late := int(room.delay() * rate)
 	var after := _levels(int(attack[0]) + gap - _first, n, late)
 	var before := _levels(int(attack[0]) - gap - n - _first, n, late)
 	var fresh := PackedFloat32Array()
@@ -185,7 +185,7 @@ func brought(attack: Array, seconds: float) -> Dictionary:
 	var with_song := PackedFloat32Array()
 	with_song.resize(fresh.size())
 	for i in fresh.size():
-		var song: float = maxf(0.0, after[1][i] - 0.7 * before[1][i]) * sqrt(room.back[roundi(_hz(i) * SIZE / rate)])
+		var song: float = maxf(0.0, after[1][i] - 0.7 * before[1][i]) * sqrt(room.share(roundi(_hz(i) * SIZE / rate)))
 		var heard := maxf(0.0, after[0][i] - 0.9 * before[0][i])
 		fresh[i] = maxf(0.0, heard - song) * gain
 		after[0][i] *= gain

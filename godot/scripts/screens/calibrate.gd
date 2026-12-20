@@ -2,6 +2,9 @@
 ## each one as it reaches the line, and the time between the note and when the game reads
 ## it is the instrument's delay. Every key, string, drum or pad is played at least five
 ## times; any with too few good readings comes round again. See calibration.gd.
+##
+## With a microphone that hears the loudspeakers it can also measure by itself: it plays a few peeps, and
+## live_audio.gd finds out how late they come back (loopback.gd).
 extends Control
 
 const D := preload("res://scripts/draw.gd")
@@ -14,11 +17,13 @@ const NoteCheck := preload("res://scripts/note_check.gd")
 
 const LOOP := Calibration.BEAT * Calibration.GROUP_BEATS
 const LOOKAHEAD := 2.0
+const PEEPS := 10  ## when the game measures by itself
+const PEEP_EVERY := 0.7  ## seconds; longer than any delay it can find
 
 var main: Node
 var instrument := "keys"
 
-var state := "intro"  ## intro | running | results
+var state := "intro"  ## intro | running | alone (measuring by itself) | results
 var inputs: Array = []
 var groups: Array = []  ## input index per group; group g plays in loop g + 1 (loop 0 counts in)
 var notes: Array = []  ## {t, input, group, got, offset}
@@ -88,6 +93,30 @@ func _click_track() -> AudioStreamWAV:
 	return wav
 
 
+func _peeps() -> AudioStreamWAV:
+	## Short slides up and down: easy to place exactly, for a microphone in a noisy room.
+	var rate := 44100
+	var pcm := PackedByteArray()
+	pcm.resize(int((PEEPS + 1) * PEEP_EVERY * rate) * 2)
+	for peep in PEEPS:
+		var n := int(0.09 * rate)
+		var phase := 0.0
+		for i in n:
+			var along := float(i) / n
+			phase += TAU * 400.0 * pow(6.0, along if peep % 2 == 0 else 1.0 - along) / rate
+			var v := sin(phase) * 0.45 * minf(1.0, i / (0.003 * rate)) * pow(1.0 - along, 1.5)
+			pcm.encode_s16((int(peep_at(peep) * rate) + i) * 2, int(v * 32767.0))
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = rate
+	wav.data = pcm
+	return wav
+
+
+static func peep_at(peep: int) -> float:
+	return (peep + 0.5) * PEEP_EVERY
+
+
 func clock() -> float:
 	## Seconds since the clicks started, as heard (like Transport.now()).
 	if _player == null or not _player.playing:
@@ -133,7 +162,40 @@ func start() -> void:
 	_add_running_buttons()
 
 
+func start_alone() -> void:
+	## The loudspeakers play, the microphone listens, and nobody has to do anything.
+	_close_panel()
+	if not main.live_audio.active:
+		main.settings.data["audio_input"] = true
+		main.apply_input_settings()
+	main.live_audio.listen_with(_ear)  # (afresh, if it's tried again)
+	_ear_done = -1
+	_loops = 0
+	_last_pos = 0.0
+	_clock_last = -INF
+	_player = AudioStreamPlayer.new()
+	_player.stream = _peeps()
+	_player.bus = "Click" if AudioServer.get_bus_index("Click") >= 0 else "Master"
+	add_child(_player)
+	_player.play()
+	state = "alone"
+	_add_running_buttons()
+
+
+func _wait_for_peeps() -> void:
+	var late: float = main.live_audio.late()
+	if _player.playing and (is_nan(late) or clock() < peep_at(6)):
+		return
+	state = "results"
+	_player.stop()
+	result = {"delay_ms": 0.0 if is_nan(late) else maxf(0.0, roundf(late * 1000.0)), "spread_ms": 0.0, "detail": {},
+		"count": 0 if is_nan(late) else main.live_audio.loop.compared, "alone": true}
+	_show_results()
+
+
 func _process(_delta: float) -> void:
+	if state == "alone":
+		_wait_for_peeps()
 	if state != "running":
 		queue_redraw()
 		return
@@ -287,6 +349,7 @@ func finish() -> void:
 func save() -> void:
 	var s: Dictionary = main.settings.data
 	s["input_delay"][instrument] = result["delay_ms"]
+	s["input_delay_found"][instrument] = result["delay_ms"] if result.has("alone") else Calibration.BY_HAND
 	main.award(main.achievements.on_tune())
 	var detail: Dictionary = result["detail"]
 	if instrument == "vocals":  # keyed by the pitch actually sung, so the delay can follow pitch
@@ -354,13 +417,20 @@ func _show_intro() -> void:
 		box.add_child(UI.label(tr("Play the open strings. Tune up first (Learn this song has a tuner), and keep the "
 			+ "other strings quiet."), 15, D.MUTED, false, true))
 	elif instrument == "vocals":
-		box.add_child(UI.label(tr("Use headphones for this, so the microphone doesn't hear the click."), 15, D.MUTED, false, true))
+		box.add_child(UI.label(tr("To sing along to the click, use headphones, so the microphone doesn't hear it."), 15, D.MUTED, false, true))
 	box.add_child(UI.label(tr("You can skip one you don't have, or finish early: what's been measured is kept."),
 		15, D.MUTED, false, true))
 	var row := HBoxContainer.new()
+	if instrument in ["guitar", "bass", "vocals"]:
+		box.add_child(UI.label(tr("With a microphone that hears your loudspeakers, the game can measure by itself: it plays a few "
+			+ "peeps, and you don't play anything."), 15, D.TEXT, false, true))
 	var go := UI.button(tr("Start"), start, true, Vector2(0, 56))
 	go.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(go)
+	if instrument in ["guitar", "bass", "vocals"]:
+		var alone := UI.button(tr("Measure by itself"), start_alone, false, Vector2(0, 56))
+		alone.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(alone)
 	var back := UI.button(tr("Cancel"), main.show_settings, false, Vector2(0, 56))
 	back.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(back)
@@ -375,7 +445,7 @@ func _add_running_buttons() -> void:
 	row.offset_top = -70
 	row.offset_right = -20
 	row.offset_bottom = -16
-	for b in [[tr("Skip this one"), skip_current], [tr("Finish now"), finish], [tr("Cancel"), main.show_settings]]:
+	for b in [[tr("Skip this one"), skip_current], [tr("Finish now"), finish], [tr("Cancel"), main.show_settings]].slice(2 if state == "alone" else 0):
 		var button := UI.button(b[0], b[1], false, Vector2(170, 50))
 		row.add_child(button)
 	add_child(row)
@@ -385,7 +455,11 @@ func _add_running_buttons() -> void:
 func _show_results() -> void:
 	var box := _panel_box(820.0)
 	var name: String = Instruments.name_of(instrument)
-	if result["count"] == 0:
+	if result["count"] == 0 and result.has("alone"):
+		box.add_child(UI.label(tr("The microphone didn't hear the loudspeakers"), 28, D.TEXT, true))
+		box.add_child(UI.label(tr("Turn them up, or bring the microphone closer. With headphones or a cable, measure by playing along to "
+			+ "the click."), 16, D.MUTED, false, true))
+	elif result["count"] == 0:
 		box.add_child(UI.label(tr("Nothing was heard"), 28, D.TEXT, true))
 		box.add_child(UI.label(tr("Check that your %s is connected (Settings shows what's found) and try again.")
 			% name.to_lower(), 16, D.MUTED, false, true))
@@ -394,6 +468,11 @@ func _show_results() -> void:
 			"pads": tr("Your pads reach the game %d ms late"), "guitar": tr("Your guitar reaches the game %d ms late"),
 			"bass": tr("Your bass reaches the game %d ms late"), "vocals": tr("Your voice reaches the game %d ms late")}[instrument]
 		box.add_child(UI.label(subject % roundi(result["delay_ms"]), 26, D.TEXT, true))
+		if result.has("alone"):
+			box.add_child(UI.label(tr("That's how long sound takes out of your loudspeakers and back in through the microphone. Saving takes it "
+				+ "off every note you play."), 16, D.MUTED, false, true))
+			_add_result_buttons(box)
+			return
 		box.add_child(UI.label(tr("From %d readings, give or take %d ms. Saving takes this off every note you play, with a correction for each %s that differs.")
 			% [result["count"], roundi(result["spread_ms"]), Instruments.input_word(instrument)], 16, D.MUTED, false, true))
 		var list := ItemList.new()
@@ -409,12 +488,16 @@ func _show_results() -> void:
 			else:
 				list.add_item(tr("%s   skipped") % input["label"])
 		box.add_child(list)
+	_add_result_buttons(box)
+
+
+func _add_result_buttons(box: VBoxContainer) -> void:
 	var row := HBoxContainer.new()
 	var buttons := [[tr("Try again"), func(): _restart_intro()], [tr("Cancel"), main.show_settings]]
 	if result["count"] > 0:
 		buttons.push_front([tr("Save"), save])
 	for b in buttons:
-		var button := UI.button(b[0], b[1], b[0] == "Save", Vector2(0, 54))
+		var button := UI.button(b[0], b[1], b[1] == save, Vector2(0, 54))
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(button)
 	box.add_child(row)
@@ -431,6 +514,8 @@ func _draw() -> void:
 	var w := size.x
 	var h := size.y
 	draw_rect(Rect2(Vector2.ZERO, size), D.BG)
+	if state == "alone":
+		_draw_alone(w, h)
 	if state != "running":
 		return
 	var now := clock()
@@ -501,3 +586,17 @@ func _draw() -> void:
 	if Time.get_ticks_msec() < _feedback_until:  # beside the track, clear of notes sliding past the line
 		D.text(self, Vector2(x, 300), _feedback, 18, D.GOOD if _feedback_good else D.judgement_color("good"),
 			"left", "top", true)
+
+
+func _draw_alone(w: float, h: float) -> void:
+	D.glow_text(self, Vector2(24, 20), (tr("Tune input delay: %s") % Instruments.name_of(instrument)).to_upper(), 34, D.TEXT, "left", "top",
+		D.display(), 0.5, D.ACCENT)
+	D.text(self, Vector2(w * 0.5, h * 0.4), tr("Listening to the loudspeakers…"), 26, D.TEXT, "center", "middle", true)
+	D.text(self, Vector2(w * 0.5, h * 0.4 + 36), tr("You don't have to play anything."), 16, D.MUTED, "center", "middle")
+	var now := clock()
+	for i in PEEPS:
+		var at := Vector2(w * 0.5 + (i - (PEEPS - 1) / 2.0) * 34.0, h * 0.4 + 90)
+		if now >= peep_at(i):
+			draw_circle(at, 10, D.ACCENT if now < peep_at(i) + 0.2 else D.GOOD)
+		else:
+			draw_arc(at, 10, 0, TAU, 24, D.MUTED, 2.0, true)

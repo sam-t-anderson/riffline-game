@@ -232,8 +232,28 @@ where the others always sound along a little: the best way found was wrong for 2
 With synthesized strings, varying in tone, loudness and picking, single notes and basses come out 99 to 100% right, and
 through the chart editor with the song running 268 of 268. Drums and keys over MIDI: 261 of 261.
 
-Not measured: real amplifiers with a lot of distortion, real bass guitars, and real rooms with loudspeakers in them. When
-playing a part in, the song isn't taken off the microphone; that still needs headphones.
+**Beside loudspeakers** the song is taken out of the recording first (`without_song.gd`). 15 seconds each of 21 recordings
+from the unheard half, with three real songs playing as loud as the player; before and now:
+
+| | Right before | Now | Without loudspeakers |
+|---|---|---|---|
+| Singing: the note one person wrote down | 6% | 72% | 72% |
+| Acoustic guitar solos: strokes found / the right note / extra strokes | 83 / 72 / 32% | 96 / 94 / 9% | 98 / 95 / 16% |
+| Bass | 16 / 40 / 40% | 66 / 80 / 12% | 67 / 78 / 23% |
+| Electric guitar | 75 / 40 / 56% | 67 / 75 / 33% | 71 / 77 / 12% |
+| Acoustic backing: strokes found / extra | 62 / 29% | 65 / 12% | 83 / 9% |
+
+In rougher rooms, with a loudspeaker that distorts a little and two sound cards' clocks 50 ppm apart, it's 70% for singing
+and 95 / 92 / 7% for solos. Takes to listen back to have 14 to 17 dB less of the song in them, 11 dB over the song at worst
+where the two were as loud as each other.
+
+**The delay** (`loopback.gd`) was found in all 105 recordings with loudspeakers, quieter than the player, as loud, or in
+the rougher rooms, after two seconds typically and 4.6 at most. In the 21 without any it never claimed one. The test-play
+bot, as late as somebody who plays along with the loudspeakers, gets 91 to 98% of its notes with nothing
+tuned; what's missing is from the first seconds, before the delay is known.
+
+Not measured: real amplifiers with a lot of distortion, real bass guitars, and real rooms with loudspeakers in them. How the
+cleaned recordings sound, nobody has judged yet.
 
 ### Tried and not kept
 

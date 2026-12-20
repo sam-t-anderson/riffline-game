@@ -5,6 +5,7 @@
 extends Node
 
 const Pitch := preload("res://scripts/pitch.gd")
+const Loopback := preload("res://scripts/loopback.gd")
 const INPUT_BUS := "Input"
 var bus_name := INPUT_BUS  ## band mode gives a second listener its own bus ("Input2")
 const RING := 16384
@@ -13,7 +14,7 @@ const PROFILES := {"bass": [28.0, 450.0, 6000.0], "guitar": [70.0, 1400.0, 12000
 	"vocals": [70.0, 1100.0, 12000.0]}
 
 var active := false
-var on_sound := Callable()  ## called with everything heard: (samples, when the first one was, in usec)
+var on_sound := Callable()  ## called with everything heard: (samples, when the first one was, in usec, what the game played meanwhile)
 var ear: RefCounted  ## guitar and bass while playing: listens for the notes that are due (string_ear.gd)
 var voice: RefCounted  ## a singer's microphone while playing: finds the pitch, also beside loudspeakers (voice_ear.gd)
 var profile := "guitar"
@@ -35,6 +36,11 @@ var _player: AudioStreamPlayer
 var _capture: AudioEffectCapture
 var _song: AudioEffectCapture  ## what the game itself plays, for telling it from the player
 var _song_missing := 0  ## frames in a row without any of it
+var loop: Loopback  ## while there's an ear: whether the song comes back from loudspeakers, and how late
+var at_once := false  ## in tests, where sound comes faster than it's played: nothing is left for later
+var _since_mix: Array = []  ## how long ago sound had been mixed each time some was fetched
+var _recording := false  ## somebody wants it besides the ears (keep_song)
+static var _rooms := {}  ## what the ears found out about the room, by kind of ear and the devices in use
 var _spectrum: AudioEffectSpectrumAnalyzerInstance
 var _ring := PackedFloat32Array()
 var _write := 0
@@ -125,8 +131,11 @@ func stop() -> void:
 		_player.stop()
 		_player.queue_free()
 		_player = null
+	_remember(ear)
+	_remember(voice)
 	ear = null
 	voice = null
+	_stop_loop()
 	_forget_the_song()
 	active = false
 
@@ -148,6 +157,9 @@ func _process(_delta: float) -> void:
 			frames = mini(frames, played)  # both run off one clock; keep them side by side
 	if frames <= 0:
 		return
+	_since_mix.append(AudioServer.get_time_since_last_mix())
+	if _since_mix.size() > 90:
+		_since_mix.pop_front()
 	hear(_capture.get_buffer(frames), Time.get_ticks_usec() - int(AudioServer.get_output_latency() * 1e6),
 		_song.get_buffer(frames) if _song else PackedVector2Array())
 
@@ -158,6 +170,12 @@ func hear(buf: PackedVector2Array, now: int, song := PackedVector2Array()) -> vo
 	_written += buf.size()
 	_keep_time(now)
 	_written -= buf.size()
+	if loop:
+		loop.at_once = at_once
+		loop.feed(buf, channel, song)
+		for listener in [ear, voice]:
+			if listener:
+				listener.room.told(loop)
 	if ear:
 		ear.gate = threshold
 		ear.feed(buf, channel, song)
@@ -165,7 +183,7 @@ func hear(buf: PackedVector2Array, now: int, song := PackedVector2Array()) -> vo
 		voice.gate = threshold
 		voice.feed(buf, channel, song)
 	if on_sound.is_valid():
-		on_sound.call(buf, _sample_zero + int(_written / mix_rate * 1e6))
+		on_sound.call(buf, _sample_zero + int(_written / mix_rate * 1e6), song)
 	for start in range(0, buf.size(), block):
 		var stop := mini(start + block, buf.size())
 		var peak := 0.0
@@ -233,7 +251,8 @@ func listen_with(with: RefCounted) -> void:
 	ear.gate = threshold
 	ear.begin = _written
 	ear.start(mix_rate)
-	_hear_the_song()
+	ear.room.begin_with(_rooms.get(_room_of(ear), {}))
+	_follow_the_song()
 
 
 func listen_to_singer(with: RefCounted) -> void:
@@ -241,17 +260,65 @@ func listen_to_singer(with: RefCounted) -> void:
 	voice.gate = threshold
 	voice.begin = _written
 	voice.start(mix_rate)
+	voice.room.begin_with(_rooms.get(_room_of(voice), {}))
+	_follow_the_song()
+
+
+func _follow_the_song() -> void:
+	_stop_loop()
+	loop = Loopback.new()
+	loop.start(mix_rate)
 	_hear_the_song()
+
+
+func _stop_loop() -> void:
+	if loop:
+		loop.finish()
+	loop = null
+
+
+func late() -> float:
+	## How late (seconds) what's played along with the loudspeakers reaches the game, as Tune measures it; NAN if it
+	## isn't known. It's the way from the sound card and back, less what the clocks of the song (transport.gd) and of the
+	## microphone (_process) each allow for the sound card themselves.
+	if loop == null or is_nan(loop.seconds) or _since_mix.is_empty():
+		return NAN
+	var sorted := _since_mix.duplicate()
+	sorted.sort()
+	return loop.seconds + sorted[sorted.size() / 2] - 2.0 * AudioServer.get_output_latency()
+
+
+func keep_song(on: bool) -> void:
+	## A recording (on_sound) wants to know what the game plays, too.
+	_recording = on
+	if on:
+		_hear_the_song()
+	elif ear == null and voice == null:
+		_forget_the_song()
 
 
 func let_go(of: RefCounted) -> void:
 	## Whoever had that ear doesn't need it any more.
+	if of != null and (ear == of or voice == of):
+		_remember(of)
 	if ear == of:
 		ear = null
 	if voice == of:
 		voice = null
 	if ear == null and voice == null:
-		_forget_the_song()
+		_stop_loop()
+		if not _recording:
+			_forget_the_song()
+
+
+func _remember(of: RefCounted) -> void:
+	if of != null and of.room != null and of.room.known():
+		_rooms[_room_of(of)] = of.room.memory()
+
+
+func _room_of(of: RefCounted) -> String:
+	## Another microphone or other loudspeakers are another room.
+	return "%s|%s|%s|%d" % [of.get_script().resource_path, AudioServer.input_device, AudioServer.output_device, channel]
 
 
 func _hear_the_song() -> void:

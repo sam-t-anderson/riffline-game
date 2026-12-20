@@ -11,7 +11,7 @@ var take := Take.new()  ## this run as it was played, to listen back to
 var _clock := []  ## song time minus real time in each of the last frames (keep_sound)
 var on := false  ## the take is being played back now
 var _kept := {}  ## what listening back puts aside: the real judge, targets and so on
-var _making := -1  ## the thread task turning the take into sound
+var _making: Thread  ## turns the take into sound
 var _made := {}
 var _asked_from: Control  ## the results window it was asked for on
 var _next := Vector3i.ZERO  ## the next judgement, note and voice point of the take to show
@@ -54,9 +54,9 @@ func _set_level(db: float) -> void:
 
 func leave() -> void:
 	## The play screen is closing.
-	if _making >= 0:
-		WorkerThreadPool.wait_for_task_completion(_making)
-		_making = -1
+	if _making:
+		_making.wait_to_finish()
+		_making = null
 	if on:
 		stop()
 
@@ -81,9 +81,10 @@ func keep_time(now: float) -> void:
 
 func start_if_ready() -> void:
 	## Every frame: once the sound has been made, unless the player has moved on from the results.
-	if _making >= 0 and WorkerThreadPool.is_task_completed(_making):
-		WorkerThreadPool.wait_for_task_completion(_making)
-		_making = -1
+	if _making and not _making.is_alive():
+		_made = _making.wait_to_finish()
+		_making = null
+		play.main.notify(tr("Ready"), 0.5)
 		if play.paused and play._overlay and play._overlay == _asked_from:
 			start()
 
@@ -99,7 +100,7 @@ func keep_note(what, velocity: float, t: float) -> void:
 		take.note(t, what, velocity)
 
 
-func keep_sound(samples: PackedVector2Array, at_usec: int) -> void:
+func keep_sound(samples: PackedVector2Array, at_usec: int, song: PackedVector2Array) -> void:
 	## The song's clock is a little ahead or behind depending on when in a block of sound it's read,
 	## and samples always arrive at the same point in a block: so its average over the frames, not now.
 	var speed: float = play.main.transport.speed
@@ -107,15 +108,18 @@ func keep_sound(samples: PackedVector2Array, at_usec: int) -> void:
 		var ahead := 0.0
 		for c in _clock:
 			ahead += c / _clock.size()
-		take.sound(samples, play.main.live_audio.channel, play.main.live_audio.mix_rate, ahead + at_usec / 1e6 * speed - play._delay(), speed)
+		var loop: RefCounted = play.main.live_audio.loop
+		take.beside = take.beside or (loop != null and not is_nan(loop.seconds))
+		take.sound(samples, play.main.live_audio.channel, play.main.live_audio.mix_rate, ahead + at_usec / 1e6 * speed - play._delay(), speed, song)
 
 
 func ask() -> void:
-	if on or _making >= 0:
+	if on or _making:
 		return
 	_asked_from = play._overlay
-	play.main.notify(tr("Getting it ready…"), 1.5)
-	_making = WorkerThreadPool.add_task(func(): _made = take.tracks())
+	play.main.notify(tr("Getting it ready…"), 90.0)
+	_making = Thread.new()
+	_making.start(take.tracks)
 
 
 func start() -> void:
