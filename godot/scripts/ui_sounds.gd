@@ -3,6 +3,7 @@
 ## few decaying tones, played on the Effects bus, and never while a song is playing.
 extends Node
 
+const QuietPlayer := preload("res://scripts/quiet_player.gd")
 const Words := preload("res://scripts/words.gd")
 
 const RATE := 22050
@@ -58,7 +59,7 @@ static func render(score: Array) -> AudioStreamWAV:
 
 func _ready() -> void:
 	for i in 4:
-		var p := AudioStreamPlayer.new()
+		var p: AudioStreamPlayer = QuietPlayer.new()
 		p.bus = "Effects"
 		add_child(p)
 		_voices.append(p)

@@ -104,6 +104,7 @@ func _ready() -> void:
 		s["audio_channel"] = v
 		main.live_audio.channel = v))
 	_level = ProgressBar.new()
+	_level.accessibility_name = tr("Input level")
 	_level.show_percentage = false
 	_level.max_value = 1.0
 	_level.custom_minimum_size = Vector2(0, 12)
@@ -171,7 +172,13 @@ func _ready() -> void:
 	left.add_child(UI.toggle(tr("Song previews in the song list"), s["previews"], func(v): s["previews"] = v))
 	left.add_child(UI.toggle(tr("Reduce motion (still background, quick changes)"), s["reduce_motion"], func(v):
 		s["reduce_motion"] = v
+		s["follow_system"] = false  # (the player has chosen)
 		main.apply_look_and_sound()))
+	left.add_child(UI.toggle(tr("High contrast (brighter words and edges)"), s["high_contrast"], func(v):
+		s["high_contrast"] = v
+		s["follow_system"] = false
+		main.apply_look_and_sound()
+		main.show_settings()))  # (built again in the new colours)
 	left.add_child(UI.label(tr("Backgrounds"), 18, D.TEXT, true))
 	left.add_child(UI.toggle(tr("Show song backgrounds (pictures and videos)"), s["backgrounds"], func(v): s["backgrounds"] = v))
 	left.add_child(UI.slider(tr("Darken backgrounds"), s["background_dim"], 0.0, 0.9, 0.05,
@@ -214,6 +221,7 @@ func _ready() -> void:
 		var row := HBoxContainer.new()
 		row.add_child(UI.label(spec[1], 14, D.MUTED))
 		var picker := ColorPickerButton.new()
+		picker.accessibility_name = spec[1]
 		picker.custom_minimum_size = Vector2(54, 34)
 		picker.color = Color(s["pad_colors"][spec[0]])
 		picker.edit_alpha = false
@@ -302,6 +310,7 @@ func _column(parent: Control) -> VBoxContainer:
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var scroll := ScrollContainer.new()
+	scroll.follow_focus = true  # (moving through it with keys, a pad or a screen reader shows what's chosen)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	var box := VBoxContainer.new()
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL

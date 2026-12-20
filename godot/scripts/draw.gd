@@ -9,17 +9,19 @@ const BG := Color8(10, 8, 20)  ## the stage: near-black, violet cast
 const BG_TOP := Color8(30, 18, 52)  ## where the backdrop's light comes from
 const SURFACE := Color8(24, 19, 42)  ## panels
 const SURFACE_HI := Color8(40, 31, 68)  ## buttons, raised things
-const LINE := Color8(70, 58, 110)  ## hairlines and borders
+const LINE_USUAL := Color8(70, 58, 110)
+static var LINE := LINE_USUAL  ## hairlines and borders (brighter with high contrast)
 const ROAD := Color8(22, 18, 40)  ## the note highway
 const TEXT := Color8(246, 242, 255)
-const MUTED := Color8(165, 154, 200)
+const MUTED_USUAL := Color8(165, 154, 200)
+static var MUTED := MUTED_USUAL  ## words that matter less (brighter with high contrast)
 const ACCENT := Color8(255, 64, 129)  ## hot magenta: the main action, selection, focus
 const ACCENT_WARM := Color8(255, 122, 69)  ## coral: the other end of the accent gradient
 const ACCENT2 := Color8(56, 216, 255)  ## cyan: secondary highlights
 const GOLD := Color8(255, 196, 70)  ## scores, streaks, achievements
 const GOOD := Color8(124, 242, 192)
 ## The score multiplier's colour, by level (x1 to x4).
-const MULTIPLIER_COLORS := [MUTED, MUTED, ACCENT2, GOLD, ACCENT]
+static var MULTIPLIER_COLORS := [MUTED, MUTED, ACCENT2, GOLD, ACCENT]
 const JUDGEMENT := {"perfect": ["Perfect", Color8(124, 242, 192)], "great": ["Great", Color8(110, 205, 255)],
 	"good": ["Good", Color8(255, 206, 92)], "miss": ["Miss", Color8(255, 96, 110)]}
 
@@ -36,6 +38,15 @@ const FONT_DISPLAY := preload("res://assets/fonts/BarlowCondensed-ExtraBoldItali
 const Words := preload("res://scripts/words.gd")
 
 static var colour_blind := false
+static var high_contrast := false
+
+
+static func set_contrast(on: bool) -> void:
+	## High contrast: the quieter words and the edges of things stand out more from the dark stage.
+	high_contrast = on
+	MUTED = Color8(222, 216, 245) if on else MUTED_USUAL
+	LINE = Color8(168, 152, 225) if on else LINE_USUAL
+	MULTIPLIER_COLORS = [MUTED, MUTED, ACCENT2, GOLD, ACCENT]
 static var _box: StyleBoxFlat
 static var _circles := {}  ## unit circles by number of points
 static var _fans := {}  ## triangle indices for filling them

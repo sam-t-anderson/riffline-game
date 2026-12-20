@@ -1,6 +1,7 @@
 ## Today's practice: the steps, what's done, and one button to carry on.
 extends Control
 
+const Words := preload("res://scripts/words.gd")
 const D := preload("res://scripts/draw.gd")
 const UI := preload("res://scripts/ui.gd")
 const Songs := preload("res://scripts/songs.gd")
@@ -28,13 +29,14 @@ func _ready() -> void:
 			main.show_daily()))
 	var next := Daily.next_step(made)
 	var streak: int = main.scores.day_streak()
-	var words := tr("About ten minutes on %s.") % Instruments.name_of(made["play_as"]).to_lower()
+	var words := tr("About ten minutes on %s.") % Words.in_sentence(Instruments.name_of(made["play_as"]))
 	if made["steps"].is_empty():
-		words = tr("Nothing to suggest for %s yet: add a song with that part.") % Instruments.name_of(made["play_as"]).to_lower()
+		words = tr("Nothing to suggest for %s yet: add a song with that part.") % Words.in_sentence(Instruments.name_of(made["play_as"]))
 	elif next < 0:
 		words = (tr("That's today done. %d days in a row!") % streak) if streak > 1 else tr("That's today done. See you tomorrow.")
 	root.add_child(UI.label(words, 16 if small else 19, D.GOOD if next < 0 and not made["steps"].is_empty() else D.MUTED, true, true))
 	var scroll := ScrollContainer.new()
+	scroll.follow_focus = true  # (moving through it with keys, a pad or a screen reader shows what's chosen)
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	var list := VBoxContainer.new()

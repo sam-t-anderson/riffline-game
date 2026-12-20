@@ -65,6 +65,7 @@ func _ready() -> void:
 		grid.add_child(pick)
 	box.add_child(grid)
 	var scroll := ScrollContainer.new()  # (a phone's screen is too low for it all)
+	scroll.follow_focus = true
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.custom_minimum_size = Vector2(580, 250 if UI.compact() else 360)
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL

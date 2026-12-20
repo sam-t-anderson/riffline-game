@@ -1,16 +1,27 @@
 ## Accuracy week by week on one instrument: a point for each week with a finished song.
 extends Control
 
+const Unspoken := preload("res://scripts/unspoken.gd")
 const D := preload("res://scripts/draw.gd")
 
 var weeks: Array = []  ## average accuracy per week, -1 without one
 
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_ACCESSIBILITY_UPDATE:
+		Unspoken.picture(self)  # (for a screen reader)
 
 func _ready() -> void:
 	custom_minimum_size = Vector2(0, 150)
 
 
 func _draw() -> void:
+	var known := weeks.filter(func(a): return float(a) >= 0.0)
+	var said := tr("Accuracy week by week: %s") % ", ".join(known.map(func(a): return "%d%%" % roundi(float(a) * 100.0))) \
+		if not known.is_empty() else tr("Accuracy, week by week")
+	if accessibility_name != said:  # (for a screen reader)
+		accessibility_name = said
 	var r := Rect2(Vector2.ZERO, size)
 	D.box(self, r, Color(D.BG, 0.55), 10, Color(D.LINE, 0.6), 1)
 	var inner := Rect2(r.position + Vector2(48, 14), r.size - Vector2(64, 40))

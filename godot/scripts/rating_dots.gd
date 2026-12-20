@@ -1,14 +1,21 @@
 ## A part's rating as five flat circles, filled up to how hard it is.
 extends Control
 
+const Unspoken := preload("res://scripts/unspoken.gd")
 const D := preload("res://scripts/draw.gd")
 const COLORS := [Color8(124, 242, 192), Color8(124, 242, 192), Color8(255, 206, 92), Color8(255, 150, 80), Color8(255, 96, 110)]
 
 var rating := 0:
 	set(v):
 		rating = v
+		accessibility_name = tr("How hard: %d of 5") % v  # (what a screen reader says)
 		queue_redraw()
 
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_ACCESSIBILITY_UPDATE:
+		Unspoken.picture(self)  # (for a screen reader)
 
 static func color_of(filled: int) -> Color:
 	## Green for the gentle ones through amber to red. (How many are filled says it without colour.)

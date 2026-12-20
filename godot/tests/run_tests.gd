@@ -2315,6 +2315,13 @@ func test_safe_files() -> void:
 	check(SafeFile.read_json(path, good) == null and not SafeFile.trouble[0]["back"] and not FileAccess.file_exists(path), "damaged with no copy: told, and not written over")
 	check("scores" in load("res://scripts/main.gd").trouble_text([{"file": "scores.json", "back": false, "kept": "x"}]), "in words")
 	clear.call()
+	# High contrast: the quieter colours brighten, and come back.
+	var D := load("res://scripts/draw.gd")
+	D.set_contrast(true)
+	var bright: Color = D.MUTED
+	D.set_contrast(false)
+	check(bright.get_luminance() > D.MUTED_USUAL.get_luminance() + 0.15 and D.MUTED == D.MUTED_USUAL and D.LINE == D.LINE_USUAL
+		and D.MULTIPLIER_COLORS[0] == D.MUTED_USUAL, "high contrast brightens the quieter words and edges, and comes back")
 	# Scores, settings.
 	var Scores := load("res://scripts/scores.gd")
 	var kept: RefCounted = Scores.new()

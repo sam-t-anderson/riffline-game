@@ -158,7 +158,7 @@ func _show_setup() -> void:
 			var voice := OptionButton.new()
 			voice.fit_to_longest_item = not UI.compact()
 			for v in voices:
-				voice.add_item(Harmony.name_of(v) if UI.compact() else tr("Sings: %s") % Harmony.name_of(v).to_lower())
+				voice.add_item(Harmony.name_of(v) if UI.compact() else tr("Sings: %s") % Words.in_sentence(Harmony.name_of(v)))
 			voice.select(voices.find(p["sings"]))
 			voice.item_selected.connect(func(j): p["sings"] = voices[j])
 			voice.custom_minimum_size = Vector2(165 if UI.compact() else 230, 44)
@@ -182,6 +182,7 @@ func _show_setup() -> void:
 		card.add_child(UI.margin(rows, 12))
 		cards.add_child(card)
 	var scroll := ScrollContainer.new()
+	scroll.follow_focus = true  # (moving through it with keys, a pad or a screen reader shows what's chosen)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.add_child(UI.slant_room(cards))
@@ -246,6 +247,7 @@ func _start() -> void:
 		p["strings_in"] = StringInput.new(p["play_as"])
 		p["voice_in"] = VoiceInput.new()
 		var field := Playfield.new()
+		field.accessibility_name = tr("Highway: %s") % Instruments.name_of(p["play_as"])
 		field.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var kit: Dictionary = song["chart"].get("pads", {}) if p["play_as"] == "pads" else {}
 		if not kit.is_empty():

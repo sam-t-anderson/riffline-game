@@ -46,6 +46,7 @@ func _ready() -> void:
 	body.add_theme_constant_override("separation", 20)
 	root.add_child(body)
 	_list = ItemList.new()
+	_list.accessibility_name = tr("Tutorials")
 	_list.custom_minimum_size = Vector2(350 if UI.compact() else 420, 0)
 	_list.add_theme_font_size_override("font_size", 18)
 	_list.item_selected.connect(_show)
@@ -54,6 +55,7 @@ func _ready() -> void:
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var scroll := ScrollContainer.new()
+	scroll.follow_focus = true  # (moving through it with keys, a pad or a screen reader shows what's chosen)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_details = VBoxContainer.new()
 	_details.size_flags_horizontal = Control.SIZE_EXPAND_FILL

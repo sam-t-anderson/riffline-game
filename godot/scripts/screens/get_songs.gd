@@ -57,6 +57,7 @@ func build() -> void:
 	row.add_child(UI.button(tr("Connect"), _connect, true, Vector2(130, 46)))
 	v.add_child(row)
 	var scroll := ScrollContainer.new()
+	scroll.follow_focus = true  # (moving through it with keys, a pad or a screen reader shows what's chosen)
 	scroll.custom_minimum_size = Vector2(0, 110.0 if UI.compact() else 220.0)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_songs = VBoxContainer.new()
@@ -67,6 +68,7 @@ func build() -> void:
 	_get.disabled = true
 	v.add_child(_get)
 	_bar = ProgressBar.new()
+	_bar.accessibility_name = tr("Progress")
 	_bar.max_value = 1.0
 	_bar.visible = false
 	v.add_child(_bar)

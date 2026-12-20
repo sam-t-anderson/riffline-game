@@ -27,11 +27,13 @@ var opened := 0
 var tryout := false
 var sung := {"one": 1, "two": 1, "three": 1, "four": 1, "and": 1}  ## words of the songs: they stay as they are
 var here := ""  ## the screen being looked at
+## Drawn only to look at: a screen reader has nothing to say about them.
+const SILENT := ["backdrop.gd"]
 ## What charts, players and devices bring along, which stays as it is in any language.
 const NAMES := ["A score with a fairly long name of its own.musicxml", "The right hand of the grand piano", "The left hand of the grand piano", "Kit",
 	"The Unreasonably Long Title of a Song That Goes On (Live at the Old Theatre, 2019 Remaster)",
 	"Somebody & the Very Long Band Name Orchestra", "First Light (demo)", "Another song", "A setlist with a fairly long name", "A setlist", "Riffline",
-	"RIFFLINE", "Drop D", "E Standard", "E standard", "B standard", "Alesis", "Nitro Max", "Launchpad", "Godot", "Default", "English", "Español", "Language", "Tryout",
+	"RIFFLINE", "Drop D", "E Standard", "E standard", "B standard", "Alesis", "Nitro Max", "Launchpad", "Godot", "Default", "English", "Español", "Français", "Deutsch", "Português", "Language", "Tryout",
 	"standard", "Backspace", "README", "Wi-Fi", "MIDI", "Mine",
 	"maj", "min", "sus", "dim", "aug", "add"]  # (kinds of chord)
 
@@ -346,6 +348,34 @@ func _written(ci: CanvasItem, text: String, box: Rect2) -> void:
 		_report("\"%s\" is drawn off the side by %d" % [text.left(40), maxi(int(window.position.x - at.position.x), int(at.end.x - window.end.x))], here)
 
 
+func _wants_name(c: Control) -> bool:
+	## What somebody using a screen reader can reach or needs described: controls, and pictures that tell something.
+	if c is ScrollContainer or c is ScrollBar or c is TabBar or c is Label or c is RichTextLabel:
+		return false  # (words say themselves; an empty one, as in a window without its own text, has nothing to say)
+	if c is BaseButton or c is LineEdit or c is TextEdit or c is Range or c is ItemList or c.focus_mode != Control.FOCUS_NONE:
+		return true
+	var script: Script = c.get_script()
+	if script == null or script.resource_path.get_file() in SILENT or c.size.x < 40.0 or c.size.y < 20.0:
+		return false
+	return script.get_script_method_list().any(func(m): return m["name"] == "_draw")
+
+
+func _spoken(c: Control) -> String:
+	## What a screen reader says for it (Godot uses a button's or a field's words when it has no name of its own).
+	if c.accessibility_name.strip_edges() != "" or not c.accessibility_labeled_by_nodes.is_empty():
+		return c.accessibility_name if c.accessibility_name != "" else "(labelled)"
+	var words := ""
+	if c is Button or c is Label:
+		words = c.text
+	elif c is RichTextLabel:
+		words = c.get_parsed_text()
+	elif c is LineEdit or c is TextEdit:
+		words = c.placeholder_text
+	# A word, not a sign: "▶ / ❚❚" and "II" (pause) say nothing useful.
+	var word := RegEx.create_from_string("[\\p{L}\\p{N}]{2,}|^\\s*\\d\\s*$").search(words)
+	return words if word and words.strip_edges() != "II" else ""
+
+
 func _read(c: Control, where: String) -> void:
 	var said := []
 	if c is OptionButton or c is ItemList:
@@ -381,11 +411,15 @@ func _examine(c: Control, where: String, window: Rect2, scrolled: bool) -> void:
 			room -= 40.0 if c is CheckButton else 24.0
 		if c.autowrap_mode == TextServer.AUTOWRAP_OFF and room < wide * (ENOUGH_STRETCHED if tryout else ENOUGH) - 1.0:
 			_report("%s shows only %d%% of its words" % [_name_of(c), roundi(100.0 * maxf(0.0, room) / wide)], where)
+	if box.size.x > 0.0 and _wants_name(c) and _spoken(c) == "":
+		_report("%s has no name a screen reader can say%s" % [_name_of(c), " (%s)" % c.get_script().resource_path.get_file() if c.get_script() else ""], where)
 	if c is Label and c.autowrap_mode != TextServer.AUTOWRAP_OFF and c.get_line_count() > 6 and box.size.x < 150.0:
 		_report("%s is squeezed into a thin column" % _name_of(c), where)
 	var inner := scrolled
 	if c is ScrollContainer:
 		inner = true
+		if not c.follow_focus:  # (moving through it with keys or a screen reader would leave the choice out of sight)
+			_report("a ScrollContainer doesn't follow the focus", where)
 		window = window.intersection(Rect2(Vector2(box.position.x, window.position.y), Vector2(box.size.x, window.size.y)))
 	for child in c.get_children():
 		if child is Control and not child.top_level:

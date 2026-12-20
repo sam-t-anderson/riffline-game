@@ -158,7 +158,12 @@ and Steam. See MOBILE.md.
 - [x] Listen back: a run heard and seen again, from MIDI notes or the microphone
 - [x] Other languages: every text translatable, files anyone can add, a stretched tryout language that
       finds what was missed or no longer fits
-- [ ] Spanish gone through by somebody who speaks it; more languages
+- [x] French, German and Brazilian Portuguese as first drafts, fitted on every screen at every size
+- [ ] The drafts gone through by people who speak them; languages in other alphabets (fonts)
+- [x] Screen readers: every control named, the drawn pictures described, messages read out, scrolling that
+      follows the keys; checked on every screen in every language and through Windows UI Automation
+- [x] "Reduce motion" and a new "High contrast" follow Windows' own settings until the player chooses
+- [ ] Screen readers tried by somebody who uses one every day; playing a song without seeing the highway
 - [x] Saving a performance: sound alone or with the song behind it (WAV, MP3), or MIDI
 - [x] Keyboards' sustain pedal, in Listen back and saved files (not on phones: the plugin passes notes only)
 - [x] Levels hands can play: chords struck together, room between notes at any speed, only as many at once

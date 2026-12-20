@@ -3,6 +3,7 @@
 ## Python game.
 extends Control
 
+const Unspoken := preload("res://scripts/unspoken.gd")
 const D := preload("res://scripts/draw.gd")
 const Instruments := preload("res://scripts/instruments.gd")
 
@@ -12,6 +13,11 @@ var a4 := 440.0
 var flats := false
 var preview_midi := NAN  ## for screenshots and tests: pretend this pitch is heard
 
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_ACCESSIBILITY_UPDATE:
+		Unspoken.picture(self)  # (for a screen reader)
 
 func _ready() -> void:
 	custom_minimum_size = Vector2(0, 200)
@@ -41,6 +47,7 @@ func _draw() -> void:
 	if not clear:
 		if live_audio == null or not live_audio.active:
 			D.text(self, Vector2(0, 20), tr("Turn on your audio interface (above, or in Settings) to use the tuner."), 16, D.MUTED)
+			_say(tr("Turn on your audio interface (above, or in Settings) to use the tuner."))
 			return
 		var heard: Dictionary = live_audio.analyse(a4)
 		m = heard["midi"]
@@ -71,7 +78,17 @@ func _draw() -> void:
 		var color := D.GOOD if absf(cents) < 5 else (Color8(255, 211, 107) if absf(cents) < 15 else Color8(255, 122, 122))
 		draw_line(Vector2(x, cy - 36), Vector2(x, cy + 36), color, 6)
 		var word := tr("in tune") if absf(cents) < 5 else (tr("tune up (flat)") if cents < 0 else tr("tune down (sharp)"))
-		D.text(self, Vector2(w / 2.0, cy + 60), tr("%s  %+d cents  ·  %s") % [Instruments.note_with_octave(target, flats),
-			roundi(cents), word], 20, color, "center", "middle", true)
+		var reading := tr("%s  %+d cents  ·  %s") % [Instruments.note_with_octave(target, flats), roundi(cents), word]
+		D.text(self, Vector2(w / 2.0, cy + 60), reading, 20, color, "center", "middle", true)
+		_say(reading)
 	else:
 		D.text(self, Vector2(w / 2.0, cy + 60), tr("Play one open string and let it ring"), 18, D.MUTED, "center", "middle")
+		_say(tr("Play one open string and let it ring"))
+
+
+func _say(reading: String) -> void:
+	## For a screen reader: the tuner and what it hears.
+	if accessibility_name != tr("Tuner"):
+		accessibility_name = tr("Tuner")
+	if accessibility_description != reading:
+		accessibility_description = reading

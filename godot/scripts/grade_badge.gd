@@ -1,6 +1,7 @@
 ## A run's letter (S to D) in a glowing, slanted frame; "FULL COMBO" under it when nothing was missed.
 extends Control
 
+const Unspoken := preload("res://scripts/unspoken.gd")
 const D := preload("res://scripts/draw.gd")
 const COLORS := {"S": Color8(255, 196, 70), "A": Color8(124, 242, 192), "B": Color8(56, 216, 255),
 	"C": Color8(255, 122, 69), "D": Color8(165, 154, 200)}
@@ -8,6 +9,11 @@ const COLORS := {"S": Color8(255, 196, 70), "A": Color8(124, 242, 192), "B": Col
 var grade := "D"
 var full_combo := false
 
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_ACCESSIBILITY_UPDATE:
+		Unspoken.picture(self)  # (for a screen reader)
 
 static func of(accuracy: float) -> String:
 	## The letter for a run: S from 95 %, then A, B, C (90, 80, 70) and D.
@@ -18,6 +24,9 @@ static func of(accuracy: float) -> String:
 
 
 func _draw() -> void:
+	var said := (tr("Grade %s, full combo") if full_combo else tr("Grade %s")) % grade  # (for a screen reader)
+	if accessibility_name != said:
+		accessibility_name = said
 	var c: Color = COLORS.get(grade, D.MUTED)
 	var r := Rect2(Vector2.ZERO, size)
 	var lean := size.y * 0.14

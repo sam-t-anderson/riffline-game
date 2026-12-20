@@ -191,6 +191,11 @@ msgid "Couldn't write %s."
 msgstr ""
 
 #: bar_strip.gd
+#: screens/play/results.gd
+msgid "Bar by bar"
+msgstr ""
+
+#: bar_strip.gd
 msgid "nothing to play"
 msgstr ""
 
@@ -490,6 +495,16 @@ msgid "Strict"
 msgstr ""
 
 #: grade_badge.gd
+#, c-format
+msgid "Grade %s, full combo"
+msgstr ""
+
+#: grade_badge.gd
+#, c-format
+msgid "Grade %s"
+msgstr ""
+
+#: grade_badge.gd
 msgid "FULL COMBO"
 msgstr ""
 
@@ -554,6 +569,11 @@ msgstr ""
 
 #: harmony.gd
 msgid "A third below"
+msgstr ""
+
+#: history_chart.gd
+#, c-format
+msgid "Accuracy of each run, oldest first: %s"
 msgstr ""
 
 #: history_chart.gd
@@ -1543,6 +1563,13 @@ msgstr ""
 msgid "%s: the file is damaged and can't be read. It's kept as %s, and a new one is begun."
 msgstr ""
 
+#: main.gd
+#: screens/get_songs.gd
+#: screens/menu.gd
+#: screens/progress_screen.gd
+msgid "Progress"
+msgstr ""
+
 #: midi_export.gd
 #: take_file.gd
 #, c-format
@@ -1652,6 +1679,13 @@ msgid "no practice"
 msgstr ""
 
 #: practice_calendar.gd
+#, c-format
+msgid "Practised on %d day of the last %d weeks"
+msgid_plural "Practised on %d days of the last %d weeks"
+msgstr[0] ""
+msgstr[1] ""
+
+#: practice_calendar.gd
 msgid "JAN"
 msgstr ""
 
@@ -1713,6 +1747,11 @@ msgstr ""
 
 #: practice_calendar.gd
 msgid "SUN"
+msgstr ""
+
+#: rating_dots.gd
+#, c-format
+msgid "How hard: %d of 5"
 msgstr ""
 
 #: screens/achievements.gd
@@ -1785,6 +1824,13 @@ msgid "Start"
 msgstr ""
 
 #: screens/band.gd
+#: screens/editor.gd
+#: screens/play.gd
+#, c-format
+msgid "Highway: %s"
+msgstr ""
+
+#: screens/band.gd
 #, c-format
 msgid "Player %d  ·  %s"
 msgstr ""
@@ -1840,6 +1886,11 @@ msgstr ""
 
 #: screens/calibrate.gd
 #, c-format
+msgid "Tune input delay: %s"
+msgstr ""
+
+#: screens/calibrate.gd
+#, c-format
 msgid "Skipping %s: it wasn't heard enough"
 msgstr ""
 
@@ -1870,11 +1921,6 @@ msgstr ""
 #: screens/calibrate.gd
 #, c-format
 msgid "%s input delay set to %d ms"
-msgstr ""
-
-#: screens/calibrate.gd
-#, c-format
-msgid "Tune input delay: %s"
 msgstr ""
 
 #: screens/calibrate.gd
@@ -1981,6 +2027,11 @@ msgid "From %d readings, give or take %d ms. Saving takes this off every note yo
 msgstr ""
 
 #: screens/calibrate.gd
+#: screens/settings_screen.gd
+msgid "Input delay"
+msgstr ""
+
+#: screens/calibrate.gd
 #, c-format
 msgid "%s   %d ms%s"
 msgstr ""
@@ -2040,6 +2091,12 @@ msgstr ""
 
 #: screens/credits_screen.gd
 msgid "Credits and licences"
+msgstr ""
+
+#: screens/credits_screen.gd
+#: screens/menu.gd
+#: screens/settings_screen.gd
+msgid "Credits"
 msgstr ""
 
 #: screens/daily_screen.gd
@@ -2281,6 +2338,10 @@ msgid "Stopped. Nothing was changed."
 msgstr ""
 
 #: screens/editor.gd
+msgid "Where you are in the song"
+msgstr ""
+
+#: screens/editor.gd
 msgid "There are fixes to this chart that weren't saved last time. Go on with them?"
 msgstr ""
 
@@ -2302,6 +2363,10 @@ msgstr ""
 
 #: screens/editor.gd
 msgid "◀ beat"
+msgstr ""
+
+#: screens/editor.gd
+msgid "Play or pause"
 msgstr ""
 
 #: screens/editor.gd
@@ -2458,6 +2523,14 @@ msgstr ""
 #: screens/editor.gd
 #, c-format
 msgid "%s string, fret %d  (%s)"
+msgstr ""
+
+#: screens/editor.gd
+msgid "A semitone lower"
+msgstr ""
+
+#: screens/editor.gd
+msgid "A semitone higher"
 msgstr ""
 
 #: screens/editor.gd
@@ -3434,18 +3507,8 @@ msgid "Set up my instrument"
 msgstr ""
 
 #: screens/menu.gd
-#: screens/progress_screen.gd
-msgid "Progress"
-msgstr ""
-
-#: screens/menu.gd
 #: screens/settings_screen.gd
 msgid "Settings"
-msgstr ""
-
-#: screens/menu.gd
-#: screens/settings_screen.gd
-msgid "Credits"
 msgstr ""
 
 #: screens/menu.gd
@@ -3779,20 +3842,24 @@ msgid "Timing"
 msgstr ""
 
 #: screens/play/results.gd
+#: timing_chart.gd
 msgid "Right on time on average"
 msgstr ""
 
 #: screens/play/results.gd
+#: timing_chart.gd
 #, c-format
 msgid "On average %d ms early"
 msgstr ""
 
 #: screens/play/results.gd
+#: timing_chart.gd
 #, c-format
 msgid "On average %d ms late"
 msgstr ""
 
 #: screens/play/results.gd
+#: timing_chart.gd
 #, c-format
 msgid "%s, give or take %d ms."
 msgstr ""
@@ -3807,10 +3874,6 @@ msgstr ""
 
 #: screens/play/results.gd
 msgid "Bar by bar: click one to practise it"
-msgstr ""
-
-#: screens/play/results.gd
-msgid "Bar by bar"
 msgstr ""
 
 #: screens/play/results.gd
@@ -3971,6 +4034,10 @@ msgid "Saving %s…"
 msgstr ""
 
 #: screens/play.gd
+msgid "Pause"
+msgstr ""
+
+#: screens/play.gd
 #, c-format
 msgid "Going well: up to %s"
 msgstr ""
@@ -4127,6 +4194,7 @@ msgid "Practice, day by day"
 msgstr ""
 
 #: screens/progress_screen.gd
+#: trend_chart.gd
 msgid "Accuracy, week by week"
 msgstr ""
 
@@ -4392,11 +4460,12 @@ msgid "Input 2"
 msgstr ""
 
 #: screens/settings_screen.gd
-msgid "Noise gate (raise if it hears hum)"
+#: screens/welcome.gd
+msgid "Input level"
 msgstr ""
 
 #: screens/settings_screen.gd
-msgid "Input delay"
+msgid "Noise gate (raise if it hears hum)"
 msgstr ""
 
 #: screens/settings_screen.gd
@@ -4515,6 +4584,10 @@ msgstr ""
 
 #: screens/settings_screen.gd
 msgid "Reduce motion (still background, quick changes)"
+msgstr ""
+
+#: screens/settings_screen.gd
+msgid "High contrast (brighter words and edges)"
 msgstr ""
 
 #: screens/settings_screen.gd
@@ -4985,6 +5058,10 @@ msgid "%s shape (sounds %s)"
 msgstr ""
 
 #: timing_chart.gd
+msgid "Timing chart"
+msgstr ""
+
+#: timing_chart.gd
 msgid "100 ms early"
 msgstr ""
 
@@ -4994,6 +5071,11 @@ msgstr ""
 
 #: timing_chart.gd
 msgid "100 ms late"
+msgstr ""
+
+#: trend_chart.gd
+#, c-format
+msgid "Accuracy week by week: %s"
 msgstr ""
 
 #: trend_chart.gd
@@ -5032,6 +5114,10 @@ msgstr ""
 
 #: tuner.gd
 msgid "Play one open string and let it ring"
+msgstr ""
+
+#: tuner.gd
+msgid "Tuner"
 msgstr ""
 
 #: ui.gd

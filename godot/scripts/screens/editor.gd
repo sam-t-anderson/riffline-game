@@ -7,6 +7,7 @@
 ## keeps the analyser's version as chart.original.json, so it can always come back.
 extends Control
 
+const Unspoken := preload("res://scripts/unspoken.gd")
 const D := preload("res://scripts/draw.gd")
 const UI := preload("res://scripts/ui.gd")
 const Songs := preload("res://scripts/songs.gd")
@@ -77,6 +78,7 @@ func _ready() -> void:
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(root)
 	playfield = Playfield.new()
+	playfield.accessibility_name = tr("Highway: %s") % Instruments.name_of(play_as)
 	playfield.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	playfield.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(playfield)
@@ -89,6 +91,7 @@ func _ready() -> void:
 	panel.add_child(UI.margin(box, 6 if UI.compact() else 12))
 	box.add_child(_transport_row())
 	_scrub = HSlider.new()
+	_scrub.accessibility_name = tr("Where you are in the song")
 	_scrub.min_value = 0.0
 	_scrub.max_value = Songs.duration(song)
 	_scrub.step = 0.01
@@ -97,6 +100,7 @@ func _ready() -> void:
 	_scrub.value_changed.connect(func(v): if _scrubbing: _seek(v))
 	box.add_child(_scrub)
 	var scroll := ScrollContainer.new()
+	scroll.follow_focus = true  # (moving through it with keys, a pad or a screen reader shows what's chosen)
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_list = VBoxContainer.new()
@@ -191,7 +195,7 @@ func _transport_row() -> HBoxContainer:
 	row.add_child(what)
 	for spec in [[tr("|◀ bar"), -4.0], [tr("◀ beat"), -1.0]]:
 		row.add_child(UI.button(spec[0], _step.bind(spec[1]), false, Vector2(62 if small else 74, 40)))
-	row.add_child(UI.button("▶ / ❚❚", _toggle_play, true, Vector2(90, 40)))
+	row.add_child(Unspoken.sign(UI.button("▶ / ❚❚", _toggle_play, true, Vector2(90, 40)), tr("Play or pause")))
 	for spec in [[tr("beat ▶"), 1.0], [tr("bar ▶|"), 4.0]]:
 		row.add_child(UI.button(spec[0], _step.bind(spec[1]), false, Vector2(62 if small else 74, 40)))
 	var speeds := UI.segmented([[0.5, "50%", true], [1.0, "100%", true]], 1.0, func(v): main.transport.set_speed(v))
@@ -415,6 +419,7 @@ func _process(_delta: float) -> void:
 	if not _scrubbing:
 		_scrub.set_value_no_signal(playhead)
 	_time.text = "%s / %s" % [_clock(maxf(0.0, playhead)), _clock(Songs.duration(song))]
+	_scrub.accessibility_description = _time.text
 	if playing:
 		_refresh_list(false)
 	var tempo: Dictionary = chart["tempo"]
@@ -642,8 +647,8 @@ func _note_row(n: Dictionary) -> HFlowContainer:
 	else:
 		if play_as in ["keys", "vocals"]:
 			row.add_child(_small("−8va", func(): _edit(n, func(): _set_pitch(n, int(n["midi"]) - 12))))
-		row.add_child(_small("− ½", func(): _edit(n, func(): _set_pitch(n, int(n["midi"]) - 1))))
-		row.add_child(_small("+ ½", func(): _edit(n, func(): _set_pitch(n, int(n["midi"]) + 1))))
+		row.add_child(Unspoken.sign(_small("− ½", func(): _edit(n, func(): _set_pitch(n, int(n["midi"]) - 1))), tr("A semitone lower")))
+		row.add_child(Unspoken.sign(_small("+ ½", func(): _edit(n, func(): _set_pitch(n, int(n["midi"]) + 1))), tr("A semitone higher")))
 		if play_as == "vocals":
 			row.add_child(_small(tr("Make it rapped"), func(): _edit(n, func(): to_rapped(_track(), n))))
 		if play_as in ["keys", "vocals"]:

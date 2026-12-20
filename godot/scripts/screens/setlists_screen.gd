@@ -1,6 +1,7 @@
 ## Setlists: make them, put songs in order, choose what you play, and play them straight through.
 extends Control
 
+const Words := preload("res://scripts/words.gd")
 const D := preload("res://scripts/draw.gd")
 const UI := preload("res://scripts/ui.gd")
 const Songs := preload("res://scripts/songs.gd")
@@ -37,6 +38,7 @@ func _ready() -> void:
 	left.custom_minimum_size = Vector2(300 if small else 360, 0)
 	left.add_theme_constant_override("separation", 12)
 	_lists = ItemList.new()
+	_lists.accessibility_name = tr("Setlists")
 	_lists.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_lists.add_theme_font_size_override("font_size", 18)
 	_lists.item_selected.connect(func(i):
@@ -50,6 +52,7 @@ func _ready() -> void:
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var scroll := ScrollContainer.new()
+	scroll.follow_focus = true  # (moving through it with keys, a pad or a screen reader shows what's chosen)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_details = VBoxContainer.new()
@@ -173,7 +176,7 @@ func _song_row(list: Dictionary, i: int, play_as: String) -> HBoxContainer:
 	if known:
 		words = Songs.title(songs[id])
 		if not play_as in Songs.playable(songs[id]):
-			words += tr("   (no %s part: skipped)") % Instruments.name_of(play_as).to_lower()
+			words += tr("   (no %s part: skipped)") % Words.in_sentence(Instruments.name_of(play_as))
 	var title := UI.label(words, 18, D.TEXT if known and play_as in Songs.playable(songs[id]) else D.MUTED, true)
 	title.clip_text = true
 	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS

@@ -193,6 +193,11 @@ msgid "Couldn't write %s."
 msgstr "No se pudo escribir %s."
 
 #: bar_strip.gd
+#: screens/play/results.gd
+msgid "Bar by bar"
+msgstr "Compás a compás"
+
+#: bar_strip.gd
 msgid "nothing to play"
 msgstr "nada que tocar"
 
@@ -529,6 +534,16 @@ msgid "Strict"
 msgstr "Estricto"
 
 #: grade_badge.gd
+#, c-format
+msgid "Grade %s, full combo"
+msgstr "Nota %s, combo completo"
+
+#: grade_badge.gd
+#, c-format
+msgid "Grade %s"
+msgstr "Nota %s"
+
+#: grade_badge.gd
 msgid "FULL COMBO"
 msgstr "COMBO COMPLETO"
 
@@ -594,6 +609,11 @@ msgstr "Una tercera arriba"
 #: harmony.gd
 msgid "A third below"
 msgstr "Una tercera abajo"
+
+#: history_chart.gd
+#, c-format
+msgid "Accuracy of each run, oldest first: %s"
+msgstr "Precisión de cada partida, de la más antigua a la última: %s"
 
 #: history_chart.gd
 msgid "Your progress shows here after a couple of plays"
@@ -1591,6 +1611,13 @@ msgstr "%s: el archivo estaba dañado. Vuelve la copia de justo antes, así que 
 msgid "%s: the file is damaged and can't be read. It's kept as %s, and a new one is begun."
 msgstr "%s: el archivo está dañado y no se puede leer. Se guarda como %s y se empieza uno nuevo."
 
+#: main.gd
+#: screens/get_songs.gd
+#: screens/menu.gd
+#: screens/progress_screen.gd
+msgid "Progress"
+msgstr "Progreso"
+
 #: midi_export.gd
 #: take_file.gd
 #, c-format
@@ -1700,6 +1727,13 @@ msgid "no practice"
 msgstr "sin práctica"
 
 #: practice_calendar.gd
+#, c-format
+msgid "Practised on %d day of the last %d weeks"
+msgid_plural "Practised on %d days of the last %d weeks"
+msgstr[0] "Has practicado %d día de las últimas %d semanas"
+msgstr[1] "Has practicado %d días de las últimas %d semanas"
+
+#: practice_calendar.gd
 msgid "JAN"
 msgstr "ENE"
 
@@ -1762,6 +1796,11 @@ msgstr "VIE"
 #: practice_calendar.gd
 msgid "SUN"
 msgstr "DOM"
+
+#: rating_dots.gd
+#, c-format
+msgid "How hard: %d of 5"
+msgstr "Dificultad: %d de 5"
 
 #: screens/achievements.gd
 #, c-format
@@ -1833,6 +1872,13 @@ msgid "Start"
 msgstr "Empezar"
 
 #: screens/band.gd
+#: screens/editor.gd
+#: screens/play.gd
+#, c-format
+msgid "Highway: %s"
+msgstr "Pista: %s"
+
+#: screens/band.gd
 #, c-format
 msgid "Player %d  ·  %s"
 msgstr "Jugador %d  ·  %s"
@@ -1888,6 +1934,11 @@ msgstr "★ Lo mejor de la banda"
 
 #: screens/calibrate.gd
 #, c-format
+msgid "Tune input delay: %s"
+msgstr "Ajustar el retraso: %s"
+
+#: screens/calibrate.gd
+#, c-format
 msgid "Skipping %s: it wasn't heard enough"
 msgstr "Se salta %s: no se ha oído lo suficiente"
 
@@ -1919,11 +1970,6 @@ msgstr "%s saltada"
 #, c-format
 msgid "%s input delay set to %d ms"
 msgstr "Retraso de entrada de %s: %d ms"
-
-#: screens/calibrate.gd
-#, c-format
-msgid "Tune input delay: %s"
-msgstr "Ajustar el retraso: %s"
 
 #: screens/calibrate.gd
 msgid "drum and cymbal"
@@ -2029,6 +2075,11 @@ msgid "From %d readings, give or take %d ms. Saving takes this off every note yo
 msgstr "De %d lecturas, con un margen de %d ms. Al guardar, se descuenta de cada nota que toques, con una corrección para cada %s que sea distinta."
 
 #: screens/calibrate.gd
+#: screens/settings_screen.gd
+msgid "Input delay"
+msgstr "Retraso de entrada"
+
+#: screens/calibrate.gd
 #, c-format
 msgid "%s   %d ms%s"
 msgstr "%s   %d ms%s"
@@ -2089,6 +2140,12 @@ msgstr "No tienes que tocar nada."
 #: screens/credits_screen.gd
 msgid "Credits and licences"
 msgstr "Créditos y licencias"
+
+#: screens/credits_screen.gd
+#: screens/menu.gd
+#: screens/settings_screen.gd
+msgid "Credits"
+msgstr "Créditos"
 
 #: screens/daily_screen.gd
 #: screens/menu.gd
@@ -2329,6 +2386,10 @@ msgid "Stopped. Nothing was changed."
 msgstr "Parado. No ha cambiado nada."
 
 #: screens/editor.gd
+msgid "Where you are in the song"
+msgstr "Dónde estás en la canción"
+
+#: screens/editor.gd
 msgid "There are fixes to this chart that weren't saved last time. Go on with them?"
 msgstr "Hay correcciones de estas notas que no se guardaron la última vez. ¿Seguir con ellas?"
 
@@ -2351,6 +2412,10 @@ msgstr "|◀ compás"
 #: screens/editor.gd
 msgid "◀ beat"
 msgstr "◀ pulso"
+
+#: screens/editor.gd
+msgid "Play or pause"
+msgstr "Reproducir o pausar"
 
 #: screens/editor.gd
 msgid "beat ▶"
@@ -2507,6 +2572,14 @@ msgstr "Aquí no hay nada. Avanza por la canción o añade una nota en este punt
 #, c-format
 msgid "%s string, fret %d  (%s)"
 msgstr "cuerda %s, traste %d  (%s)"
+
+#: screens/editor.gd
+msgid "A semitone lower"
+msgstr "Un semitono más bajo"
+
+#: screens/editor.gd
+msgid "A semitone higher"
+msgstr "Un semitono más alto"
 
 #: screens/editor.gd
 msgid "Make it rapped"
@@ -3484,19 +3557,9 @@ msgid "Set up my instrument"
 msgstr "Preparar mi instrumento"
 
 #: screens/menu.gd
-#: screens/progress_screen.gd
-msgid "Progress"
-msgstr "Progreso"
-
-#: screens/menu.gd
 #: screens/settings_screen.gd
 msgid "Settings"
 msgstr "Ajustes"
-
-#: screens/menu.gd
-#: screens/settings_screen.gd
-msgid "Credits"
-msgstr "Créditos"
 
 #: screens/menu.gd
 msgid "Quit"
@@ -3831,20 +3894,24 @@ msgid "Timing"
 msgstr "Precisión"
 
 #: screens/play/results.gd
+#: timing_chart.gd
 msgid "Right on time on average"
 msgstr "De media, justo a tiempo"
 
 #: screens/play/results.gd
+#: timing_chart.gd
 #, c-format
 msgid "On average %d ms early"
 msgstr "De media, %d ms pronto"
 
 #: screens/play/results.gd
+#: timing_chart.gd
 #, c-format
 msgid "On average %d ms late"
 msgstr "De media, %d ms tarde"
 
 #: screens/play/results.gd
+#: timing_chart.gd
 #, c-format
 msgid "%s, give or take %d ms."
 msgstr "%s, con un margen de %d ms."
@@ -3860,10 +3927,6 @@ msgstr "¿Siempre tarde? Ajusta el retraso de entrada"
 #: screens/play/results.gd
 msgid "Bar by bar: click one to practise it"
 msgstr "Compás a compás: haz clic en uno para practicarlo"
-
-#: screens/play/results.gd
-msgid "Bar by bar"
-msgstr "Compás a compás"
 
 #: screens/play/results.gd
 msgid "Sections (notes hit)"
@@ -4023,6 +4086,10 @@ msgid "Saving %s…"
 msgstr "Guardando %s…"
 
 #: screens/play.gd
+msgid "Pause"
+msgstr "Pausa"
+
+#: screens/play.gd
 #, c-format
 msgid "Going well: up to %s"
 msgstr "Va bien: subimos a %s"
@@ -4179,6 +4246,7 @@ msgid "Practice, day by day"
 msgstr "Práctica, día a día"
 
 #: screens/progress_screen.gd
+#: trend_chart.gd
 msgid "Accuracy, week by week"
 msgstr "Precisión, semana a semana"
 
@@ -4444,12 +4512,13 @@ msgid "Input 2"
 msgstr "Entrada 2"
 
 #: screens/settings_screen.gd
-msgid "Noise gate (raise if it hears hum)"
-msgstr "Puerta de ruido (súbela si oye zumbidos)"
+#: screens/welcome.gd
+msgid "Input level"
+msgstr "Nivel de entrada"
 
 #: screens/settings_screen.gd
-msgid "Input delay"
-msgstr "Retraso de entrada"
+msgid "Noise gate (raise if it hears hum)"
+msgstr "Puerta de ruido (súbela si oye zumbidos)"
 
 #: screens/settings_screen.gd
 msgid "If your notes register late (a wireless connection, an audio interface, an e-kit module), set how late here, or press Tune to measure it: you play along to a click and the game times every key, string, drum or pad. A microphone that hears your loudspeakers needs neither: the game finds out while you play."
@@ -4568,6 +4637,10 @@ msgstr "Fragmentos de las canciones en la lista"
 #: screens/settings_screen.gd
 msgid "Reduce motion (still background, quick changes)"
 msgstr "Menos movimiento (fondo quieto)"
+
+#: screens/settings_screen.gd
+msgid "High contrast (brighter words and edges)"
+msgstr "Alto contraste (textos y bordes más claros)"
 
 #: screens/settings_screen.gd
 msgid "Backgrounds"
@@ -5037,6 +5110,10 @@ msgid "%s shape (sounds %s)"
 msgstr "posición de %s (suena %s)"
 
 #: timing_chart.gd
+msgid "Timing chart"
+msgstr "Gráfico de tiempo"
+
+#: timing_chart.gd
 msgid "100 ms early"
 msgstr "100 ms pronto"
 
@@ -5047,6 +5124,11 @@ msgstr "a tiempo"
 #: timing_chart.gd
 msgid "100 ms late"
 msgstr "100 ms tarde"
+
+#: trend_chart.gd
+#, c-format
+msgid "Accuracy week by week: %s"
+msgstr "Precisión semana a semana: %s"
 
 #: trend_chart.gd
 #, c-format
@@ -5085,6 +5167,10 @@ msgstr "%s  %+d cents  ·  %s"
 #: tuner.gd
 msgid "Play one open string and let it ring"
 msgstr "Toca una cuerda al aire y déjala sonar"
+
+#: tuner.gd
+msgid "Tuner"
+msgstr "Afinador"
 
 #: ui.gd
 msgid "The computer's language"

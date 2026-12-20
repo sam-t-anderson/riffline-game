@@ -4,6 +4,7 @@
 ## phones the microphone permission (requested in the export presets).
 extends Node
 
+const QuietPlayer := preload("res://scripts/quiet_player.gd")
 const Pitch := preload("res://scripts/pitch.gd")
 const Loopback := preload("res://scripts/loopback.gd")
 const INPUT_BUS := "Input"
@@ -120,7 +121,7 @@ func start(device := "Default") -> void:
 	syllables.clear()
 	sounding.clear()
 	_syllable_at = int(_written / mix_rate * 1e6) - 1000000
-	_player = AudioStreamPlayer.new()
+	_player = QuietPlayer.new()
 	_player.stream = AudioStreamMicrophone.new()
 	_player.bus = bus_name
 	add_child(_player)

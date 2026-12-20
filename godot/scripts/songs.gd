@@ -109,6 +109,8 @@ static func title(song: Dictionary) -> String:
 
 static func plain(text: String) -> String:
 	## For finding and sorting: small letters without their accents, so "beyonce" finds Beyoncé.
+	if text.is_empty():
+		return text  # (Godot reports an error for an empty one: an empty search box would print it every time)
 	var out := TextServerManager.get_primary_interface().strip_diacritics(text.to_lower())
 	for pair in [["ł", "l"], ["ø", "o"], ["đ", "d"], ["ð", "d"], ["ß", "ss"], ["æ", "ae"], ["œ", "oe"], ["ı", "i"], ["’", "'"]]:
 		out = out.replace(pair[0], pair[1])

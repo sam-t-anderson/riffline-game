@@ -3,6 +3,7 @@
 ## With a lesson (a tutorial or "Learn this song"), it runs the lesson's steps.
 extends Control
 
+const Unspoken := preload("res://scripts/unspoken.gd")
 const D := preload("res://scripts/draw.gd")
 const UI := preload("res://scripts/ui.gd")
 const Songs := preload("res://scripts/songs.gd")
@@ -129,6 +130,7 @@ func _ready() -> void:
 			dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			add_child(dim)
 	playfield = Playfield.new()
+	playfield.accessibility_name = tr("Highway: %s") % Instruments.name_of(play_as)
 	playfield.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	playfield.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(playfield)
@@ -138,7 +140,7 @@ func _ready() -> void:
 	_front.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_front.draw.connect(_draw_front)
 	add_child(_front)
-	var pause_button := UI.button("II", toggle_pause, false, Vector2(52, 46))
+	var pause_button := Unspoken.sign(UI.button("II", toggle_pause, false, Vector2(52, 46)), tr("Pause"))
 	pause_button.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	pause_button.offset_left = -64
 	pause_button.offset_right = -12
@@ -883,6 +885,7 @@ func _open_overlay(content: Control, tall := true, footer: Control = null) -> vo
 	var box_size := Vector2(minf(900.0, area.x - 40.0), minf(640.0, area.y - 40.0))
 	panel.custom_minimum_size = box_size
 	var scroll := ScrollContainer.new()  # small phone screens scroll instead of overflowing
+	scroll.follow_focus = true
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.custom_minimum_size = box_size - Vector2(40, 40)
 	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL

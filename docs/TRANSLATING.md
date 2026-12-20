@@ -1,8 +1,9 @@
 # Riffline in other languages
 
 The game is written in English and can be shown in any language there's a file for, under
-Settings > Language. Spanish is there as a **first draft**: it was written by a machine (Claude) and nobody
-who speaks the language has gone through it yet.
+Settings > Language. Spanish, French, German and Brazilian Portuguese are there as **first drafts**: they were
+written by a machine (Claude) and nobody who speaks the languages has gone through them yet. French uses "tu",
+German "du" and Portuguese "você", as games usually do.
 
 ## Improving or adding a language
 
@@ -24,7 +25,12 @@ What to know:
 * Keep the spaces at the beginning and end of a text.
 * Notes (C, F#), chords (Em) and tunings (Drop D) stay as they are. So do song titles and lyrics.
 * A text without a translation shows in English, so a file can be used before it's finished.
-* Buttons are short. Where a row gets tight the words shrink, then end in "…".
+* Buttons are short. Where a row gets tight the words shrink, then end in "…". The chart editor's step buttons
+  in particular have room for about six letters on a phone: "|◀ mes." rather than "|◀ mesure".
+* A name inside a sentence ("About ten minutes on guitar") is written small, except in languages that write
+  nouns with a capital (`CAPITAL_NOUNS` in `godot/scripts/words.gd`).
+* Some texts are only heard, never seen: what a screen reader says for a chart or a button that shows a sign
+  ("Play or pause"). Keep them plain.
 * When somebody who speaks the language has gone through the whole file, take the `X-Status: draft` line
   out of its header. Until then the game offers the language but never chooses it by itself.
 

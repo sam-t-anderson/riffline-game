@@ -2,6 +2,7 @@
 ## -140 ms (early, left) to +140 ms (late, right), with the Perfect window shaded.
 extends Control
 
+const Unspoken := preload("res://scripts/unspoken.gd")
 const D := preload("res://scripts/draw.gd")
 const Words := preload("res://scripts/words.gd")
 
@@ -10,6 +11,11 @@ const STEP := 0.01
 
 var offsets: Array = []  ## seconds, hit time minus note time
 
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_ACCESSIBILITY_UPDATE:
+		Unspoken.picture(self)  # (for a screen reader)
 
 func _ready() -> void:
 	custom_minimum_size = Vector2(0, 120)
@@ -46,6 +52,12 @@ static func summary(values: Array) -> Dictionary:
 
 
 func _draw() -> void:
+	var sum := summary(offsets)
+	var how: String = tr("Right on time on average") if sum["tendency"] == "on time" else (tr("On average %d ms early") % roundi(-sum["mean_ms"])
+		if sum["tendency"] == "early" else tr("On average %d ms late") % roundi(sum["mean_ms"]))
+	if accessibility_name != tr("Timing chart"):  # (for a screen reader)
+		accessibility_name = tr("Timing chart")
+		accessibility_description = tr("%s, give or take %d ms.") % [how, roundi(sum["spread_ms"])]
 	var r := Rect2(Vector2(0, 0), size - Vector2(0, 22))
 	D.box(self, r, Color(D.BG, 0.55), 10, Color(D.LINE, 0.6), 1)
 	var counts := bins(offsets)

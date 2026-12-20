@@ -114,7 +114,7 @@ func about() -> String:
 	var out := tr("Just you, from where the song starts, so it lines up with the recording.")
 	if with_song:
 		out = tr("You and the song.") if play.main.transport.part_stem == "" else tr("The song, with you in place of the original %s.") % \
-			{"vocals": tr("singer"), "pads": tr("parts")}.get(play.play_as, Instruments.name_of(play.play_as).to_lower())
+			{"vocals": tr("singer"), "pads": tr("parts")}.get(play.play_as, Words.in_sentence(Instruments.name_of(play.play_as)))
 	if take.has_sound():
 		if changed:
 			out += tr(" You played at %s, so the song can't go behind it.") % percent

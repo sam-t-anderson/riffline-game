@@ -7,6 +7,8 @@
 ## live_audio.gd finds out how late they come back (loopback.gd).
 extends Control
 
+const QuietPlayer := preload("res://scripts/quiet_player.gd")
+const Unspoken := preload("res://scripts/unspoken.gd")
 const D := preload("res://scripts/draw.gd")
 const UI := preload("res://scripts/ui.gd")
 const Instruments := preload("res://scripts/instruments.gd")
@@ -49,7 +51,13 @@ var _panel: Control
 var _sung := {}  ## vocals: input id -> the pitches sung for it
 
 
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_ACCESSIBILITY_UPDATE:
+		Unspoken.picture(self, AccessibilityServer.ROLE_PANEL)  # (for a screen reader)
+
 func _ready() -> void:
+	accessibility_name = tr("Tune input delay: %s") % Instruments.name_of(instrument)
 	inputs = Calibration.inputs(instrument, main.settings.keyboard())
 	main.input_hub.note.connect(_on_note)
 	if instrument in ["keys", "drums", "pads"]:
@@ -153,7 +161,7 @@ func start() -> void:
 	if instrument in ["guitar", "bass", "vocals"] and not main.live_audio.active:
 		main.settings.data["audio_input"] = true
 		main.apply_input_settings()
-	_player = AudioStreamPlayer.new()
+	_player = QuietPlayer.new()
 	_player.stream = _click_track()
 	_player.bus = "Click" if AudioServer.get_bus_index("Click") >= 0 else "Master"
 	add_child(_player)
@@ -173,7 +181,7 @@ func start_alone() -> void:
 	_loops = 0
 	_last_pos = 0.0
 	_clock_last = -INF
-	_player = AudioStreamPlayer.new()
+	_player = QuietPlayer.new()
 	_player.stream = _peeps()
 	_player.bus = "Click" if AudioServer.get_bus_index("Click") >= 0 else "Master"
 	add_child(_player)
@@ -476,6 +484,7 @@ func _show_results() -> void:
 		box.add_child(UI.label(tr("From %d readings, give or take %d ms. Saving takes this off every note you play, with a correction for each %s that differs.")
 			% [result["count"], roundi(result["spread_ms"]), Instruments.input_word(instrument)], 16, D.MUTED, false, true))
 		var list := ItemList.new()
+		list.accessibility_name = tr("Input delay")
 		list.custom_minimum_size = Vector2(0, 220)
 		list.max_columns = 2
 		list.same_column_width = true

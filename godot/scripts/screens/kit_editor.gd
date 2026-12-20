@@ -59,6 +59,7 @@ func _ready() -> void:
 	_plan.gui_input.connect(_plan_input)
 	panes.add_child(_plan)
 	_preview = Playfield.new()
+	_preview.accessibility_name = tr("Kit layout")
 	_preview.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_preview.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
