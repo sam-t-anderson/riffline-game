@@ -4,6 +4,7 @@
 extends SceneTree
 
 const Songs := preload("res://scripts/songs.gd")
+const SafeFile := preload("res://scripts/safe_file.gd")
 const KIT := "Test kit"
 const CRASH := 49
 const RIDE := 51
@@ -63,10 +64,14 @@ func _run() -> void:
 	await _strum_in()
 	await _sing_in()
 	await _editor_keys()
+	await _drafts()
+	await _damage_told()
+	await _left_over()
+	await _input_gone()
 	await _daily()
 	main.queue_free()
 	await process_frame
-	for name in ["mine/chart.original.json", "mine/chart.json", "mine", "song-index.json", ""]:
+	for name in ["mine/chart.original.json", "mine/chart.json", "mine/chart.json.bak", "mine", "song-index.json", ""]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(Songs.library_override.path_join(name)))
 	print("flows: %d passed, %d failed" % [passed, failed])
 	quit(0 if failed == 0 else 1)
@@ -717,6 +722,162 @@ func _idle() -> void:
 		await _wait(0.1)
 		if not main.importer.busy:
 			return
+
+
+func _drafts() -> void:
+	## Fixes to a chart that weren't saved when the game was closed, or went down.
+	var folder := Songs.library_override.path_join("mine")
+	var draft := folder.path_join("chart.draft.json")
+	var before := FileAccess.get_file_as_string(folder.path_join("chart.json"))
+	var take_one_away := func() -> Control:
+		main.show_editor(_mine(), "drums")
+		var editor: Control = main.current
+		editor._remember()
+		editor.chart["tracks"]["drums"]["notes"].remove_at(0)
+		editor._changed()
+		return editor
+	var editor: Control = take_one_away.call()
+	var left: int = editor.chart["tracks"]["drums"]["notes"].size()
+	editor._draft_due = 1
+	await _wait(0.1)
+	editor._wait_for_draft()
+	check(FileAccess.file_exists(draft), "a moment after a change it's put by")
+	DirAccess.remove_absolute(draft)
+	main._notification(Node.NOTIFICATION_WM_CLOSE_REQUEST)
+	check(FileAccess.file_exists(draft) and FileAccess.get_file_as_string(folder.path_join("chart.json")) == before, "closing the window puts it by too; the song stays as it was")
+	main.show_editor(_mine(), "drums")
+	await _wait(0.1)
+	var ask := _window()
+	check(ask != null and main.current.chart["tracks"]["drums"]["notes"].size() == left + 1, "next time it asks")
+	ask.hide()
+	ask.confirmed.emit()
+	check(main.current.chart["tracks"]["drums"]["notes"].size() == left and main.current.dirty, "and goes on with them")
+	main.current._save()
+	check(not FileAccess.file_exists(draft) and _drum_notes() == left, "saved: nothing is left to ask about")
+	var f := FileAccess.open(folder.path_join("chart.json"), FileAccess.WRITE)
+	f.store_string(before)
+	f.close()
+	take_one_away.call()
+	main.show_editor(_mine(), "drums")
+	await _wait(0.1)
+	ask = _window()
+	ask.canceled.emit()
+	check(FileAccess.file_exists(draft), "closing the question doesn't throw them away")
+	ask.hide()
+	ask.get_cancel_button().pressed.emit()
+	check(not FileAccess.file_exists(draft) and not main.current.dirty and _drum_notes() == left + 1, "or throws them away")
+	SafeFile.full_disk = true
+	editor = take_one_away.call()
+	editor._save()
+	check(editor.dirty and "Couldn't save" in main._toast_label.text and _drum_notes() == left + 1, "a full disk: it says so, and nothing is lost")
+	SafeFile.full_disk = false
+	editor.dirty = false
+	main.show_library("mine")
+
+
+func _drum_notes() -> int:
+	return Songs.full(_mine())["chart"]["tracks"]["drums"]["notes"].size()
+
+
+func _told() -> AcceptDialog:
+	for child in main.get_children():
+		if child is AcceptDialog and child.visible:
+			return child
+	return null
+
+
+func _damage_told() -> void:
+	main.show_play(_mine(), "drums")
+	SafeFile.note({"song": "Mine", "back": true, "original": false})
+	SafeFile.note({"file": "scores.json", "back": true, "kept": "scores.damaged-1.json"})
+	await _wait(0.1)
+	check(_told() == null, "nobody is told about damaged files in the middle of a song")
+	main.show_menu()
+	await _wait(0.1)
+	check(_told() != null and "Mine" in _told().dialog_text and "Your scores" in _told().dialog_text, "but afterwards")
+	_told().hide()
+	await _wait(0.1)
+	check(_told() == null and SafeFile.trouble.is_empty(), "once")
+
+
+func _left_over() -> void:
+	## The game goes down while songs are being imported.
+	var importer: Node = main.importer
+	var library := Songs.library_override
+	var files := []
+	for name in ["first.mp3", "second.mp3"]:
+		files.append(ProjectSettings.globalize_path(library.path_join(name)))
+		FileAccess.open(files[-1], FileAccess.WRITE).store_string("x")
+	importer.waiting_file = library.path_join("importing.json")
+	importer.still_here = 0.1
+	importer.remembers = true
+	importer.engine = [OS.get_executable_path(), "--headless", "--path", ProjectSettings.globalize_path("res://"), "--script",
+		"res://tests/pretend_engine.gd", "--"]
+	main.show_library()
+	DirAccess.make_dir_recursive_absolute(library.path_join("half-done-1/stems"))
+	FileAccess.open(library.path_join("half-done-1/stems/bass.ogg"), FileAccess.WRITE).store_string("x")
+	SafeFile.write(importer.waiting_file, JSON.stringify({"files": files + ["C:/gone.mp3"], "folder": "half-done-1"}))
+	importer._look_for_left_over()
+	await _wait(0.6)
+	check(_told() is ConfirmationDialog and "first.mp3" in _told().dialog_text and not "gone" in _told().dialog_text, "the next start asks about them")
+	check(not DirAccess.dir_exists_absolute(library.path_join("half-done-1")), "what was half done is cleared away")
+	var ask := _told()
+	ask.hide()
+	ask.confirmed.emit()
+	await _wait(0.1)
+	var waiting: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(importer.waiting_file))
+	importer._left = ["D:/from last time.mp3"]
+	importer._write_down()
+	check(JSON.parse_string(FileAccess.get_file_as_string(importer.waiting_file))["files"] == files + ["D:/from last time.mp3"], "a new import doesn't push out what's still left over")
+	importer._left = []
+	check(importer.busy and waiting["files"] == files, "they're imported, and written down meanwhile")
+	await _idle()
+	await _wait(0.2)
+	await _idle()
+	check(not FileAccess.file_exists(importer.waiting_file) and Songs.list_songs().filter(func(s): return s["id"].begins_with("first-") or s["id"].begins_with("second-")).size() == 2,
+		"both are there, and nothing is waiting")
+	SafeFile.write(importer.waiting_file, JSON.stringify({"files": files, "folder": ""}))
+	importer._look_for_left_over()
+	await _wait(0.6)
+	ask = _told()
+	ask.hide()
+	ask.get_cancel_button().pressed.emit()
+	check(not FileAccess.file_exists(importer.waiting_file) and not importer.busy, "or not, and then it isn't asked again")
+	importer.remembers = false
+	importer.engine = []
+	for s in Songs.list_songs():
+		if s["id"].begins_with("first-") or s["id"].begins_with("second-"):
+			importer._remove_dir(s["folder"])
+	for file in files:
+		DirAccess.remove_absolute(file)
+
+
+func _input_gone() -> void:
+	## The microphone is unplugged in the middle of a song, and plugged in again.
+	var live: Node = main.live_audio
+	var Live: GDScript = live.get_script()
+	Live.pretend_devices = ["Default", "USB Mic"]
+	live.start("USB Mic")
+	main.settings.data["seen_hint"]["vocals"] = true
+	var play: Control = main.show_play(_mine(), "vocals")
+	await _wait(1.0)
+	check(main.transport.playing and not play.paused, "somebody sings")
+	live._sound_at = Time.get_ticks_msec() - 5000
+	live._looked_at = 0
+	live._watch_device()
+	check(not play.paused, "a moment of silence is nothing")
+	Live.pretend_devices = ["Default"]
+	live._looked_at = -5000
+	live._watch_device()
+	check(live.lost and play.paused and not main.transport.playing, "the microphone is gone: the song waits")
+	Live.pretend_devices = ["Default", "USB Mic"]
+	live._sound_at = Time.get_ticks_msec() - 5000
+	live._looked_at = -5000
+	live._watch_device()
+	check(not live.lost and live.active and "is back" in main._toast_label.text, "and is told when it's back")
+	Live.pretend_devices = []
+	live.stop()
+	main.show_menu()
 
 
 func _daily() -> void:

@@ -11,20 +11,18 @@ extends RefCounted
 const Songs := preload("res://scripts/songs.gd")
 const Covers := preload("res://scripts/covers.gd")
 const Words := preload("res://scripts/words.gd")
+const ChartShape := preload("res://scripts/chart_shape.gd")
+const SafeFile := preload("res://scripts/safe_file.gd")
 
 const IMAGE_TYPES := ["png", "jpg", "jpeg", "webp"]
 const VIDEO_TYPES := ["ogv", "mp4", "mov", "webm", "mkv", "m4v", "avi"]
 const PACK_EXTENSION := "riffline"
+const DRAFT := "chart.draft.json"  ## fixes not saved yet (screens/editor.gd)
 const AUDIO_FILES := ["mix.ogg", "stems/"]
 
 
 static func save_chart(song: Dictionary) -> bool:
-	var f := FileAccess.open(String(song["folder"]).path_join("chart.json"), FileAccess.WRITE)
-	if f == null:
-		return false
-	f.store_string(JSON.stringify(song["chart"], " "))
-	f.close()
-	return true
+	return Songs.write_chart(song["folder"], song["chart"])
 
 
 static func set_background(song: Dictionary, source: String, engine: Array) -> String:
@@ -125,7 +123,7 @@ static func export_pack(song: Dictionary, path: String, include_audio: bool) -> 
 	if zip.open(path) != OK:
 		return Words.t("Couldn't create %s") % path.get_file()
 	for name in _files(folder):
-		if name == "chart.original.json" or (is_audio_file(name) and not include_audio):
+		if name in ["chart.original.json", DRAFT] or SafeFile.is_ours(name) or (is_audio_file(name) and not include_audio):
 			continue
 		if name in Covers.FILES and not include_audio:
 			continue  # the album's artwork isn't the player's to pass on either
@@ -139,6 +137,14 @@ static func export_pack(song: Dictionary, path: String, include_audio: bool) -> 
 	return ""
 
 
+static func _remove(folder: String) -> void:
+	for name in _files(folder):
+		DirAccess.remove_absolute(folder.path_join(name))
+	for sub in DirAccess.get_directories_at(folder):
+		DirAccess.remove_absolute(folder.path_join(sub))
+	DirAccess.remove_absolute(folder)
+
+
 static func import_pack(path: String) -> Dictionary:
 	## Unpack into the library. Returns {"folder", "needs_audio", "error"}.
 	var zip := ZIPReader.new()
@@ -150,14 +156,15 @@ static func import_pack(path: String) -> Dictionary:
 		return {"error": Words.t("That pack has no chart.")}
 	var base := path.get_file().get_basename().to_lower().replace(" ", "-")
 	var folder := Songs.library_dir().path_join("%s-%d" % [base, Time.get_unix_time_from_system()])
+	var fits := true
 	for name in names:
-		if name.ends_with("/") or ".." in name or name.begins_with("/"):
+		if name.ends_with("/") or not ChartShape.inside(name):
 			continue  # folders, and anything trying to leave the song's folder
 		var target := folder.path_join(name)
 		DirAccess.make_dir_recursive_absolute(target.get_base_dir())
-		var f := FileAccess.open(target, FileAccess.WRITE)
-		if f:
-			f.store_buffer(zip.read_file(name))
-			f.close()
+		fits = fits and SafeFile.write_bytes(target, zip.read_file(name))
 	zip.close()
+	if not fits or Songs.load_song(folder, "pack").is_empty():
+		_remove(folder)
+		return {"error": Words.t("There isn't enough room on the disk.") if not fits else Words.t("That pack's chart can't be read.")}
 	return {"folder": folder, "needs_audio": not "mix.ogg" in names, "error": ""}

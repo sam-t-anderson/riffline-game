@@ -45,6 +45,11 @@ jobs:
           ./godot-bin --headless --audio-driver Dummy --path godot --script res://tests/check_layout.gd -- --language=xx
       - name: Walk through the game as a player would
         run: ./godot-bin --headless --audio-driver Dummy --path godot --script res://tests/check_flows.gd
+      - name: Damaged charts, settings and scores
+        run: |
+          XDG_DATA_HOME=$(mktemp -d) ./godot-bin --headless --audio-driver Dummy --path godot --script res://tests/check_damage.gd -- --charts=120 --starts=15 > damage.txt 2>&1
+          tail -1 damage.txt
+          ! grep "SCRIPT ERROR" damage.txt
 
   playtest:
     name: Test play (${{ matrix.instrument }})

@@ -33,6 +33,7 @@ const SetlistsScreen := preload("res://scripts/screens/setlists_screen.gd")
 const UISounds := preload("res://scripts/ui_sounds.gd")
 const CreditsScreen := preload("res://scripts/screens/credits_screen.gd")
 const DailyScreen := preload("res://scripts/screens/daily_screen.gd")
+const SafeFile := preload("res://scripts/safe_file.gd")
 const Daily := preload("res://scripts/daily.gd")
 const ProgressScreen := preload("res://scripts/screens/progress_screen.gd")
 const SetlistResults := preload("res://scripts/screens/setlist_results.gd")
@@ -66,6 +67,7 @@ var _overlay: CanvasLayer
 var _toast: PanelContainer
 var _toast_label: Label
 var _toast_until := 0
+var _unsaved_told := 0  ## not again before this (ms)
 var _import_panel: PanelContainer
 var _import_label: Label
 var _import_bar: ProgressBar
@@ -158,7 +160,15 @@ func _ready() -> void:
 	importer.notes_failed.connect(func(id, message, wrong_song): _notes_done(id,
 		tr("Those notes don't fit this recording. Is it the same song, and the same version of it?") if wrong_song else
 		tr("Couldn't use those notes: %s") % message))
+	importer.remembers = settings.persist
+	importer.left_over.connect(_offer_left_over)
 	importer.check_engine()
+	live_audio.input_lost.connect(func():
+		if current and current.has_method("on_input_lost"):
+			current.call("on_input_lost")
+		else:
+			notify(tr("Your audio input was disconnected."), 6.0))
+	live_audio.input_back.connect(func(): notify(tr("Your audio input is back.")))
 	get_window().files_dropped.connect(_on_files_dropped)
 	if settings.data["onboarded"]:
 		show_menu()
@@ -527,6 +537,26 @@ func _on_imported(song_id: String, summary: String) -> void:
 		current.call("on_song_imported", song_id)
 
 
+func _offer_left_over(files: Array) -> void:
+	## Songs that were waiting when the game was closed, or went down.
+	var dialog := ConfirmationDialog.new()
+	dialog.title = "Riffline"
+	dialog.dialog_autowrap = true
+	dialog.min_size = Vector2i(520, 0)
+	var names := files.slice(0, 6).map(func(f): return f.get_file())
+	if files.size() > 6:
+		names.append(tr("and %d more") % (files.size() - 6))
+	dialog.dialog_text = tr("The game was closed before these songs were ready:\n\n%s\n\nImport them now?") % "\n".join(names)
+	dialog.ok_button_text = tr("Import")
+	dialog.cancel_button_text = tr("Not now")
+	dialog.confirmed.connect(func():
+		importer.forget()
+		import_files(PackedStringArray(files)))
+	dialog.get_cancel_button().pressed.connect(importer.forget)  # (closing the question isn't an answer)
+	add_child(dialog)
+	dialog.popup_centered()
+
+
 func _notes_done(song_id: String, message: String) -> void:
 	_import_panel.visible = importer.busy
 	notify(message, 8.0)
@@ -565,6 +595,44 @@ func _exit_tree() -> void:
 func _process(_delta: float) -> void:
 	if _toast.visible and Time.get_ticks_msec() > _toast_until:
 		_toast.visible = false
+	if SafeFile.unsaved != "":
+		if Time.get_ticks_msec() > _unsaved_told:
+			notify(tr("Couldn't save everything. Is the disk full?"), 8.0)
+			_unsaved_told = Time.get_ticks_msec() + 120000
+		SafeFile.unsaved = ""
+	if not SafeFile.trouble.is_empty() and current and not current.get_script() in [PlayScreen, BandScreen, EditorScreen]:
+		tell(trouble_text(SafeFile.take_trouble()))
+
+
+func tell(text: String) -> void:
+	## Something the player should read in peace.
+	var dialog := AcceptDialog.new()
+	dialog.title = "Riffline"
+	dialog.dialog_text = text
+	dialog.dialog_autowrap = true
+	dialog.min_size = Vector2i(520, 0)
+	dialog.ok_button_text = tr("OK")
+	add_child(dialog)
+	dialog.visibility_changed.connect(func(): if not dialog.visible: dialog.queue_free())
+	dialog.popup_centered()
+
+
+static func trouble_text(trouble: Array) -> String:
+	## What was damaged, and what has become of it (safe_file.gd, Songs.load_song).
+	var out := []
+	for t in trouble:
+		if t.has("song"):
+			out.append((Words.t("\"%s\" was damaged. The analyser's version is back, without the fixes made to it.") if t["original"]
+				else Words.t("\"%s\" was damaged. Its chart is back as it was saved the time before.") if t["back"]
+				else Words.t("\"%s\" can't be opened any more: its chart is damaged. Please import it again.")) % t["song"])
+			continue
+		var what: String = {"scores.json": Words.t("Your scores"), "settings.json": Words.t("Your settings"),
+			"achievements.json": Words.t("Your achievements"), "setlists.json": Words.t("Your setlists")}.get(t["file"], t["file"])
+		if t["back"]:
+			out.append(Words.t("%s: the file was damaged. The copy from just before is back, so at most the latest change is missing.") % what)
+		else:
+			out.append(Words.t("%s: the file is damaged and can't be read. It's kept as %s, and a new one is begun.") % [what, t["kept"]])
+	return "\n\n".join(out)
 
 
 func _build_overlay() -> void:
@@ -621,8 +689,10 @@ func _build_overlay() -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+	if what in [NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_APPLICATION_PAUSED]:  # (a phone may end a paused game any time)
 		settings.save()
+		if current and current.has_method("keep_draft"):
+			current.call("keep_draft")
 
 
 # ---- screenshots ---------------------------------------------------------------------------

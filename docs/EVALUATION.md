@@ -272,3 +272,16 @@ cleaned recordings sound, nobody has judged yet.
   hi-hats where the model has none within 40 ms): STAR real mixes hi-hat 79.1 -> 81.4, Tiny
   AAM 77.6 -> 74.9, other pieces unchanged. Kept as an option, not the default. Retraining
   on E-GMD (90 GB) wasn't possible on the disk available.
+
+## Crashes and damaged files (December 2026)
+
+| On purpose | Before | Now |
+|---|---|---|
+| The game killed at a random moment while saving a large chart, 300 times: the file was useless | 11 times | never |
+| Something in a chart gone or of the wrong kind: script errors | 94 of 360 | none of 3,360 |
+| The game started with damaged settings, scores, achievements or setlists: script errors | often | none of 250 |
+
+75 healthy charts (imported songs, tabs, scores) come out of the mending with everything they had. Most errors at
+the start came from another mistake: closing the game in its first seconds, while it was still looking for the analyser,
+could end in one, or in a crash. That's mended too. Not tried: a real power cut (it can lose what the disk itself hasn't
+written yet; the copy from before is there for that), and a disk that's really full (tests pretend).

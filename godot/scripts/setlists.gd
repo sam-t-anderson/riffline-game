@@ -2,6 +2,8 @@
 ## each went.
 extends RefCounted
 
+const SafeFile := preload("res://scripts/safe_file.gd")
+const Shape := preload("res://scripts/shape.gd")
 const PATH := "user://setlists.json"
 
 var lists: Array = []  ## [{"name", "songs": [song ids]}]
@@ -9,26 +11,17 @@ var persist := true  ## off for screenshots, tests and the test-play bot
 
 
 func load_file() -> void:
-	if FileAccess.file_exists(PATH):
-		read(FileAccess.get_file_as_string(PATH))
+	read(SafeFile.read_json(PATH, func(v): return typeof(v) == TYPE_ARRAY))
 
 
-func read(text: String) -> void:
-	var saved = JSON.parse_string(text)
-	lists.clear()
-	if typeof(saved) != TYPE_ARRAY:
-		return
-	for entry in saved:
-		if typeof(entry) == TYPE_DICTIONARY and typeof(entry.get("songs")) == TYPE_ARRAY:
-			lists.append({"name": str(entry.get("name", "Setlist")), "songs": entry["songs"].map(func(id): return str(id))})
+func read(saved: Variant) -> void:
+	var fits: Variant = Shape.fit([{"songs!": [""], "name": tr("My setlist")}], saved)
+	lists = fits if fits != null else []
 
 
 func save() -> void:
-	if not persist:
-		return
-	var f := FileAccess.open(PATH, FileAccess.WRITE)
-	if f:
-		f.store_string(JSON.stringify(lists, "  "))
+	if persist:
+		SafeFile.write(PATH, JSON.stringify(lists, "  "), true)
 
 
 func free_name(wanted := tr("My setlist"), skip := -1) -> String:

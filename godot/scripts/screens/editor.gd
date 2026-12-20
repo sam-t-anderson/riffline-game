@@ -20,6 +20,9 @@ const Playfield := preload("res://scripts/playfield.gd")
 const BeatFix := preload("res://scripts/beat_fix.gd")
 const BarTools := preload("res://scripts/screens/editor/bar_tools.gd")
 const Passage := preload("res://scripts/passage.gd")
+const SafeFile := preload("res://scripts/safe_file.gd")
+const ChartShape := preload("res://scripts/chart_shape.gd")
+const SongMedia := preload("res://scripts/song_media.gd")
 const Levels := preload("res://scripts/levels.gd")
 const Words := preload("res://scripts/words.gd")
 
@@ -37,6 +40,9 @@ var hearing := false  ## the game plays the notes too
 var _player: PartPlayer
 var playing := false
 var dirty := false
+var _draft_due := 0  ## when (ms) the fixes so far are put by, in case the game goes down; 0: nothing new
+var _drafting := -1  ## the task doing it
+const DRAFT_AFTER := 4000  ## ms without another change
 var undo: Array = []
 var flats := false
 var playfield: Control
@@ -104,6 +110,69 @@ func _ready() -> void:
 	main.input_hub.keyboard_enabled = false  # its keys are the editor's shortcuts here (recorder.gd has them while recording)
 	_rebuild()
 	_seek(playhead)
+	_offer_draft.call_deferred()
+
+
+# ---- fixes not saved yet ------------------------------------------------------------------------------
+
+func _draft_path() -> String:
+	return String(song["folder"]).path_join(SongMedia.DRAFT)
+
+
+func keep_draft() -> void:
+	## The fixes so far, right away: the game is closing.
+	_wait_for_draft()
+	if dirty and song["origin"] == "library":
+		SafeFile.write(_draft_path(), JSON.stringify(chart))
+
+
+func _keep_draft_soon() -> void:
+	if _drafting >= 0 and not WorkerThreadPool.is_task_completed(_drafting):
+		return
+	_wait_for_draft()
+	_draft_due = 0
+	if song["origin"] == "library":
+		var copy := chart.duplicate(true)
+		var path := _draft_path()
+		_drafting = WorkerThreadPool.add_task(func(): SafeFile.write(path, JSON.stringify(copy)))
+
+
+func _wait_for_draft() -> void:
+	if _drafting >= 0:
+		WorkerThreadPool.wait_for_task_completion(_drafting)
+		_drafting = -1
+
+
+func _forget_draft() -> void:
+	_wait_for_draft()
+	_draft_due = 0
+	if song["origin"] == "library" and FileAccess.file_exists(_draft_path()):
+		DirAccess.remove_absolute(_draft_path())
+
+
+func _offer_draft() -> void:
+	## The game went down, or was closed, with fixes that weren't saved.
+	if song["origin"] != "library" or not FileAccess.file_exists(_draft_path()):
+		return
+	var draft: Variant = SafeFile.read_json(_draft_path(), ChartShape.mend, [])
+	if draft == null:
+		return
+	var dialog := ConfirmationDialog.new()
+	dialog.title = "Riffline"
+	dialog.dialog_autowrap = true
+	dialog.min_size = Vector2i(480, 0)
+	dialog.dialog_text = tr("There are fixes to this chart that weren't saved last time. Go on with them?")
+	dialog.ok_button_text = tr("Go on with them")
+	dialog.cancel_button_text = tr("Throw them away")
+	dialog.confirmed.connect(func():
+		_remember()
+		draft["song"] = chart["song"]  # its title may have been changed since
+		Levels.apply(draft)
+		chart = draft
+		_changed())
+	dialog.get_cancel_button().pressed.connect(_forget_draft)  # (closing the question isn't an answer)
+	add_child(dialog)
+	dialog.popup_centered()
 
 
 # ---- layout --------------------------------------------------------------------------------------
@@ -230,6 +299,7 @@ func _sound() -> void:
 
 
 func _exit_tree() -> void:
+	keep_draft()
 	bars.leave()
 	main.input_hub.keyboard_enabled = main.settings.data["computer_keyboard"]
 	if _player:
@@ -275,6 +345,8 @@ func _remember() -> void:
 
 
 func _changed() -> void:
+	if dirty:
+		_draft_due = Time.get_ticks_msec() + DRAFT_AFTER
 	_rebuild()
 	_click()
 	_refresh_list(true)
@@ -325,6 +397,8 @@ func _toggle_play() -> void:
 func _process(_delta: float) -> void:
 	if _player:
 		_player.tick()
+	if _draft_due > 0 and Time.get_ticks_msec() > _draft_due and not playing:
+		_keep_draft_soon()
 	if playing:
 		playhead = main.transport.now()
 	if bar_mode:
@@ -839,21 +913,18 @@ func _save() -> void:
 	if not FileAccess.file_exists(original):
 		DirAccess.copy_absolute(folder.path_join("chart.json"), original)
 	chart.get_or_add("analysis", {})["edited"] = true
-	var f := FileAccess.open(folder.path_join("chart.json"), FileAccess.WRITE)
-	if f == null:
+	if not Songs.write_chart(folder, chart):
 		main.notify(tr("Couldn't save the chart."))
 		return
-	f.store_string(JSON.stringify(chart, " "))
-	f.close()
 	song["chart"] = chart.duplicate(true)
 	dirty = false
+	_forget_draft()
 	main.notify(tr("Saved your fixes to %s") % Songs.title(song))
 
 
 func _restore() -> void:
-	var text := FileAccess.get_file_as_string(String(song["folder"]).path_join("chart.original.json"))
-	var original = JSON.parse_string(text)
-	if typeof(original) != TYPE_DICTIONARY:
+	var original: Variant = SafeFile.read_json(String(song["folder"]).path_join("chart.original.json"), ChartShape.mend, [])
+	if original == null:
 		return
 	_remember()
 	original["song"] = chart["song"]  # its title may have been changed since
@@ -875,8 +946,12 @@ func _leave() -> void:
 	dialog.add_button(tr("Discard"), true, "discard")
 	dialog.confirmed.connect(func():
 		_save()
+		if not dirty:  # (or it couldn't be saved)
+			main.show_library(song["id"]))
+	dialog.custom_action.connect(func(_a):
+		dirty = false
+		_forget_draft()
 		main.show_library(song["id"]))
-	dialog.custom_action.connect(func(_a): main.show_library(song["id"]))
 	add_child(dialog)
 	dialog.popup_centered()
 

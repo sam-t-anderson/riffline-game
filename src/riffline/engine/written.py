@@ -13,7 +13,6 @@ A file with no recording becomes a song too (make_song): at its own tempo, playe
 from __future__ import annotations
 
 import json
-import os
 import re
 import shutil
 from pathlib import Path
@@ -24,6 +23,7 @@ from . import padkit
 from .align import MATCHES, SR, Found, Piece, Recording, find
 from .analysis import difficulty_levels, meter_from_downbeats
 from .chords import ChordSegment, voice_keys
+from .files import write_json
 from .instruments import KEYS_RANGE, TUNINGS, Tuning
 from .notes import Note
 from .score import GM_DRUMS, Part, Score, ScoreNote, read, suggest
@@ -440,9 +440,7 @@ def attach(folder: str | Path, path: str | Path, use: dict[str, list[int]] | Non
 
 def save(chart: dict, path: Path) -> None:
     """All of it or nothing: a chart cut short by a full disk would lose the song."""
-    new = path.with_suffix(".new")
-    new.write_text(json.dumps(chart, ensure_ascii=False, indent=1), encoding="utf-8")
-    os.replace(new, path)
+    write_json(path, chart)
 
 
 # ---- a song with no recording -----------------------------------------------------------------------------

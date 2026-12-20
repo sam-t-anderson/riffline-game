@@ -55,7 +55,7 @@ def problems(report: dict) -> list[str]:
         if skill == "good":
             if r["recognised_%"] < (80.0 if name.endswith("-late") else 90.0):  # (a few notes go by before it's known how late)
                 out.append(f"{key}: only {r['recognised_%']}% recognised")
-            if credited > 1:
+            if credited > (2 if name.endswith("-late") else 1):  # (until it's known how late, a voice sounds into the next note)
                 out.append(f"{key}: {credited} skipped or wrong notes were counted as hits")
         if skill == "silent" and credited > 0.2 * c["intended_misses"]:
             out.append(f"{key}: {credited} notes counted although nobody played")

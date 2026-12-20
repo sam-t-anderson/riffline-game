@@ -3,6 +3,8 @@
 extends SceneTree
 
 const Instruments := preload("res://scripts/instruments.gd")
+const SafeFile := preload("res://scripts/safe_file.gd")
+const Shape := preload("res://scripts/shape.gd")
 const Songs := preload("res://scripts/songs.gd")
 const Targets := preload("res://scripts/targets.gd")
 const Judge := preload("res://scripts/judge.gd")
@@ -131,6 +133,7 @@ func _initialize() -> void:
 	test_led_messages()
 	test_pad_combos()
 	test_song_packs()
+	test_safe_files()
 	test_chord_timing()
 	test_fail_meter()
 	test_one_attack_one_note()
@@ -1488,7 +1491,7 @@ func test_languages() -> void:
 	var lesson := Lessons.find("guitar-capo")
 	check(Songs.title(lesson["song"]) == "Cejilla 2" and Songs.title({"origin": "library", "chart": {"song": {"title": "Drums"}}}) == "Drums",
 		"a lesson has a Spanish title; a song called \"Drums\" keeps its own")
-	var made := {"day": "2026-12-19", "play_as": "drums", "steps": [], "done": [false], "language": "en"}
+	var made := {"day": "2026-12-19", "play_as": "drums", "steps": [{}], "done": [false], "language": "en"}
 	check(Daily.today({"daily": made, "play_as": "drums"}, "2026-12-19").is_empty() and not Daily.today({"daily": made.merged({"done": [true]}, true), "play_as": "drums"}, "2026-12-19").is_empty(),
 		"today's practice is made again in a new language, unless it's under way")
 	Words.use("xx")
@@ -1762,7 +1765,11 @@ func test_song_index() -> void:
 	var counting := func(folder: String, origin: String) -> Dictionary:
 		reads[0] += 1
 		return Songs.load_song(folder, origin)
-	check(Index.songs(library, counting).size() == 2 and reads[0] == 1, "next time only the broken one is tried again (%d read)" % reads[0])
+	check(Index.songs(library, counting).size() == 2 and reads[0] == 0, "next time nothing has to be read again (%d read)" % reads[0])
+	check(SafeFile.trouble.size() == 1 and SafeFile.trouble[0]["song"] == "broken" and not SafeFile.trouble[0]["back"]
+		and not FileAccess.file_exists(library.path_join("broken/chart.json")) and DirAccess.get_files_at(library.path_join("broken")).size() == 1,
+		"the broken one is told about, and set aside")
+	SafeFile.trouble = []
 	put.call("two", "Two, renamed", ["keys", "bass"])
 	_remove(library.path_join("one"))
 	reads[0] = 0
@@ -2047,7 +2054,7 @@ func test_setlists() -> void:
 	check(sets.lists[a]["songs"] == ["one", "three", "two"], "...but not off either end")
 	sets.remove_song(a, 1)
 	var again := Setlists.new()
-	again.read(JSON.stringify(sets.lists))
+	again.read(JSON.parse_string(JSON.stringify(sets.lists)))
 	check(again.lists == sets.lists, "saved and read back")
 	again.read("not json")
 	check(again.lists.is_empty(), "a broken file is no setlists, not a crash")
@@ -2276,10 +2283,96 @@ func _write(path: String, text: String) -> void:
 	f.close()
 
 
+func test_safe_files() -> void:
+	## Whatever happens while something is being saved, and whatever a file has come to, as little as can be is lost.
+	var path := "user://test_safe.json"
+	var good := func(v: Variant) -> bool: return typeof(v) == TYPE_DICTIONARY
+	var clear := func() -> void:
+		for f in DirAccess.get_files_at("user://"):
+			if f.begins_with("test_safe"):
+				DirAccess.remove_absolute("user://".path_join(f))
+		SafeFile.trouble = []
+	clear.call()
+	check(SafeFile.read_json(path, good) == null and SafeFile.trouble.is_empty(), "nothing there is nothing wrong")
+	check(SafeFile.write(path, '{"n": 1}', true) and SafeFile.write(path, '{"n": 2}', true), "saved twice")
+	check(SafeFile.read_json(path, good)["n"] == 2.0 and FileAccess.get_file_as_string(path + ".bak") == '{"n": 1}' and not FileAccess.file_exists(path + ".new"),
+		"the latest counts, the one before is kept")
+	SafeFile.full_disk = true
+	check(not SafeFile.write(path, '{"n": 3}', true) and SafeFile.unsaved == "test_safe.json" and not FileAccess.file_exists(path + ".new"), "a full disk is noticed")
+	SafeFile.full_disk = false
+	SafeFile.unsaved = ""
+	check(SafeFile.read_json(path, good)["n"] == 2.0, "...and costs nothing")
+	_write(path + ".new", '{"n": 4')
+	check(SafeFile.read_json(path, good)["n"] == 2.0 and SafeFile.trouble.is_empty(), "cut off while writing: the old one is still whole")
+	_write(path + ".new", '{"n": 4}')
+	DirAccess.remove_absolute(path)
+	check(SafeFile.read_json(path, good)["n"] == 4.0 and FileAccess.file_exists(path) and SafeFile.trouble.is_empty(), "cut off between the two moves: the new one takes its place")
+	_write(path, '{"n": 5, "m')
+	check(SafeFile.read_json(path, good)["n"] == 1.0 and SafeFile.trouble.size() == 1 and SafeFile.trouble[0]["back"], "a damaged file: the one before is back")
+	check(good.call(JSON.parse_string(FileAccess.get_file_as_string(path))) and SafeFile.trouble[0]["kept"].begins_with("test_safe.damaged-"), "and the damaged one set aside")
+	clear.call()
+	_write(path, "\u0000\u0000\u0000")
+	check(SafeFile.read_json(path, good) == null and not SafeFile.trouble[0]["back"] and not FileAccess.file_exists(path), "damaged with no copy: told, and not written over")
+	check("scores" in load("res://scripts/main.gd").trouble_text([{"file": "scores.json", "back": false, "kept": "x"}]), "in words")
+	clear.call()
+	# Scores, settings.
+	var Scores := load("res://scripts/scores.gd")
+	var saved: Dictionary = Shape.fit(Scores.FORM, {"bests": {"a|drums|1": {"score": 5.0, "accuracy": 0.5}, "b|drums|1": {"score": "many"}, "c": null}, "favourites": [],
+		"history": {"a|drums": [{"when": 1.0, "acc": 0.5}, 7.0, {"when": 2.0}]}, "days": {"2026-12-20": "long"}})
+	check(saved["bests"].keys() == ["a|drums|1"] and saved["bests"]["a|drums|1"]["plays"] == 1 and saved["favourites"] == {} and saved["history"]["a|drums"].size() == 1
+		and saved["days"].is_empty() and saved["trouble"] == {}, "of damaged scores, what can be used")
+	var s: RefCounted = load("res://scripts/settings.gd").new()
+	s.take({"ui_scale": 40.0, "play_as": "kazoo", "difficulty": 99.0, "volume": {"music": "loud", "click": 0.3, "horn": 1.0}, "fullscreen": "yes", "drum_map": {"kick": [], "snare": [38.0, "x"]},
+		"pad_colors": {"hit": "reddish"}, "seen_hint": {"keys": true, "bass": 3.0}, "note_speed": 1.4, "keyboard_size": 60.0})
+	check(s.data["ui_scale"] == 1.5 and s.data["play_as"] == "drums" and s.data["difficulty"] == 4 and s.data["volume"] == {"master": 1.0, "music": 1.0, "click": 0.3, "effects": 0.9}
+		and s.data["fullscreen"] == false and s.data["note_speed"] == 1.4 and s.data["keyboard_size"] == 61, "settings that make no sense are as they come; the others count")
+	check(s.data["drum_map"]["kick"] == [36, 35] and s.data["drum_map"]["snare"] == [38.0] and s.data["pad_colors"]["hit"] == "ffffff" and s.data["seen_hint"] == {"keys": true}, "...in lists, too")
+	# Songs. A healthy chart stays exactly as it is.
+	var healthy: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://songs/demo/chart.json"))
+	healthy["tracks"]["guitar"]["tuning"].merge({"capo": 3.0, "named": [40.0, 45.0, 50.0, 55.0, 59.0, 64.0]}, true)
+	healthy["tracks"]["bass"]["notes"][0].merge({"tech": "bend", "bend": 1.5, "own": true}, true)
+	healthy["tracks"]["vocals"]["notes"][0].merge({"vib": 0.4, "from": -1.0, "to": 2.0}, true)
+	healthy["unknown"] = {"a": 1.0}
+	var mended := healthy.duplicate(true)
+	check(load("res://scripts/chart_shape.gd").mend(mended) and JSON.stringify(mended) == JSON.stringify(healthy.merged({"version": 1}, true)), "nothing is mended that isn't broken")
+	var library := "user://test_safe_songs"
+	var folder := library.path_join("mine-123")
+	_rmtree(ProjectSettings.globalize_path(library))
+	var chart: Dictionary = Songs.load_song("res://songs/demo", "builtin")["chart"].duplicate(true)
+	chart["song"]["title"] = "Mine"
+	DirAccess.make_dir_recursive_absolute(folder)
+	check(Songs.write_chart(folder, chart) and Songs.write_chart(folder, chart), "a song, saved twice")
+	chart["tracks"]["drums"]["notes"][3] = {"t": "soon"}
+	chart["tracks"]["bass"]["notes"][0]["t"] = 1e6
+	chart["tracks"]["bass"]["notes"][5].erase("fret")
+	chart["tracks"]["bass"]["notes"][6]["string"] = 9
+	chart["tempo"].erase("beats")
+	chart["tracks"]["keys"] = 7
+	_write(folder.path_join("chart.json"), JSON.stringify(chart))
+	var song := Songs.load_song(folder, "library")
+	check(song["chart"]["tracks"]["drums"]["notes"].size() == 160 and song["chart"]["tempo"]["beats"].size() > 60 and not song["chart"]["tracks"].has("keys")
+		and song["chart"]["tracks"]["bass"]["notes"].all(func(n): return n.has("fret") and n["string"] < 4)
+		and SafeFile.trouble.is_empty(), "a chart with mistakes in it is used without them: %s" % [[song["chart"]["tracks"]["drums"]["notes"].size(), song["chart"]["tempo"]["beats"].size(), song["chart"]["tracks"].keys(), SafeFile.trouble]])
+	_write(folder.path_join("chart.json"), "{")
+	song = Songs.load_song(folder, "library")
+	check(Songs.title(song) == "Mine" and SafeFile.trouble.size() == 1 and SafeFile.trouble[0]["back"] and not SafeFile.trouble[0]["original"], "one that can't be read: as it was saved before")
+	SafeFile.trouble = []
+	for f in DirAccess.get_files_at(folder):
+		DirAccess.remove_absolute(folder.path_join(f))
+	_write(folder.path_join("chart.json"), "{")
+	_write(folder.path_join("chart.original.json"), FileAccess.get_file_as_string("res://songs/demo/chart.json"))
+	check(not Songs.load_song(folder, "library").is_empty() and SafeFile.trouble[0]["original"] and FileAccess.file_exists(folder.path_join("chart.json")), "or the analyser's version")
+	_write(folder.path_join("chart.json"), JSON.stringify({"format": "riffline-chart", "version": 2.0}))
+	SafeFile.trouble = []
+	check(Songs.load_song(folder, "library").is_empty() and SafeFile.trouble.is_empty() and FileAccess.file_exists(folder.path_join("chart.json")), "one from a later Riffline is left alone")
+	_rmtree(ProjectSettings.globalize_path(library))
+
+
 func test_song_packs() -> void:
 	var folder := "user://test_pack_song"
-	for name in ["chart.json", "mix.ogg", "stems/bass.ogg", "pads/drums-00.ogg", "background.png", "cover.jpg", "chart.original.json"]:
-		_write(folder.path_join(name), "{}" if name.ends_with(".json") else "data")
+	var chart_text := FileAccess.get_file_as_string("res://songs/demo/chart.json")
+	for name in ["chart.draft.json", "chart.json.bak", "chart.json", "mix.ogg", "stems/bass.ogg", "pads/drums-00.ogg", "background.png", "cover.jpg", "chart.original.json"]:
+		_write(folder.path_join(name), chart_text if name.ends_with(".json") else "data")
 	var song := {"id": "test_pack_song", "folder": folder, "origin": "library", "chart": {}}
 	var bare := ProjectSettings.globalize_path("user://test_bare.riffline")
 	var full := ProjectSettings.globalize_path("user://test_full.riffline")
@@ -2289,7 +2382,8 @@ func test_song_packs() -> void:
 	var bare_files := zip.get_files()
 	zip.close()
 	check("chart.json" in bare_files and "pads/drums-00.ogg" in bare_files and "background.png" in bare_files
-		and not "mix.ogg" in bare_files and not "stems/bass.ogg" in bare_files and not "cover.jpg" in bare_files and not "chart.original.json" in bare_files,
+		and not "mix.ogg" in bare_files and not "stems/bass.ogg" in bare_files and not "cover.jpg" in bare_files and not "chart.original.json" in bare_files
+		and not "chart.draft.json" in bare_files and not "chart.json.bak" in bare_files,
 		"a pack without audio keeps the chart, pads and background, but not the album's cover: %s" % [bare_files])
 	zip.open(full)
 	check("mix.ogg" in zip.get_files() and "stems/bass.ogg" in zip.get_files() and "cover.jpg" in zip.get_files(), "the audio is included only when asked")
@@ -2300,14 +2394,20 @@ func test_song_packs() -> void:
 	var evil := ProjectSettings.globalize_path("user://test_evil.riffline")
 	var packer := ZIPPacker.new()
 	packer.open(evil)
-	for name in ["chart.json", "../escaped.txt"]:
+	var sly: Dictionary = JSON.parse_string(chart_text)
+	sly["background"] = {"file": "../../scores.json", "kind": "image"}
+	sly["audio"]["stems"]["bass"] = "C:/secret.ogg"
+	for name in ["chart.json", "../escaped.txt", "C:\\escaped.txt"]:
 		packer.start_file(name)
-		packer.write_file("x".to_utf8_buffer())
+		packer.write_file((JSON.stringify(sly) if name == "chart.json" else "x").to_utf8_buffer())
 		packer.close_file()
 	packer.close()
 	var result := SongMedia.import_pack(evil)
 	check(not FileAccess.file_exists(Songs.library_dir().path_join("escaped.txt")) and result["error"] == "",
 		"a pack can't write outside its song's folder")
+	var caught: Dictionary = Songs.load_song(result["folder"], "library")["chart"]
+	check(not caught.has("background") and not caught["audio"]["stems"].has("bass") and caught["audio"]["stems"].has("drums"),
+		"nor name files outside it, which taking its background away would delete")
 	for f in [bare, full, evil]:
 		DirAccess.remove_absolute(f)
 	for d in [folder, imported["folder"], result["folder"]]:

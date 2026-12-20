@@ -219,6 +219,27 @@ song when it's finished, the bars after four times round.
 is a pause (0.8 s), two quick hits on one thing, and nothing else for 0.45 s, so playing on doesn't
 make one. Touch and the computer keyboard don't count: they have the buttons.
 
+### When things go wrong
+Nothing a player has made should get lost, whatever happens.
+
+* **Saving** (`safe_file.gd`, `engine/files.py`): a file is never written over. The new one is written beside it, checked,
+  and only then takes its place. Settings, scores, achievements, setlists and charts also keep the one before (`.bak`). A
+  full disk leaves what was there, and the player is told.
+* **Reading:** the first of them that's whole counts. A damaged file is set aside under another name
+  (`scores.damaged-<when>.json`), never written over, and the player is told what has become of it, though not in the middle
+  of a song. For a chart that can't be read, `chart.original.json` is the last resort.
+* **Contents** (`shape.gd`, `chart_shape.gd`): files can also be whole but wrong: edited by hand, or a pack from somebody
+  else. Models that look like the data say what's expected; what doesn't fit is left out or replaced, and the rest is used.
+  Names of files in a chart that lead out of its folder are left out, so a pack can't have the game delete something else.
+* **The chart editor** puts unsaved fixes by as `chart.draft.json` four seconds after a change and when the game is closed,
+  and offers them the next time.
+* **Imports** are written down while they last (`user://importing.json`). If the game goes down, the next start clears away
+  what was half done and offers to import the rest. An import only begins with 400 MB free.
+* **Unplugged:** an instrument that disappears in the middle of a song pauses it. For MIDI the list of devices says so; a
+  microphone or audio interface is silent to the last digit, which makes `live_audio.gd` look whether it's still there.
+
+`godot/tests/check_damage.gd` damages charts, settings and scores at random and starts the game with them.
+
 ### Listening back
 `take.gd` keeps a run in memory: MIDI notes with their velocity, or what the microphone heard, and
 every judgement. To play it back, the notes become tracks as long as the song (a plain kit from

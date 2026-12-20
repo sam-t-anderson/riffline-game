@@ -5,6 +5,8 @@ extends RefCounted
 
 const Words := preload("res://scripts/words.gd")
 const Levels := preload("res://scripts/levels.gd")
+const ChartShape := preload("res://scripts/chart_shape.gd")
+const SafeFile := preload("res://scripts/safe_file.gd")
 
 const BUILTIN := "res://songs"
 
@@ -19,28 +21,34 @@ static func library_dir() -> String:
 
 
 static func load_song(folder: String, origin: String) -> Dictionary:
-	## {} if the folder isn't a valid song.
-	var text := FileAccess.get_file_as_string(folder.path_join("chart.json"))
-	if text.is_empty():
+	## {} if the folder isn't a valid song. A damaged chart is put right as far as it goes; if it can't be read at all,
+	## the last one saved or the analyser's own takes its place.
+	var path := folder.path_join("chart.json")
+	var newer := [false]  # made by a later Riffline: nothing's wrong with it
+	var good := func(chart: Variant) -> bool:
+		newer[0] = typeof(chart) == TYPE_DICTIONARY and typeof(chart.get("version")) == TYPE_FLOAT and chart["version"] > 1.0
+		return newer[0] or ChartShape.mend(chart)
+	var damage := []
+	var chart: Variant = SafeFile.read_json(path, good, damage)
+	if newer[0]:
 		return {}
-	var chart = JSON.parse_string(text)
-	if typeof(chart) != TYPE_DICTIONARY or chart.get("format") != "riffline-chart":
+	var original := false
+	if chart == null and not damage.is_empty():
+		chart = SafeFile.read_json(folder.path_join("chart.original.json"), good, [])
+		original = chart != null and write_chart(folder, chart)
+	if not damage.is_empty() and origin == "library":
+		SafeFile.note({"song": folder.get_file() if chart == null else chart["song"]["title"], "back": chart != null, "original": original})
+	if chart == null:
 		return {}
-	if int(chart.get("version", 0)) > 1:
-		return {}
-	if not chart.has("audio"):
-		chart["audio"] = {"mix": null, "stems": {}}
-	if not chart["audio"].has("stems") or chart["audio"]["stems"] == null:
-		chart["audio"]["stems"] = {}
-	for key in ["sections", "tracks"]:
-		if not chart.has(key):
-			chart[key] = [] if key == "sections" else {}
-	if not chart.has("reference"):
-		chart["reference"] = {"a4Hz": 440.0, "offsetCents": 0.0}
-	if not chart["tempo"].has("downbeats"):
-		chart["tempo"]["downbeats"] = []
+	if chart["song"]["title"] == "":
+		chart["song"]["title"] = folder.get_file().replace("-", " ").capitalize()
 	Levels.apply(chart)
 	return {"id": folder.get_file(), "folder": folder, "origin": origin, "chart": chart}
+
+
+static func write_chart(folder: String, chart: Dictionary) -> bool:
+	## The one before is kept beside it. False if there was no room for it, or it couldn't be written.
+	return SafeFile.write(folder.path_join("chart.json"), JSON.stringify(chart, " "), true)
 
 
 static func list_songs() -> Array:
@@ -81,26 +89,17 @@ static func rename(song: Dictionary, new_title: String, artist: String) -> bool:
 		return false
 	whole["chart"]["song"]["title"] = new_title
 	whole["chart"]["song"]["artist"] = artist.strip_edges()
-	var f := FileAccess.open(String(whole["folder"]).path_join("chart.json"), FileAccess.WRITE)
-	if f == null:
-		return false
-	f.store_string(JSON.stringify(whole["chart"], " "))
-	return true
+	return write_chart(whole["folder"], whole["chart"])
 
 
 static func put_back(song: Dictionary) -> bool:
 	## The chart as the analyser made it, before fixes and other files' notes. Its title stays as it is now.
 	var folder: String = song["folder"]
-	var original = JSON.parse_string(FileAccess.get_file_as_string(folder.path_join("chart.original.json")))
-	if typeof(original) != TYPE_DICTIONARY:
+	var original: Variant = SafeFile.read_json(folder.path_join("chart.original.json"), ChartShape.mend, [])
+	if original == null:
 		return false
 	original["song"] = song["chart"]["song"]
-	var f := FileAccess.open(folder.path_join("chart.json"), FileAccess.WRITE)
-	if f == null:
-		return false
-	f.store_string(JSON.stringify(original, " "))
-	f.close()
-	return true
+	return write_chart(folder, original)
 
 
 static func title(song: Dictionary) -> String:

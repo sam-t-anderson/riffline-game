@@ -3,7 +3,14 @@
 ## (no loops, wait mode or autoplay): practice doesn't overwrite it.
 extends RefCounted
 
+const SafeFile := preload("res://scripts/safe_file.gd")
+const Shape := preload("res://scripts/shape.gd")
 const PATH := "user://scores.json"
+const FORM := {  ## as shape.gd wants it
+	"bests": {"*": {"score!": 0.0, "accuracy!": 0.0, "best_streak": 0, "full_combo": false, "plays": 1, "when": 0, "curve?": [0.0]}},
+	"favourites": {"*": true}, "played": {"*": 0.0}, "days": {"*": 0.0},
+	"history": {"*": [{"when!": 0.0, "acc!": 0.0, "score": 0, "speed": 1.0, "diff": 1, "done": true}]},
+	"trouble": {"*": {"name!": "", "start!": 0.0, "end!": 0.0, "diff!": 1.0, "when": 0}}}
 
 var data := {"bests": {}, "favourites": {}, "played": {}, "history": {}, "days": {},
 	"trouble": {}}  ## trouble: "song|instrument" -> the bars that went wrong last time (for today's practice)
@@ -12,22 +19,14 @@ var persist := true  ## off for screenshots, tests and the test-play bot
 
 
 func load_file() -> void:
-	if not FileAccess.file_exists(PATH):
-		return
-	var saved = JSON.parse_string(FileAccess.get_file_as_string(PATH))
-	if typeof(saved) != TYPE_DICTIONARY:
-		return
-	for key in data:
-		if typeof(saved.get(key)) == TYPE_DICTIONARY:
-			data[key] = saved[key]
+	var saved: Variant = SafeFile.read_json(PATH, func(v): return typeof(v) == TYPE_DICTIONARY)
+	if saved != null:
+		data = Shape.fit(FORM, saved)
 
 
 func save() -> void:
-	if not persist:
-		return
-	var f := FileAccess.open(PATH, FileAccess.WRITE)
-	if f:
-		f.store_string(JSON.stringify(data, "  "))
+	if persist:
+		SafeFile.write(PATH, JSON.stringify(data, "  "), true)
 
 
 static func key(song_id: String, play_as: String, difficulty: int) -> String:

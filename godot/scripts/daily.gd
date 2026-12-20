@@ -68,7 +68,7 @@ static func today(settings: Dictionary, day: String) -> Dictionary:
 	## The plan already made for today, or {} when there's none (or it was for another instrument and
 	## nothing in it has been done; or in another language, likewise).
 	var made: Dictionary = settings.get("daily", {})
-	if made.get("day", "") != day or not made.has_all(["play_as", "steps", "done"]) or not true in made["done"] \
+	if made.get("day", "") != day or not made.has_all(["play_as", "steps", "done"]) or made["steps"].size() != made["done"].size() or not true in made["done"] \
 			and (made["play_as"] != settings["play_as"] or made.get("language", Words.ENGLISH) != Words.current):
 		return {}
 	return made

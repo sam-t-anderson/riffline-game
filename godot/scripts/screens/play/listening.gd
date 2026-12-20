@@ -119,7 +119,8 @@ func ask() -> void:
 	_asked_from = play._overlay
 	play.main.notify(tr("Getting it ready…"), 90.0)
 	_making = Thread.new()
-	_making.start(take.tracks)
+	var this := take  # (held on to: another run may begin meanwhile)
+	_making.start(func() -> Dictionary: return this.tracks())
 
 
 func start() -> void:

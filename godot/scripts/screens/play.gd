@@ -853,6 +853,13 @@ func quick_restart() -> void:
 	_restart()
 
 
+func on_input_lost() -> void:
+	## The microphone or audio interface was unplugged: the same as for a MIDI instrument.
+	if play_as in ["guitar", "bass", "vocals"] and not paused and not listening.on and main.transport.playing:
+		_pause_note = tr("Your audio input was disconnected. Plug it back in, then resume.")
+		toggle_pause()
+
+
 func _on_devices_changed() -> void:
 	## A MIDI instrument unplugged mid-song pauses it rather than counting misses.
 	var n: int = main.input_hub.devices().size()

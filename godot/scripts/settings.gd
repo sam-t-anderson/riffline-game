@@ -2,6 +2,8 @@
 extends RefCounted
 
 const Instruments := preload("res://scripts/instruments.gd")
+const SafeFile := preload("res://scripts/safe_file.gd")
+const Shape := preload("res://scripts/shape.gd")
 const PATH := "user://settings.json"
 
 var data := {
@@ -72,20 +74,32 @@ var data := {
 }
 var persist := true  ## off for screenshots and tests
 
+## What's in the settings that are lists of things, as shape.gd wants it.
+const FORMS := {"input_delay_detail": {"*": {"*": 0.0}}, "input_delay_found": {"*": 0.0}, "seen_hint": {"*": true}, "lessons_done": {"*": true},
+	"tuning_choice": {"*": ""}, "kit_layout": {"*": [0.0]}, "pad_effect_set": [""],
+	"daily": {"day!": "", "play_as!": "", "steps!": [{"kind!": "", "title!": "", "why": "", "lesson?": "", "song?": "", "name?": "", "start?": 0.0, "end?": 0.0,
+		"difficulty?": 1.0}], "done!": [true], "language?": ""}}
+const CHOICES := {"mode": ["names", "diagram"], "fail_mode": ["off", "forgiving", "normal", "strict"], "drum_style": ["fan", "kit", "lanes", "lanes-bar"],
+	"keys_hand": ["both", "left", "right"], "pads_layout": ["kit", "melodic"], "library_sort": ["title", "artist", "added", "played", "best", "easiest", "hardest"],
+	"play_as": Instruments.PLAY_AS, "keyboard_size": [25, 32, 37, 49, 61, 76, 88], "audio_channel": [0, 1]}
+const RANGES := {"difficulty": [1, 4], "speed": [0.25, 1.5], "part_volume": [0.0, 1.0], "note_speed": [0.5, 2.5], "ui_scale": [0.75, 1.5],
+	"background_dim": [0.0, 1.0], "input_gate": [0.0005, 0.1], "take_level": [-12.0, 12.0], "keyboard_low": [0, 103]}
+
 
 func load_file() -> void:
-	var text := FileAccess.get_file_as_string(PATH)
-	if text.is_empty():
-		return
-	var saved = JSON.parse_string(text)
-	if typeof(saved) != TYPE_DICTIONARY:
-		return
+	var saved: Variant = SafeFile.read_json(PATH, func(v): return typeof(v) == TYPE_DICTIONARY)
+	if saved != null:
+		take(saved)
+
+
+func take(saved: Dictionary) -> void:
+	## Saved settings, as far as they make sense.
 	for key in saved:
 		if data.has(key):
-			data[key] = saved[key]
+			data[key] = Shape.like(data[key], saved[key])
 	if saved.has("latency_ms") and not saved.has("input_delay"):  # the old single offset
 		for instrument in data["input_delay"]:
-			data["input_delay"][instrument] = float(saved["latency_ms"])
+			data["input_delay"][instrument] = float(Shape.like(0.0, saved["latency_ms"]))
 	if not saved.has("key_labels") and data["drum_style"] == "kit":
 		data["drum_style"] = "fan"  # settings from before the fan view: start with it once
 	repair()
@@ -93,6 +107,19 @@ func load_file() -> void:
 
 func repair() -> void:
 	## Fill in what older settings (or a backup) lack or have wrong.
+	for key in FORMS:
+		var right: Variant = Shape.fit(FORMS[key], data[key])
+		data[key] = right if right != null else _default(key)
+	for key in CHOICES:
+		if not data[key] in CHOICES[key]:
+			data[key] = _default(key)
+	for key in RANGES:
+		data[key] = clamp(data[key], RANGES[key][0], RANGES[key][1])
+	for name in data["volume"]:
+		data["volume"][name] = clampf(data["volume"][name], 0.0, 1.0)
+	for name in data["pad_colors"]:
+		if not Color.html_is_valid(data["pad_colors"][name]):
+			data["pad_colors"][name] = _default("pad_colors")[name]
 	for instrument in ["keys", "drums", "pads", "guitar", "bass", "vocals"]:
 		if not data["input_delay"].has(instrument):
 			data["input_delay"][instrument] = 0.0
@@ -101,16 +128,18 @@ func repair() -> void:
 		if not (kind is String) or not Instruments.OWN_INSTRUMENTS[instrument].has(kind):
 			data["own_instrument"][instrument] = Instruments.OWN_DEFAULT[instrument]
 	for lane in Instruments.DEFAULT_DRUM_MAP:
-		if not data["drum_map"].has(lane):
+		if not data["drum_map"].has(lane) or data["drum_map"][lane].is_empty():
 			data["drum_map"][lane] = Instruments.DEFAULT_DRUM_MAP[lane].duplicate()
 
 
 func save() -> void:
 	if not persist:
 		return
-	var file := FileAccess.open(PATH, FileAccess.WRITE)
-	if file:
-		file.store_string(JSON.stringify(data, " "))
+	SafeFile.write(PATH, JSON.stringify(data, " "), true)
+
+
+func _default(key: String) -> Variant:
+	return get_script().new().data[key]
 
 
 func get_value(key: String):

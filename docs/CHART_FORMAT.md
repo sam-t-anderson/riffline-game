@@ -172,6 +172,10 @@ pitches are **MIDI note numbers** (60 = middle C, 40 = low E on a guitar).
   two chord methods agreeing, notes fitting the chords, and clear drum hits.
 * A song folder fixed in the game's chart editor, or given the notes of a file, keeps the
   analyser's version as `chart.original.json`.
+* `chart.json.bak` is the chart as it was saved the time before, `chart.draft.json` fixes that aren't saved yet, and
+  `chart.damaged-<when>.json` one that couldn't be read. None of them goes into a song pack.
+* Files named in a chart (`audio`, `background`, `pads.sounds`) are in the song's folder; others are ignored.
+* What has the wrong form is left out, a single note if need be, and the rest is used (`chart_shape.gd`).
 * `analysis.from` — parts whose notes came from a MIDI file or score (`riffline notes <file>
   <song folder> --use guitar=2`): `{ "guitar": { "file": "song.mid", "part": "Lead" } }`. Their
   `source` is `MIDI file`, `sheet music` or `Guitar Pro tab`. `analysis.separation` is `played by Riffline` when there
