@@ -13,6 +13,7 @@ const PROFILES := {"bass": [28.0, 450.0, 6000.0], "guitar": [70.0, 1400.0, 12000
 
 var active := false
 var on_sound := Callable()  ## called with everything heard: (samples, when the first one was, in usec)
+var ear: RefCounted  ## guitar and bass while playing: listens for the notes that are due (string_ear.gd)
 var profile := "guitar"
 var lowest := 0.0  ## Hz: listen this far down, for strings below the profile's range (see listen_for)
 var gate := 0.008
@@ -120,13 +121,17 @@ func _process(_delta: float) -> void:
 	var frames := _capture.get_frames_available()
 	if frames <= 0:
 		return
-	var buf := _capture.get_buffer(frames)
-	var now := Time.get_ticks_usec()
-	var latency_usec := int(AudioServer.get_output_latency() * 1e6)
+	hear(_capture.get_buffer(frames), Time.get_ticks_usec() - int(AudioServer.get_output_latency() * 1e6))
+
+
+func hear(buf: PackedVector2Array, now: int) -> void:
+	## Some sound, the last of it heard at `now` (usec).
 	var block := 256
 	_written += buf.size()
-	_keep_time(now - latency_usec)
+	_keep_time(now)
 	_written -= buf.size()
+	if ear:
+		ear.feed(buf, channel)
 	if on_sound.is_valid():
 		on_sound.call(buf, _sample_zero + int(_written / mix_rate * 1e6))
 	for start in range(0, buf.size(), block):
@@ -146,7 +151,7 @@ func _process(_delta: float) -> void:
 		while _peaks.size() > span:
 			_peaks.pop_front()
 		level = float(_peaks.max()) * 0.7071  # as RMS, for a sine: the gate keeps its scale
-		var t := now - int((buf.size() - stop) / mix_rate * 1e6) - latency_usec
+		var t := now - int((buf.size() - stop) / mix_rate * 1e6)
 		_levels.append([t, level])
 		while not _levels.is_empty() and t - _levels[0][0] > 150000:
 			_levels.pop_front()
@@ -163,6 +168,18 @@ func _process(_delta: float) -> void:
 			_onset_written = _written - (stop - start)
 		if profile == "vocals":
 			_hear_syllable(int((_written - (stop - start)) / mix_rate * 1e6))
+
+
+func listen_with(with: RefCounted) -> void:
+	ear = with
+	ear.gate = gate
+	ear.begin = _written
+	ear.start(mix_rate)
+
+
+func usec_of(sample: int) -> int:
+	## The clock time of one of its samples.
+	return _sample_zero + int(sample / mix_rate * 1e6)
 
 
 func _attack_age() -> int:

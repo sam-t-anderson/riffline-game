@@ -258,8 +258,8 @@ decided while you play. `by_ear.gd` listens afterwards, when it's known where ea
 
 * A stroke is where much that's new appears all over the spectrum at once (spectral flux, 5 ms steps). Going by
   loudness missed soft low notes after bright ones. A click with nothing sounding after it is a muted string.
-* What was ringing just before is taken off, note by note, and what's left is judged. It's one string if every peak
-  is an overtone of one note, and a strum if there's a peak that isn't.
+* What was ringing just before is taken off, note by note, and what's left is judged. Whether it's single notes or
+  strums the player says: on real guitars every way of telling was wrong one time in four.
 * A strum is one of the chords the part already has, the one written there if it's close. Naming chords with no
   such list was wrong one time in five even with clean sound.
 * A pitch that moves on while the string still rings is a hammer-on or pull-off.
@@ -273,8 +273,27 @@ It runs on threads and takes about a second for ten bars. Then the notes go to t
 stay put), get strings and frets with as little moving of the hand as possible, and their levels are chosen like
 everybody else's.
 
+### Hearing guitars and basses
+On a real instrument strings ring into each other, so asking "what was that?" seldom gets a clean answer. But the game
+knows what's due, so it asks "did *this* just start?". `string_input.gd` does it for the play screen and band mode, and
+Tune asks the same about the string it's waiting for.
+
+* `string_ear.gd` finds attacks by how much that's new appears all over the spectrum at once, 200 times a second, and
+  measures every note's level just before and after each, so that what was ringing can be taken off.
+* `note_check.gd` turns that into nine signs for a note or chord that's due: how much of what's new are its overtones,
+  next to the notes beside it and to the likeliest of all, whether its own pitch is there or only a relative's, and so
+  on. Small decision trees weigh them up (`note_check_weights.gd`, learned from real recordings by
+  `scripts/measure_ears.py`).
+* Each attack gets two looks. After 60 ms only what's beyond doubt counts, so most hits show quickly; after 128 ms the
+  rest is decided. (A bass gets only the second: its strings have hardly swung by the first.) The further an attack is from the note's time, the surer it has to be: it may be the note before.
+* A fret beside the right one sounds much like it. So if there's a clear pitch, and that's likelier still, it isn't a hit.
+* Beside that, a string that sounds alone is known by its pitch, sooner still, and a pitch that moves without an attack
+  is a hammer-on, pull-off or slide. One attack is never two hits.
+
+It takes 6 to 7% of one processor core on a desktop PC.
+
 ### Attacks
-`live_audio.gd` notices an attack when the level rises well above what was ringing, which takes 10 to
+For everything that isn't judged (menus, the tuner, the pitch shown), `live_audio.gd` notices an attack when the level rises well above what was ringing, which takes 10 to
 30 ms over a ringing note. `_attack_age` then looks back for the first moment louder than a whole wave
 before it, and that is the time the note is judged by.
 

@@ -317,6 +317,10 @@ msgid "Fonts"
 msgstr ""
 
 #: credits.gd
+msgid "The game's ear for guitars"
+msgstr ""
+
+#: credits.gd
 #: screens/settings_screen.gd
 msgid "Song analyser"
 msgstr ""
@@ -399,6 +403,16 @@ msgid ""
 "\n"
 "The full version also has:\n"
 "\n"
+msgstr ""
+
+#: credits.gd
+msgid ""
+"What tells the game whether you played the right note on a guitar or bass learned from two collections of recordings, both shared under the Creative Commons Attribution 4.0 licence (creativecommons.org/licenses/by/4.0):\n"
+"\n"
+"GuitarSet, by Qingyang Xi, Rachel M. Bittner, Johan Pauwels, Xuzhou Ye and Juan P. Bello\n"
+"Guitar-TECHS, by Hegel Pedroza, Termeh Taheri, Wallace Abreu, Ryan Corey and Iran R. Roman\n"
+"\n"
+"The recordings themselves aren't in the game."
 msgstr ""
 
 #: credits.gd
@@ -2047,11 +2061,15 @@ msgid "As I play"
 msgstr ""
 
 #: screens/editor/bar_tools.gd
-msgid "Single notes only"
+msgid "Single notes"
 msgstr ""
 
 #: screens/editor/bar_tools.gd
-msgid "For a melody or picked notes that ring into each other. Off, a strum becomes the chord it sounds like, out of the ones in this part."
+msgid "Strums"
+msgstr ""
+
+#: screens/editor/bar_tools.gd
+msgid "What you're going to play. A strum becomes the chord it sounds like, out of the ones in this part."
 msgstr ""
 
 #: screens/editor/bar_tools.gd

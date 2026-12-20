@@ -8,6 +8,9 @@ const D := preload("res://scripts/draw.gd")
 const UI := preload("res://scripts/ui.gd")
 const Instruments := preload("res://scripts/instruments.gd")
 const Calibration := preload("res://scripts/calibration.gd")
+const StringEar := preload("res://scripts/string_ear.gd")
+const StringInput := preload("res://scripts/string_input.gd")
+const NoteCheck := preload("res://scripts/note_check.gd")
 
 const LOOP := Calibration.BEAT * Calibration.GROUP_BEATS
 const LOOKAHEAD := 2.0
@@ -33,6 +36,9 @@ var _feedback := ""
 var _feedback_good := true
 var _feedback_until := 0
 var _onset_usec := -1
+var _ear := StringEar.new()  ## guitar and bass: hears the string that's due (string_input.gd)
+var _ear_done := -1  ## attacks up to this one are dealt with
+var _recorded_usec := -1000000  ## when the latest reading's attack was
 var _onset_done := true
 var _panel: Control
 var _sung := {}  ## vocals: input id -> the pitches sung for it
@@ -181,8 +187,37 @@ func _on_note(midi: int, _velocity: float, on: bool, time_usec: int, _source: St
 		_record(id, _time_of(time_usec), Instruments.note_with_octave(midi) if instrument == "keys" else id)
 
 
+func _listen_for_string() -> void:
+	## Guitar/bass: whether the string that was asked for has just been struck, though it or the others may still ring.
+	var live: Node = main.live_audio
+	if live.ear != _ear:
+		live.listen_with(_ear)
+		_ear_done = -1
+	for attack in _ear.attacks.duplicate():
+		if int(attack[0]) <= _ear_done or not _ear.ready_for(attack, StringInput.LATE):
+			continue
+		_ear_done = attack[0]
+		var usec: int = live.usec_of(_ear.sample_of(attack))
+		var t := _time_of(usec)
+		var due := {}
+		for n in notes:
+			var d: float = t - n["t"]
+			if not n["got"] and not skipped.has(n["input"]["id"]) and d >= -Calibration.EARLY and d <= Calibration.LATE \
+					and (due.is_empty() or absf(d) < absf(t - due["t"])):
+				due = n
+		if due.is_empty() or absi(usec - _recorded_usec) < int(StringInput.SAME * 1e6):
+			continue
+		var brought := _ear.brought(attack, StringInput.LATE)
+		var midi := int(due["input"]["midi"])
+		if NoteCheck.likely(brought, [midi], NoteCheck.all_strings(brought["new"]), false, instrument == "bass") >= StringInput.NEED:
+			_recorded_usec = usec
+			_record(due["input"]["id"], t, "", float(midi))
+
+
 func _listen() -> void:
 	## Guitar/bass: each attack, once its pitch is known, is a reading for the nearest open string.
+	if instrument in ["guitar", "bass"]:
+		_listen_for_string()
 	var heard: Dictionary = main.live_audio.analyse(440.0)
 	var onset: int = heard["last_onset_usec"]
 	if onset != _onset_usec:
@@ -194,6 +229,9 @@ func _listen() -> void:
 		_onset_done = true
 		return
 	_onset_done = true
+	if absi(onset - _recorded_usec) < int(StringInput.SAME * 1e6):
+		return
+	_recorded_usec = onset
 	var id := Calibration.string_for_pitch(instrument, heard["midi"]) if instrument != "vocals" else ""
 	_record(id, _time_of(onset), Instruments.note_with_octave(roundi(heard["midi"])), heard["midi"])
 

@@ -18,7 +18,7 @@ var last := -1
 var looping := false
 var recorder: Recorder  ## while a passage is played in
 var snap := -1  ## what's played in moves to the nearest: 4 sixteenth, 3 triplet, 0 stays (-1: not chosen yet)
-var one_note := false  ## guitar: single notes are played in, no strums
+var strums = null  ## guitar, by its sound: strums are played in (true) or single notes; null: like what's there
 var _bars: Array = []
 var _clip := {}  ## the bars copied
 var _paste: Button
@@ -121,16 +121,23 @@ func _record_row() -> HFlowContainer:
 		func(v): snap = v)
 	snaps.custom_minimum_size = Vector2(400, 0)
 	row.add_child(snaps)
-	if editor.play_as == "guitar" and editor.main.live_audio.active:
-		var single := UI.toggle(editor.tr("Single notes only"), one_note, func(on): one_note = on)
-		single.tooltip_text = editor.tr("For a melody or picked notes that ring into each other. Off, a strum becomes the chord it sounds like, out of the ones in this part.")
-		single.custom_minimum_size = Vector2(230, 40)
-		row.add_child(single)
+	if editor.play_as == "guitar" and editor.main.live_audio.active and not editor._track().get("chords", []).is_empty():
+		var kinds := UI.segmented([[false, editor.tr("Single notes"), true], [true, editor.tr("Strums"), true]], _strums(), func(v): strums = v)
+		kinds.tooltip_text = editor.tr("What you're going to play. A strum becomes the chord it sounds like, out of the ones in this part.")
+		kinds.custom_minimum_size = Vector2(260, 0)
+		row.add_child(kinds)
 	_speaking = UI.label(_how(), 14, D.MUTED, false, true)
 	_speaking.custom_minimum_size.x = 300
 	_speaking.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(_speaking)
 	return row
+
+
+func _strums() -> bool:
+	if strums != null:
+		return strums
+	var there: Array = editor.targets.filter(func(t): return Passage.inside(editor._beats(), t, start(), end()))
+	return there.filter(func(t): return t["kind"] == "chord").size() * 2 > there.size() or there.is_empty()
 
 
 func _how() -> String:
@@ -236,7 +243,7 @@ func record() -> void:
 		editor._toggle_play()
 	var chart: Dictionary = editor.chart
 	recorder = Recorder.new(editor.main, editor.play_as, editor._track(), float(chart.get("reference", {}).get("offsetCents", 0.0)))
-	recorder.one_note = one_note
+	recorder.strums = _strums() and not editor._track().get("chords", []).is_empty()
 	_taps = TapSounds.create(editor.main, "drums" if editor.play_as == "drums" else "keys")
 	if _taps:
 		editor.add_child(_taps)

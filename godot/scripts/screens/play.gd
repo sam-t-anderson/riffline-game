@@ -15,6 +15,7 @@ const KitGeometry := preload("res://scripts/kit_geometry.gd")
 const FanGeometry := preload("res://scripts/fan_geometry.gd")
 const StageFx := preload("res://scripts/stage_fx.gd")
 const VoiceInput := preload("res://scripts/voice_input.gd")
+const StringInput := preload("res://scripts/string_input.gd")
 const IntroCard := preload("res://scripts/intro_card.gd")
 const Covers := preload("res://scripts/covers.gd")
 const CountIn := preload("res://scripts/count_in.gd")
@@ -42,10 +43,6 @@ const RESUME_MS := 1500  ## the 3-2-1 before a paused song carries on
 const BASE_LOOKAHEAD := 2.4  ## seconds of song on screen at note speed 1.0
 
 const LEAD_IN := 2.0
-## Seconds a new pitch played without an attack is recognised after it starts: about one and a
-## half pitch windows (3 periods of the lowest note, live_audio.gd PROFILES), as measured by
-## the test-play bot's legato bass (bass-legato).
-const LEGATO_LAG := {"bass": 0.16, "guitar": 0.065}
 const STEM_FOR := {"guitar": "guitar", "bass": "bass", "keys": "keys", "drums": "drums", "pads": "drums",
 	"vocals": "vocals"}
 const VOICE_TRAIL := 1.5  ## seconds of the singer's pitch line kept on screen
@@ -88,10 +85,7 @@ var _banner := ""
 var _banner_until := 0
 var meter: FailMeter  ## null unless failing songs is on (never in lessons)
 var _in_song := {}  ## everything the song has for this part, whatever the difficulty (Levels.times_of)
-var _onset_usec := -1  ## the latest attack heard (guitar/bass)...
-var _onset_t := NAN  ## ...and its song time, fixed once its pitch is known
-var _legato_pitch := -1  ## the pitch heard now (rounded), for notes played without an attack...
-var _legato_t := NAN  ## ...and the song time it began
+var strings_in: StringInput  ## guitar and bass: hears what's played by its sound
 var offsets: Array = []  ## hit time minus note time, for every hit this run (the timing chart)
 var assisted := false  ## autoplay, wait mode or a slower speed was used: not a personal best
 var follow: Follow  ## the difficulty goes with how you play, or null
@@ -184,6 +178,7 @@ func _ready() -> void:
 	if play_as in ["guitar", "bass", "vocals"]:
 		main.live_audio.on_sound = listening.keep_sound
 	main.live_audio.profile = play_as if play_as in ["bass", "vocals"] else "guitar"
+	strings_in = StringInput.new(play_as)
 	if not lesson.is_empty():
 		guide.start_step(0)
 		return
@@ -648,26 +643,7 @@ func _process(_delta: float) -> void:
 	# behind, so a late-arriving note isn't given up on (or an attack thought stale) too soon.
 	var arriving := now - _delay()
 	if main.live_audio.active and (play_as == "guitar" or play_as == "bass") and not paused:
-		heard = main.live_audio.analyse(440.0)  # the judge applies the recording's reference offset
-		var onset: int = heard["last_onset_usec"]
-		if onset != _onset_usec:
-			_onset_usec = onset
-			_onset_t = NAN
-		# An attack's time is fixed once, when what was played is known: its delay depends on
-		# its pitch (low notes are recognised later), and the judge counts each attack once.
-		var known: bool = heard["clarity"] >= 0.8 and not is_nan(heard["midi"])
-		if onset >= 0 and is_nan(_onset_t) and (known or heard["chroma"].max() > 0.0):
-			_onset_t = _song_time(onset) - Calibration.audio_delay_seconds(main.settings.data, play_as,
-				heard["midi"] if known else NAN) * transport.speed
-		judge.audio(arriving, _onset_t if not is_nan(_onset_t) else -INF, heard["midi"], heard["clarity"], heard["chroma"])
-		# Hammer-ons, pull-offs and slides: a new pitch with no attack. The pitch window holds
-		# about half of the old note when the new one is first recognised.
-		var rounded := roundi(heard["midi"]) if known else -1
-		if rounded != _legato_pitch:
-			_legato_pitch = rounded
-			_legato_t = arriving - LEGATO_LAG.get(play_as, 0.03) * transport.speed if known else NAN
-		if known and not is_nan(_legato_t):
-			judge.legato(_legato_t, heard["midi"], heard["clarity"])
+		heard = strings_in.listen(main.live_audio, judge, main.settings.data, now, transport.speed, _song_time)
 	if play_as == "vocals" and main.live_audio.active and not paused:
 		judge.holding = waiting
 		_listen_to_voice(now, _delta)

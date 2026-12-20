@@ -158,33 +158,51 @@ crashed the reader.
 Not measured: lining up scores somebody else wrote with a recording of the same song. Those differ from the
 recording in ways the ones above don't; the steps above are guesses at those.
 
+### What the game hears while you play (December 2026)
+
+Until now this had only been tried with synthesized strings, on which the game scored 96 to 100%. On real guitars it
+was far worse, so most of the listening was made anew (`string_ear.gd`, `note_check.gd`). The recordings go through the
+game's own code as if from a sound card, with a chart of exactly what was played: everything ought to count. Half of
+them were used for learning and trying things; these are the other half, which nothing was tuned on:
+
+| Played exactly right | Before | Now | Played a semitone off, now |
+|---|---|---|---|
+| Acoustic guitar solos (GuitarSet, 15): single notes | 78% | 98% | 9% |
+| Acoustic guitar backing (GuitarSet, 15): chords | 62% | 90% | 5% |
+| ...and the single notes between them | 40% | 68% | 7% |
+| Electric guitar, a band's parts (Guitar-TECHS, 6, direct and from the amp): single notes | 33% | 87% | 4% |
+| ...chords | 66% | 89% | 10% |
+| Bass: the solos and electric parts at half speed, an octave lower | 49% | 74% | 3% |
+
+Playing something else altogether, 6% of single notes and 14% of chords count by chance (3 and 6% before). Hits are
+judged 5 to 20 ms early, which may be the collections' own timing (with synthesized strings it's under 1). There's no open collection of bass
+guitar with its notes, hence the half speed.
+
+**Singing** needed no change. Of 20 recordings of people singing alone (vocadito) 92% of the notes count on Easy and
+83% on Expert; three semitones off, 7 and 1%.
+
+`scripts/measure_ears.py` does all this again, and learns the weights, given the same recordings.
+
 ### Parts played in (December 2026)
 
-How much `by_ear.gd` writes down right of a guitar or bass played along with the song. The parts are the ones found
-in Follow You, Clarity and Wake Me Up (24 seconds of each), played by synthesized strings that differ from run to
-run in tone, loudness (each stroke up to twice as loud as the next), how fast they die away and how the pick
-crosses them. Right means the right note or chord within 60 ms. Two runs with sounds it wasn't tuned on:
+What `by_ear.gd` writes down when a part is played or sung into the chart editor, on the same recordings:
 
-| Played | Right | Extra |
-|---|---|---|
-| Bass line (188 notes) | 100% | 0 |
-| Bass with hammer-ons (210) | 100% | 0 |
-| Guitar, single notes (314) | 99% | 2 |
-| Guitar, notes left to ring into each other (314) | 97% | 8 |
-| ...with "Single notes only" switched on (314) | 99% | 3 |
-| Guitar strums, up to sixteenths (426) | 91% | 38 |
+| Played or sung in | Right |
+|---|---|
+| Acoustic guitar solos: strokes found / the right note | 98% / 94% |
+| Electric guitar: strokes found / the right note | 85% / 75% |
+| Acoustic backing, as strums: strokes found / the root on the player's sheet | 86% / 77% |
+| Singing: the note one person wrote down for it / the note another did | 70% / 75% |
+| ...those two people with each other | 71% |
 
-Most strums that go wrong become a near relative (G for Bm) or their lowest string alone. Through the chart editor
-with the song running, the demo's bass line and strums, the bass line of Clarity and a guitar line of Follow You came
-out whole, 268 of 268, at most 14 ms from where they were played. Drums and keys over MIDI: 261 of 261.
+So singing is written down as well as people agree on it. Extra strokes (fingers on strings, notes the sheets leave out)
+are about one in five on the acoustic. Whether a stroke is one string or a strum can't be told reliably on a real guitar,
+where the others always sound along a little: the best way found was wrong for 24% of both. So the player says which.
 
-**Sung in.** The tunes found in the same three songs, sung by a synthesized voice (vowels with vibrato, glides and a
-little out of tune, different every run): 517 of 522 notes found, 497 of them (95%) with the right pitch, none extra.
-On the songs' own separated vocals, which have harmonies and echoes in them, it can only be compared with what the
-analyser found there: where both hear singing they agree on the pitch 82 to 92% of the time.
+With synthesized strings, varying in tone, loudness and picking, single notes and basses come out 99 to 100% right, and
+through the chart editor with the song running 268 of 268. Drums and keys over MIDI: 261 of 261.
 
-Not measured: real guitars and basses, amplifiers with a lot of distortion, microphones in a room, and somebody
-singing along at home.
+Not measured: amplifiers with a lot of distortion, real bass guitars, and music from loudspeakers in the same room.
 
 ### Tried and not kept
 
