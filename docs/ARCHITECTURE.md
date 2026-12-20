@@ -239,6 +239,13 @@ volume, and loading a floating-point WAV turns it into 16 bits. Sound recorded a
 keeps its pitch only at that speed, so it can't have the song behind it. MIDI files use the same tempo
 map as an exported chart (`MidiExport.TickMap`). For an MP3 the game runs `riffline mp3`.
 
+### Hearing your part
+`part_sound.gd` turns the targets into tracks as long as the song, so their timing is exact at any speed: drums
+and keys with the sounds of listening back, guitar and bass as plucked strings (a burst of noise going round a
+delay as long as one swing, the rest of a sample made up by an all-pass filter so high notes stay in tune). The
+densest four minutes take under a second. `part_player.gd` does it on a thread and again when the notes change:
+another difficulty, Follow me, or a fix in the chart editor.
+
 ### Attacks
 `live_audio.gd` notices an attack when the level rises well above what was ringing, which takes 10 to
 30 ms over a ringing note. `_attack_age` then looks back for the first moment louder than a whole wave
@@ -342,6 +349,8 @@ more about where you are than the chords do.
 * All twelve keys are tried. A tab is then tuned with the recording, not re-fingered: a score in E for a
   recording in E flat becomes E flat tuning with the same frets.
 * Last, each beat moves by up to 70 ms (100 without beats) to where the written attacks fall on heard ones.
+  The path waits at the score's last cell while the recording rings on after it; that isn't slow playing, so it's
+  cut off, and so is a stray beat heard in the fade-out.
 
 The match is how far the result stands above the same score played backwards, which has the same notes and
 rhythms and as many chances to fit by luck. Under a half, the file is turned down. With only drums to go by

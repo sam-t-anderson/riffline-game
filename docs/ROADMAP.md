@@ -167,6 +167,8 @@ and Steam. See MOBILE.md.
       alone, played by a made-up band
 - [x] Guitar Pro's own files read directly (.gp3, .gp4, .gp5, .gpx, .gp), with capo and natural harmonics
 - [ ] Notes from files other people wrote, tried on their recordings; drums in Guitar Pro 6 files
+- [x] Hear your part: the game plays guitar, bass, keys or drums along with the song, and the notes of a chart
+      in the editor
 - [x] Low tunings heard: open strings under E (Drop C and below) count on guitar
 - [ ] Levels tried by players of each instrument, and tuned to what they say
 - [x] Follow me: difficulty that goes up and down with how you play

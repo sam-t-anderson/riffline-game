@@ -390,13 +390,22 @@ def _runs(found: np.ndarray) -> list[tuple[int, int]]:
 
 def beat_edges(beats: np.ndarray, duration: float, quarters: float) -> np.ndarray:
     """Cells along the recording's beats, when each beat is `quarters` of the score's quarter notes."""
-    beats = np.asarray(beats, dtype=float)
+    beats = _without_strays(np.asarray(beats, dtype=float))
     first, last = np.median(np.diff(beats[:9])), np.median(np.diff(beats[-9:]))
     before = int(np.floor(beats[0] / first + 1e-6))
     after = int(np.floor((duration - beats[-1]) / last + 1e-6))
     beats = np.concatenate([beats[0] - first * np.arange(before, 0, -1), beats, beats[-1] + last * np.arange(1, after + 1)])
     cells = np.arange(0, int((len(beats) - 1) * quarters * PER_BEAT) + 1) / (quarters * PER_BEAT)
     return _edges(np.interp(cells, np.arange(len(beats)), beats))
+
+
+def _without_strays(beats: np.ndarray) -> np.ndarray:
+    """Beats heard in the silence before the music or while the last chord dies away are no measure of anything."""
+    while len(beats) > 16 and beats[-1] - beats[-2] > 1.4 * np.median(np.diff(beats[-10:-1])):
+        beats = beats[:-1]
+    while len(beats) > 16 and beats[1] - beats[0] > 1.4 * np.median(np.diff(beats[1:10])):
+        beats = beats[1:]
+    return beats
 
 
 def even_edges(duration: float, quarter: float) -> np.ndarray:
@@ -527,6 +536,11 @@ def _smooth(cells: np.ndarray, t: np.ndarray, per_quarter: float, beats_fit: boo
     skips (a cell too many or too few) become gentle changes of speed."""
     from scipy.ndimage import gaussian_filter1d
 
+    # Where the recording rings on after the score has ended, the path waits at its last cell; that isn't slow
+    # playing. The same before its first.
+    first, last = int(np.flatnonzero(cells == cells[0])[-1]), int(np.flatnonzero(cells == cells[-1])[0])
+    if last > first:
+        cells, t = cells[first:last + 1], t[first:last + 1]
     straight = np.arange(len(cells))
     lean = cells - straight.astype(float)
     if not beats_fit:

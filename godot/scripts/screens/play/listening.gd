@@ -136,7 +136,7 @@ func start() -> void:
 	_clear_marks()
 	transport.part_volume = 0.0
 	transport.count_in = []
-	transport.set_guides([])
+	play.tone.update()  # (quiet now, even if a part was still being made)
 	transport.set_take(_made, play.main.settings.data["take_level"])
 	if play.sampler:
 		play.sampler.gain_db = play.main.settings.data["take_level"]

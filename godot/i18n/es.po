@@ -1472,6 +1472,10 @@ msgstr "Añadida %s:  %s"
 msgid "Couldn't import %s: %s"
 msgstr "No se pudo importar %s: %s"
 
+#: main.gd
+msgid "Playing into a microphone? Use headphones, or the game hears itself and scores that."
+msgstr "¿Tocas ante un micrófono? Usa auriculares, o el juego se oirá a sí mismo y puntuará eso."
+
 #: midi_export.gd
 #: take_file.gd
 #, c-format
@@ -2018,6 +2022,14 @@ msgstr "compás ▶|"
 #: screens/editor.gd
 msgid "Jump to section…"
 msgstr "Ir a la sección…"
+
+#: screens/editor.gd
+msgid "Hear the notes"
+msgstr "Oír las notas"
+
+#: screens/editor.gd
+msgid "The game plays the notes of this chart along with the song, so you can hear whether they're right."
+msgstr "El juego toca las notas de esta canción junto con la grabación, para que oigas si están bien."
 
 #: screens/editor.gd
 msgid "+ Note here"
@@ -2648,6 +2660,16 @@ msgstr "Diagrama (mástil, teclado, batería)"
 #: screens/play/pause_menu.gd
 msgid "Your part in the backing"
 msgstr "Tu parte en la canción"
+
+#: screens/library.gd
+#: screens/play/pause_menu.gd
+msgid "Hear your part (the game plays it)"
+msgstr "Oír tu parte (la toca el juego)"
+
+#: screens/library.gd
+#: screens/play/pause_menu.gd
+msgid "How it should sound, at any speed."
+msgstr "Cómo debe sonar, a cualquier velocidad."
 
 #: screens/library.gd
 msgid "Wait mode (the song waits for you)"

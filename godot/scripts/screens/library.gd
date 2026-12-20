@@ -17,6 +17,7 @@ const Lessons := preload("res://scripts/lessons.gd")
 const MelodicPads := preload("res://scripts/melodic_pads.gd")
 const MidiExport := preload("res://scripts/midi_export.gd")
 const MusicXmlExport := preload("res://scripts/musicxml_export.gd")
+const PartSound := preload("res://scripts/part_sound.gd")
 const SendSongs := preload("res://scripts/screens/send_songs.gd")
 const GetSongs := preload("res://scripts/screens/get_songs.gd")
 const NotesDialog := preload("res://scripts/screens/notes_dialog.gd")
@@ -402,6 +403,10 @@ func _select(index: int) -> void:
 	if chart["audio"]["stems"].has(stem):
 		_details.add_child(UI.slider(tr("Your part in the backing"), s["part_volume"], 0.0, 1.0, 0.05,
 			func(v): return "%d%%" % roundi(v * 100.0), func(v): s["part_volume"] = v))
+	if s["play_as"] in PartSound.PLAYED:
+		var hear := UI.toggle(tr("Hear your part (the game plays it)"), s["hear_part"], func(v): main.hear_part(v, s["play_as"]))
+		hear.tooltip_text = tr("How it should sound, at any speed.")
+		_details.add_child(hear)
 	_details.add_child(UI.toggle(tr("Wait mode (the song waits for you)"), s["wait_mode"], func(v): s["wait_mode"] = v))
 	_details.add_child(UI.toggle(tr("3D highway"), s["perspective"], func(v): s["perspective"] = v))
 	var play := UI.button(tr("Play"), _play.bind(song), true, Vector2(0, 58))

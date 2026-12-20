@@ -12,6 +12,9 @@ const UI := preload("res://scripts/ui.gd")
 const Songs := preload("res://scripts/songs.gd")
 const Instruments := preload("res://scripts/instruments.gd")
 const Targets := preload("res://scripts/targets.gd")
+const PartSound := preload("res://scripts/part_sound.gd")
+const PartPlayer := preload("res://scripts/part_player.gd")
+const GuideTone := preload("res://scripts/guide_tone.gd")
 const ChordShapes := preload("res://scripts/chord_shapes.gd")
 const Playfield := preload("res://scripts/playfield.gd")
 const BeatFix := preload("res://scripts/beat_fix.gd")
@@ -28,6 +31,8 @@ var start_at := 0.0
 
 var chart: Dictionary  ## the working copy
 var playhead := 0.0
+var hearing := false  ## the game plays the notes too
+var _player: PartPlayer
 var playing := false
 var dirty := false
 var undo: Array = []
@@ -143,6 +148,14 @@ func _bottom_row() -> HBoxContainer:
 	tools.add_theme_constant_override("h_separation", 12)
 	tools.add_theme_constant_override("v_separation", 8)
 	tools.add_child(_sections_menu())
+	if play_as in PartSound.PLAYED or play_as == "vocals":
+		var hear := UI.button(tr("Hear the notes"), func(): pass, false, Vector2(140, 44))
+		hear.toggle_mode = true
+		hear.tooltip_text = tr("The game plays the notes of this chart along with the song, so you can hear whether they're right.")
+		hear.toggled.connect(func(on):
+			hearing = on
+			_sound())
+		tools.add_child(hear)
 	tools.add_child(UI.button(tr("+ Note here"), _add_item, false, Vector2(120, 44)))
 	if play_as == "vocals":
 		tools.add_child(UI.button(tr("+ Rapped here"), _add_rapped, false, Vector2(130, 44)))
@@ -184,6 +197,29 @@ func _rebuild() -> void:
 	playfield.layout = Playfield.make_layout(play_as, main.settings.data["mode"], targets,
 		tuning, main.settings.keyboard(), flats, main.settings.data["drum_style"])
 	_shown_key = ""
+	if hearing:
+		_sound()
+
+
+func _sound() -> void:
+	## The chart's notes along with the song, as they are now.
+	if _player == null:
+		_player = PartPlayer.new(main.transport)
+	if not hearing:
+		_player.stop()
+	elif play_as == "vocals":
+		var sung := targets.filter(func(t): return t["kind"] == "sung").map(func(t):
+			return {"t": t["t"], "d": t["d"], "midi": t["parts"][0]["midi"]})
+		_player.play(func(): return [GuideTone.track(sung)] if not sung.is_empty() else [], -9.0)
+	else:
+		var notes := PartSound.notes_of(targets, play_as)
+		var what := play_as
+		_player.play(func(): return PartSound.tracks(notes, what), PartSound.LEVEL[what])
+
+
+func _exit_tree() -> void:
+	if _player:
+		_player.leave()
 
 
 func _beats() -> Array:
@@ -268,6 +304,8 @@ func _toggle_play() -> void:
 
 
 func _process(_delta: float) -> void:
+	if _player:
+		_player.tick()
 	if playing:
 		playhead = main.transport.now()
 		if playhead >= Songs.duration(song):

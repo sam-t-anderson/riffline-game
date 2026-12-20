@@ -29,6 +29,9 @@ you play along on the real thing.
   starts by itself after the last, and the whole set gets a grade.
 * **Count-in and metronome:** a bar of stick clicks at the song's own tempo brings
   you in on the beat, and a metronome can play along if you want one.
+* **Hear your part:** let the game play your guitar, bass, keys or drum part along with the song, at any
+  speed and difficulty, to know how it should sound before you play it. In the chart editor it's the quickest
+  way to find a wrong note. (With a microphone, wear headphones: it would hear the game's notes too.)
 * **Practise the hard part:** after a song, see how every bar went and loop the
   few that gave you trouble, slower at first.
 * **Today's practice:** about ten minutes in three steps: your next lesson, the bars

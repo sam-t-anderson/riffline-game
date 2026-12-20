@@ -27,6 +27,7 @@ var data := {
 	"menu_sounds": true,
 	"tap_sounds": true,  ## drums and keys on the screen or the computer keyboard make a sound
 	"guide_tone": false,  ## vocals: a soft tone sings your part with you
+	"hear_part": false,  ## guitar, bass, keys and drums: the game plays your part too (part_sound.gd)
 	"follow_me": false,  ## the difficulty goes up and down with how you play (follow.gd)
 	"listen_back": true,  ## keep each run (in memory) until the next, to hear it after the song
 	"take_level": 0.0,  ## listening back: how much louder (dB) you are than usual against the song

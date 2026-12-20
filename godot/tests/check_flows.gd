@@ -56,6 +56,7 @@ func _run() -> void:
 	await _harmony()
 	_jobs()
 	await _notes_from_files()
+	await _hear_the_part()
 	await _daily()
 	main.queue_free()
 	await process_frame
@@ -176,11 +177,16 @@ func _listen_back() -> void:
 	play.results.show()
 	var stats: Dictionary = play.judge.stats.duplicate()
 	var part: float = main.transport.part_volume
+	main.settings.data["hear_part"] = true
+	play.tone.update()
 	play.listening.ask()
 	var since := Time.get_ticks_msec()
 	while not play.listening.on and Time.get_ticks_msec() - since < 5000:
 		await process_frame
 	check(play.listening.on and not play._overlay.visible and main.transport.playing, "listening back starts, with the results put aside")
+	await _until(func(): return not play.tone._player.busy())
+	check(play.listening.on and not main.transport.has_guides(), "and without the game's own version of the part over it")
+	main.settings.data["hear_part"] = false
 	var tracks: Array = main.transport.players.keys().filter(func(k): return str(k).begins_with("take:"))
 	check(not tracks.is_empty(), "what was played has tracks of its own: %s" % [tracks])
 	_hit(CRASH)
@@ -431,6 +437,61 @@ func _notes_from_files() -> void:
 	chart = Songs.full(_mine())["chart"]
 	check(chart["tracks"]["bass"]["notes"].size() == before and not chart["analysis"].has("from"), "the analyser's notes put back")
 	main.importer.engine = []
+
+
+func _hear_the_part() -> void:
+	## The game plays the part too: while playing, on another difficulty, and in the chart editor after a fix.
+	var demo := Songs.load_song("res://songs/demo", "builtin")
+	main._toast.visible = false
+	main.hear_part(true, "bass")
+	check(not main._toast.visible, "nothing to warn about without an audio input")
+	var was: bool = main.live_audio.active
+	main.live_audio.active = true
+	main.hear_part(true, "drums")
+	check(not main._toast.visible, "...or with drums, which don't use one")
+	main.hear_part(true, "bass")
+	check(main._toast.visible and main.settings.data["hear_part"], "with one, a word about headphones")
+	main.live_audio.active = was
+	main.settings.data["seen_hint"]["bass"] = true
+	var play: Control = main.show_play(demo, "bass")
+	await _until(func(): return main.transport.has_guides())
+	check(main.transport.has_guides(), "the bass line is heard along with the song")
+	var full: int = main.transport.players["guide:0"].stream.data.size()
+	play._set_difficulty(1)
+	await _until(func(): return not play.tone._player.busy())
+	check(main.transport.has_guides() and main.transport.players["guide:0"].stream.data.size() != full, "on Easy, Easy's notes are heard")
+	play._set_difficulty(2)
+	main.settings.data["hear_part"] = false
+	play.tone.update()  # switched off while it was still being made
+	await _until(func(): return not play.tone._player.busy())
+	check(not main.transport.has_guides(), "and it can be switched off at any time")
+	main.settings.data["hear_part"] = true
+	play = main.show_play(demo, "pads")
+	await _wait(0.3)
+	check(not main.transport.has_guides(), "pads make their own sounds")
+	main.settings.data["hear_part"] = false
+	main.show_editor(demo, "drums", 3.0)
+	var editor: Control = main.current
+	await _wait(0.1)
+	check(not main.transport.has_guides(), "the editor is quiet until it's asked")
+	editor.hearing = true
+	editor._sound()
+	await _until(func(): return main.transport.has_guides())
+	var before: int = main.transport.players.keys().filter(func(k): return str(k).begins_with("guide:")).size()
+	for n in editor.chart["tracks"]["drums"]["notes"].filter(func(n): return n["piece"] == "kick"):
+		editor.chart["tracks"]["drums"]["notes"].erase(n)
+	editor._changed()
+	await _until(func(): return not editor._player.busy())
+	check(main.transport.players.keys().filter(func(k): return str(k).begins_with("guide:")).size() == before - 1, "the kicks taken out aren't heard any more")
+	editor.dirty = false
+	main.show_library()
+
+
+func _until(done: Callable) -> void:
+	for i in 100:
+		await _wait(0.05)
+		if done.call():
+			return
 
 
 func _window() -> ConfirmationDialog:

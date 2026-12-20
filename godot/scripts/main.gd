@@ -539,6 +539,13 @@ func _on_import_failed(file: String, message: String) -> void:
 	notify(tr("Couldn't import %s: %s") % [file, message], 8.0)
 
 
+func hear_part(on: bool, play_as: String) -> void:
+	## The game plays the part too (part_sound.gd). A microphone would hear that, and score it as the player's.
+	settings.data["hear_part"] = on
+	if on and play_as in ["guitar", "bass"] and live_audio.active:
+		notify(tr("Playing into a microphone? Use headphones, or the game hears itself and scores that."), 6.0)
+
+
 func notify(text: String, seconds := 4.0, gold := false) -> void:
 	## `gold`: a gold frame, for achievements.
 	_toast_label.text = text

@@ -106,6 +106,7 @@ func _initialize() -> void:
 	test_credits()
 	test_harmony()
 	test_guide_tone()
+	test_part_sound()
 	test_open_hats()
 	test_rename()
 	test_setlists()
@@ -694,6 +695,37 @@ func test_guide_tone() -> void:
 	var t0 := Time.get_ticks_msec()
 	GuideTone.track(long)
 	print("  (a four-minute guide track takes %d ms to make)" % (Time.get_ticks_msec() - t0))
+
+
+func test_part_sound() -> void:
+	## A part played by the game: in tune, on time, and quick enough to make.
+	var PartSound := load("res://scripts/part_sound.gd")
+	for case in [[40, false], [52, false], [64, false], [76, false], [86, false], [23, true], [28, true], [43, true], [60, true]]:
+		var string: PackedFloat32Array = PartSound.pluck(case[0], case[1])
+		var hz := 440.0 * pow(2.0, (case[0] - 69) / 12.0)
+		var found := Pitch.yin(string.slice(2000, 2000 + int(22050.0 * 4.0 / hz) + 600), 22050.0, hz * 0.7, hz * 1.5)
+		check(absf(Pitch.hz_to_midi(found.x) - case[0]) < 0.12, "a plucked %s%d is in tune (%.2f)" % ["bass " if case[1] else "", case[0], Pitch.hz_to_midi(found.x)])
+	var start := func(wav: AudioStreamWAV, from: float) -> float:  # when it gets loud after a quiet moment
+		for i in range(int(from * wav.mix_rate), wav.data.size() / 2):
+			if absi(wav.data.decode_s16(i * 2)) > 1500:
+				return float(i) / wav.mix_rate
+		return -1.0
+	var played: Array = PartSound.tracks([{"t": 0.5, "d": 0.4, "parts": [40, 47, 52], "soft": false}, {"t": 2.5, "d": 0.4, "parts": [43], "soft": true},
+		{"t": 4.5, "d": 0.4, "parts": [45], "soft": false}], "guitar")
+	check(played.size() == 2 and absf(start.call(played[0], 0.0) - 0.5) < 0.01 and absf(start.call(played[0], 2.0) - 4.5) < 0.01
+		and absf(start.call(played[1], 0.0) - 2.5) < 0.01, "each pluck starts on time, on alternate tracks")
+	var kit: Array = PartSound.tracks([{"t": 1.0, "d": 0.0, "parts": ["kick", "hihat"], "soft": false}, {"t": 1.5, "d": 0.0, "parts": ["snare"], "soft": false}], "drums")
+	check(kit.size() == 3 and kit.all(func(w): return start.call(w, 0.0) > 0.9), "a drum part on its drums")
+	check(PartSound.tracks([{"t": 1.0, "d": 0.5, "parts": [60, 64], "soft": false}], "keys").size() == 2 and PartSound.tracks([], "bass").is_empty(),
+		"keys, and nothing for nothing")
+	var song: Dictionary = demo()
+	for what in PartSound.PLAYED:
+		var t0 := Time.get_ticks_msec()
+		var targets: Array = Targets.build(song, what, 4)["targets"]
+		var notes: Array = PartSound.notes_of(targets, what)
+		var out: Array = PartSound.tracks(notes, what)
+		check(notes.size() == targets.size() and not out.is_empty(), "the demo's %s: %d notes, %d tracks, %d ms" % [what, notes.size(), out.size(), Time.get_ticks_msec() - t0])
+		print("  (the demo's %s as sound: %d ms)" % [what, Time.get_ticks_msec() - t0])
 
 
 func test_credits() -> void:
@@ -1444,6 +1476,15 @@ func test_capo() -> void:
 		"tracks": {"guitar": {"instrument": "guitar", "tuning": {"id": "standard", "name": "E Standard", "strings": ChordShapes.STANDARD}, "chords": eb}}}}
 	var plain: Array = Targets.build(song, "guitar", 1)["targets"]
 	var built: Dictionary = Targets.build(song, "guitar", 1, Vector2i(-1, -1), "capo:3")
+	var sounding := func(targets: Array) -> Array:  # the notes of each chord, whatever the octave
+		return load("res://scripts/part_sound.gd").notes_of(targets, "guitar").map(func(n):
+			var found := {}
+			for midi in n["parts"]:
+				found[midi % 12] = true
+			var names := found.keys()
+			names.sort()
+			return names)
+	check(sounding.call(built["targets"]) == [[3, 7, 10], [2, 5, 10], [0, 3, 7], [0, 3, 8]], "hearing the part, it's still E♭ B♭ Cm A♭")
 	var first: Dictionary = built["targets"][0]
 	check(first["label"] == "C" and first["detail"] == "C shape (sounds Eb)", "E♭ is a C shape with the capo on 3: %s, %s" % [first["label"], first["detail"]])
 	check(first["parts"].map(func(p): return p["fret"]) == [3, 2, 0, 1, 0], "...in the open C shape")
