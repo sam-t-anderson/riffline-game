@@ -319,6 +319,10 @@ msgid "Fonts"
 msgstr "Tipos de letra"
 
 #: credits.gd
+msgid "The game's ear for guitars"
+msgstr "El oído del juego para las guitarras"
+
+#: credits.gd
 #: screens/settings_screen.gd
 msgid "Song analyser"
 msgstr "Analizador de canciones"
@@ -427,6 +431,22 @@ msgstr ""
 "\n"
 "La versión completa tiene además:\n"
 "\n"
+
+#: credits.gd
+msgid ""
+"What tells the game whether you played the right note on a guitar or bass learned from two collections of recordings, both shared under the Creative Commons Attribution 4.0 licence (creativecommons.org/licenses/by/4.0):\n"
+"\n"
+"GuitarSet, by Qingyang Xi, Rachel M. Bittner, Johan Pauwels, Xuzhou Ye and Juan P. Bello\n"
+"Guitar-TECHS, by Hegel Pedroza, Termeh Taheri, Wallace Abreu, Ryan Corey and Iran R. Roman\n"
+"\n"
+"The recordings themselves aren't in the game."
+msgstr ""
+"Lo que le dice al juego si has tocado la nota correcta en una guitarra o un bajo aprendió de dos colecciones de grabaciones, ambas compartidas con la licencia Creative Commons Attribution 4.0 (creativecommons.org/licenses/by/4.0):\n"
+"\n"
+"GuitarSet, de Qingyang Xi, Rachel M. Bittner, Johan Pauwels, Xuzhou Ye y Juan P. Bello\n"
+"Guitar-TECHS, de Hegel Pedroza, Termeh Taheri, Wallace Abreu, Ryan Corey e Iran R. Roman\n"
+"\n"
+"Las grabaciones no están en el juego."
 
 #: credits.gd
 msgid ""
@@ -2084,12 +2104,16 @@ msgid "As I play"
 msgstr "Como lo toque"
 
 #: screens/editor/bar_tools.gd
-msgid "Single notes only"
-msgstr "Solo notas sueltas"
+msgid "Single notes"
+msgstr "Notas sueltas"
 
 #: screens/editor/bar_tools.gd
-msgid "For a melody or picked notes that ring into each other. Off, a strum becomes the chord it sounds like, out of the ones in this part."
-msgstr "Para una melodía o notas punteadas que se solapan. Si está apagado, un rasgueo se convierte en el acorde que más se le parece, de los que hay en esta parte."
+msgid "Strums"
+msgstr "Rasgueos"
+
+#: screens/editor/bar_tools.gd
+msgid "What you're going to play. A strum becomes the chord it sounds like, out of the ones in this part."
+msgstr "Lo que vas a tocar. Un rasgueo se convierte en el acorde que más se le parece, de los que hay en esta parte."
 
 #: screens/editor/bar_tools.gd
 msgid "Writing it down…"

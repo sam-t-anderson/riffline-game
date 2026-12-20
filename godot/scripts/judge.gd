@@ -327,6 +327,16 @@ func audio(frame_time: float, last_onset: float, midi: float, clarity: float, ch
 	return {}
 
 
+func due(time: float) -> Array:
+	## The notes and chords an attack at this moment could be, the nearest first.
+	return _candidates(time).filter(func(t): return t["kind"] in ["note", "chord"])
+
+
+func struck(target: Dictionary, time: float) -> void:
+	## Live guitar/bass: this note or chord was heard to start (string_input.gd).
+	_complete(target, time)
+
+
 func legato(time: float, midi: float, clarity: float) -> Dictionary:
 	## Live guitar/bass: a hammer-on, pull-off or slide has no pick attack of its own, so it
 	## counts when its pitch is heard (time: when that pitch began) at the right moment.

@@ -2,9 +2,10 @@
 ## note or chord it is. Afterwards there's time to look at all of it, and it's known how long each stroke lasted,
 ## which live listening (live_audio.gd) can't know.
 ##
-## A stroke is judged by what it added to whatever was still ringing. Naming a strum out of nowhere goes wrong too
-## often (about one in five, with clean synthesized strings), so a strum is one of the chords the part already has,
-## and rather the one written there. The rhythm is all the player's.
+## A stroke is judged by what it added to whatever was still ringing. Whether that's one string or a strum isn't
+## guessed: on real guitars the other strings always sound along a little, and every way of telling was wrong about
+## one time in four. Whoever plays says which. Naming a strum out of nowhere goes wrong too often as well, so it's one
+## of the chords the part already has, and rather the one written there. The rhythm is all the player's.
 extends RefCounted
 
 const ChordShapes := preload("res://scripts/chord_shapes.gd")
@@ -18,7 +19,6 @@ const SHORTEST_WINDOW := 0.07  ## ...and what will do for a quick stroke
 const HIGHEST := 88  ## E6: up to here a stroke is measured note by note
 const STRUM_FROM := 52  ## E3: a chord is told by what sounds from here up (lower notes are too close to each other)
 const OVERTONES := [[0, 1.0], [12, 0.8], [19, 0.6], [24, 0.5], [28, 0.4], [31, 0.3]]  ## semitones up, weight
-const LITTLE := 0.5  ## a stroke adding less than this, next to all that sounds, may be the same chord again
 const BEATING := 0.2  ## something new this small, next to the stroke just before, is that one still swelling
 const SING_HOP := 0.0125  ## a voice is looked at this often (seconds)...
 const SING_LOW := 70.0  ## ...between these pitches (Hz)
@@ -31,9 +31,9 @@ const WRITTEN_THERE := 0.08  ## how much nearer the chord in the chart may be th
 
 
 static func hear(pcm: PackedFloat32Array, rate: float, play_as: String, how: Dictionary) -> Array:
-	## [{"at", "until" (seconds into `pcm`), "vel" and "midi" or "chord"}]. `how`: "strings" (MIDI), "chords" (the
-	## part's, or none), "from" and "speed" (song time = from + at * speed), "cents" the recording is off A = 440,
-	## "gate" (quieter than this is silence) and "one_note" (never a strum). Takes a moment; best on a thread.
+	## [{"at", "until" (seconds into `pcm`), "vel" and "midi" or "chord"}]. `how`: "strings" (MIDI), "chords" if it's
+	## strums (the part's, to name them by), "from" and "speed" (song time = from + at * speed), "cents" the recording
+	## is off A = 440 and "gate" (quieter than this is silence). Takes a moment; best on a thread.
 	var factor := maxi(1, roundi(rate / (6000.0 if play_as == "bass" else 12000.0)))
 	var x := Pitch.decimate(pcm, factor)
 	var fs := rate / factor
@@ -50,17 +50,11 @@ static func hear(pcm: PackedFloat32Array, rate: float, play_as: String, how: Dic
 	var notes := []
 	for i in out.size():
 		for n in out[i]:
-			var after_strum: bool = not notes.is_empty() and notes[-1].has("chord") and n["at"] - notes[-1]["at"] < 1.0
 			if n.has("quick"):  # over too soon to be recognised: back over the same chord, if there was one just before
-				if not after_strum:
+				if notes.is_empty() or not notes[-1].has("chord") or n["at"] - notes[-1]["at"] > 1.0:
 					continue
 				n.erase("quick")
 				n["chord"] = notes[-1]["chord"]
-			elif n.has("or_chord"):  # little was new but a low string; with the chord still sounding, it's that again
-				if after_strum:
-					n.erase("midi")
-					n["chord"] = n["or_chord"]
-				n.erase("or_chord")
 			n["vel"] = 0.45 + 0.55 * float(found[i][1]) / loudest
 			notes.append(n)
 	return notes
@@ -327,9 +321,10 @@ static func _stroke(x: PackedFloat32Array, fs: float, start: int, end: int, bass
 			return []
 		note["midi"] = roundi(one)
 		return _with_slurs(x, fs, note, start, end, whole, low, high, a4)
+	var chords: Array = how.get("chords", [])
 	var window := int(minf(WINDOW, (end - start) / fs - 0.008) * fs)
 	if window < int(SHORTEST_WINDOW * fs):
-		if is_nan(one):
+		if is_nan(one) or not chords.is_empty():
 			note["quick"] = true
 		else:
 			note["midi"] = roundi(one)
@@ -346,24 +341,20 @@ static func _stroke(x: PackedFloat32Array, fs: float, start: int, end: int, bass
 		loudest = maxf(loudest, now[i])
 		levels.append(maxf(0.0, now[i] - 0.9 * was[i]))  # (it has died away a little)
 		most = maxf(most, levels[i])
+	if not chords.is_empty():
+		var t: float = float(how.get("from", 0.0)) + note["at"] * float(how.get("speed", 1.0))
+		note["chord"] = best_chord(chords, _by_pitch_class(levels if most > 0.12 * loudest else now, lowest), t)
+		return [note]
 	if most < 0.12 * loudest:  # hardly anything: the same string again, softer
 		if is_nan(one):
-			note["quick"] = true
-		else:
-			note["midi"] = roundi(one)
+			return []
+		note["midi"] = roundi(one)
 		return [note]
 	var string := _strings_note(levels, lowest)
 	if not is_nan(one) and _stray(levels, lowest, string) > STRAY and _stray(levels, lowest, roundi(one)) <= STRAY:
 		string = roundi(one)  # a low string whose overtones are louder than itself
 	var agreed := not is_nan(one) and absf(one - string) < 1.5  # the ear, and the overtones
-	var chords: Array = how.get("chords", [])
-	if not how.get("one_note", false) and not chords.is_empty() and _stray(levels, lowest, string) > STRAY:
-		note["chord"] = best_chord(chords, _by_pitch_class(levels, lowest), float(how.get("from", 0.0)) + note["at"] * float(how.get("speed", 1.0)))
-		return [note]
 	note["midi"] = roundi(one) if agreed else string
-	if not how.get("one_note", false) and not chords.is_empty() and most < LITTLE * loudest and _stray(now, lowest, note["midi"]) > STRAY:
-		note["or_chord"] = best_chord(chords, _by_pitch_class(now, lowest), float(how.get("from", 0.0)) + note["at"] * float(how.get("speed", 1.0)))
-		return [note]
 	return _with_slurs(x, fs, note, start, end, whole, low, high, a4) if agreed else [note]
 
 
@@ -406,8 +397,7 @@ static func _strings_note(levels: PackedFloat32Array, lowest: int) -> int:
 
 
 static func _stray(levels: PackedFloat32Array, lowest: int, string: int) -> float:
-	## The loudest peak that isn't one of this string's overtones, next to the loudest of all. One string alone has
-	## next to none (0.04 at most in tests); in a strum there are other strings' (0.15 and up).
+	## The loudest peak that isn't one of this string's overtones, next to the loudest of all.
 	var base := 440.0 * pow(2.0, (string - 69) / 12.0)
 	var most := 1e-9
 	var stray := 0.0

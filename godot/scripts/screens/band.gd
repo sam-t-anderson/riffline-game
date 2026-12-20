@@ -20,6 +20,7 @@ const IntroCard := preload("res://scripts/intro_card.gd")
 const Covers := preload("res://scripts/covers.gd")
 const CountIn := preload("res://scripts/count_in.gd")
 const VoiceInput := preload("res://scripts/voice_input.gd")
+const StringInput := preload("res://scripts/string_input.gd")
 const Calibration := preload("res://scripts/calibration.gd")
 const LiveAudioScript := preload("res://scripts/live_audio.gd")
 const PadLights := preload("res://scripts/pad_lights.gd")
@@ -242,8 +243,7 @@ func _start() -> void:
 		p["pressed"] = {}
 		p["pressed_lanes"] = {}
 		p["voice"] = []
-		p["onset_usec"] = -1
-		p["onset_t"] = NAN
+		p["strings_in"] = StringInput.new(p["play_as"])
 		var field := Playfield.new()
 		field.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var kit: Dictionary = song["chart"].get("pads", {}) if p["play_as"] == "pads" else {}
@@ -443,31 +443,21 @@ func _process(delta: float) -> void:
 
 func _listen(p: Dictionary, now: float, delta: float) -> void:
 	## Guitar, bass or a microphone on this player's own audio input (as on the play screen).
-	var heard: Dictionary = p["live"].analyse(440.0)
 	var speed: float = main.transport.speed
-	var known: bool = heard["clarity"] >= 0.8 and not is_nan(heard["midi"])
-	if p["play_as"] == "vocals":
-		var delay: float = Calibration.audio_delay_seconds(main.settings.data, "vocals",
-			heard["midi"] if heard["clarity"] >= 0.6 else NAN) * speed
-		var at: float = now - delay
-		var r := VoiceInput.listen(p["live"], heard, p["judge"], at, delta * speed,
-			func(usec: int) -> float: return _song_time(usec) - delay,
-			(p["field"].layout["low"] + p["field"].layout["high"]) / 2.0)
-		p["voice_on"] = r["on"]
-		p["voice"].append([at, r["shown"]])
-		while p["voice"].size() > 400 or (not p["voice"].is_empty() and p["voice"][0][0] < at - 1.5):
-			p["voice"].pop_front()
+	if p["play_as"] != "vocals":
+		p["strings_in"].listen(p["live"], p["judge"], main.settings.data, now, speed, _song_time)
 		return
-	var onset: int = heard["last_onset_usec"]
-	if onset != p["onset_usec"]:
-		p["onset_usec"] = onset
-		p["onset_t"] = NAN
-	if onset >= 0 and is_nan(p["onset_t"]) and (known or heard["chroma"].max() > 0.0):
-		p["onset_t"] = _song_time(onset) - Calibration.audio_delay_seconds(main.settings.data, p["play_as"],
-			heard["midi"] if known else NAN) * speed
-	var arriving: float = now - Calibration.delay_seconds(main.settings.data, p["play_as"]) * speed
-	p["judge"].audio(arriving, p["onset_t"] if not is_nan(p["onset_t"]) else -INF, heard["midi"], heard["clarity"],
-		heard["chroma"])
+	var heard: Dictionary = p["live"].analyse(440.0)
+	var delay: float = Calibration.audio_delay_seconds(main.settings.data, "vocals",
+		heard["midi"] if heard["clarity"] >= 0.6 else NAN) * speed
+	var at: float = now - delay
+	var r := VoiceInput.listen(p["live"], heard, p["judge"], at, delta * speed,
+		func(usec: int) -> float: return _song_time(usec) - delay,
+		(p["field"].layout["low"] + p["field"].layout["high"]) / 2.0)
+	p["voice_on"] = r["on"]
+	p["voice"].append([at, r["shown"]])
+	while p["voice"].size() > 400 or (not p["voice"].is_empty() and p["voice"][0][0] < at - 1.5):
+		p["voice"].pop_front()
 
 
 func _on_judged(target: Dictionary, judgement: String, time: float, i: int) -> void:

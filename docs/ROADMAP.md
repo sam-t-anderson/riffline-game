@@ -172,7 +172,9 @@ and Steam. See MOBILE.md.
 - [x] Whole bars in the chart editor: copy, paste, empty, move by octaves, change one drum for another
 - [x] A passage played in on your instrument becomes the chart, from MIDI or from the sound of a guitar or bass
 - [x] A tune sung into the chart editor, or played on a keyboard
-- [ ] Playing and singing in tried with real instruments and voices (measured on synthesized ones)
+- [x] Real guitars heard: measured on open recordings and mostly made anew (98% of an acoustic solo's notes count
+      where it was 78%, 87% on an electric where it was 33%; docs/EVALUATION.md); singing measured too
+- [ ] The same for real bass guitars, distorted amplifiers and music from loudspeakers; somebody playing at home
 - [x] Any alphabet in titles, lyrics, file names and user folders; lyrics in old encodings, lines without spaces
       (Japanese, Chinese) or from right to left (Arabic, Hebrew); search and sorting without accents
 - [x] Low tunings heard: open strings under E (Drop C and below) count on guitar

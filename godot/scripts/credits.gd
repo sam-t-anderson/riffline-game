@@ -23,6 +23,7 @@ static func pages(third_party := "") -> Array:
 	for c in Engine.get_copyright_info():
 		if c["name"] != "Godot Engine":
 			out.append(_page(c["name"], _component(c), true))
+	out.append(_page(Words.t("The game's ear for guitars"), _ears()))
 	out.append(_page(Words.t("Song analyser"), _analyser(third_party != "")))
 	for p in packages(third_party):
 		out.append(_page(p["title"], Words.t("Licence: %s\n\n%s") % [p["licence"], p["text"]], true))
@@ -105,6 +106,14 @@ static func _analyser(shipped: bool) -> String:
 	for a in MODELS:
 		text += "%s: %s (%s)\n" % a
 	return text.strip_edges()
+
+
+static func _ears() -> String:
+	return (Words.t("What tells the game whether you played the right note on a guitar or bass learned from two collections of "
+		+ "recordings, both shared under the Creative Commons Attribution 4.0 licence (creativecommons.org/licenses/by/4.0):\n\n"
+		+ "GuitarSet, by Qingyang Xi, Rachel M. Bittner, Johan Pauwels, Xuzhou Ye and Juan P. Bello\n"
+		+ "Guitar-TECHS, by Hegel Pedroza, Termeh Taheri, Wallace Abreu, Ryan Corey and Iran R. Roman\n\n"
+		+ "The recordings themselves aren't in the game."))
 
 
 static func _drums() -> String:

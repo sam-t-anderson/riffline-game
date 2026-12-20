@@ -8,7 +8,7 @@ const Calibration := preload("res://scripts/calibration.gd")
 const Instruments := preload("res://scripts/instruments.gd")
 
 var play_as: String
-var one_note := false  ## guitar: never a strum, even when several strings ring
+var strums := false  ## guitar, by its sound: chords are strummed, not single notes picked
 var notes: Array = []  ## from MIDI: {"t", "end", "vel" and "midi" or "piece"}, in song time
 var strokes := 0  ## heard so far, for the player to see that something is
 var _main: Node
@@ -104,8 +104,8 @@ func finish(t: float) -> Callable:
 	var rate: float = _main.live_audio.mix_rate
 	var speed: float = _main.transport.speed
 	var from := Calibration.median(_starts)
-	var how := {"strings": _track.get("tuning", {}).get("strings", []), "chords": _track.get("chords", []).duplicate(true),
-		"from": from, "speed": speed, "cents": _cents, "gate": _main.live_audio.gate, "one_note": one_note}
+	var how := {"strings": _track.get("tuning", {}).get("strings", []), "chords": _track.get("chords", []).duplicate(true) if strums else [],
+		"from": from, "speed": speed, "cents": _cents, "gate": _main.live_audio.gate}
 	return func() -> Array:
 		var heard: Array = ByEar.sung(pcm, rate, how) if part == "vocals" else ByEar.hear(pcm, rate, part, how)
 		for n in heard:

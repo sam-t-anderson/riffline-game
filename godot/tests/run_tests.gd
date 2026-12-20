@@ -34,6 +34,7 @@ const Daily := preload("res://scripts/daily.gd")
 const Harmony := preload("res://scripts/harmony.gd")
 const GuideTone := preload("res://scripts/guide_tone.gd")
 const Passage := preload("res://scripts/passage.gd")
+const NoteCheck := preload("res://scripts/note_check.gd")
 const PartSound := preload("res://scripts/part_sound.gd")
 const ByEar := preload("res://scripts/by_ear.gd")
 const MidiExport := preload("res://scripts/midi_export.gd")
@@ -116,6 +117,7 @@ func _initialize() -> void:
 	test_edited_parts()
 	test_passages()
 	test_by_ear()
+	test_string_ears()
 	test_open_hats()
 	test_rename()
 	test_setlists()
@@ -880,6 +882,7 @@ func test_by_ear() -> void:
 	how["chords"] = chords
 	heard = ByEar.hear(mix.call(events, 2.8, false), rate, "guitar", how)
 	check(names.call(heard) == ["Am", "Am", "F", "C", "C", "G", "Am"], "strums, as chords the part has: %s" % [names.call(heard)])
+	how.erase("chords")
 	events = [[0.3, 28, 0.4, 0.3], [0.7, 31, 0.19, 0.3], [0.9, 33, 0.19, 0.15], [1.1, 28, 0.5, 0.3]]
 	heard = ByEar.hear(mix.call(events, 2.0, true), rate, "bass", {"strings": [28, 33, 38, 43]})
 	check(names.call(heard) == [28, 31, 33, 28] and absf(heard[2]["until"] - 1.1) < 0.03, "a bass line down to the open E: %s" % [names.call(heard)])
@@ -901,11 +904,98 @@ func test_by_ear() -> void:
 	check(ByEar.hear(PackedFloat32Array(), rate, "bass", {}).is_empty() and ByEar.hear(mix.call([], 2.0, true), rate, "guitar", how).is_empty(), "nothing in silence")
 
 
+func _played(events: Array, seconds: float, bass: bool, rate := 44100.0) -> PackedFloat32Array:
+	## Plucked strings as sound: [time, MIDI, seconds it sounds, loudness].
+	var pcm := PackedFloat32Array()
+	pcm.resize(int(seconds * rate))
+	for e in events:
+		var string: PackedFloat32Array = PartSound.pluck(e[1], bass)
+		var from := int(e[0] * rate)
+		var each := rate / 22050.0
+		var n := int(minf(e[2] * rate, (string.size() - 2) * each))
+		for i in mini(n, pcm.size() - from):
+			var at := i / each
+			pcm[from + i] += lerpf(string[int(at)], string[int(at) + 1], at - int(at)) * e[3] * minf(1.0, (n - i) / 300.0)
+	return pcm
+
+
+func _judged(pcm: PackedFloat32Array, play_as: String, targets: Array, strings: Array, rate := 44100.0) -> Array:
+	## The game listening to that with these notes due: which were hit.
+	var Live := load("res://scripts/live_audio.gd")
+	var live: Node = Live.new()
+	live.profile = play_as
+	live.mix_rate = rate
+	live._ring.resize(Live.RING)
+	live.active = true
+	live.listen_for(strings)
+	var judge = Judge.new(targets)
+	judge.miss_delay = 0.25
+	var ears = load("res://scripts/string_input.gd").new(play_as)
+	var settings: Dictionary = load("res://scripts/settings.gd").new().data
+	var step := int(rate / 60.0)
+	for at in range(step, pcm.size(), step):
+		var block := PackedVector2Array()
+		for i in range(at - step, at):
+			block.append(Vector2(pcm[i], pcm[i]))
+		live.hear(block, int(at / rate * 1e6))
+		ears.listen(live, judge, settings, at / rate, 1.0, func(usec: int) -> float: return usec / 1e6)
+		judge.update(at / rate)
+	live.free()
+	return targets.map(func(t): return t["state"] == "hit")
+
+
+func test_string_ears() -> void:
+	## Notes that ring into each other, as real strings do: what's due is heard, what isn't doesn't count.
+	var tune := [52, 55, 59, 64, 62, 59, 55, 57, 60, 64, 67, 64, 60, 57, 55, 52]
+	var events := range(tune.size()).map(func(i): return [0.5 + i * 0.25, tune[i], 1.4, 0.18 if i % 3 else 0.09])
+	var due := func(shift: int) -> Array:
+		var out := []
+		for i in tune.size():
+			out.append(Targets._target(events[i][0], 0.25, "note", [Targets._part(tune[i] + shift, 0, 0)], "", ""))
+		return out
+	var pcm := _played(events, 5.5, false)
+	var started := Time.get_ticks_msec()
+	var right: Array = _judged(pcm, "guitar", due.call(0), ChordShapes.STANDARD)
+	print("  (listening to %.1f s of guitar takes %d ms)" % [pcm.size() / 44100.0, Time.get_ticks_msec() - started])
+	check(right.count(true) >= 15, "a tune whose notes ring on: %d of 16 heard" % right.count(true))
+	for shift in [1, -2]:
+		var wrong: Array = _judged(pcm, "guitar", due.call(shift), ChordShapes.STANDARD)
+		check(wrong.count(true) <= 3, "the same %d semitones off: %d of 16 count" % [shift, wrong.count(true)])
+	var chords := [[40, 47, 52, 56, 59, 64], [45, 52, 57, 60, 64], [43, 47, 50, 55, 59, 67], [40, 47, 52, 56, 59, 64]]
+	events = []
+	var strums := []
+	for i in 8:
+		var c: Array = chords[i / 2]
+		for k in c.size():
+			events.append([0.5 + i * 0.4 + k * 0.006, c[k], 0.8, 0.1])
+		strums.append(Targets._target(0.5 + i * 0.4, 0.4, "chord", c.map(func(m): return Targets._part(m, 0, 0)), "", ""))
+	pcm = _played(events, 4.5, false)
+	var off: Array = strums.duplicate(true)
+	for t in off:
+		for part in t["parts"]:
+			part["midi"] += 1
+	check(_judged(pcm, "guitar", strums, ChordShapes.STANDARD).count(true) == 8, "strums over strums that still ring")
+	check(_judged(pcm, "guitar", off, ChordShapes.STANDARD).count(true) <= 1, "...but not a fret too high")
+	var line := [28, 28, 33, 35, 38, 33, 31, 28]
+	events = range(8).map(func(i): return [0.5 + i * 0.3, line[i], 0.5, 0.2])
+	var low := range(8).map(func(i): return Targets._target(events[i][0], 0.3, "note", [Targets._part(line[i], 0, 0)], "", ""))
+	check(_judged(_played(events, 3.5, true), "bass", low, [28, 33, 38, 43]).count(true) >= 7, "a bass down to its open E")
+	var noise := PackedFloat32Array()
+	var rng := RandomNumberGenerator.new()
+	for i in 44100 * 5:
+		noise.append(rng.randfn(0.0, 0.05) * float(i / 11025 % 2))
+	check(_judged(noise, "guitar", due.call(0), ChordShapes.STANDARD).count(true) <= 2 and _judged(PackedFloat32Array(range(100000).map(func(_i): return 0.0)), "guitar", due.call(0), ChordShapes.STANDARD).count(true) == 0,
+		"noise isn't a tune, and neither is silence")
+	for kind in NoteCheck.Weights.TREES:
+		check(NoteCheck.Weights.TREES[kind].size() == 40 and NoteCheck.Weights.TREES[kind].all(func(tree): return tree.all(func(n): return n.size() == 1 or (n.size() == 4 and n[0] < 9 and maxi(n[2], n[3]) < tree.size()))),
+			"the weights for a %s are whole" % kind)
+
+
 func test_credits() -> void:
 	## Every licence that has to be shown can be read in the game.
 	var pages := Credits.pages()
 	var titles: Array = pages.filter(func(p): return not p["part"]).map(func(p): return p["title"])
-	check(titles == ["Riffline", "Fonts", "Godot Engine", "Song analyser", "Drum detector", "Phones and Mac"], "the pages: %s" % [titles])
+	check(titles == ["Riffline", "Fonts", "Godot Engine", "The game's ear for guitars", "Song analyser", "Drum detector", "Phones and Mac"], "the pages: %s" % [titles])
 	check("MIT License" in pages[0]["text"] and "SIL OPEN FONT LICENSE" in pages[1]["text"] and "Permission is hereby granted" in pages[2]["text"],
 		"our licence, the fonts' and Godot's")
 	var parts := pages.filter(func(p): return p["part"])
