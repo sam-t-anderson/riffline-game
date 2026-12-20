@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import sys
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -18,6 +17,7 @@ from .chords import ChordSegment, bass_per_beat, choose_guitar_tuning, recognise
 from .decode import load_audio, read_tags, write_ogg
 from . import drum_model, padkit
 from .drums import DrumHit, refine_times, transcribe_drums
+from .files import write_json
 from .fretting import assign_frets, infer_tuning
 from .instruments import KEYS_RANGE, MAX_FRET, TRANSCRIBE_RANGE, TUNINGS, Tuning
 from .notes import Note, basic_pitch_available, join_slides, transcribe_basic_pitch, transcribe_pyin
@@ -481,8 +481,7 @@ def analyze(path: str | Path, out_dir: str | Path, options: Options | None = Non
     }
     if pads:
         chart["pads"] = pads
-    with open(out_dir / "chart.json", "w", encoding="utf-8") as f:
-        json.dump(chart, f, ensure_ascii=False, indent=1)
+    write_json(out_dir / "chart.json", chart)
     report("Done", 1.0)
     return chart
 

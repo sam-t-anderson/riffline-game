@@ -126,6 +126,8 @@ you play along on the real thing.
   own instrument and input (a MIDI device, the drum channel, audio input 1 or 2, or
   the computer keyboard), with a band score at the end. Pads join in with the song's
   pad kit, its sounds and the Launchpad's lights.
+* **Nothing gets lost:** scores, settings and charts survive a crash or a power cut in the middle of saving. Chart fixes
+  you haven't saved and songs still waiting to be imported are there the next time.
 * **Practice history:** every run is logged; the song list charts your progress per
   instrument, and the menu shows your day streak and minutes this week.
 * **Comforts:** personal bests per song, instrument and difficulty; a results screen

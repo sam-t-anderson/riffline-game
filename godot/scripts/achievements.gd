@@ -6,6 +6,8 @@ extends RefCounted
 
 signal unlocked(id: String)
 
+const SafeFile := preload("res://scripts/safe_file.gd")
+const Shape := preload("res://scripts/shape.gd")
 const PATH := "user://achievements.json"
 const INSTRUMENTS := ["guitar", "bass", "keys", "drums", "pads", "vocals"]
 const LIST := [
@@ -51,22 +53,14 @@ static func info(id: String) -> Dictionary:
 
 
 func load_file() -> void:
-	if not FileAccess.file_exists(PATH):
-		return
-	var saved = JSON.parse_string(FileAccess.get_file_as_string(PATH))
-	if typeof(saved) != TYPE_DICTIONARY:
-		return
-	for key in data:
-		if typeof(saved.get(key)) == TYPE_DICTIONARY:
-			data[key] = saved[key]
+	var saved: Variant = SafeFile.read_json(PATH, func(v): return typeof(v) == TYPE_DICTIONARY)
+	if saved != null:
+		data = Shape.fit({"unlocked": {"*": 0.0}, "instruments": {"*": true}}, saved)
 
 
 func save() -> void:
-	if not persist:
-		return
-	var f := FileAccess.open(PATH, FileAccess.WRITE)
-	if f:
-		f.store_string(JSON.stringify(data, "  "))
+	if persist:
+		SafeFile.write(PATH, JSON.stringify(data, "  "), true)
 
 
 func is_unlocked(id: String) -> bool:

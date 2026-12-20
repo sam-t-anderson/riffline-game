@@ -18,6 +18,8 @@ from pathlib import Path
 
 from . import text as texts
 
+from .files import write_json
+
 LINE_TIME = re.compile(r"\[(\d+):(\d+(?:\.\d+)?)\]")
 WORD_TIME = re.compile(r"<(\d+):(\d+(?:\.\d+)?)>")
 META = re.compile(r"^\[(ar|ti|al|au|by|length|re|ve|offset|#):?([^\]]*)\]\s*$", re.I)
@@ -246,5 +248,5 @@ def attach(folder: str | Path, text: str, source: str = "provided") -> dict:
     track["lyrics"] = words
     track["lyricsSource"] = source
     tracks["vocals"] = track
-    chart_path.write_text(json.dumps(chart, indent=1), encoding="utf-8")
+    write_json(chart_path, chart)
     return {"words": len(words), "lines": len(lines), "notes": len(track.get("notes", []))}

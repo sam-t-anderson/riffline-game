@@ -17,6 +17,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from .files import write_json
 from .notes import VOICE_HOP, VOICE_SR, Note, follow_voice, sung_notes
 
 SR = VOICE_SR
@@ -280,5 +281,5 @@ def add_to_song(folder, again: bool = False) -> dict | None:
     track["harmony"] = [note_dict(n) for n in with_harmony(lead, harmony)]
     track["voices"] = 2 if track["harmony"] else 1
     track["listener"] = LISTENER
-    path.write_text(json.dumps(chart, indent=1), encoding="utf-8")
+    write_json(path, chart)
     return {"notes": len(track["notes"]), "harmony": len(track["harmony"])}

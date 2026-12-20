@@ -4,9 +4,11 @@
 ## or phone.
 extends RefCounted
 
-const Scores := preload("res://scripts/scores.gd")
 const Achievements := preload("res://scripts/achievements.gd")
 const Words := preload("res://scripts/words.gd")
+const SafeFile := preload("res://scripts/safe_file.gd")
+const Scores := preload("res://scripts/scores.gd")
+const Shape := preload("res://scripts/shape.gd")
 
 const FORMAT := "riffline-backup"
 ## Settings that belong to this device rather than to the player.
@@ -25,12 +27,7 @@ static func make(main: Node, day := "") -> Dictionary:
 
 static func save(main: Node, path: String) -> String:
 	## "" on success, else why not.
-	var f := FileAccess.open(path, FileAccess.WRITE)
-	if f == null:
-		return Words.t("Couldn't write %s.") % path.get_file()
-	f.store_string(JSON.stringify(make(main), " "))
-	f.close()
-	return ""
+	return "" if SafeFile.write(path, JSON.stringify(make(main), " ")) else Words.t("Couldn't write %s.") % path.get_file()
 
 
 static func read(text: String) -> Dictionary:
@@ -38,6 +35,7 @@ static func read(text: String) -> Dictionary:
 	var saved = JSON.parse_string(text)
 	if typeof(saved) != TYPE_DICTIONARY or saved.get("format") != FORMAT or int(saved.get("version", 0)) != 1:
 		return {}
+	saved["scores"] = Shape.fit(Scores.FORM, saved.get("scores"))
 	for key in ["scores", "achievements", "settings"]:
 		if typeof(saved.get(key)) != TYPE_DICTIONARY:
 			saved[key] = {}
@@ -58,8 +56,8 @@ static func bring_in(main: Node, backup: Dictionary, with_settings: bool) -> voi
 	main.setlists.save()
 	if with_settings:
 		for key in backup["settings"]:
-			if main.settings.data.has(key) and not key in STAYS and _same_kind(main.settings.data[key], backup["settings"][key]):
-				main.settings.data[key] = _like(main.settings.data[key], backup["settings"][key])
+			if main.settings.data.has(key) and not key in STAYS:
+				main.settings.data[key] = Shape.like(main.settings.data[key], backup["settings"][key])
 		main.settings.repair()
 		main.settings.save()
 
@@ -67,15 +65,6 @@ static func bring_in(main: Node, backup: Dictionary, with_settings: bool) -> voi
 static func _has_list(lists: Array, list: Dictionary) -> bool:
 	## The same songs in the same order, whatever it's called here (it may have been renamed to fit in).
 	return lists.any(func(l): return l["songs"] == list["songs"].map(func(id): return str(id)))
-
-
-static func _same_kind(a, b) -> bool:
-	var numbers := [TYPE_INT, TYPE_FLOAT]
-	return typeof(a) == typeof(b) or (typeof(a) in numbers and typeof(b) in numbers)
-
-
-static func _like(mine, theirs):
-	return int(theirs) if typeof(mine) == TYPE_INT else theirs  # JSON has no whole numbers
 
 
 static func _dict(data: Dictionary, key: String) -> Dictionary:

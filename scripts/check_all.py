@@ -82,6 +82,22 @@ def flows(godot: str) -> tuple[bool, str]:
     return code == 0 and "SCRIPT ERROR" not in out and " 0 failed" in out, "\n".join(found[-20:]) or out[-1500:]
 
 
+def damage(godot: str, seed: int) -> tuple[bool, str]:
+    """Damaged charts, settings and scores. It damages its own, in a folder that's thrown away."""
+    with tempfile.TemporaryDirectory() as home:
+        env = dict(os.environ, APPDATA=home, XDG_DATA_HOME=home)
+        code, out = run([godot, "--headless", "--audio-driver", "Dummy", "--path", "godot", "--script",
+                         "res://tests/check_damage.gd", "--", "--charts=80", "--starts=10", f"--seed={seed}"], 200, env)
+    case, found = "", []
+    for line in out.splitlines():
+        if line.startswith("CASE"):
+            case = line
+        elif "SCRIPT ERROR" in line:
+            found.append(f"{case}: {line.strip()}")
+    last = next((line for line in reversed(out.splitlines()) if line.startswith("damage")), "it didn't get to the end")
+    return code == 0 and not found and last.startswith("damage"), "\n".join([last, *found[:10]])
+
+
 def parser_test() -> tuple[bool | None, str]:
     compiler = shutil.which("g++") or shutil.which("clang++")
     if compiler is None:
@@ -130,7 +146,8 @@ def main() -> int:
     skipped: list[str] = []
     with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(8) as tests, ThreadPoolExecutor(options.jobs) as pool:
         jobs = {tests.submit(python_tests): "Python tests", tests.submit(godot_tests, options.godot): "Godot tests",
-                tests.submit(flows, options.godot): "Walk-throughs", tests.submit(parser_test): "iOS MIDI parser"}
+                tests.submit(flows, options.godot): "Walk-throughs",
+                **{tests.submit(damage, options.godot, seed): f"Damaged files, seed {seed}" for seed in (1, 2)}, tests.submit(parser_test): "iOS MIDI parser"}
         jobs.update({tests.submit(layouts, options.godot, size): f"Screen layouts at {size}" for size in screen_sizes()})
         # The same in the tryout (every text a third longer: godot/scripts/words.gd) and in each language.
         for language in ["xx"] + [p.stem for p in sorted((ROOT / "godot/i18n").glob("*.po"))]:

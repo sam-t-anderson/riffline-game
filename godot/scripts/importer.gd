@@ -11,12 +11,16 @@ extends Node
 const Songs := preload("res://scripts/songs.gd")
 const Instruments := preload("res://scripts/instruments.gd")
 const Words := preload("res://scripts/words.gd")
+const SafeFile := preload("res://scripts/safe_file.gd")
+const ChartShape := preload("res://scripts/chart_shape.gd")
+const Shape := preload("res://scripts/shape.gd")
 
 signal engine_checked(info: Dictionary)  ## {} when no engine was found
 signal progress(file: String, fraction: float, stage: String, queued: int)
 signal imported(song_id: String, summary: String)
 signal failed(file: String, message: String)
 signal notes_ready(song_id: String, result: Dictionary)  ## a song got a file's notes
+signal left_over(files: Array)  ## files that were waiting when the game was last closed, or went down
 signal notes_failed(song_id: String, message: String, wrong_song: bool)
 
 const AUDIO_EXTENSIONS := ["mp3", "flac", "wav", "wave", "aif", "aiff", "aifc", "m4a", "aac", "alac", "caf", "dsf",
@@ -34,7 +38,17 @@ var stage := ""
 var notes_for := ""  ## the song getting a file's notes just now, if that's what's being done
 var _queue := []  ## files to import, and {"file", "folder", "use"} for notes to line up
 var _thread: Thread
+var _out := ""  ## the folder the song being imported goes into
 var _pid := -1
+var _probe: Thread  ## looks for the engine...
+var _probe_pid := -1  ## ...and the program it's asking
+var _closing := false
+var remembers := false  ## writes down what's being imported (not in tests and for screenshots)
+var _written_down := 0  ## when (ms)
+var _left: Array = []  ## files left over from last time, until the player has said what to do with them
+var waiting_file := "user://importing.json"  ## {"files", "folder"}, written again every `still_here` seconds while it lasts
+var still_here := 15.0
+const ROOM := 400 * 1024 * 1024  ## bytes free on the disk for an import to begin
 var _levelling := false
 var _level_pid := -1
 
@@ -58,11 +72,18 @@ func check_engine() -> void:
 		return
 	# On a PC with Windows' Python manager but no Python, merely asking for `py` downloads one. Not for this.
 	OS.set_environment("PYTHON_MANAGER_AUTOMATIC_INSTALL", "false")
-	var probe := Thread.new()
-	probe.start(func():
-		var found := _find_engine()
-		_on_engine_found.call_deferred(found[0], found[1])
-		probe.wait_to_finish.call_deferred())
+	if _probe:
+		return
+	_probe = Thread.new()
+	_probe.start(func(): _probed.call_deferred(_find_engine()))
+
+
+func _probed(found: Array) -> void:
+	if _probe == null:  # the game is closing
+		return
+	_probe.wait_to_finish()
+	_probe = null
+	_on_engine_found(found[0], found[1])
 
 
 func _candidates() -> Array:
@@ -101,6 +122,8 @@ static func bundled_engine_paths() -> Array:
 static func readable_error(line: String) -> String:
 	## "riffline.engine.decode.DecodeError: Decoding .m4a needs ffmpeg" -> "Decoding .m4a needs ffmpeg",
 	## and so for "error: There are no notes in x.mid".
+	if "No space left on device" in line or "[Errno 28]" in line:
+		return Words.t("There isn't enough room on the disk.")
 	var m := RegEx.create_from_string("^(?:[A-Za-z_][\\w.]*(?:Error|Exception)|error): (.+)$").search(line.strip_edges())
 	return m.get_string(1) if m else line.strip_edges()
 
@@ -135,25 +158,96 @@ static func split_command(text: String) -> Array:
 
 func _find_engine() -> Array:
 	for command in _candidates():
-		var output := []
-		var args: Array = command.slice(1) + ["info", "--json"]
-		var code := OS.execute(command[0], PackedStringArray(args), output, true)
-		if code == 0 and not output.is_empty():
-			for line in str(output[0]).split("\n"):
-				if not line.strip_edges().begins_with("{"):
-					continue  # libraries may print notices before the JSON line
-				var info = JSON.parse_string(line.strip_edges())
-				if typeof(info) == TYPE_DICTIONARY and info.has("version"):
-					return [command, info]
+		if _closing:
+			break
+		for line in _ask(command, ["info", "--json"]):
+			if not line.begins_with("{"):
+				continue  # libraries may print notices before the JSON line
+			var info = JSON.parse_string(line)
+			if typeof(info) == TYPE_DICTIONARY and info.has("version"):
+				return [command, info]
 	return [[], {}]
+
+
+func _ask(command: Array, args: Array) -> Array:
+	## What a program says, line by line; nothing if it fails, or isn't there. Closing the game ends it.
+	var pipe := OS.execute_with_pipe(command[0], PackedStringArray(command.slice(1) + args))
+	if pipe.is_empty():
+		return []
+	_probe_pid = pipe["pid"]
+	var drain := Thread.new()
+	drain.start(_tail_lines.bind(pipe["stderr"]))
+	var said := _tail_lines(pipe["stdio"])
+	drain.wait_to_finish()
+	while OS.is_process_running(_probe_pid):
+		OS.delay_msec(10)
+	var code := OS.get_process_exit_code(_probe_pid)
+	_probe_pid = -1
+	return said if code == 0 else []
 
 
 func _on_engine_found(command: Array, info: Dictionary) -> void:
 	engine = command
 	engine_info = info
 	engine_checked.emit(info)
+	_look_for_left_over()
 	_next()
 	_level_older_songs()
+
+
+func _look_for_left_over() -> void:
+	if not remembers or engine.is_empty() or not _left.is_empty() or not FileAccess.file_exists(waiting_file):
+		return
+	var waiting: Variant = SafeFile.read_json(waiting_file, func(v): return Shape.fit({"files": [""], "folder": ""}, v) != null, [])
+	if waiting == null:
+		return
+	_left = waiting["files"].filter(func(f): return FileAccess.file_exists(f))
+	var stamp := FileAccess.get_modified_time(waiting_file)
+	if Time.get_unix_time_from_system() - stamp < still_here * 2.0:  # just now: maybe another Riffline is at it
+		var since := Time.get_ticks_msec()
+		await get_tree().create_timer(still_here * 2.0).timeout
+		if _written_down < since and (not FileAccess.file_exists(waiting_file) or FileAccess.get_modified_time(waiting_file) != stamp):
+			_left = []
+			return
+	# What was half done has no chart yet, so it isn't a song.
+	var half := Songs.library_dir().path_join(waiting["folder"])
+	if ChartShape.inside(waiting["folder"]) and not SafeFile.exists(half.path_join("chart.json")):
+		_remove_dir(half)
+	if _left.is_empty():
+		_write_down()
+	else:
+		left_over.emit(_left)
+
+
+func forget() -> void:
+	## What was left over isn't wanted any more.
+	_left = []
+	_write_down()
+
+
+func _nothing_waits() -> void:
+	if FileAccess.file_exists(waiting_file):
+		DirAccess.remove_absolute(waiting_file)
+
+
+func _write_down() -> void:
+	## What's being imported and what comes after, for the next start if this one doesn't get there.
+	_written_down = Time.get_ticks_msec()
+	if not remembers or _closing:
+		return
+	var files := _queue.filter(func(f): return f is String)
+	if current != "" and notes_for == "":
+		files.push_front(current)
+	files.append_array(_left.filter(func(f): return not f in files))
+	if files.is_empty():
+		_nothing_waits()
+	else:
+		SafeFile.write(waiting_file, JSON.stringify({"files": files, "folder": _out.get_file()}))
+
+
+func _process(_delta: float) -> void:
+	if busy and Time.get_ticks_msec() - _written_down > still_here * 1000.0:
+		_write_down()
 
 
 func _level_older_songs() -> void:
@@ -184,6 +278,8 @@ func add_files(paths: PackedStringArray) -> int:
 			added += 1
 	if added and not engine.is_empty():
 		_next()
+	if added:
+		_write_down()
 	return added
 
 
@@ -220,12 +316,25 @@ func _next() -> void:
 
 
 func _start(args: Array, out: String) -> void:
+	if room_left() < ROOM:
+		_finish.call_deferred(false, out, tr("There isn't enough room on the disk. An import needs 400 MB."))
+		busy = true
+		return
 	busy = true
+	_out = out
+	_write_down()
 	fraction = 0.0
 	stage = tr("Starting the analysis engine")
 	progress.emit(current.get_file(), fraction, stage, _queue.size())
 	_thread = Thread.new()
 	_thread.start(_run.bind(engine[0], PackedStringArray(args), out))
+
+
+static func room_left() -> int:
+	## Bytes free where the songs are.
+	var dir := DirAccess.open(Songs.library_dir())
+	var room := dir.get_space_left() if dir else 0
+	return room if room > 0 else ROOM  # (it can't be told everywhere)
 
 
 static func slug(text: String) -> String:
@@ -317,7 +426,9 @@ func _finish(ok: bool, out: String, message: String, code := 0, last := "") -> v
 	var file := current
 	busy = false
 	current = ""
+	_out = ""
 	_pid = -1
+	_write_down()
 	if notes_for != "":  # (a song that's already here: whatever happened, it stays)
 		var song_id := notes_for
 		notes_for = ""
@@ -369,6 +480,12 @@ static func summarize(song: Dictionary) -> String:
 
 
 func _exit_tree() -> void:
+	_closing = true
+	if _probe:  # still looking for the engine, which can take seconds the first time
+		if _probe_pid > 0 and OS.is_process_running(_probe_pid):
+			OS.kill(_probe_pid)
+		_probe.wait_to_finish()
+		_probe = null
 	cancel_all()
 	if _thread and _thread.is_started():
 		_thread.wait_to_finish()

@@ -5,10 +5,11 @@ from __future__ import annotations
 
 import json
 import math
-import os
 from pathlib import Path
 
 import numpy as np
+
+from .files import write_json
 
 BLOCK = 0.4  # seconds; blocks overlap by three quarters
 ABSOLUTE_GATE = -70.0  # LUFS: silence doesn't count
@@ -75,7 +76,5 @@ def add_to_song(folder: str | Path, again: bool = False) -> dict | None:
     # and swap the new one in at once, so it's never seen half-written.
     chart = json.loads(chart_path.read_text(encoding="utf-8"))
     chart.setdefault("audio", {})["loudness"] = found
-    fresh = chart_path.with_suffix(".json.new")
-    fresh.write_text(json.dumps(chart, ensure_ascii=False, indent=1), encoding="utf-8")
-    os.replace(fresh, chart_path)
+    write_json(chart_path, chart)
     return found

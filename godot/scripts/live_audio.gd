@@ -13,7 +13,12 @@ const USUAL_GATE := 0.008
 const PROFILES := {"bass": [28.0, 450.0, 6000.0], "guitar": [70.0, 1400.0, 12000.0],
 	"vocals": [70.0, 1100.0, 12000.0]}
 
+signal input_lost  ## the microphone or audio interface was unplugged...
+signal input_back  ## ...and plugged in again
+
 var active := false
+var lost := false
+var missing := ""  ## the device that was asked for, when it isn't there and another is listened to
 var on_sound := Callable()  ## called with everything heard: (samples, when the first one was, in usec, what the game played meanwhile)
 var ear: RefCounted  ## guitar and bass while playing: listens for the notes that are due (string_ear.gd)
 var voice: RefCounted  ## a singer's microphone while playing: finds the pitch, also beside loudspeakers (voice_ear.gd)
@@ -39,6 +44,12 @@ var _song_missing := 0  ## frames in a row without any of it
 var loop: Loopback  ## while there's an ear: whether the song comes back from loudspeakers, and how late
 var at_once := false  ## in tests, where sound comes faster than it's played: nothing is left for later
 var _since_mix: Array = []  ## how long ago sound had been mixed each time some was fetched
+var _wanted := "Default"  ## the device that was asked for
+var _there := 0  ## how many devices there were then
+var _sound_at := 0  ## when (ms) there was last any sound at all, hiss included
+var _looked_at := 0  ## when (ms) the devices were last looked at
+static var pretend_devices: Array = []  ## tests: what's plugged in
+const DEAD := 1500  ## ms of nothing at all, which no microphone gives by itself
 var _recording := false  ## somebody wants it besides the ears (keep_song)
 static var _rooms := {}  ## what the ears found out about the room, by kind of ear and the devices in use
 var _spectrum: AudioEffectSpectrumAnalyzerInstance
@@ -79,7 +90,13 @@ func start(device := "Default") -> void:
 		return
 	if OS.get_name() in ["Android", "iOS"]:
 		OS.request_permissions()
-	if device in AudioServer.get_input_device_list():
+	var devices := _devices()
+	_wanted = device
+	_there = devices.size()
+	missing = "" if device in devices else device
+	lost = false
+	_sound_at = Time.get_ticks_msec()
+	if device in devices:
 		AudioServer.input_device = device
 	var bus := AudioServer.get_bus_index(bus_name)
 	if bus < 0:
@@ -144,9 +161,37 @@ func _exit_tree() -> void:
 	stop()
 
 
+static func _devices() -> Array:
+	return pretend_devices if not pretend_devices.is_empty() else Array(AudioServer.get_input_device_list())
+
+
+func _watch_device() -> void:
+	## An unplugged input gives silence to the last digit. Looking at the devices takes a moment, so only then.
+	var now := Time.get_ticks_msec()
+	if now - _sound_at < DEAD:
+		if lost:  # the computer has gone over to another one by itself
+			lost = false
+			_there = _devices().size()
+		return
+	if now - _looked_at < 2000:
+		return
+	_looked_at = now
+	var devices := _devices()
+	var gone := not _wanted in devices if _wanted != "Default" else devices.size() < _there
+	if lost and not gone:
+		var device := _wanted
+		stop()
+		start(device)
+		input_back.emit()
+	elif gone and not lost and missing == "":
+		lost = true
+		input_lost.emit()
+
+
 func _process(_delta: float) -> void:
 	if not active or _capture == null:
 		return
+	_watch_device()
 	var frames := _capture.get_frames_available()
 	if _song and frames > 0:
 		var played := _song.get_frames_available()
@@ -192,6 +237,8 @@ func hear(buf: PackedVector2Array, now: int, song := PackedVector2Array()) -> vo
 			_ring[_write] = v
 			_write = (_write + 1) % RING
 			peak = maxf(peak, absf(v))
+		if peak > 0.0:
+			_sound_at = Time.get_ticks_msec()
 		_written += stop - start
 		_find_silence(peak, stop - start)
 		# The level is the waveform's peak over at least one period of the lowest note. A block

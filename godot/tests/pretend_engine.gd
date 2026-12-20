@@ -6,6 +6,13 @@ extends SceneTree
 
 func _init() -> void:
 	var args := OS.get_cmdline_user_args()
+	if args[0] == "analyze":  # FILE -o FOLDER: every song is the demo
+		DirAccess.make_dir_recursive_absolute(args[3])
+		print("[ 50.0%] Listening")
+		OS.delay_msec(700)
+		DirAccess.copy_absolute("res://songs/demo/chart.json", args[3].path_join("chart.json"))
+		quit()
+		return
 	if args.size() == 2:
 		print(JSON.stringify({"title": "Mine", "kind": "score", "chords": 0, "suggest": {"bass": [1], "keys": [2, 3]}, "parts": [
 			{"name": "Kit", "notes": 90, "drums": true, "role": "drums", "lyrics": 0, "tab": false},

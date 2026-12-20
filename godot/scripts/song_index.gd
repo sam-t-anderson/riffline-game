@@ -7,6 +7,8 @@ extends RefCounted
 const Ratings := preload("res://scripts/ratings.gd")
 const Instruments := preload("res://scripts/instruments.gd")
 
+const SafeFile := preload("res://scripts/safe_file.gd")
+
 const VERSION := 3  ## raise it when a summary or the ratings change: everything is read again
 const FILE := "song-index.json"
 
@@ -57,7 +59,7 @@ static func _refresh(library: String, load_song: Callable) -> void:
 		if _stop:
 			break
 		var path := library.path_join(name).path_join("chart.json")
-		if not FileAccess.file_exists(path):
+		if not SafeFile.exists(path):
 			continue
 		here[name] = true
 		var stamp := int(FileAccess.get_modified_time(path))
@@ -66,14 +68,15 @@ static func _refresh(library: String, load_song: Callable) -> void:
 		var known: Dictionary = _entries.get(name, {})
 		if not known.is_empty() and int(known["stamp"]) == stamp and int(known["size"]) == size:
 			continue
+		file = null
 		var song: Dictionary = load_song.call(library.path_join(name), "library")
-		changed = true
 		if song.is_empty():
 			here.erase(name)
 			continue
+		changed = true
 		var entry := summary(song)
-		entry["stamp"] = stamp
-		entry["size"] = size
+		entry["stamp"] = int(FileAccess.get_modified_time(path))  # (a damaged one has been replaced just now)
+		entry["size"] = FileAccess.get_file_as_bytes(path).size() if int(entry["stamp"]) != stamp else size
 		_entries[name] = entry
 	for name in _entries.keys():
 		if not here.has(name) and not _stop:
@@ -105,7 +108,8 @@ static func summary(song: Dictionary) -> Dictionary:
 static func _read(path: String) -> Dictionary:
 	if not FileAccess.file_exists(path):
 		return {}
-	var saved = JSON.parse_string(FileAccess.get_file_as_string(path))
+	var json := JSON.new()  # (if it's damaged, it's simply made again)
+	var saved: Variant = json.data if json.parse(FileAccess.get_file_as_string(path)) == OK else null
 	if typeof(saved) != TYPE_DICTIONARY or int(saved.get("version", 0)) != VERSION or typeof(saved.get("songs")) != TYPE_DICTIONARY:
 		return {}
 	var out := {}
@@ -117,6 +121,4 @@ static func _read(path: String) -> Dictionary:
 
 
 static func _write(path: String) -> void:
-	var f := FileAccess.open(path, FileAccess.WRITE)
-	if f:
-		f.store_string(JSON.stringify({"version": VERSION, "songs": _entries}))
+	SafeFile.write(path, JSON.stringify({"version": VERSION, "songs": _entries}))

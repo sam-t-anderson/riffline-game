@@ -17,6 +17,7 @@ from pathlib import Path
 import numpy as np
 
 from .decode import find_ffmpeg, load_audio, write_ogg
+from .files import write_json
 
 
 def convert_video(source: str | Path, out: str | Path, height: int = 720) -> Path:
@@ -92,6 +93,6 @@ def attach_audio(folder: str | Path, audio: str | Path, progress=None) -> dict:
         pads = padkit.build(stems, OUTPUT_SR, chart["tracks"], segments, flats, folder, write_ogg)
         if pads:
             chart["pads"] = pads
-    chart_path.write_text(json.dumps(chart, ensure_ascii=False, indent=1), encoding="utf-8")
+    write_json(chart_path, chart)
     report("Done", 1.0)
     return chart

@@ -600,6 +600,16 @@ msgid "Your progress shows here after a couple of plays"
 msgstr "Tu progreso aparece aquí después de tocar un par de veces"
 
 #: importer.gd
+#: song_media.gd
+#: take_file.gd
+msgid "There isn't enough room on the disk."
+msgstr "No hay sitio suficiente en el disco."
+
+#: importer.gd
+msgid "There isn't enough room on the disk. An import needs 400 MB."
+msgstr "No queda sitio en el disco. Para importar hacen falta 400 MB."
+
+#: importer.gd
 msgid "Starting the analysis engine"
 msgstr "Iniciando el analizador"
 
@@ -1392,6 +1402,14 @@ msgid "Couldn't use those notes: %s"
 msgstr "No se pudieron usar esas notas: %s"
 
 #: main.gd
+msgid "Your audio input was disconnected."
+msgstr "Se ha desconectado tu entrada de audio."
+
+#: main.gd
+msgid "Your audio input is back."
+msgstr "Tu entrada de audio ha vuelto."
+
+#: main.gd
 #: screens/achievements.gd
 #: screens/band.gd
 #: screens/credits_screen.gd
@@ -1489,12 +1507,89 @@ msgstr "Añadida %s:  %s"
 
 #: main.gd
 #, c-format
+msgid "and %d more"
+msgstr "y %d más"
+
+#: main.gd
+#, c-format
+msgid ""
+"The game was closed before these songs were ready:\n"
+"\n"
+"%s\n"
+"\n"
+"Import them now?"
+msgstr ""
+"El juego se cerró antes de terminar estas canciones:\n"
+"\n"
+"%s\n"
+"\n"
+"¿Importarlas ahora?"
+
+#: main.gd
+msgid "Import"
+msgstr "Importar"
+
+#: main.gd
+msgid "Not now"
+msgstr "Ahora no"
+
+#: main.gd
+#, c-format
 msgid "Couldn't import %s: %s"
 msgstr "No se pudo importar %s: %s"
 
 #: main.gd
 msgid "Playing into a microphone? Use headphones: the game's notes are hard to tell from yours."
 msgstr "¿Tocas delante de un micrófono? Usa auriculares: cuesta distinguir las notas del juego de las tuyas."
+
+#: main.gd
+msgid "Couldn't save everything. Is the disk full?"
+msgstr "No se ha podido guardar todo. ¿Está lleno el disco?"
+
+#: main.gd
+msgid "OK"
+msgstr "Aceptar"
+
+#: main.gd
+#, c-format
+msgid "\"%s\" was damaged. The analyser's version is back, without the fixes made to it."
+msgstr "\"%s\" estaba dañada. Vuelve la versión del analizador, sin las correcciones que tenía."
+
+#: main.gd
+#, c-format
+msgid "\"%s\" was damaged. Its chart is back as it was saved the time before."
+msgstr "\"%s\" estaba dañada. Vuelven sus notas como se guardaron la vez anterior."
+
+#: main.gd
+#, c-format
+msgid "\"%s\" can't be opened any more: its chart is damaged. Please import it again."
+msgstr "\"%s\" ya no se puede abrir: sus notas están dañadas. Vuelve a importarla."
+
+#: main.gd
+msgid "Your scores"
+msgstr "Tus puntos"
+
+#: main.gd
+msgid "Your settings"
+msgstr "Tus ajustes"
+
+#: main.gd
+msgid "Your achievements"
+msgstr "Tus logros"
+
+#: main.gd
+msgid "Your setlists"
+msgstr "Tus repertorios"
+
+#: main.gd
+#, c-format
+msgid "%s: the file was damaged. The copy from just before is back, so at most the latest change is missing."
+msgstr "%s: el archivo estaba dañado. Vuelve la copia de justo antes, así que como mucho falta el último cambio."
+
+#: main.gd
+#, c-format
+msgid "%s: the file is damaged and can't be read. It's kept as %s, and a new one is begun."
+msgstr "%s: el archivo está dañado y no se puede leer. Se guarda como %s y se empieza uno nuevo."
 
 #: midi_export.gd
 #: take_file.gd
@@ -2232,6 +2327,18 @@ msgstr[1] "%d notas escritas. Deshacer recupera las anteriores."
 #: screens/editor/bar_tools.gd
 msgid "Stopped. Nothing was changed."
 msgstr "Parado. No ha cambiado nada."
+
+#: screens/editor.gd
+msgid "There are fixes to this chart that weren't saved last time. Go on with them?"
+msgstr "Hay correcciones de estas notas que no se guardaron la última vez. ¿Seguir con ellas?"
+
+#: screens/editor.gd
+msgid "Go on with them"
+msgstr "Seguir con ellas"
+
+#: screens/editor.gd
+msgid "Throw them away"
+msgstr "Descartarlas"
 
 #: screens/editor.gd
 msgid "Editing"
@@ -3996,6 +4103,10 @@ msgid "Your microphone is %d ms late here. The game allows for that from now on.
 msgstr "Tu micrófono llega %d ms tarde aquí. El juego ya lo tiene en cuenta."
 
 #: screens/play.gd
+msgid "Your audio input was disconnected. Plug it back in, then resume."
+msgstr "Se ha desconectado tu entrada de audio. Vuelve a conectarla y sigue."
+
+#: screens/play.gd
 msgid "Your MIDI instrument was disconnected. Plug it back in, then resume."
 msgstr "Se ha desconectado tu instrumento MIDI. Vuelve a conectarlo y sigue."
 
@@ -4819,6 +4930,10 @@ msgstr "Eso no es un paquete de canciones de Riffline."
 msgid "That pack has no chart."
 msgstr "Ese paquete no tiene notas."
 
+#: song_media.gd
+msgid "That pack's chart can't be read."
+msgstr "No se pueden leer las notas de ese paquete."
+
 #: song_share.gd
 #, c-format
 msgid "Couldn't open port %d (is another Riffline sending already?)"
@@ -4877,10 +4992,6 @@ msgstr "No había sonido que guardar."
 #: take_file.gd
 msgid "Couldn't make room for the file."
 msgstr "No se pudo hacer sitio para el archivo."
-
-#: take_file.gd
-msgid "There isn't enough room on the disk."
-msgstr "No hay sitio suficiente en el disco."
 
 #: take_file.gd
 #, c-format

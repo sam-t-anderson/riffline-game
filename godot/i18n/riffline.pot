@@ -561,6 +561,16 @@ msgid "Your progress shows here after a couple of plays"
 msgstr ""
 
 #: importer.gd
+#: song_media.gd
+#: take_file.gd
+msgid "There isn't enough room on the disk."
+msgstr ""
+
+#: importer.gd
+msgid "There isn't enough room on the disk. An import needs 400 MB."
+msgstr ""
+
+#: importer.gd
 msgid "Starting the analysis engine"
 msgstr ""
 
@@ -1353,6 +1363,14 @@ msgid "Couldn't use those notes: %s"
 msgstr ""
 
 #: main.gd
+msgid "Your audio input was disconnected."
+msgstr ""
+
+#: main.gd
+msgid "Your audio input is back."
+msgstr ""
+
+#: main.gd
 #: screens/achievements.gd
 #: screens/band.gd
 #: screens/credits_screen.gd
@@ -1446,11 +1464,83 @@ msgstr ""
 
 #: main.gd
 #, c-format
+msgid "and %d more"
+msgstr ""
+
+#: main.gd
+#, c-format
+msgid ""
+"The game was closed before these songs were ready:\n"
+"\n"
+"%s\n"
+"\n"
+"Import them now?"
+msgstr ""
+
+#: main.gd
+msgid "Import"
+msgstr ""
+
+#: main.gd
+msgid "Not now"
+msgstr ""
+
+#: main.gd
+#, c-format
 msgid "Couldn't import %s: %s"
 msgstr ""
 
 #: main.gd
 msgid "Playing into a microphone? Use headphones: the game's notes are hard to tell from yours."
+msgstr ""
+
+#: main.gd
+msgid "Couldn't save everything. Is the disk full?"
+msgstr ""
+
+#: main.gd
+msgid "OK"
+msgstr ""
+
+#: main.gd
+#, c-format
+msgid "\"%s\" was damaged. The analyser's version is back, without the fixes made to it."
+msgstr ""
+
+#: main.gd
+#, c-format
+msgid "\"%s\" was damaged. Its chart is back as it was saved the time before."
+msgstr ""
+
+#: main.gd
+#, c-format
+msgid "\"%s\" can't be opened any more: its chart is damaged. Please import it again."
+msgstr ""
+
+#: main.gd
+msgid "Your scores"
+msgstr ""
+
+#: main.gd
+msgid "Your settings"
+msgstr ""
+
+#: main.gd
+msgid "Your achievements"
+msgstr ""
+
+#: main.gd
+msgid "Your setlists"
+msgstr ""
+
+#: main.gd
+#, c-format
+msgid "%s: the file was damaged. The copy from just before is back, so at most the latest change is missing."
+msgstr ""
+
+#: main.gd
+#, c-format
+msgid "%s: the file is damaged and can't be read. It's kept as %s, and a new one is begun."
 msgstr ""
 
 #: midi_export.gd
@@ -2188,6 +2278,18 @@ msgstr[1] ""
 
 #: screens/editor/bar_tools.gd
 msgid "Stopped. Nothing was changed."
+msgstr ""
+
+#: screens/editor.gd
+msgid "There are fixes to this chart that weren't saved last time. Go on with them?"
+msgstr ""
+
+#: screens/editor.gd
+msgid "Go on with them"
+msgstr ""
+
+#: screens/editor.gd
+msgid "Throw them away"
 msgstr ""
 
 #: screens/editor.gd
@@ -3949,6 +4051,10 @@ msgid "Your microphone is %d ms late here. The game allows for that from now on.
 msgstr ""
 
 #: screens/play.gd
+msgid "Your audio input was disconnected. Plug it back in, then resume."
+msgstr ""
+
+#: screens/play.gd
 msgid "Your MIDI instrument was disconnected. Plug it back in, then resume."
 msgstr ""
 
@@ -4772,6 +4878,10 @@ msgstr ""
 msgid "That pack has no chart."
 msgstr ""
 
+#: song_media.gd
+msgid "That pack's chart can't be read."
+msgstr ""
+
 #: song_share.gd
 #, c-format
 msgid "Couldn't open port %d (is another Riffline sending already?)"
@@ -4829,10 +4939,6 @@ msgstr ""
 
 #: take_file.gd
 msgid "Couldn't make room for the file."
-msgstr ""
-
-#: take_file.gd
-msgid "There isn't enough room on the disk."
 msgstr ""
 
 #: take_file.gd
