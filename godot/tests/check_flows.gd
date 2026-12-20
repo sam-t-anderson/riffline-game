@@ -104,6 +104,13 @@ func _results() -> Control:
 	return play
 
 
+func _find_button(where: Node, text: String) -> Button:
+	for b in where.find_children("*", "Button", true, false):
+		if b.text == text and b.is_visible_in_tree() and not b.is_queued_for_deletion():
+			return b
+	return null
+
+
 func _mine() -> Dictionary:
 	return Songs.list_songs().filter(func(s): return s["id"] == "mine")[0]
 
@@ -122,6 +129,30 @@ func _songs() -> void:
 	main.show_band(_mine())
 	await _wait(0.1)
 	check(not main.current.song.get("summary", false), "and the band")
+	# Typing in the search keeps the song's details while it's still in the list; the favourite button changes.
+	main.show_library("mine")
+	await _wait(0.1)
+	var list: Control = main.current
+	var head: Node = list._details.get_child(0)
+	list._search.text = "my"
+	list._search.text_changed.emit("my")
+	check(list._details.get_child(0) == head and list.select_id == "mine", "searching on, the details of the song stay")
+	list._search.text = "dem"
+	list._search.text_changed.emit("dem")
+	await _wait(0.05)
+	check(list.select_id == "demo", "and change when it's left out")
+	list._search.text = ""
+	list._search.text_changed.emit("")
+	list._select(list._index_of("mine"))
+	await _wait(0.05)
+	var fav: Button = _find_button(list, "☆ Add to favourites")
+	fav.button_pressed = true
+	await _wait(0.05)
+	check(_find_button(list, "★ Favourite") != null, "a song made a favourite says so")
+	main.scores.set_favourite("mine", false)
+	list.on_song_imported("demo")
+	await _wait(0.05)
+	check(list.select_id == "demo" and list._details_of == "demo", "a song that comes in is chosen and shown")
 
 
 func _taps() -> void:
@@ -798,6 +829,14 @@ func _damage_told() -> void:
 	_told().hide()
 	await _wait(0.1)
 	check(_told() == null and SafeFile.trouble.is_empty(), "once")
+	# A save that fails on another thread (the scores, a draft) is told by the game, not from that thread.
+	main._unsaved_told = 0
+	SafeFile.full_disk = true
+	WorkerThreadPool.wait_for_task_completion(WorkerThreadPool.add_task(func(): SafeFile.write("user://flows-thread.json", "{}")))
+	SafeFile.full_disk = false
+	check(SafeFile.unsaved == "", "a save that failed on another thread isn't noted from there")
+	await _wait(0.1)
+	check(main._unsaved_told > Time.get_ticks_msec() and main._toast.visible, "but the player is told, a moment later")
 
 
 func _left_over() -> void:

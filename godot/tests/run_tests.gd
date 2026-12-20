@@ -2317,6 +2317,17 @@ func test_safe_files() -> void:
 	clear.call()
 	# Scores, settings.
 	var Scores := load("res://scripts/scores.gd")
+	var kept: RefCounted = Scores.new()
+	kept.path = path
+	for i in 4:
+		kept.add_practice(10.0, "2026-12-2%d" % i)
+	check(not FileAccess.file_exists(path) and kept._due, "asked four times in a row, the scores are saved once, a moment later")
+	kept.write_now()
+	var again: RefCounted = Scores.new()
+	again.path = path
+	again.load_file()
+	check(again.data["days"].size() == 4 and not kept._due, "...or at once, when the game closes")
+	clear.call()
 	var saved: Dictionary = Shape.fit(Scores.FORM, {"bests": {"a|drums|1": {"score": 5.0, "accuracy": 0.5}, "b|drums|1": {"score": "many"}, "c": null}, "favourites": [],
 		"history": {"a|drums": [{"when": 1.0, "acc": 0.5}, 7.0, {"when": 2.0}]}, "days": {"2026-12-20": "long"}})
 	check(saved["bests"].keys() == ["a|drums|1"] and saved["bests"]["a|drums|1"]["plays"] == 1 and saved["favourites"] == {} and saved["history"]["a|drums"].size() == 1

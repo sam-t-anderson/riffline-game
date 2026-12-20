@@ -219,6 +219,15 @@ song when it's finished, the bars after four times round.
 is a pause (0.8 s), two quick hits on one thing, and nothing else for 0.45 s, so playing on doesn't
 make one. Touch and the computer keyboard don't count: they have the buttons.
 
+### Many songs, long songs
+* `main.gd` loads a screen when it's first needed, and the likely ones (song list, playing, editor, settings, lessons) in
+  the background while the menu shows: loading them all at once made the game take a second to start.
+* The song index reads charts on every core, the first time or after an update that changes what it keeps.
+* The song list keeps its order and what's searched in, and doesn't build the details again while somebody types.
+* Undo in the chart editor keeps a copy of the part being changed, not of the whole song (the beat tools still copy
+  everything).
+* The scores are saved once however often it's asked for at the end of a song, from a copy, on another thread.
+
 ### When things go wrong
 Nothing a player has made should get lost, whatever happens.
 

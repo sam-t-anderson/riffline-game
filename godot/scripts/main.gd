@@ -6,38 +6,39 @@ const D := preload("res://scripts/draw.gd")
 const UI := preload("res://scripts/ui.gd")
 const Settings := preload("res://scripts/settings.gd")
 const Songs := preload("res://scripts/songs.gd")
-const TakeFile := preload("res://scripts/take_file.gd")
+## Screens and the rest are loaded when they're first needed: all of them at once made the game take a second to start.
+const TakeFile := "res://scripts/take_file.gd"
 const TransportScript := preload("res://scripts/transport.gd")
 const InputHubScript := preload("res://scripts/input_hub.gd")
 const LiveAudioScript := preload("res://scripts/live_audio.gd")
 const ImporterScript := preload("res://scripts/importer.gd")
-const WelcomeScreen := preload("res://scripts/screens/welcome.gd")
-const LessonsScreen := preload("res://scripts/screens/lessons.gd")
-const PlaytestScript := preload("res://scripts/playtest.gd")
-const EditorScreen := preload("res://scripts/screens/editor.gd")
-const Lessons := preload("res://scripts/lessons.gd")
-const Targets := preload("res://scripts/targets.gd")
+const WelcomeScreen := "res://scripts/screens/welcome.gd"
+const LessonsScreen := "res://scripts/screens/lessons.gd"
+const PlaytestScript := "res://scripts/playtest.gd"
+const EditorScreen := "res://scripts/screens/editor.gd"
+const Lessons := "res://scripts/lessons.gd"
+const Targets := "res://scripts/targets.gd"
 const MenuScreen := preload("res://scripts/screens/menu.gd")
-const LibraryScreen := preload("res://scripts/screens/library.gd")
-const NotesDialog := preload("res://scripts/screens/notes_dialog.gd")
-const PlayScreen := preload("res://scripts/screens/play.gd")
-const SelfCheck := preload("res://scripts/self_check.gd")
-const SettingsScreen := preload("res://scripts/screens/settings_screen.gd")
-const KitEditorScreen := preload("res://scripts/screens/kit_editor.gd")
-const CalibrateScreen := preload("res://scripts/screens/calibrate.gd")
-const BandScreen := preload("res://scripts/screens/band.gd")
+const LibraryScreen := "res://scripts/screens/library.gd"
+const NotesDialog := "res://scripts/screens/notes_dialog.gd"
+const PlayScreen := "res://scripts/screens/play.gd"
+const SelfCheck := "res://scripts/self_check.gd"
+const SettingsScreen := "res://scripts/screens/settings_screen.gd"
+const KitEditorScreen := "res://scripts/screens/kit_editor.gd"
+const CalibrateScreen := "res://scripts/screens/calibrate.gd"
+const BandScreen := "res://scripts/screens/band.gd"
 const Scores := preload("res://scripts/scores.gd")
 const Achievements := preload("res://scripts/achievements.gd")
 const Setlists := preload("res://scripts/setlists.gd")
-const SetlistsScreen := preload("res://scripts/screens/setlists_screen.gd")
+const SetlistsScreen := "res://scripts/screens/setlists_screen.gd"
 const UISounds := preload("res://scripts/ui_sounds.gd")
-const CreditsScreen := preload("res://scripts/screens/credits_screen.gd")
-const DailyScreen := preload("res://scripts/screens/daily_screen.gd")
+const CreditsScreen := "res://scripts/screens/credits_screen.gd"
+const DailyScreen := "res://scripts/screens/daily_screen.gd"
 const SafeFile := preload("res://scripts/safe_file.gd")
-const Daily := preload("res://scripts/daily.gd")
-const ProgressScreen := preload("res://scripts/screens/progress_screen.gd")
-const SetlistResults := preload("res://scripts/screens/setlist_results.gd")
-const AchievementsScreen := preload("res://scripts/screens/achievements.gd")
+const Daily := "res://scripts/daily.gd"
+const ProgressScreen := "res://scripts/screens/progress_screen.gd"
+const SetlistResults := "res://scripts/screens/setlist_results.gd"
+const AchievementsScreen := "res://scripts/screens/achievements.gd"
 const Mixer := preload("res://scripts/mixer.gd")
 const Instruments := preload("res://scripts/instruments.gd")
 const Backdrop := preload("res://scripts/backdrop.gd")
@@ -127,7 +128,7 @@ func _ready() -> void:
 			var kv := arg.trim_prefix("--").split("=", true, 1)
 			playtest[kv[0]] = kv[1] if kv.size() > 1 else ""
 	if playtest.has("playtest"):
-		var bot := PlaytestScript.new()
+		var bot: Variant = load(PlaytestScript).new()
 		bot.main = self
 		bot.given_delay = float(playtest.get("playtest-delay", "0")) / 1000.0
 		bot.song_folder = playtest.get("playtest-song", "")
@@ -139,7 +140,7 @@ func _ready() -> void:
 		return
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--self-check="):  # a finished build tries itself out
-			var checker := SelfCheck.new()
+			var checker: Variant = load(SelfCheck).new()
 			checker.main = self
 			add_child(checker)
 			var song := ""
@@ -156,7 +157,7 @@ func _ready() -> void:
 	importer.progress.connect(_on_import_progress)
 	importer.imported.connect(_on_imported)
 	importer.failed.connect(_on_import_failed)
-	importer.notes_ready.connect(func(id, result): _notes_done(id, NotesDialog.result_text(result)))
+	importer.notes_ready.connect(func(id, result): _notes_done(id, load(NotesDialog).result_text(result)))
 	importer.notes_failed.connect(func(id, message, wrong_song): _notes_done(id,
 		tr("Those notes don't fit this recording. Is it the same song, and the same version of it?") if wrong_song else
 		tr("Couldn't use those notes: %s") % message))
@@ -174,6 +175,13 @@ func _ready() -> void:
 		show_menu()
 	else:
 		show_welcome()
+	_warm_up.call_deferred()
+
+
+func _warm_up() -> void:
+	## The screens most likely to come next, loaded meanwhile, without holding up the one that's showing.
+	for path in [LibraryScreen, PlayScreen, EditorScreen, SettingsScreen, LessonsScreen]:
+		ResourceLoader.load_threaded_request(path, "", false)
 
 
 func apply_look_and_sound() -> void:
@@ -289,11 +297,11 @@ func _show(screen: Control) -> Control:
 		remove_child(current)
 		current.queue_free()
 	current = screen
-	if not screen.get_script() in [PlayScreen, SetlistResults]:
+	if not screen.get_script().resource_path in [PlayScreen, SetlistResults]:
 		setlist_run = null  # left the set
 		daily_step = -1
 	if backdrop:  # the stage dims behind the highway while playing
-		backdrop.intensity = 0.3 if screen.get_script() in [PlayScreen, BandScreen, EditorScreen] else 1.0
+		backdrop.intensity = 0.3 if screen.get_script().resource_path in [PlayScreen, BandScreen, EditorScreen] else 1.0
 		backdrop.react(0.0, 0.0)
 	screen.set("main", self)
 	add_child(screen)
@@ -315,18 +323,18 @@ func show_menu() -> void:
 
 
 func show_library(select_id := "", open_import := false) -> void:
-	var screen := LibraryScreen.new()
+	var screen: Variant = load(LibraryScreen).new()
 	screen.set("select_id", select_id)
 	screen.set("open_import", open_import)
 	_show(screen)
 
 
 func show_welcome() -> void:
-	_show(WelcomeScreen.new())
+	_show(load(WelcomeScreen).new())
 
 
 func show_achievements() -> void:
-	_show(AchievementsScreen.new())
+	_show(load(AchievementsScreen).new())
 
 
 func award(ids: Array) -> void:
@@ -343,7 +351,7 @@ func job_done(worker: Thread, message: String, song_id: String) -> void:
 	## song as it is now; anybody who has gone on to something else is only told.
 	worker.wait_to_finish()
 	notify(message)
-	if current and current.get_script() == LibraryScreen:
+	if current and current.get_script().resource_path == LibraryScreen:
 		show_library(song_id)
 
 
@@ -357,11 +365,11 @@ func play_sound(name: String, wait := 0.0) -> void:
 
 
 func show_settings() -> void:
-	_show(SettingsScreen.new())
+	_show(load(SettingsScreen).new())
 
 
 func show_kit_editor() -> Control:
-	var screen := KitEditorScreen.new()
+	var screen: Variant = load(KitEditorScreen).new()
 	_show(screen)
 	return screen
 
@@ -369,35 +377,35 @@ func show_kit_editor() -> Control:
 func show_band(song: Dictionary, players := []) -> Control:
 	## Band mode; with `players` given (the test bot), it starts straight away.
 	song = Songs.full(song)
-	var screen := BandScreen.new()
+	var screen: Variant = load(BandScreen).new()
 	screen.set("song", song)
 	screen.set("players", players)
 	return _show(screen)
 
 
 func show_calibration(instrument: String) -> Control:
-	var screen := CalibrateScreen.new()
+	var screen: Variant = load(CalibrateScreen).new()
 	screen.set("instrument", instrument)
 	return _show(screen)
 
 
 func show_credits(back := Callable()) -> void:
-	var screen := CreditsScreen.new()
+	var screen: Variant = load(CreditsScreen).new()
 	screen.back = back
 	_show(screen)
 
 
 func show_daily() -> void:
-	_show(DailyScreen.new())
+	_show(load(DailyScreen).new())
 
 
 func todays_plan() -> Dictionary:
 	## {"day", "play_as", "steps", "done"}: today's, made the first time it's asked for.
 	var s: Dictionary = settings.data
 	var day := Time.get_date_string_from_system()
-	var made := Daily.today(s, day)
+	var made: Dictionary = load(Daily).today(s, day)
 	if made.is_empty():
-		var steps := Daily.plan(scores.data, s["lessons_done"], Lessons.tutorials(), Songs.list_songs(), s["play_as"], int(s["difficulty"]))
+		var steps: Array = load(Daily).plan(scores.data, s["lessons_done"], load(Lessons).tutorials(), Songs.list_songs(), s["play_as"], int(s["difficulty"]))
 		made = {"day": day, "play_as": s["play_as"], "steps": steps, "done": steps.map(func(_s): return false),
 			"language": Words.current}
 		s["daily"] = made
@@ -409,7 +417,7 @@ func start_daily_step(i: int) -> void:
 	var made := todays_plan()
 	var step: Dictionary = made["steps"][i]
 	if step["kind"] == "lesson":
-		for lesson in Lessons.tutorials()[made["play_as"]]:
+		for lesson in load(Lessons).tutorials()[made["play_as"]]:
 			if lesson["id"] == step["lesson"]:
 				show_play(lesson["song"], lesson["play_as"], lesson)
 	else:
@@ -436,11 +444,11 @@ func daily_step_done() -> void:
 
 
 func show_progress() -> void:
-	_show(ProgressScreen.new())
+	_show(load(ProgressScreen).new())
 
 
 func show_setlists() -> void:
-	_show(SetlistsScreen.new())
+	_show(load(SetlistsScreen).new())
 
 
 func start_setlist(run) -> void:
@@ -463,7 +471,7 @@ func end_setlist() -> void:
 	if setlist_run == null or setlist_run.results.is_empty():
 		show_setlists()
 		return
-	var screen := SetlistResults.new()
+	var screen: Variant = load(SetlistResults).new()
 	screen.set("run", setlist_run)
 	_show(screen)
 
@@ -474,7 +482,7 @@ func song_gain(song: Dictionary) -> float:
 
 func show_play(song: Dictionary, play_as: String, lesson := {}) -> Control:
 	song = Songs.full(song)
-	var screen := PlayScreen.new()
+	var screen: Variant = load(PlayScreen).new()
 	screen.set("song", song)
 	screen.set("play_as", play_as)
 	screen.set("lesson", lesson)
@@ -483,7 +491,7 @@ func show_play(song: Dictionary, play_as: String, lesson := {}) -> Control:
 
 func show_editor(song: Dictionary, play_as: String, at := 0.0) -> void:
 	song = Songs.full(song)
-	var screen := EditorScreen.new()
+	var screen: Variant = load(EditorScreen).new()
 	screen.set("song", song)
 	screen.set("play_as", play_as)
 	screen.set("start_at", at)
@@ -491,7 +499,7 @@ func show_editor(song: Dictionary, play_as: String, at := 0.0) -> void:
 
 
 func show_lessons(instrument := "", select_id := "") -> void:
-	var screen := LessonsScreen.new()
+	var screen: Variant = load(LessonsScreen).new()
 	screen.set("instrument", instrument)
 	screen.set("select_id", select_id)
 	_show(screen)
@@ -560,7 +568,7 @@ func _offer_left_over(files: Array) -> void:
 func _notes_done(song_id: String, message: String) -> void:
 	_import_panel.visible = importer.busy
 	notify(message, 8.0)
-	if current and current.get_script() == LibraryScreen:
+	if current and current.get_script().resource_path == LibraryScreen:
 		show_library(song_id)
 
 
@@ -588,8 +596,10 @@ func notify(text: String, seconds := 4.0, gold := false) -> void:
 
 
 func _exit_tree() -> void:
+	scores.write_now()
 	Songs.stop_index()
-	TakeFile.finish()
+	if ResourceLoader.has_cached(TakeFile):  # (nothing was saved if it was never loaded)
+		load(TakeFile).finish()
 
 
 func _process(_delta: float) -> void:
@@ -600,7 +610,7 @@ func _process(_delta: float) -> void:
 			notify(tr("Couldn't save everything. Is the disk full?"), 8.0)
 			_unsaved_told = Time.get_ticks_msec() + 120000
 		SafeFile.unsaved = ""
-	if not SafeFile.trouble.is_empty() and current and not current.get_script() in [PlayScreen, BandScreen, EditorScreen]:
+	if not SafeFile.trouble.is_empty() and current and not current.get_script().resource_path in [PlayScreen, BandScreen, EditorScreen]:
 		tell(trouble_text(SafeFile.take_trouble()))
 
 
@@ -691,6 +701,7 @@ func _build_overlay() -> void:
 func _notification(what: int) -> void:
 	if what in [NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_APPLICATION_PAUSED]:  # (a phone may end a paused game any time)
 		settings.save()
+		scores.write_now()
 		if current and current.has_method("keep_draft"):
 			current.call("keep_draft")
 
@@ -727,7 +738,7 @@ func _screenshots() -> void:
 	await _capture("03b-kit-layout")
 	kit_editor.call("_back")
 	await _frames(2)
-	var welcome := WelcomeScreen.new()
+	var welcome: Variant = load(WelcomeScreen).new()
 	_show(welcome)
 	await _frames(4)
 	await _capture("04-welcome-instrument")
@@ -788,7 +799,7 @@ func _lesson_screenshots(n: int) -> void:
 	show_lessons("keys")
 	await _frames(4)
 	await _capture("%02d-tutorials" % n)
-	var keys_lesson: Dictionary = Lessons.tutorials()["keys"][0]
+	var keys_lesson: Dictionary = load(Lessons).tutorials()["keys"][0]
 	var end: float = Songs.duration(keys_lesson["song"])
 	settings.data["mode"] = "diagram"
 	var lp: Control = show_play(keys_lesson["song"], "keys", keys_lesson)
@@ -811,7 +822,7 @@ func _lesson_screenshots(n: int) -> void:
 	await _frames(3)
 	print("lesson check: finished = %s" % settings.data["lessons_done"].get("keys-c", false))
 	await _capture("%02d-lesson-complete" % (n + 3))
-	var tune: Dictionary = Lessons.tutorials()["guitar"][0]
+	var tune: Dictionary = load(Lessons).tutorials()["guitar"][0]
 	var tp: Control = show_play(tune["song"], "guitar", tune)
 	await _frames(3)
 	var tuner := tp.find_child("Tuner", true, false)
@@ -821,11 +832,11 @@ func _lesson_screenshots(n: int) -> void:
 	await _frames(3)
 	await _capture("%02d-lesson-tune" % (n + 4))
 	var demo := Songs.load_song("res://songs/demo", "builtin")
-	var probe: Array = Targets.build(demo, "guitar", 2)["targets"]
-	show_play(demo, "guitar", Lessons.learn_song(demo, "guitar", probe))
+	var probe: Array = load(Targets).build(demo, "guitar", 2)["targets"]
+	show_play(demo, "guitar", load(Lessons).learn_song(demo, "guitar", probe))
 	await _frames(4)
 	await _capture("%02d-learn-this-song" % (n + 5))
-	var rock: Dictionary = Lessons.tutorials()["drums"][2]
+	var rock: Dictionary = load(Lessons).tutorials()["drums"][2]
 	settings.data["drum_style"] = "fan"
 	var dp: Control = show_play(rock["song"], "drums", rock)
 	await _frames(2)

@@ -15,18 +15,47 @@ const FORM := {  ## as shape.gd wants it
 var data := {"bests": {}, "favourites": {}, "played": {}, "history": {}, "days": {},
 	"trouble": {}}  ## trouble: "song|instrument" -> the bars that went wrong last time (for today's practice)
 const HISTORY_KEEP := 60  ## runs kept per song and instrument
+var path := PATH  ## (tests use their own)
+var _due := false  ## a save has been asked for
+var _task := -1  ## the one being written
 var persist := true  ## off for screenshots, tests and the test-play bot
 
 
 func load_file() -> void:
-	var saved: Variant = SafeFile.read_json(PATH, func(v): return typeof(v) == TYPE_DICTIONARY)
+	var saved: Variant = SafeFile.read_json(path, func(v): return typeof(v) == TYPE_DICTIONARY)
 	if saved != null:
 		data = Shape.fit(FORM, saved)
 
 
 func save() -> void:
-	if persist:
-		SafeFile.write(PATH, JSON.stringify(data, "  "), true)
+	## Soon, once, however often it's asked for meanwhile: the end of a song asks four times. Years of play make this
+	## megabytes, so it's written on another thread, from a copy.
+	if persist and not _due:
+		_due = true
+		_write.call_deferred()
+
+
+func write_now() -> void:
+	## Before the game closes.
+	if _due:
+		_write()
+	finish()
+
+
+func finish() -> void:
+	if _task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
+
+
+func _write() -> void:
+	if not _due:
+		return
+	_due = false
+	finish()
+	var copy := data.duplicate(true)
+	var where := path
+	_task = WorkerThreadPool.add_task(func(): SafeFile.write(where, JSON.stringify(copy), true))
 
 
 static func key(song_id: String, play_as: String, difficulty: int) -> String:

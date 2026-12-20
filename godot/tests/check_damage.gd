@@ -72,6 +72,7 @@ func _starts(count: int) -> void:
 	main.setlists.lists[0]["songs"] = ["demo", "demo"]
 	main.setlists.save()
 	main.settings.save()
+	main.scores.write_now()
 	var whole := {}
 	for f in FILES:
 		whole[f] = FileAccess.get_file_as_string("user://%s.json" % f)

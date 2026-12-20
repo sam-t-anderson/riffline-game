@@ -285,3 +285,20 @@ cleaned recordings sound, nobody has judged yet.
 the start came from another mistake: closing the game in its first seconds, while it was still looking for the analyser,
 could end in one, or in a crash. That's mended too. Not tried: a real power cut (it can lose what the disk itself hasn't
 written yet; the copy from before is there for that), and a disk that's really full (tests pretend).
+
+## Many songs, long songs (December 2026)
+
+`scripts/big_library.py` makes 600 songs and two long ones (10 and 20 minutes); `godot/tests/measure_speed.gd` times
+the game with them. On a desktop PC:
+
+| | Before | Now |
+|---|---|---|
+| The song list made the first time, or after an update that changes it | 8.0 s | 1.8 s |
+| The game started, to its menu | 1.0 s | 0.3 s |
+| Typing in the search | 40–72 ms a letter | 2–54 ms |
+| Sorting the list | 58–116 ms | 42–70 ms |
+| A change in the chart editor, in the 20-minute song | 100 ms | 57 ms |
+| Saving the scores after a song, with years of play in them (14 MB) | about 1 s | under 0.1 s |
+
+Choosing a song (15–19 ms), opening the 20-minute one (90–200 ms) and playing it (frames under 25 ms but for the first)
+were fine already. With the 600 songs and the long one playing the game uses about 160 MB.
