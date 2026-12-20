@@ -56,6 +56,8 @@ func check_engine() -> void:
 	if not supported():
 		engine_checked.emit({})
 		return
+	# On a PC with Windows' Python manager but no Python, merely asking for `py` downloads one. Not for this.
+	OS.set_environment("PYTHON_MANAGER_AUTOMATIC_INSTALL", "false")
 	var probe := Thread.new()
 	probe.start(func():
 		var found := _find_engine()
@@ -214,11 +216,7 @@ func _next() -> void:
 	current = next
 	var out := ProjectSettings.globalize_path(Songs.library_dir()).path_join(
 		"%s-%d" % [slug(current.get_file().get_basename()), Time.get_unix_time_from_system()])
-	var tags := _title_from_name(current.get_file().get_basename())
-	var args: Array = engine.slice(1) + ["analyze", current, "-o", out]
-	if tags[0] != "":
-		args += ["--title", tags[1], "--artist", tags[0]]
-	_start(args, out)
+	_start(engine.slice(1) + ["analyze", current, "-o", out], out)  # (its name is in its tags, or its file's name)
 
 
 func _start(args: Array, out: String) -> void:
@@ -233,7 +231,7 @@ func _start(args: Array, out: String) -> void:
 static func slug(text: String) -> String:
 	## "The Band - My Song!" -> "the-band-my-song"
 	var out := ""
-	for ch in text.to_lower():
+	for ch in Songs.plain(text):
 		if (ch >= "a" and ch <= "z") or (ch >= "0" and ch <= "9"):
 			out += ch
 		elif not out.ends_with("-") and out != "":
@@ -242,12 +240,19 @@ static func slug(text: String) -> String:
 	return out.left(48) if out != "" else "song"
 
 
-func _title_from_name(base: String) -> Array:
-	## "Artist - Title" file names fill in missing tags: [artist, title] or ["", ""].
-	var parts := base.split(" - ", true, 1)
-	if parts.size() == 2 and parts[0].strip_edges() != "" and parts[1].strip_edges() != "":
-		return [parts[0].strip_edges(), parts[1].strip_edges()]
-	return ["", ""]
+static func file_name(text: String) -> String:
+	## The same for a file the player saves, in any alphabet: "Żółć: 夜明けの歌" -> "żółć-夜明けの歌"
+	var out := ""
+	for ch in text.to_lower():
+		var c := ch.unicode_at(0)
+		var letter := c > 0xBF and not (c >= 0x2000 and c <= 0x2E7F) and not (c >= 0x3000 and c <= 0x3004) and not (c >= 0x3008 and c <= 0x3020) \
+			and not (c >= 0xFF00 and c <= 0xFF0F) and c < 0x1F000 and c != 0xD7 and c != 0xF7
+		if letter or (ch >= "a" and ch <= "z") or (ch >= "0" and ch <= "9"):
+			out += ch
+		elif not out.ends_with("-") and out != "":
+			out += "-"
+	out = out.left(48).trim_suffix("-")
+	return out if out != "" else "song"
 
 
 func _run(command: String, args: PackedStringArray, out: String) -> void:

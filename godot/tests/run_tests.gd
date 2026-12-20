@@ -112,6 +112,7 @@ func _initialize() -> void:
 	test_harmony()
 	test_guide_tone()
 	test_part_sound()
+	test_any_alphabet()
 	test_edited_parts()
 	test_passages()
 	test_by_ear()
@@ -342,14 +343,14 @@ func test_importer() -> void:
 	check(paths.any(func(p): return p.get_base_dir() == OS.get_executable_path().get_base_dir().path_join("riffline-engine")),
 		"bundled engine looked for beside the game")
 	check(Importer.slug("The Band - My Song!") == "the-band-my-song", "song folder name")
-	check(Importer.slug("ÆØÅ") == "song", "song folder name without latin letters")
+	check(Importer.slug("夜明け") == "song" and Importer.slug("Beyoncé – Żółć") == "beyonce-zolc", "song folder names in plain letters")
+	check(Importer.file_name("Żółć: 夜明けの歌 (live) / ?*") == "żółć-夜明けの歌-live" and Importer.file_name("أغنية «الفجر»") == "أغنية-الفجر"
+		and Importer.file_name("🎸?") == "song" and Importer.file_name("The Band - My Song!") == "the-band-my-song", "files to save, in any alphabet: %s" % Importer.file_name("Żółć: 夜明けの歌 (live) / ?*"))
 	var imp := Importer.new()
 	for f in ["a.mp3", "b.FLAC", "c.m4a", "d.dsf", "e.aiff", "f.wav", "g.opus"]:
 		check(imp.is_audio(f), "%s counts as audio" % f)
 	for f in ["notes.txt", "cover.jpg", "chart.json"]:
 		check(not imp.is_audio(f), "%s is not audio" % f)
-	check(imp._title_from_name("The Band - My Song") == ["The Band", "My Song"], "artist and title from file name")
-	check(imp._title_from_name("my riff") == ["", ""], "no artist in a plain file name")
 	check(Importer.is_notes("a/b.MID") and Importer.is_notes("x.musicxml") and Importer.is_notes("x.gp5") and not Importer.is_notes("x.mp3"), "MIDI files and scores count as notes")
 	check(imp.add_files(PackedStringArray(["a/one.mp3", "a/one.mid", "a/two.mid", "b/one.mxl", "a/list.txt"])) == 3
 		and imp._queue == ["a/one.mp3", "a/two.mid", "b/one.mxl"], "a score beside its recording isn't a song of its own (%s)" % [imp._queue])
@@ -735,6 +736,20 @@ func test_part_sound() -> void:
 		print("  (the demo's %s as sound: %d ms)" % [what, Time.get_ticks_msec() - t0])
 
 
+func test_any_alphabet() -> void:
+	## Lyrics with and without spaces, from left or right, and finding songs without their accents.
+	var Lyrics := load("res://scripts/lyrics.gd")
+	check(Lyrics.line(["夜", "明", "け\u3000", "の", "Shine", "on"]) == "夜明け\u3000の Shine on" and Lyrics.line(["солн-це", "встаёт"]) == "солн-це встаёт"
+		and Lyrics.line(["새벽", "하늘에"]) == "새벽 하늘에" and Lyrics.line([]) == "", "spaces where the language has them")
+	check(Lyrics.right_to_left("שיר") and Lyrics.right_to_left("42 «أغنية»") and not Lyrics.right_to_left("Dawn שיר") and not Lyrics.right_to_left("夜明け")
+		and not Lyrics.right_to_left("1, 2!") and not Lyrics.right_to_left("Рассвет"), "which way a line runs")
+	check(Songs.plain("Beyoncé") == "beyonce" and Songs.plain("ŻÓŁĆ Straße Øre") == "zolc strasse ore" and Songs.plain("ПЕСНЯ") == "песня" and Songs.plain("夜明け") == "夜明け", "plain letters")
+	var LibraryScreen := load("res://scripts/screens/library.gd")
+	var made := func(title: String) -> Dictionary: return {"id": title, "origin": "library", "chart": {"song": {"title": title, "artist": ""}}}
+	var list := ["Zebra", "Élan", "echo", "Ångström", "夜"].map(made)
+	check(LibraryScreen.sort_songs(list, "title", null, {}).map(func(i): return list[i]["id"]) == ["Ångström", "echo", "Élan", "Zebra", "夜"], "É sorts with E")
+
+
 func _line(midis: Array, step := 0.5) -> Array:
 	## Notes one after another, a beat apart.
 	return range(midis.size()).map(func(i): return {"t": i * step, "d": step * 0.5, "midi": midis[i], "vel": 0.8, "diff": 1})
@@ -809,6 +824,10 @@ func test_passages() -> void:
 	check(Passage.write(chart, "bass", played, 2.0, 4.0, 4, strings) == 2 and chart["tracks"]["bass"]["notes"].map(func(n): return n["midi"]) == [40, 41, 42, 43, 36, 38]
 		and chart["tracks"]["bass"]["notes"][4].has("string") and chart["tracks"]["bass"]["notes"][4]["diff"] == 1, "in place of the old bar, with strings and a difficulty")
 	check(Passage.write(chart, "bass", [], 0.0, 2.0, 4, strings) == 0 and chart["tracks"]["bass"]["notes"].size() == 6, "nothing played, nothing changed")
+	chart["tracks"]["vocals"] = {"notes": _line([60, 62, 64, 65, 67, 69, 71, 72]), "harmony": _line([64, 65]), "lyrics": [{"t": 2.0, "d": 0.3, "text": "la", "line": 0}], "spoken": []}
+	check(Passage.write(chart, "vocals", [{"t": 2.06, "end": 2.9, "vel": 0.6, "midi": 66}], 2.0, 4.0, 0) == 1, "a bar sung")
+	var v: Dictionary = chart["tracks"]["vocals"]
+	check(v["notes"].size() == 5 and v["notes"][4]["t"] == 2.06 and v["notes"][4]["diff"] == 1 and v["harmony"].size() == 2 and v["lyrics"].size() == 1, "its tune is new; the words and the other voice stay")
 	# Strums: the chords that were played, and their names.
 	var am := {"t": 0.0, "d": 4.0, "name": "Am", "root": "A", "quality": "min", "diff": 1, "frets": [null, 0, 2, 2, 1, 0]}
 	var f := {"t": 4.0, "d": 4.0, "name": "F", "root": "F", "quality": "maj", "diff": 1, "frets": [1, 3, 3, 2, 1, 1]}
@@ -864,6 +883,21 @@ func test_by_ear() -> void:
 	events = [[0.3, 28, 0.4, 0.3], [0.7, 31, 0.19, 0.3], [0.9, 33, 0.19, 0.15], [1.1, 28, 0.5, 0.3]]
 	heard = ByEar.hear(mix.call(events, 2.0, true), rate, "bass", {"strings": [28, 33, 38, 43]})
 	check(names.call(heard) == [28, 31, 33, 28] and absf(heard[2]["until"] - 1.1) < 0.03, "a bass line down to the open E: %s" % [names.call(heard)])
+	# A voice: steps of a semitone, one sliding up to its note, vibrato, the same note twice, a rest.
+	var tune := [[0.3, 60, 0.4], [0.7, 61, 0.3], [1.0, 60, 0.3], [1.32, 60, 0.35], [1.9, 67, 0.9], [2.8, 65, 0.4]]
+	var pcm := PackedFloat32Array()
+	pcm.resize(int(3.6 * rate))
+	var phase := 0.0
+	for n in tune:
+		for i in int(n[2] * rate):
+			var t: float = i / rate
+			var midi: float = n[1] - 1.5 * exp(-t / 0.025) * float(n[1] == 67) + 0.4 * sin(TAU * 5.5 * t) * float(t > 0.25)
+			phase += TAU * 440.0 * pow(2.0, (midi - 69.0) / 12.0) / rate
+			pcm[int(n[0] * rate) + i] = (sin(phase) + 0.5 * sin(2.0 * phase) + 0.3 * sin(3.0 * phase)) * 0.15 * minf(1.0, minf(t / 0.03, (n[2] - t) / 0.03))
+	var sang: Array = ByEar.sung(pcm, rate, {})
+	check(sang.map(func(n): return n["midi"]) == tune.map(func(n): return n[1]), "a tune that was sung: %s" % [sang.map(func(n): return n["midi"])])
+	check(range(mini(sang.size(), tune.size())).all(func(i): return absf(sang[i]["at"] - tune[i][0]) < 0.06 and absf(sang[i]["until"] - tune[i][0] - tune[i][2]) < 0.08), "...each when it was")
+	check(ByEar.sung(PackedFloat32Array(), rate, {}).is_empty(), "and nothing in silence")
 	check(ByEar.hear(PackedFloat32Array(), rate, "bass", {}).is_empty() and ByEar.hear(mix.call([], 2.0, true), rate, "guitar", how).is_empty(), "nothing in silence")
 
 

@@ -158,7 +158,7 @@ and Steam. See MOBILE.md.
 - [x] Listen back: a run heard and seen again, from MIDI notes or the microphone
 - [x] Other languages: every text translatable, files anyone can add, a stretched tryout language that
       finds what was missed or no longer fits
-- [ ] Spanish gone through by somebody who speaks it; more languages; a look at non-Latin alphabets
+- [ ] Spanish gone through by somebody who speaks it; more languages
 - [x] Saving a performance: sound alone or with the song behind it (WAV, MP3), or MIDI
 - [x] Keyboards' sustain pedal, in Listen back and saved files (not on phones: the plugin passes notes only)
 - [x] Levels hands can play: chords struck together, room between notes at any speed, only as many at once
@@ -171,7 +171,10 @@ and Steam. See MOBILE.md.
       in the editor
 - [x] Whole bars in the chart editor: copy, paste, empty, move by octaves, change one drum for another
 - [x] A passage played in on your instrument becomes the chart, from MIDI or from the sound of a guitar or bass
-- [ ] Playing in tried with real guitars and basses (measured on synthesized ones); singing a part in
+- [x] A tune sung into the chart editor, or played on a keyboard
+- [ ] Playing and singing in tried with real instruments and voices (measured on synthesized ones)
+- [x] Any alphabet in titles, lyrics, file names and user folders; lyrics in old encodings, lines without spaces
+      (Japanese, Chinese) or from right to left (Arabic, Hebrew); search and sorting without accents
 - [x] Low tunings heard: open strings under E (Drop C and below) count on guitar
 - [ ] Levels tried by players of each instrument, and tuned to what they say
 - [x] Follow me: difficulty that goes up and down with how you play

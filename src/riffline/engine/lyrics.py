@@ -16,6 +16,8 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from . import text as texts
+
 LINE_TIME = re.compile(r"\[(\d+):(\d+(?:\.\d+)?)\]")
 WORD_TIME = re.compile(r"<(\d+):(\d+(?:\.\d+)?)>")
 META = re.compile(r"^\[(ar|ti|al|au|by|length|re|ve|offset|#):?([^\]]*)\]\s*$", re.I)
@@ -27,10 +29,10 @@ class Line:
     text: str
     t: float | None = None  # when the line starts, if the lyrics say
     word_times: list[float | None] = field(default_factory=list)
+    words: list[str] = field(default_factory=list)  # with a time each, when there are word times
 
-    @property
-    def words(self) -> list[str]:
-        return self.text.split()
+    def __post_init__(self) -> None:
+        self.words = self.words or texts.words(self.text)
 
 
 def parse(text: str) -> list[Line]:
@@ -60,32 +62,25 @@ def parse_lrc(text: str) -> list[Line]:
         words, word_times = [], []
         # "<00:01.00> Hello <00:01.40> world": a time belongs to the word after it.
         pending: float | None = None
+        spaced = False
         for token in re.split(r"(<\d+:\d+(?:\.\d+)?>)", body):
             stamp = WORD_TIME.fullmatch(token.strip()) if token.strip() else None
             if stamp:
                 pending = int(stamp.group(1)) * 60 + float(stamp.group(2)) - offset
                 continue
-            for w in token.split():
+            spaced = spaced or token[:1].isspace()
+            for k, w in enumerate(texts.words(token)):
+                if k == 0 and spaced and words and texts.join([words[-1], w]) == words[-1] + w:
+                    words[-1] += "\u3000"  # a space where these are usually written without one
                 words.append(w)
                 word_times.append(pending)
                 pending = None
+            spaced = token[-1:].isspace()
         for t in times:  # a line sung more than once has several times; word times move with it
             shift = t - times[0]
-            out.append(Line(" ".join(words), max(0.0, t - offset),
-                            [w + shift if w is not None else None for w in word_times]))
+            out.append(Line(texts.join(words), max(0.0, t - offset),
+                            [w + shift if w is not None else None for w in word_times], list(words)))
     return sorted(out, key=lambda line: line.t or 0.0)
-
-
-def syllables(word: str) -> int:
-    """A rough English syllable count (vowel groups), at least 1."""
-    w = re.sub(r"[^a-z]", "", word.lower())
-    if not w:
-        return 1
-    groups = re.findall(r"[aeiouy]+", w)
-    n = len(groups)
-    if w.endswith("e") and not w.endswith(("le", "ee", "ye")) and n > 1:
-        n -= 1
-    return max(1, n)
 
 
 def find(audio_path: str | Path, tags: dict | None = None) -> tuple[str, str] | None:
@@ -95,7 +90,7 @@ def find(audio_path: str | Path, tags: dict | None = None) -> tuple[str, str] | 
         side = p.with_suffix(ext)
         if side.exists():
             try:
-                return side.read_text(encoding="utf-8", errors="replace"), kind
+                return texts.read(side), kind
             except OSError:
                 pass
     if tags and tags.get("lyrics"):
@@ -113,11 +108,11 @@ def _phrases(notes: list[dict]) -> list[list[dict]]:
     return out
 
 
-def _spread(words: list[str], notes: list[dict], start: float, end: float, line: int) -> list[dict]:
+def _spread(words: list[str], notes: list[dict], start: float, end: float, line: int, count=texts.syllables) -> list[dict]:
     """Words over notes in order, by syllables; with no notes, evenly over [start, end)."""
     if not words:
         return []
-    weights = [syllables(w) for w in words]
+    weights = [count(w) for w in words]
     total = sum(weights)
     out = []
     if notes:
@@ -150,6 +145,12 @@ def align(lines: list[Line], notes: list[dict], duration: float) -> list[dict]:
         return []
     notes = sorted(notes, key=lambda n: n["t"])
     words: list[dict] = []
+    everything = "\n".join(line.text for line in lines)
+    english, japanese = texts.is_english(everything), bool(texts.KANA.search(everything))
+
+    def count(word: str) -> int:
+        return texts.syllables(word, english, japanese)
+
     if all(line.t is not None for line in lines):
         for i, line in enumerate(lines):
             start = line.t
@@ -161,7 +162,7 @@ def align(lines: list[Line], notes: list[dict], duration: float) -> list[dict]:
                     words.append({"t": round(t, 3), "d": 0.0, "text": w, "line": i})
                 continue
             inside = [n for n in notes if start - 0.15 <= n["t"] < end - 0.05]
-            words.extend(_spread(line.words, inside, start, end, i))
+            words.extend(_spread(line.words, inside, start, end, i, count))
         for a, b in zip(words, words[1:]):
             if a["d"] <= 0.0:
                 a["d"] = round(max(0.1, min(1.5, b["t"] - a["t"])), 3)
@@ -172,12 +173,12 @@ def align(lines: list[Line], notes: list[dict], duration: float) -> list[dict]:
     phrases = _phrases(notes)
     if phrases and len(phrases) == len(lines):
         for i, (line, phrase) in enumerate(zip(lines, phrases)):
-            words.extend(_spread(line.words, phrase, phrase[0]["t"], phrase[-1]["t"] + phrase[-1]["d"], i))
+            words.extend(_spread(line.words, phrase, phrase[0]["t"], phrase[-1]["t"] + phrase[-1]["d"], i, count))
         return words
     flat = [(w, i) for i, line in enumerate(lines) for w in line.words]
     if not notes:
         return []  # nothing to hang untimed words on
-    spread = _spread([w for w, _ in flat], notes, notes[0]["t"], duration, 0)
+    spread = _spread([w for w, _ in flat], notes, notes[0]["t"], duration, 0, count)
     for word, (_, i) in zip(spread, flat):
         word["line"] = i
     return spread
@@ -217,7 +218,12 @@ def transcribe(vocals, sr: int) -> list[Line]:
     for seg in segments:
         ws = [w for w in (seg.words or []) if w.word.strip()]
         if ws:
-            lines.append(Line(" ".join(w.word.strip() for w in ws), float(seg.start), [float(w.start) for w in ws]))
+            parts, times = [], []
+            for w in ws:  # (it may hear two characters as one word)
+                found = texts.words(w.word)
+                parts += found
+                times += [float(w.start)] + [None] * (len(found) - 1)
+            lines.append(Line(texts.join(parts), float(seg.start), times, parts))
     return lines
 
 

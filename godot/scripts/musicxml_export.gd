@@ -10,6 +10,7 @@ const MidiExport := preload("res://scripts/midi_export.gd")
 const Instruments := preload("res://scripts/instruments.gd")
 const Hands := preload("res://scripts/hands.gd")
 const Songs := preload("res://scripts/songs.gd")
+const Lyrics := preload("res://scripts/lyrics.gd")
 
 const DIV := 4  ## divisions per quarter note: a sixteenth-note grid
 const PARTS := ["vocals", "guitar", "bass", "keys", "drums"]
@@ -198,7 +199,7 @@ static func _events(track: Dictionary, clock, name: String, include_lyrics: bool
 					best = i
 			if best >= 0:
 				var e: Dictionary = events[best]
-				e["lyric"] = (e["lyric"] + " " + str(w["text"])).strip_edges()
+				e["lyric"] = Lyrics.line([e["lyric"], str(w["text"])]).strip_edges()
 	return events
 
 

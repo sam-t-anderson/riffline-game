@@ -19,6 +19,7 @@ import zipfile
 from dataclasses import dataclass, field
 
 from .order import MOST as LONGEST, Signs, play_order
+from .text import mend
 from .score import LARGEST, Part, Score, ScoreError, ScoreNote, harmonic
 
 VELOCITY = (0.14, 0.25, 0.38, 0.5, 0.63, 0.75, 0.87, 1.0)  # ppp to fff
@@ -508,7 +509,9 @@ class _Binary:
         try:
             return raw.decode("utf-8")
         except UnicodeDecodeError:
-            return raw.decode("cp1252", errors="replace")
+            plain = raw.decode("latin-1")
+            mended = mend(plain)  # Russian, Japanese...
+            return mended if mended != plain else raw.decode("cp1252", errors="replace")
 
     def text(self) -> str:  # its size and one more, its size again, the words
         self.int()

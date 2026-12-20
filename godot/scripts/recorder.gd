@@ -1,5 +1,5 @@
 ## Somebody plays along with the song, and this keeps it, to be written into the chart (passage.gd): the notes of a
-## MIDI instrument or the computer keyboard; for guitar and bass also the sound of a microphone or audio input,
+## MIDI instrument or the computer keyboard; for guitar, bass and a voice also the sound of a microphone or audio input,
 ## which by_ear.gd makes notes of once it's all there.
 extends RefCounted
 
@@ -32,6 +32,7 @@ func _init(main: Node, part: String, track: Dictionary, reference_cents := 0.0) 
 	main.input_hub.note.connect(_on_note)
 	if hears_sound():
 		main.live_audio.profile = part
+		main.live_audio.take_syllables()  # what was sung before doesn't count
 		main.live_audio.on_sound = _on_sound
 		_onset = main.live_audio.last_onset_usec
 
@@ -44,7 +45,7 @@ func leave() -> void:
 
 
 func hears_sound() -> bool:
-	return play_as in ["guitar", "bass"] and _main.live_audio.active
+	return play_as in ["guitar", "bass", "vocals"] and _main.live_audio.active
 
 
 func _song_time(usec: int) -> float:
@@ -81,7 +82,11 @@ func _on_sound(samples: PackedVector2Array, first_usec: int) -> void:
 	_pcm.resize(count + samples.size())
 	for i in samples.size():
 		_pcm[count + i] = samples[i].x if _main.live_audio.channel == 0 else samples[i].y
-	if notes.is_empty() and _main.live_audio.last_onset_usec != _onset:
+	if not notes.is_empty():
+		return
+	if play_as == "vocals":
+		strokes += _main.live_audio.take_syllables().size()
+	elif _main.live_audio.last_onset_usec != _onset:
 		_onset = _main.live_audio.last_onset_usec
 		strokes += 1
 
@@ -102,7 +107,7 @@ func finish(t: float) -> Callable:
 	var how := {"strings": _track.get("tuning", {}).get("strings", []), "chords": _track.get("chords", []).duplicate(true),
 		"from": from, "speed": speed, "cents": _cents, "gate": _main.live_audio.gate, "one_note": one_note}
 	return func() -> Array:
-		var heard: Array = ByEar.hear(pcm, rate, part, how)
+		var heard: Array = ByEar.sung(pcm, rate, how) if part == "vocals" else ByEar.hear(pcm, rate, part, how)
 		for n in heard:
 			var late := Calibration.audio_delay_seconds(settings, part, float(n["midi"]) if n.has("midi") else NAN) * speed
 			n["t"] = from + float(n["at"]) * speed - late

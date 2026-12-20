@@ -20,6 +20,12 @@ const STRUM_FROM := 52  ## E3: a chord is told by what sounds from here up (lowe
 const OVERTONES := [[0, 1.0], [12, 0.8], [19, 0.6], [24, 0.5], [28, 0.4], [31, 0.3]]  ## semitones up, weight
 const LITTLE := 0.5  ## a stroke adding less than this, next to all that sounds, may be the same chord again
 const BEATING := 0.2  ## something new this small, next to the stroke just before, is that one still swelling
+const SING_HOP := 0.0125  ## a voice is looked at this often (seconds)...
+const SING_LOW := 70.0  ## ...between these pitches (Hz)
+const SING_HIGH := 1100.0
+const SING_CLEAR := 0.7
+const MOVING := 10.0  ## what a voice's step to another note costs: about 45 ms of being a semitone off
+const SING_SHORTEST := 0.075  ## seconds
 const STRAY := 0.1  ## a peak this loud that isn't an overtone is another string
 const WRITTEN_THERE := 0.08  ## how much nearer the chord in the chart may be than another that fits better
 
@@ -58,6 +64,126 @@ static func hear(pcm: PackedFloat32Array, rate: float, play_as: String, how: Dic
 			n["vel"] = 0.45 + 0.55 * float(found[i][1]) / loudest
 			notes.append(n)
 	return notes
+
+
+static func sung(pcm: PackedFloat32Array, rate: float, how: Dictionary) -> Array:
+	## A tune sung into a microphone: [{"at", "until", "vel", "midi"}]. A new note starts after a breath or a
+	## consonant, and when the voice has gone to another pitch and stayed. `how`: "cents" and "gate" as in hear().
+	var factor := maxi(1, roundi(rate / 12000.0))
+	var x := Pitch.decimate(pcm, factor)
+	var fs := rate / factor
+	var hop := int(SING_HOP * fs)
+	var size := int(3.0 * fs / SING_LOW)
+	var hops := (x.size() - size) / hop
+	var gate := maxf(how.get("gate", 0.008), 0.04 * _loudest(x, 0, x.size()))
+	if hops < 4 or _loudest(x, 0, x.size()) < how.get("gate", 0.008):
+		return []
+	var a4 := 440.0 * pow(2.0, float(how.get("cents", 0.0)) / 1200.0)
+	var part := 40
+	var found := []
+	found.resize((hops + part - 1) / part)
+	var job := func(i: int) -> void:  # [pitch or NAN, loudness] of some hops
+		var out := PackedVector2Array()
+		for k in range(i * part, mini(hops, (i + 1) * part)):
+			var middle := k * hop + size / 2
+			var loud := _loudest(x, middle - hop / 2, middle + hop)  # (a moment only: a consonant is short)
+			var heard := Pitch.yin(x.slice(k * hop, k * hop + size), fs, SING_LOW, SING_HIGH) if loud > gate else Vector2.ZERO
+			out.append(Vector2(Pitch.hz_to_midi(heard.x, a4) if heard.x > 0.0 and heard.y >= SING_CLEAR else NAN, loud))
+		found[i] = out
+	WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(job, found.size()))
+	var track := PackedVector2Array()
+	for f in found:
+		track.append_array(f)
+	var notes := []
+	for held in _held_pitches(track):  # [first hop, last hop, pitch]
+		var loud := 0.0
+		for k in range(held[0], held[1] + 1):
+			loud = maxf(loud, track[k].y)
+		notes.append({"at": (held[0] * hop + size * 0.5) / fs - 0.01, "until": (held[1] * hop + size * 0.5) / fs + 0.01, "midi": held[2], "vel": loud})
+	var loudest: float = notes.reduce(func(most, n): return maxf(most, n["vel"]), 0.001)
+	for n in notes:
+		n["vel"] = 0.45 + 0.55 * n["vel"] / loudest
+	return notes
+
+
+static func _held_pitches(track: PackedVector2Array) -> Array:
+	## The notes in a voice's pitch, [[first hop, last hop, MIDI note]]. `track`: [pitch or NAN, loudness]. Going by
+	## how far the pitch is from each semitone, the cheapest way through them all, where moving to another costs as
+	## much as being a semitone off for a moment: so vibrato and a slide stay in their note, and a step doesn't.
+	var off := _out_of_tune(track)
+	var low := 127
+	var high := 0
+	for p in track:
+		if not is_nan(p.x):
+			low = mini(low, floori(p.x - off))
+			high = maxi(high, ceili(p.x - off))
+	if high < low:
+		return []
+	var count := high - low + 1
+	var cost := PackedFloat32Array()
+	cost.resize(count)
+	var came := []  # for each hop, the semitone before (-1: the same)
+	for k in track.size():
+		var from := PackedInt32Array()
+		from.resize(count)
+		from.fill(-1)
+		if not is_nan(track[k].x):
+			var best := 0
+			for i in count:
+				if cost[i] < cost[best]:
+					best = i
+			var least := cost[best]
+			for i in count:
+				if least + MOVING < cost[i]:
+					cost[i] = least + MOVING
+					from[i] = best
+				cost[i] += minf(4.0, pow(track[k].x - off - low - i, 2.0) * 3.0) - least
+		came.append(from)
+	var at := 0
+	for i in count:
+		if cost[i] < cost[at]:
+			at = i
+	var path := PackedInt32Array()
+	path.resize(track.size())
+	for k in range(track.size() - 1, -1, -1):
+		path[k] = low + at
+		if came[k][at] >= 0:
+			at = came[k][at]
+	var out := []
+	var first := -1
+	var last := -1
+	for k in track.size():
+		var silent := is_nan(track[k].x)
+		if first >= 0 and ((silent and (k - last) * SING_HOP > 0.045) or (not silent and path[k] != path[last]) or _dips(track, k)):  # a breath, another note, "la la"
+			out.append([first, last, path[last]])
+			first = -1
+		if not silent:
+			first = k if first < 0 else first
+			last = k
+	if first >= 0:
+		out.append([first, last, path[last]])
+	return out.filter(func(h): return (h[1] - h[0] + 1) * SING_HOP >= SING_SHORTEST)
+
+
+static func _out_of_tune(track: PackedVector2Array) -> float:
+	## How far (semitones, at most a quarter) somebody sings above or below the notes all along.
+	var sum := Vector2.ZERO
+	for p in track:
+		if not is_nan(p.x):
+			sum += Vector2.from_angle(TAU * p.x)
+	return clampf(sum.angle() / TAU, -0.25, 0.25) if sum.length() > 0.0 else 0.0
+
+
+static func _dips(track: PackedVector2Array, k: int) -> bool:
+	## The quietest point between two louder moments: a consonant that didn't stop the voice.
+	if k < 12 or k + 12 >= track.size() or track[k].y > track[k - 1].y or track[k].y > track[k + 1].y:
+		return false
+	var before := 0.0
+	var after := 0.0
+	for i in range(1, 13):
+		before = maxf(before, track[k - i].y)
+		after = maxf(after, track[k + i].y)
+	return track[k].y < 0.5 * minf(before, after)
 
 
 static func strokes(x: PackedFloat32Array, fs: float, gate: float, window: float) -> Array:

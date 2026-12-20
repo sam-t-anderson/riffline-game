@@ -2052,6 +2052,10 @@ msgid "Change"
 msgstr "Cambiar"
 
 #: screens/editor/bar_tools.gd
+msgid "Sing them in"
+msgstr "Cantarlos tú"
+
+#: screens/editor/bar_tools.gd
 msgid "Play them in"
 msgstr "Tocarlos tú"
 
@@ -2072,6 +2076,10 @@ msgid "To triplets"
 msgstr "A tresillos"
 
 #: screens/editor/bar_tools.gd
+msgid "As I sing"
+msgstr "Como lo cante"
+
+#: screens/editor/bar_tools.gd
 msgid "As I play"
 msgstr "Como lo toque"
 
@@ -2084,12 +2092,24 @@ msgid "For a melody or picked notes that ring into each other. Off, a strum beco
 msgstr "Para una melodía o notas punteadas que se solapan. Si está apagado, un rasgueo se convierte en el acorde que más se le parece, de los que hay en esta parte."
 
 #: screens/editor/bar_tools.gd
-msgid "Writing down what you played…"
-msgstr "Escribiendo lo que has tocado…"
+msgid "Writing it down…"
+msgstr "Escribiéndolo…"
 
 #: screens/editor/bar_tools.gd
 msgid "Get ready: a bar of the song comes first."
 msgstr "Prepárate: antes suena un compás de la canción."
+
+#: screens/editor/bar_tools.gd
+msgid "The song plays a bar before these, then sing along. Your tune replaces what's there (Undo brings it back); the words stay."
+msgstr "La canción suena un compás antes de estos; después, canta con ella. Tu melodía sustituye la que hay (Deshacer la recupera); la letra se queda."
+
+#: screens/editor/bar_tools.gd
+msgid "Wear headphones, or the microphone hears the song too."
+msgstr "Usa auriculares, o el micrófono oirá también la canción."
+
+#: screens/editor/bar_tools.gd
+msgid "To sing, turn the audio input on in Settings. You can also play the tune on a MIDI keyboard."
+msgstr "Para cantar, activa la entrada de audio en Ajustes. También puedes tocar la melodía en un teclado MIDI."
 
 #: screens/editor/bar_tools.gd
 msgid "The song plays a bar before these, then play along. What you play replaces what's there (Undo brings it back)."

@@ -16,6 +16,8 @@ from pathlib import Path
 
 import numpy as np
 
+from .text import artist_and_title, mend
+
 # Extensions offered in file pickers. Not a whitelist: anything ffmpeg decodes works.
 AUDIO_EXTENSIONS = {
     ".mp3": "MP3",
@@ -82,7 +84,8 @@ def find_ffprobe() -> str | None:
 def read_tags(path: str | Path) -> dict:
     """Title/artist/album/duration from the file's tags, best effort."""
     path = Path(path)
-    info = {"title": path.stem, "artist": "", "album": "", "durationSec": None}
+    artist, title = artist_and_title(path.stem)
+    info = {"title": title, "artist": artist, "album": "", "durationSec": None}
     ffprobe = find_ffprobe()
     if ffprobe:
         try:
@@ -92,9 +95,10 @@ def read_tags(path: str | Path) -> dict:
                 capture_output=True, timeout=30, check=True,
             ).stdout
             fmt = json.loads(out or b"{}").get("format", {})
-            tags = {k.lower(): v for k, v in (fmt.get("tags") or {}).items()}
-            info["title"] = tags.get("title") or info["title"]
-            info["artist"] = tags.get("artist") or tags.get("album_artist") or ""
+            tags = {k.lower(): mend(str(v)) for k, v in (fmt.get("tags") or {}).items()}
+            if tags.get("title"):  # else the file's name is all there is
+                info["title"], info["artist"] = tags["title"], ""
+            info["artist"] = tags.get("artist") or tags.get("album_artist") or info["artist"]
             info["album"] = tags.get("album") or ""
             if fmt.get("duration"):
                 info["durationSec"] = float(fmt["duration"])

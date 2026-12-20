@@ -22,6 +22,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .order import MOST as LONGEST, Signs, play_order
+from .text import artist_and_title, encoding_of
 from .theory import ChordName
 
 MIDI_EXTENSIONS = (".mid", ".midi", ".kar")
@@ -151,7 +152,10 @@ def read(path: str | Path) -> Score:
         raise ScoreError(f"{path.name} is too long")
     if not score.parts:
         raise ScoreError(f"There are no notes in {path.name}")
-    score.title = score.title.strip() or path.stem
+    score.title = score.title.strip()
+    if not score.title:
+        artist, score.title = artist_and_title(path.stem)
+        score.artist = score.artist or artist
     return score
 
 
@@ -224,13 +228,25 @@ def suggest(score: Score) -> dict[str, list[int]]:
 
 # ---- MIDI -----------------------------------------------------------------------------------------
 
-def _text(raw: bytes) -> str:
-    for encoding in ("utf-8", "cp1252"):
-        try:
-            return raw.decode(encoding).replace("\x00", "")
-        except UnicodeDecodeError:
-            continue
-    return raw.decode("latin-1")
+def _settle_words(score: Score, karaoke: list[tuple[float, str]]) -> list[tuple[float, str]]:
+    """A MIDI file doesn't say what its texts are in, and a syllable alone is too little to tell. So they're read
+    byte by byte (latin-1) and put right here, all of them together."""
+    texts = [score.title, *(p.name for p in score.parts), *(t for _, t in karaoke)]
+    encoding = encoding_of("\n".join(texts).encode("latin-1"))
+
+    def right(text: str) -> str:
+        raw = text.encode("latin-1")
+        for e in (encoding, "utf-8", "cp1252"):
+            try:
+                return raw.decode(e).replace("\x00", "")
+            except UnicodeDecodeError:
+                continue
+        return text
+
+    score.title = right(score.title)
+    for p in score.parts:
+        p.name = right(p.name)
+    return [(q, right(t)) for q, t in karaoke]
 
 
 def read_midi(data: bytes) -> Score:
@@ -254,6 +270,7 @@ def read_midi(data: bytes) -> Score:
     karaoke: list[tuple[float, str]] = []
     for number, track in enumerate(tracks):
         _read_track(score, track, per_quarter, number, karaoke)
+    karaoke = _settle_words(score, karaoke)
     if karaoke:
         _give_lyrics(score, karaoke)
     score.tempo_given = bool(score.tempos) and not division & 0x8000
@@ -313,11 +330,11 @@ def _read_track(score: Score, data: bytes, per_quarter: float, number: int, kara
                 elif what == 0x58 and size >= 2 and body[0]:
                     score.meters.append((q, body[0], 2 ** body[1]))
                 elif what == 0x03 and not name:
-                    name = _text(body).strip()
+                    name = body.decode("latin-1").strip(" \t\r\n\0")
                     if number == 0:
                         score.title = name
                 elif what == 0x05 or (what == 0x01 and tick > 0 and not body.startswith(b"@")):
-                    karaoke.append((q, _text(body)) if what == 0x05 else (q, "\x01" + _text(body)))
+                    karaoke.append((q, ("" if what == 0x05 else "\x01") + body.decode("latin-1")))
                 continue
             if b in (0xF0, 0xF7):
                 i += varlen()

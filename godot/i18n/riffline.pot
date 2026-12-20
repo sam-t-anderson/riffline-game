@@ -2015,6 +2015,10 @@ msgid "Change"
 msgstr ""
 
 #: screens/editor/bar_tools.gd
+msgid "Sing them in"
+msgstr ""
+
+#: screens/editor/bar_tools.gd
 msgid "Play them in"
 msgstr ""
 
@@ -2035,6 +2039,10 @@ msgid "To triplets"
 msgstr ""
 
 #: screens/editor/bar_tools.gd
+msgid "As I sing"
+msgstr ""
+
+#: screens/editor/bar_tools.gd
 msgid "As I play"
 msgstr ""
 
@@ -2047,11 +2055,23 @@ msgid "For a melody or picked notes that ring into each other. Off, a strum beco
 msgstr ""
 
 #: screens/editor/bar_tools.gd
-msgid "Writing down what you played…"
+msgid "Writing it down…"
 msgstr ""
 
 #: screens/editor/bar_tools.gd
 msgid "Get ready: a bar of the song comes first."
+msgstr ""
+
+#: screens/editor/bar_tools.gd
+msgid "The song plays a bar before these, then sing along. Your tune replaces what's there (Undo brings it back); the words stay."
+msgstr ""
+
+#: screens/editor/bar_tools.gd
+msgid "Wear headphones, or the microphone hears the song too."
+msgstr ""
+
+#: screens/editor/bar_tools.gd
+msgid "To sing, turn the audio input on in Settings. You can also play the tune on a MIDI keyboard."
 msgstr ""
 
 #: screens/editor/bar_tools.gd

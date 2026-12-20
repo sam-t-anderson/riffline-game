@@ -4,7 +4,7 @@ import json
 import numpy as np
 import pytest
 
-from riffline.engine import lyrics
+from riffline.engine import lyrics, text
 from riffline.engine.notes import transcribe_vocals
 
 SR = 22050
@@ -43,7 +43,7 @@ def test_lrc_lines_words_and_offset():
 
 
 def test_syllables():
-    assert [lyrics.syllables(w) for w in ["I", "love", "morning", "beautiful", "fire", "the"]] == [1, 1, 2, 3, 1, 1]
+    assert [text.syllables(w) for w in ["I", "love", "morning", "beautiful", "fire", "the"]] == [1, 1, 2, 3, 1, 1]
 
 
 def test_align_timed_lines_put_words_on_notes():

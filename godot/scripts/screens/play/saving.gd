@@ -130,7 +130,7 @@ func _choose_file() -> void:
 	var ending := ".mid" if as_midi else (".mp3" if as_mp3 else ".wav")
 	var dialog := UI.file_dialog(play, FileDialog.FILE_MODE_SAVE_FILE,
 		[{".mid": "*.mid ; MIDI files", ".mp3": "*.mp3 ; MP3 sound", ".wav": "*.wav ; WAV sound"}[ending]])
-	dialog.current_file = "%s-%s-%s%s" % [Importer.slug(Songs.title(play.song)), play.play_as, Time.get_date_string_from_system(), ending]
+	dialog.current_file = "%s-%s-%s%s" % [Importer.file_name(Songs.title(play.song)), play.play_as, Time.get_date_string_from_system(), ending]
 	dialog.canceled.connect(func():
 		_hold(false)
 		dialog.queue_free())

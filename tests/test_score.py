@@ -96,6 +96,17 @@ def test_midi_cut_short_keeps_what_it_has(tmp_path):
     assert len(read(tmp_path, whole[:-12]).parts[0].notes) >= 2
 
 
+def test_karaoke_in_old_encodings(tmp_path):
+    """A MIDI file doesn't say what its words are in, and it has them in pieces."""
+    for encoding, name, pieces in (("cp1251", "Голос", ["Рас", "свет ", "над ", "мо", "ей ", "ре", "кой "]), ("cp932", "うた", list("よあけのそらに")),
+                                   ("cp1252", "Voz", ["Ma", "ña", "na ", "se", "rá ", "un ", "día "]), ("utf-8", "Głos", ["Żół", "ta ", "łód", "ka ", "pły", "nie ", "świt "])):
+        tune = [(0, meta(3, name.encode(encoding)))]
+        for k, word in enumerate(pieces):
+            tune += note(0, 60 + k, k * 480, 400) + [(k * 480, meta(5, word.encode(encoding)))]
+        part = read(tmp_path, midi([tune])).parts[0]
+        assert part.name == name and "".join(n.lyric.rstrip("-") for n in part.notes) == "".join(pieces).replace(" ", ""), encoding
+
+
 def test_midi_lyrics_go_to_the_tune(tmp_path):
     tune = [(0, meta(3, b"Lead"))]
     for k, word in enumerate([b"First ", b"light ", b"com", b"ing ", b"\r\nov", b"er "]):

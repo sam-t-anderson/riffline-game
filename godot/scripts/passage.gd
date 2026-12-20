@@ -248,7 +248,10 @@ static func write(chart: Dictionary, play_as: String, played: Array, start: floa
 	if notes.is_empty():
 		return 0
 	var count := notes.size()
+	var beside: Array = track.get("harmony", [])  # another voice stays, whatever this one sings
 	silence(track, beats, start, end)
+	if track.has("harmony"):
+		track["harmony"] = beside
 	if play_as in ["guitar", "bass"]:
 		var strums := notes.filter(func(n): return n.has("chord"))
 		notes = notes.filter(func(n): return not n.has("chord"))
@@ -260,7 +263,11 @@ static func write(chart: Dictionary, play_as: String, played: Array, start: floa
 			_name(track, beats, strums, start, end)
 		for s in strums:
 			notes.append_array(_fingers(s, strings))
-	Levels.choose(notes, play_as, chart["tempo"])
+	if play_as == "vocals":
+		for n in notes:
+			n["diff"] = 1  # every sung note is in every difficulty
+	else:
+		Levels.choose(notes, play_as, chart["tempo"])
 	track.get_or_add("notes", []).append_array(notes)
 	sort(track)
 	return count
