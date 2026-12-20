@@ -145,9 +145,10 @@ def cmd_notes(args: argparse.Namespace) -> int:
 
 def cmd_lyrics(args: argparse.Namespace) -> int:
     from .engine.lyrics import attach
+    from .engine.text import read
 
     try:
-        text = sys.stdin.read() if args.file == "-" else Path(args.file).read_text(encoding="utf-8", errors="replace")
+        text = sys.stdin.read() if args.file == "-" else read(args.file)
         result = attach(args.folder, text, args.source)
     except (OSError, ValueError, KeyError) as e:
         print(f"error: {e}", file=sys.stderr)
@@ -208,11 +209,23 @@ def cmd_info(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_text(args: argparse.Namespace) -> int:
+    from .engine.text import read
+
+    try:
+        print(json.dumps({"text": read(args.file)}))
+    except OSError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
-    # Song titles and tuning names (E♭) may not fit a legacy console code page.
-    for stream in (sys.stdout, sys.stderr):
+    # Song titles and tuning names (E♭) may not fit a legacy console code page. The game and other programs get
+    # (and send) UTF-8 whatever the code page is.
+    for stream in (sys.stdout, sys.stderr, sys.stdin):
         if stream is not None and hasattr(stream, "reconfigure"):
-            stream.reconfigure(errors="replace")
+            stream.reconfigure(errors="replace", **({} if stream.isatty() else {"encoding": "utf-8"}))
 
     args_list = sys.argv[1:] if argv is None else argv
     if args_list[:1] == ["midi-out"]:  # the Godot game's MIDI output bridge (pad lights)
@@ -290,6 +303,10 @@ def main(argv: list[str] | None = None) -> int:
 
     p = sub.add_parser("formats", help="list importable audio formats")
     p.set_defaults(func=cmd_formats)
+
+    p = sub.add_parser("text", help="what a text file says, whatever encoding it's in (for the game's lyrics window)")
+    p.add_argument("file")
+    p.set_defaults(func=cmd_text)
 
     p = sub.add_parser("mp3", help="turn a WAV into an MP3 (the game does this with a saved performance)")
     p.add_argument("source")

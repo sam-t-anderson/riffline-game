@@ -3,6 +3,7 @@
 extends Control
 
 const Instruments := preload("res://scripts/instruments.gd")
+const Lyrics := preload("res://scripts/lyrics.gd")
 const D := preload("res://scripts/draw.gd")
 const KitGeometry := preload("res://scripts/kit_geometry.gd")
 const FanGeometry := preload("res://scripts/fan_geometry.gd")
@@ -1305,11 +1306,14 @@ func _draw_lyrics(rect: Rect2, now: float) -> void:
 	var font := D.font(true)
 	var widths := []
 	var total := 0.0
-	for w in line_words:
-		var width := font.get_string_size(str(w["text"]) + " ", HORIZONTAL_ALIGNMENT_LEFT, -1, size_big).x
+	for i in line_words.size():
+		var said := str(line_words[i]["text"])
+		var after := str(line_words[i + 1]["text"]) if i + 1 < line_words.size() else ""
+		var width := font.get_string_size(said + (" " if after != "" and Lyrics.spaced(said, after) else ""), HORIZONTAL_ALIGNMENT_LEFT, -1, size_big).x
 		widths.append(width)
 		total += width
-	var x := rect.get_center().x - total / 2.0
+	var leftward := Lyrics.right_to_left(Lyrics.line(line_words.map(func(w): return str(w["text"]))))  # Arabic, Hebrew
+	var x := rect.get_center().x + (total if leftward else -total) / 2.0
 	var y := rect.position.y + 30
 	for i in line_words.size():
 		var w: Dictionary = line_words[i]
@@ -1319,11 +1323,12 @@ func _draw_lyrics(rect: Rect2, now: float) -> void:
 			colour = D.judgement_color("perfect")
 		elif now >= t0:
 			colour = D.TEXT
-		D.outlined(self, Vector2(x + widths[i] / 2.0, y), str(w["text"]), size_big, colour)
-		x += widths[i]
+		var wide: float = -widths[i] if leftward else widths[i]
+		D.outlined(self, Vector2(x + wide / 2.0, y), str(w["text"]), size_big, colour)
+		x += wide
 	var next_words := words.filter(func(w): return int(w["line"]) == current + 1)
 	if not next_words.is_empty():
-		var text := " ".join(next_words.map(func(w): return str(w["text"])))
+		var text := Lyrics.line(next_words.map(func(w): return str(w["text"])))
 		D.text(self, Vector2(rect.get_center().x, y + 46), text, 20, Color8(120, 128, 160), "center", "middle")
 
 

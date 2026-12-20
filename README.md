@@ -17,7 +17,7 @@ you play along on the real thing.
 * **Singing:** the analyser follows the song's separated vocals for the melody;
   you sing along to a pitch track with the lyrics underneath, lighting up word by
   word. Lyrics come from you: an .lrc or .txt beside the song, the file's own
-  lyrics tag, or pasted in the game (never fetched), and they stay on your
+  lyrics tag, or pasted in the game (never fetched), in any alphabet, and they stay on your
   machine. Any octave counts, difficulty sets how close is close enough, and there
   are singing lessons, Tune for your microphone, and Learn this song. Rapped and
   spoken parts become syllables to say in time, at any pitch.
@@ -33,8 +33,8 @@ you play along on the real thing.
   speed and difficulty, to know how it should sound before you play it. In the chart editor it's the quickest
   way to find a wrong note. (With a microphone, wear headphones: it would hear the game's notes too.)
 * **Fix a chart by playing it:** where the analyser got a passage wrong, pick the bars in the chart editor, press
-  Record and play it right, on drums, keys, a guitar or a bass. It's written down on the beat, with strings,
-  frets and difficulty levels. You can also copy good bars over bad ones, or move them an octave.
+  Record and play it right, on drums, keys, a guitar or a bass, or sing it. It's written down on the beat, with
+  strings, frets and difficulty levels. You can also copy good bars over bad ones, or move them an octave.
 * **Practise the hard part:** after a song, see how every bar went and loop the
   few that gave you trouble, slower at first.
 * **Today's practice:** about ten minutes in three steps: your next lesson, the bars

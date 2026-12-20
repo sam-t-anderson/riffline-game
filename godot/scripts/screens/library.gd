@@ -11,6 +11,7 @@ const LISTENER := 2  # the same as in src/riffline/engine/voices.py (a test comp
 const D := preload("res://scripts/draw.gd")
 const UI := preload("res://scripts/ui.gd")
 const Songs := preload("res://scripts/songs.gd")
+const Lyrics := preload("res://scripts/lyrics.gd")
 const Instruments := preload("res://scripts/instruments.gd")
 const Targets := preload("res://scripts/targets.gd")
 const Lessons := preload("res://scripts/lessons.gd")
@@ -188,11 +189,12 @@ static func sort_songs(list: Array, by: String, scores, added: Dictionary, rate 
 	## Indexes into `list`, in the chosen order (newest or best first where that's the point).
 	## `rate`: a song's rating for the part being played, 0 without one (those go last).
 	var order := range(list.size())
-	var key := func(i: int):
+	var titles := list.map(func(song): return Songs.plain(Songs.title(song)))
+	var keys := range(list.size()).map(func(i: int):
 		var song: Dictionary = list[i]
 		match by:
 			"artist":
-				return str(song["chart"]["song"].get("artist", "")).to_lower() + "\u0001" + Songs.title(song).to_lower()
+				return Songs.plain(str(song["chart"]["song"].get("artist", ""))) + "\u0001" + titles[i]
 			"added":
 				return -int(added.get(song["id"], 0))
 			"played":
@@ -202,16 +204,13 @@ static func sort_songs(list: Array, by: String, scores, added: Dictionary, rate 
 			"easiest", "hardest":
 				var hard: float = rate.call(song) if rate.is_valid() else 0.0
 				return 99.0 if hard <= 0.0 else (hard if by == "easiest" else -hard)
-		return Songs.title(song).to_lower()
-	order.sort_custom(func(a, b):
-		var ka = key.call(a)
-		var kb = key.call(b)
-		return ka < kb if ka != kb else Songs.title(list[a]).to_lower() < Songs.title(list[b]).to_lower())
+		return titles[i])
+	order.sort_custom(func(a, b): return keys[a] < keys[b] if keys[a] != keys[b] else titles[a] < titles[b])
 	return order
 
 
 func _fill_list() -> void:
-	var query := _search.text.strip_edges().to_lower()
+	var query := Songs.plain(_search.text.strip_edges())
 	var s: Dictionary = main.settings.data
 	_list.clear()
 	_covers_due.clear()
@@ -223,7 +222,7 @@ func _fill_list() -> void:
 		var song: Dictionary = songs[i]
 		var chart: Dictionary = song["chart"]
 		var who: String = chart["song"].get("artist", "")
-		if query != "" and not (query in Songs.title(song).to_lower() or query in who.to_lower()):
+		if query != "" and not (query in Songs.plain(Songs.title(song)) or query in Songs.plain(who)):
 			continue
 		var fav: bool = main.scores.is_favourite(song["id"])
 		if s["favourites_only"] and not fav:
@@ -739,7 +738,7 @@ func _share(song: Dictionary) -> void:
 	box.add_child(v)
 	box.confirmed.connect(func():
 		var save := _dialog(FileDialog.FILE_MODE_SAVE_FILE, ["*.riffline ; Riffline song packs"])
-		save.current_file = Importer.slug(Songs.title(song)) + ".riffline"
+		save.current_file = Importer.file_name(Songs.title(song)) + ".riffline"
 		save.file_selected.connect(func(path: String):
 			var error := SongMedia.export_pack(song, path, audio.button_pressed)
 			main.notify(error if error != "" else tr("Saved %s") % path.get_file()))
@@ -774,7 +773,7 @@ func _export_midi(song: Dictionary, format := "mid") -> void:
 	box.confirmed.connect(func():
 		var ext := ".musicxml" if xml else ".mid"
 		var save := _dialog(FileDialog.FILE_MODE_SAVE_FILE, ["*.musicxml ; MusicXML scores"] if xml else ["*.mid ; MIDI files"])
-		save.current_file = Importer.slug(Songs.title(song)) + ext
+		save.current_file = Importer.file_name(Songs.title(song)) + ext
 		save.file_selected.connect(func(path: String):
 			path = UI.with_ending(path, ext)
 			var error: String = MusicXmlExport.save(song["chart"], path, words.button_pressed) if xml else \
@@ -924,14 +923,14 @@ func _edit_lyrics(song: Dictionary) -> void:
 	var current: Array = song["chart"]["tracks"].get("vocals", {}).get("lyrics", [])
 	var lines := {}
 	for w in current:
-		lines[int(w["line"])] = (lines.get(int(w["line"]), "") + " " + str(w["text"])).strip_edges()
+		lines[int(w["line"])] = Lyrics.line([lines.get(int(w["line"]), ""), str(w["text"])])
 	var keys := lines.keys()
 	keys.sort()
 	text.text = "\n".join(keys.map(func(k): return lines[k]))
 	box.add_child(text)
 	box.add_child(UI.button(tr("Load a file (.lrc or .txt)…"), func():
 		var pick := _dialog(FileDialog.FILE_MODE_OPEN_FILE, ["*.lrc, *.txt ; Lyrics", "* ; All files"])
-		pick.file_selected.connect(func(path: String): text.text = FileAccess.get_file_as_string(path))
+		pick.file_selected.connect(func(path: String): text.text = _read_text(path))
 		pick.popup_centered_ratio(0.7), false, Vector2(0, 40)))
 	dialog.add_child(box)
 	dialog.confirmed.connect(func():
@@ -954,6 +953,17 @@ func _edit_lyrics(song: Dictionary) -> void:
 				tr("Couldn't add those lyrics: ") + Importer.readable_error(last), folder.get_file())))
 	add_child(dialog)
 	dialog.popup_centered()
+
+
+func _read_text(path: String) -> String:
+	## A text file in whatever encoding: the analyser knows the old ones (engine/text.py).
+	var engine: Array = main.importer.engine
+	var out := []
+	if OS.execute(engine[0], PackedStringArray(engine.slice(1) + ["text", path]), out) == 0 and not out.is_empty():
+		var said = JSON.parse_string(str(out[0]).strip_edges())
+		if said is Dictionary and said.has("text"):
+			return said["text"]
+	return FileAccess.get_file_as_string(path)
 
 
 static func _heard_by_an_older_analyser(vocals: Dictionary) -> bool:

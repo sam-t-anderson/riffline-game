@@ -26,6 +26,7 @@ func check(ok: bool, what: String) -> void:
 
 
 func _run() -> void:
+	OS.set_environment("PYTHON_MANAGER_AUTOMATIC_INSTALL", "")
 	Songs.library_override = "user://flow-check-%d" % OS.get_process_id()  # nothing of the player's own
 	var folder := Songs.library_override.path_join("mine")
 	DirAccess.make_dir_recursive_absolute(folder)
@@ -40,6 +41,7 @@ func _run() -> void:
 	await process_frame
 	for kept in [main.settings, main.scores, main.achievements, main.setlists]:
 		kept.persist = false
+	check(OS.get_environment("PYTHON_MANAGER_AUTOMATIC_INSTALL") == "false", "looking for the analyser doesn't make Windows download Python")
 	main.scores.data = load("res://scripts/scores.gd").new().data
 	main.achievements.data = {"unlocked": {}, "instruments": {}}
 	main.settings.data = load("res://scripts/settings.gd").new().data
@@ -59,6 +61,7 @@ func _run() -> void:
 	await _hear_the_part()
 	await _whole_bars()
 	await _strum_in()
+	await _sing_in()
 	await _editor_keys()
 	await _daily()
 	main.queue_free()
@@ -552,6 +555,59 @@ func _whole_bars() -> void:
 	main.show_library()
 
 
+func _sing_in() -> void:
+	## A bar of the tune sung again, into the microphone; and the same from a keyboard.
+	var demo := Songs.load_song("res://songs/demo", "builtin")
+	main.live_audio.active = true
+	main.live_audio.mix_rate = 22050.0
+	main.show_editor(demo, "vocals", 3.0)
+	var editor: Control = main.current
+	await _wait(0.1)
+	editor.show_bars(true)
+	var bars: RefCounted = editor.bars
+	check(bars.snap == 0, "singing isn't moved onto the beat")
+	bars.choose(2, 2)
+	var words: int = editor.chart["tracks"]["vocals"]["lyrics"].size()
+	var beat: float = (bars.end() - bars.start()) / 4.0
+	var tune := [[0.0, 62], [1.0, 64], [2.0, 65]]
+	bars.record()
+	var began: float = main.transport.now()
+	var pcm := PackedFloat32Array()
+	pcm.resize(int((bars.end() - began + 1.0) * 22050.0))
+	for n in tune:
+		var from := int((bars.start() + n[0] * beat - began) * 22050.0)
+		for i in int(beat * 0.9 * 22050.0):
+			var t := i / 22050.0
+			var swing := TAU * 440.0 * pow(2.0, (n[1] - 69) / 12.0) * t
+			pcm[from + i] = (sin(swing) + 0.4 * sin(2.0 * swing)) * 0.15 * minf(1.0, minf(t, beat * 0.9 - t) / 0.03)
+	await _let_hear(pcm, began, bars)
+	var got: Array = editor.chart["tracks"]["vocals"]["notes"].filter(func(n): return editor.Passage.inside(editor._beats(), n, bars.start(), bars.end()))
+	check(got.map(func(n): return int(n["midi"])) == [62, 64, 65] and range(3).all(func(i): return absf(got[i]["t"] - bars.start() - tune[i][0] * beat) < 0.06), "sung in: %s" % [got])
+	check(editor.chart["tracks"]["vocals"]["lyrics"].size() == words, "the words are still there")
+	main.live_audio.active = false
+	bars.record()
+	await _play_along([[bars.start() + beat, 67, beat]], bars)
+	got = editor.chart["tracks"]["vocals"]["notes"].filter(func(n): return editor.Passage.inside(editor._beats(), n, bars.start(), bars.end()))
+	check(got.map(func(n): return int(n["midi"])) == [67], "or played on a keyboard")
+	editor.dirty = false
+	main.show_library()
+
+
+func _let_hear(pcm: PackedFloat32Array, began: float, bars: RefCounted) -> void:
+	## Sound into the game's ear as time passes, as a sound card would give it, until the recording is written down.
+	var fed := 0
+	while bars.busy():
+		if bars.recorder:
+			var upto := mini(pcm.size(), int((main.transport.now() - began) * 22050.0))
+			var block := PackedVector2Array()
+			for i in range(fed, upto):
+				block.append(Vector2(pcm[i], pcm[i]))
+			if not block.is_empty():
+				main.live_audio.on_sound.call(block, Time.get_ticks_usec() - int(block.size() / 22050.0 * 1e6))
+			fed = upto
+		await process_frame
+
+
 func _editor_keys() -> void:
 	## The editor's shortcuts work for somebody who plays on the computer keyboard, where many of those keys are drums or
 	## piano keys; they're that only while recording.
@@ -617,17 +673,7 @@ func _strum_in() -> void:
 				var sound: PackedFloat32Array = load("res://scripts/part_sound.gd").pluck(int(strings[s]) + int(chord["frets"][s]), false)
 				for i in int(beat * 0.45 * 22050.0):
 					pcm[int((t - began + s * 0.004) * 22050.0) + i] += sound[i] * 0.12
-	var fed := 0
-	while bars.busy():
-		if bars.recorder:
-			var upto := mini(pcm.size(), int((main.transport.now() - began) * 22050.0))
-			var block := PackedVector2Array()
-			for i in range(fed, upto):
-				block.append(Vector2(pcm[i], pcm[i]))
-			if not block.is_empty():
-				main.live_audio.on_sound.call(block, Time.get_ticks_usec() - int(block.size() / 22050.0 * 1e6))
-			fed = upto
-		await process_frame
+	await _let_hear(pcm, began, bars)
 	var got: Array = editor.targets.filter(func(t): return editor.Passage.inside(editor._beats(), t, bars.start(), bars.end()))
 	check(got.map(func(t): return t["label"]) == [chord["name"], chord["name"], chord["name"], chord["name"], chord["name"]] and range(got.size()).all(func(i): return absf(got[i]["t"] - times[i]) < 0.03),
 		"five strums of %s, where they were played: %s" % [chord["name"], got.map(func(t): return [t["label"], t["t"]])])

@@ -21,7 +21,7 @@ from .drums import DrumHit, refine_times, transcribe_drums
 from .fretting import assign_frets, infer_tuning
 from .instruments import KEYS_RANGE, MAX_FRET, TRANSCRIBE_RANGE, TUNINGS, Tuning
 from .notes import Note, basic_pitch_available, join_slides, transcribe_basic_pitch, transcribe_pyin
-from . import lyrics as lyrics_mod
+from . import lyrics as lyrics_mod, text as texts
 from .cover import save_cover
 from .loudness import measure as measure_loudness
 from .speech import transcribe_speech
@@ -126,7 +126,7 @@ def vocals_track(vnotes: list[Note], audio_path: Path, tags: dict, options: Opti
     lyrics, or None with none of them."""
     found = None
     if options.lyrics:
-        found = (Path(options.lyrics).read_text(encoding="utf-8", errors="replace"), "provided")
+        found = (texts.read(options.lyrics), "provided")
     else:
         found = lyrics_mod.find(audio_path, tags)
     lines = lyrics_mod.parse(found[0]) if found else []

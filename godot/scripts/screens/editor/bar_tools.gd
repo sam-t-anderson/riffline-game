@@ -17,7 +17,7 @@ var first := -1  ## the bars chosen, or -1
 var last := -1
 var looping := false
 var recorder: Recorder  ## while a passage is played in
-var snap := 4  ## what's played in moves to the nearest: 4 sixteenth, 3 triplet, 0 stays
+var snap := -1  ## what's played in moves to the nearest: 4 sixteenth, 3 triplet, 0 stays (-1: not chosen yet)
 var one_note := false  ## guitar: single notes are played in, no strums
 var _bars: Array = []
 var _clip := {}  ## the bars copied
@@ -46,6 +46,8 @@ func end() -> float:
 # ---- what's shown -----------------------------------------------------------------------------------------
 
 func show(list: VBoxContainer) -> void:
+	if snap < 0:
+		snap = 0 if editor.play_as == "vocals" else 4  # singers lean on the beat: they're written down as they are
 	_bars = BarStrip.measure(editor._song_copy(), editor.targets)
 	list.add_theme_constant_override("separation", 10)
 	if _bars.is_empty():
@@ -63,7 +65,7 @@ func show(list: VBoxContainer) -> void:
 		choose(a, b)
 		editor._seek(start()))
 	list.add_child(strip)
-	if editor.play_as in PartSound.PLAYED:
+	if editor.play_as in PartSound.PLAYED or editor.play_as == "vocals":
 		list.add_child(_record_row())
 	var row: HFlowContainer = editor._row("")
 	_chosen = row.get_child(0)
@@ -105,7 +107,8 @@ func _swap_row() -> HFlowContainer:
 
 
 func _record_row() -> HFlowContainer:
-	var row: HFlowContainer = editor._row(editor.tr("Play them in"))
+	var sings: bool = editor.play_as == "vocals"
+	var row: HFlowContainer = editor._row(editor.tr("Sing them in") if sings else editor.tr("Play them in"))
 	row.get_child(0).custom_minimum_size.x = 130
 	var go := UI.button(editor.tr("Stop") if recorder else editor.tr("Record"), func():
 		if recorder:
@@ -114,7 +117,7 @@ func _record_row() -> HFlowContainer:
 			record(), true, Vector2(110, 34))
 	go.disabled = _writer != null
 	row.add_child(go)
-	var snaps := UI.segmented([[4, editor.tr("To sixteenths"), true], [3, editor.tr("To triplets"), true], [0, editor.tr("As I play"), true]], snap,
+	var snaps := UI.segmented([[4, editor.tr("To sixteenths"), true], [3, editor.tr("To triplets"), true], [0, editor.tr("As I sing") if sings else editor.tr("As I play"), true]], snap,
 		func(v): snap = v)
 	snaps.custom_minimum_size = Vector2(400, 0)
 	row.add_child(snaps)
@@ -132,9 +135,13 @@ func _record_row() -> HFlowContainer:
 
 func _how() -> String:
 	if _writer:
-		return editor.tr("Writing down what you played…")
+		return editor.tr("Writing it down…")
 	if recorder:
 		return editor.tr("Get ready: a bar of the song comes first.")
+	if editor.play_as == "vocals":
+		return editor.tr("The song plays a bar before these, then sing along. Your tune replaces what's there (Undo brings it back); the words stay.") + " " \
+			+ (editor.tr("Wear headphones, or the microphone hears the song too.") if editor.main.live_audio.active
+			else editor.tr("To sing, turn the audio input on in Settings. You can also play the tune on a MIDI keyboard."))
 	var text: String = editor.tr("The song plays a bar before these, then play along. What you play replaces what's there (Undo brings it back).")
 	if editor.play_as in ["guitar", "bass"]:
 		text += " " + (editor.tr("With a microphone, wear headphones.") if editor.main.live_audio.active
@@ -230,7 +237,7 @@ func record() -> void:
 	var chart: Dictionary = editor.chart
 	recorder = Recorder.new(editor.main, editor.play_as, editor._track(), float(chart.get("reference", {}).get("offsetCents", 0.0)))
 	recorder.one_note = one_note
-	_taps = TapSounds.create(editor.main, editor.play_as)
+	_taps = TapSounds.create(editor.main, "drums" if editor.play_as == "drums" else "keys")
 	if _taps:
 		editor.add_child(_taps)
 	editor.main.input_hub.note.connect(_on_note)

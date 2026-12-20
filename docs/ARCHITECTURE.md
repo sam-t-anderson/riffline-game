@@ -264,6 +264,11 @@ decided while you play. `by_ear.gd` listens afterwards, when it's known where ea
   such list was wrong one time in five even with clean sound.
 * A pitch that moves on while the string still rings is a hammer-on or pull-off.
 
+A voice is followed by its pitch, 80 times a second. The notes are the cheapest way through it, where being off a
+semitone costs a little all the time and moving to another costs once: vibrato and slides stay in their note, a step
+of a semitone doesn't. A breath or a consonant starts a note again. What somebody sings sharp or flat all along is
+taken off first.
+
 It runs on threads and takes about a second for ten bars. Then the notes go to the nearest sixteenth or triplet (or
 stay put), get strings and frets with as little moving of the hand as possible, and their levels are chosen like
 everybody else's.
@@ -343,6 +348,20 @@ either side, because a soft hi-hat between two kicks is real.
 In the game `harmony.gd` makes up a voice for songs without one: for every note of the tune an interval is
 chosen, all together, by the cheapest way through (thirds are free; notes outside the key or the chord cost,
 and so does moving more than the tune does). `guide_tone.gd` sings a part as one track along the song.
+
+### Words in any alphabet
+`text.py` is for what comes from other programs. A lyrics file that isn't UTF-8 is read in the old code page that makes
+the most sense of it (Japanese by its hiragana, Korean and Chinese by their everyday characters, the rest by which
+letters a language uses and how often), and so are the texts of a MIDI file, all of them together, since a syllable
+alone says too little. Titles that old taggers wrote as Western European ("Ñîëíöå") are put right. A file without tags
+is taken as "Artist - Title".
+
+Japanese and Chinese have no spaces, so each character is a word there, with its small kana and punctuation. A word
+gets as many notes as it has syllables: groups of vowels in alphabets that write them all, characters in Japanese,
+Chinese and Korean, and a guess by length where vowels are mostly left out. `lyrics.gd` draws lines from the right
+where they're read from there. What the analyser prints for the game is always UTF-8.
+
+The game's own typeface has Latin letters only; for others Godot uses the system's.
 
 ### Notes from a file
 `score.py` reads MIDI files and MusicXML into one shape: parts with notes in quarter notes from the start,

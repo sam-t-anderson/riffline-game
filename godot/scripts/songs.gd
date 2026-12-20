@@ -108,6 +108,14 @@ static func title(song: Dictionary) -> String:
 	return Words.t(said) if song.get("origin", "") == "lesson" else said
 
 
+static func plain(text: String) -> String:
+	## For finding and sorting: small letters without their accents, so "beyonce" finds Beyoncé.
+	var out := TextServerManager.get_primary_interface().strip_diacritics(text.to_lower())
+	for pair in [["ł", "l"], ["ø", "o"], ["đ", "d"], ["ð", "d"], ["ß", "ss"], ["æ", "ae"], ["œ", "oe"], ["ı", "i"], ["’", "'"]]:
+		out = out.replace(pair[0], pair[1])
+	return out
+
+
 static func duration(song: Dictionary) -> float:
 	return float(song["chart"]["song"]["durationSec"])
 

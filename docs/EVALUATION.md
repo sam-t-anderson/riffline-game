@@ -178,7 +178,13 @@ Most strums that go wrong become a near relative (G for Bm) or their lowest stri
 with the song running, the demo's bass line and strums, the bass line of Clarity and a guitar line of Follow You came
 out whole, 268 of 268, at most 14 ms from where they were played. Drums and keys over MIDI: 261 of 261.
 
-Not measured: real guitars and basses, amplifiers with a lot of distortion, and microphones in a room.
+**Sung in.** The tunes found in the same three songs, sung by a synthesized voice (vowels with vibrato, glides and a
+little out of tune, different every run): 517 of 522 notes found, 497 of them (95%) with the right pitch, none extra.
+On the songs' own separated vocals, which have harmonies and echoes in them, it can only be compared with what the
+analyser found there: where both hear singing they agree on the pitch 82 to 92% of the time.
+
+Not measured: real guitars and basses, amplifiers with a lot of distortion, microphones in a room, and somebody
+singing along at home.
 
 ### Tried and not kept
 
