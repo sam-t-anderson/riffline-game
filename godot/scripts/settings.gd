@@ -31,7 +31,9 @@ var data := {
 	"menu_sounds": true,
 	"tap_sounds": true,  ## drums and keys on the screen or the computer keyboard make a sound
 	"guide_tone": false,  ## vocals: a soft tone sings your part with you
-	"hear_part": false,  ## guitar, bass, keys and drums: the game plays your part too (part_sound.gd)
+	"hear_part": false,
+	"note_cues": false,  ## a short sound just before each note, saying what's coming (note_cues.gd)
+	"cue_lead": 0.5,  ## how early, in beats  ## guitar, bass, keys and drums: the game plays your part too (part_sound.gd)
 	"follow_me": false,  ## the difficulty goes up and down with how you play (follow.gd)
 	"listen_back": true,  ## keep each run (in memory) until the next, to hear it after the song
 	"take_level": 0.0,  ## listening back: how much louder (dB) you are than usual against the song
@@ -87,7 +89,7 @@ const FORMS := {"input_delay_detail": {"*": {"*": 0.0}}, "input_delay_found": {"
 		"difficulty?": 1.0}], "done!": [true], "language?": ""}}
 const CHOICES := {"mode": ["names", "diagram"], "fail_mode": ["off", "forgiving", "normal", "strict"], "drum_style": ["fan", "kit", "lanes", "lanes-bar"],
 	"keys_hand": ["both", "left", "right"], "pads_layout": ["kit", "melodic"], "library_sort": ["title", "artist", "added", "played", "best", "easiest", "hardest"],
-	"library_show": ["all", "favourites", "mine", "new", "easy", "hard", "recent"],
+	"library_show": ["all", "favourites", "mine", "new", "easy", "hard", "recent"], "cue_lead": [0.25, 0.5, 1.0],
 	"play_as": Instruments.PLAY_AS, "keyboard_size": [25, 32, 37, 49, 61, 76, 88], "audio_channel": [0, 1]}
 const RANGES := {"difficulty": [1, 4], "speed": [0.25, 1.5], "part_volume": [0.0, 1.0], "note_speed": [0.5, 2.5], "ui_scale": [0.75, 1.5],
 	"background_dim": [0.0, 1.0], "input_gate": [0.0005, 0.1], "take_level": [-12.0, 12.0], "keyboard_low": [0, 103]}

@@ -2365,6 +2365,51 @@ func test_safe_files() -> void:
 	check(not Main.place_fits([4600, 50, 1280, 760, 0], screens) and not Main.place_fits([100, -600, 1280, 760, 0], screens),
 		"one off every screen (a screen unplugged since) isn't")
 	check(not Main.place_fits([100, 80, 120, 90, 0], screens) and not Main.place_fits([], screens), "nor one too small, or none")
+	# Note cues: what's coming, a little before it comes.
+	var Cues := load("res://scripts/note_cues.gd")
+	var every_half := []
+	for i in 13:
+		every_half.append(i * 0.5)
+	var drum_notes: Array = Cues.notes_of([{"t": 2.0, "d": 0.0, "parts": [{"lane": "hihat"}], "open": true},
+		{"t": 1.0, "d": 0.0, "parts": [{"lane": "kick"}]}, {"t": 1.01, "d": 0.0, "parts": [{"lane": "hihat"}]}], "drums")
+	check(drum_notes.map(func(n): return n["parts"]) == [["kick"], ["hihat"], ["hihat-open"]], "cues: the notes in time order, an open hi-hat its own")
+	var drum_cues: Array = Cues.cues(drum_notes, every_half, 0.5, "drums")
+	check(drum_cues.size() == 2 and is_equal_approx(drum_cues[0][0], 0.75) and drum_cues[0][1] == ["hihat", "kick"],
+		"drums hit together are one cue, half a beat early: %s" % [drum_cues])
+	check(is_equal_approx(drum_cues[1][0], 1.75) and is_equal_approx(drum_cues[1][2], 0.26), "an open hi-hat rings longer than a closed one")
+	var slower: Array = every_half.slice(0, 5) + [3.0, 4.0, 5.0]
+	check(is_equal_approx(Cues.cues([{"t": 3.5, "parts": [60]}], slower, 1.0, "keys")[0][0], 2.5), "a beat early is a beat of the tempo there")
+	check(Cues.cues([{"t": 0.1, "parts": [60]}], every_half, 0.5, "keys").is_empty(), "a cue that would come before the song begins is left out")
+	var quick: Array = Cues.cues([{"t": 2.0, "parts": [64]}, {"t": 2.125, "parts": [65]}, {"t": 2.25, "parts": [60, 64, 67]}], every_half, 0.25, "keys")
+	check(quick.map(func(c): return snappedf(c[2], 0.01)) == [0.12, 0.12, 0.16] and quick[2][1] == [60, 64, 67],
+		"each cue ends before the next; a chord is one: %s" % [quick])
+	var sung: Array = Cues.notes_of([{"t": 1.0, "d": 0.5, "kind": "sung", "parts": [{"midi": 62}]},
+		{"t": 1.6, "d": 0.5, "kind": "sung", "parts": [{"midi": 64}]}, {"t": 3.0, "d": 0.5, "kind": "sung", "parts": [{"midi": 67}]},
+		{"t": 5.0, "d": 0.4, "kind": "spoken", "parts": [{"spoken": true}]}], "vocals")
+	check(sung == [{"t": 1.0, "parts": [62]}, {"t": 3.0, "parts": [67]}, {"t": 5.0, "parts": [0]}], "a singer is cued the first note of each line: %s" % [sung])
+	check(Cues.pitch_of(28, "bass") == 52 and Cues.pitch_of(40, "guitar") == 52 and Cues.pitch_of(108, "keys") == 96
+		and Cues.pitch_of(45, "vocals") == 57 and Cues.pitch_of(0, "vocals") == Cues.SPOKEN, "low notes are cued where small loudspeakers play them, high ones lower")
+	var kit_pans := {"hihat": -0.5, "kick": 0.0}
+	var wav: AudioStreamWAV = Cues.track([[0.5, ["hihat"], 0.16], [1.0, ["kick"], 0.16]], "drums", kit_pans)
+	var data := wav.data
+	var first := -1
+	for f in data.size() / 4:
+		if data.decode_s16(f * 4) != 0 or data.decode_s16(f * 4 + 2) != 0:
+			first = f
+			break
+	var sides := func(from: float):
+		var l := 0.0
+		var r := 0.0
+		for f in range(int(from * Cues.RATE), int((from + 0.05) * Cues.RATE)):
+			l += absf(data.decode_s16(f * 4))
+			r += absf(data.decode_s16(f * 4 + 2))
+		return [l, r]
+	var hat: Array = sides.call(0.5)
+	var kick: Array = sides.call(1.0)
+	check(wav.stereo and wav.mix_rate == Cues.RATE and first - roundi(0.5 * Cues.RATE) in [0, 1] and data.size() == (roundi(1.0 * Cues.RATE) + int(0.16 * Cues.RATE)) * 4,
+		"the cues as one stereo track, each at its time")
+	check(hat[0] > 1.4 * hat[1] and absf(kick[0] - kick[1]) < 0.05 * kick[0], "a drum is heard from where it sits on the kit (%s, %s)" % [hat, kick])
+
 	# Scores, settings.
 	var Scores := load("res://scripts/scores.gd")
 	var kept: RefCounted = Scores.new()

@@ -138,11 +138,25 @@ func _take_away(prefix: String) -> void:
 
 func set_guides(streams: Array, gain_db := 0.0) -> void:
 	## Tones that sing a part (guide_tone.gd) along with the song, at any time; [] for none.
-	_take_away("guide:")
+	set_tracks("guide", streams, gain_db)
+
+
+func set_tracks_gain(kind: String, gain_db: float) -> void:
+	## Louder or quieter (-80: not heard) without making them again.
+	for name in _own_gain.keys():
+		if str(name).begins_with(kind + ":"):
+			_own_gain[name] = gain_db
+			players[name].volume_db = gain_db
+
+
+func set_tracks(kind: String, streams: Array, gain_db := 0.0) -> void:
+	## Sound the game makes along with the song, at any time: "guide" (the part sung or played) or "cue" (note cues,
+	## note_cues.gd); [] for none.
+	_take_away(kind + ":")
 	if master == null:
 		return
 	for i in streams.size():
-		var name := "guide:%d" % i
+		var name := "%s:%d" % [kind, i]
 		_add_player(name, streams[i])
 		_own_gain[name] = gain_db
 		players[name].pitch_scale = speed

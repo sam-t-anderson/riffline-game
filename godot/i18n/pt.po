@@ -1569,6 +1569,10 @@ msgid "Playing into a microphone? Use headphones: the game's notes are hard to t
 msgstr "Tocando num microfone? Use fones de ouvido: as notas do jogo são difíceis de distinguir das suas."
 
 #: main.gd
+msgid "Playing into a microphone? Headphones keep the cues out of it."
+msgstr "Tocando num microfone? Com fones de ouvido os avisos não chegam nele."
+
+#: main.gd
 msgid "Couldn't save everything. Is the disk full?"
 msgstr "Não foi possível salvar tudo. O disco está cheio?"
 
@@ -3934,6 +3938,15 @@ msgid "Guide tone (sings your part)"
 msgstr "Tom guia (canta sua parte)"
 
 #: screens/play/pause_menu.gd
+#: screens/settings_screen.gd
+msgid "Note cues (hear what's coming)"
+msgstr "Avisos de nota (ouvir o que vem)"
+
+#: screens/play/pause_menu.gd
+msgid "A sound just before each note, to play without watching the highway. How early: Settings."
+msgstr "Um som logo antes de cada nota, para tocar sem olhar a pista. Com quanta antecedência: Configurações."
+
+#: screens/play/pause_menu.gd
 msgid "Wait mode"
 msgstr "Modo espera"
 
@@ -4820,6 +4833,22 @@ msgstr "Reduzir movimento (fundo parado, trocas rápidas)"
 #: screens/settings_screen.gd
 msgid "High contrast (brighter words and edges)"
 msgstr "Alto contraste (textos e bordas mais claros)"
+
+#: screens/settings_screen.gd
+msgid "A sound just before each note, to play without watching the highway. How early it comes:"
+msgstr "Um som logo antes de cada nota, para tocar sem olhar a pista. Com quanta antecedência:"
+
+#: screens/settings_screen.gd
+msgid "A quarter beat"
+msgstr "Um quarto de tempo"
+
+#: screens/settings_screen.gd
+msgid "Half a beat"
+msgstr "Meio tempo"
+
+#: screens/settings_screen.gd
+msgid "A beat"
+msgstr "Um tempo"
 
 #: screens/settings_screen.gd
 msgid "Backgrounds"

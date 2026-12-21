@@ -3,6 +3,7 @@
 extends RefCounted
 
 var transport: Node
+var kind := "guide"  ## which of the transport's tracks (Transport.set_tracks)
 var _task := -1
 var _made: Array = []  ## tracks, when the thread is done
 var _next = null  ## [what makes the tracks, gain], if it changed while the thread was busy
@@ -26,7 +27,15 @@ func stop() -> void:
 	if _task >= 0:
 		_next = [func(): return [], 0.0]
 	else:
-		transport.set_guides([])
+		transport.set_tracks(kind, [])
+
+
+func level(gain_db: float) -> void:
+	## Louder or quieter, now and when tracks being made arrive.
+	_gain = gain_db
+	if _next != null:
+		_next[1] = gain_db
+	transport.set_tracks_gain(kind, gain_db)
 
 
 func busy() -> bool:
@@ -44,7 +53,7 @@ func tick() -> void:
 		_next = null
 		play(next[0], next[1])
 	else:
-		transport.set_guides(_made, _gain)
+		transport.set_tracks(kind, _made, _gain)
 		_made = []
 
 

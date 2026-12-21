@@ -4,6 +4,7 @@
 ##   godot --path godot -- --playtest=keys,drums,pads,guitar,bass,drums-keyboard
 ##       [--playtest-skill=perfect,good,half,poor,bad,silent] [--playtest-fail=off|forgiving|normal|strict]
 ##       [--playtest-delay=MS] [--playtest-out=FILE] [--playtest-song=FOLDER] [--playtest-level=1..4]
+##       [--playtest-cues=BEATS]
 ##   vocals: a synthesized voice (with vibrato) sings into the audio input.
 ##   guitar-capo: the guitar with a capo on the fifth fret, in open shapes.
 ##   vocals-harmony: the same voice, singing a third above the tune.
@@ -66,6 +67,7 @@ var _cone := Vector2.ZERO  ## the latest sample that went into the loudspeakers,
 var _shot_dir := ""
 var song_folder := ""  ## a song to play in place of the demo (--playtest-song)
 var level := 4  ## Easy (1) to Expert (--playtest-level)
+var cues := 0.0  ## note cues this many beats early, or 0 for none (--playtest-cues)
 var given_delay := 0.0  ## seconds the bot's instrument is late (--playtest-delay)...
 var delay := 0.0  ## ...in what's being played now
 
@@ -137,6 +139,8 @@ func _play(name: String, skill_name: String) -> void:
 		"vocals-harmony": {"%s:vocals" % song["id"]: "voice:above"}}.get(name, {})
 	main.input_hub.keyboard_enabled = name == "drums-keyboard"
 	main.settings.data["pads_layout"] = "melodic" if name == "pads-melodic" else "kit"
+	main.settings.data["note_cues"] = cues > 0.0
+	main.settings.data["cue_lead"] = cues if cues > 0.0 else 0.5
 	_touch = name == "keys-touch"
 	if _touch:
 		main.settings.data["mode"] = "diagram"  # the keyboard is drawn (and tappable) in Diagram view

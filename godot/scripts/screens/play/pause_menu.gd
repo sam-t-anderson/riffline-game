@@ -1,6 +1,7 @@
 ## The pause menu: how to play on the left, practising a stretch of the song on the right.
 extends RefCounted
 
+const NoteCues := preload("res://scripts/note_cues.gd")
 const BarStrip := preload("res://scripts/bar_strip.gd")
 const D := preload("res://scripts/draw.gd")
 const Instruments := preload("res://scripts/instruments.gd")
@@ -43,6 +44,12 @@ static func build(play: Control) -> Control:
 			play.tone.update())
 		hear.tooltip_text = Words.t("How it should sound, at any speed.")
 		left.add_child(hear)
+	if play.play_as in NoteCues.CUED:
+		var cues := UI.toggle(Words.t("Note cues (hear what's coming)"), s["note_cues"], func(v):
+			play.main.note_cues(v, play.play_as)
+			play.tone.update())
+		cues.tooltip_text = Words.t("A sound just before each note, to play without watching the highway. How early: Settings.")
+		left.add_child(cues)
 	left.add_child(UI.toggle(Words.t("Wait mode"), play.judge.wait_mode, func(v):
 		play.judge.wait_mode = v
 		play.assisted = play.assisted or v))

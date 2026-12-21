@@ -129,6 +129,11 @@ you play along on the real thing.
 * **Listen, then play:** the game plays two bars with your part turned up (and plays it too), then it's your
   turn; play them well and it moves on, else you hear them again. At the end, the whole song in one go. With a
   screen reader you hear what's happening as it plays: whose turn it is, each section's name, the result.
+* **Note cues:** a short sound just before each note says what's coming, so you can play without watching the
+  highway. Each drum has its own sound, heard from where it sits on your kit; guitar, bass and keys sound the note
+  itself; a singer hears the first note of each line. A quarter beat, half a beat or a beat early (Settings, and the
+  pause menu). A guitar or bass played into a microphone beside loudspeakers can take a cue for a note, so the
+  game suggests headphones there; singing isn't affected.
 * **Without a mouse:** every screen opens with something chosen, Tab or a gamepad's D-pad reaches every
   control, and Esc (or B) goes back. The kit layout and the bars after a song work with keys too. The choice
   shows only once a key or a gamepad is used.

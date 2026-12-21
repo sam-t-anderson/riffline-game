@@ -3,6 +3,7 @@
 ##   godot --headless --audio-driver Dummy --path godot --script res://tests/check_flows.gd
 extends SceneTree
 
+const NoteCues := preload("res://scripts/note_cues.gd")
 const Instruments := preload("res://scripts/instruments.gd")
 const D := preload("res://scripts/draw.gd")
 const Songs := preload("res://scripts/songs.gd")
@@ -74,6 +75,7 @@ func _run() -> void:
 	await _computer_asks()
 	await _without_mouse()
 	await _by_ear()
+	await _cues()
 	await _song_folders()
 	await _bin()
 	await _find_a_song()
@@ -1011,6 +1013,74 @@ func _without_mouse() -> void:
 	await _wait(0.05)
 	check(picked.size() == 1 and picked[0] == [1, 1] and "Bar 2" in said, "keys go through the bars and pick one")
 	main.show_menu()
+
+
+func _cues() -> void:
+	## Note cues: a track of their own along the song, in step with it at any speed, quiet while the game plays the part.
+	var s: Dictionary = main.settings.data
+	var demo := Songs.load_song("res://songs/demo", "builtin")
+	s["note_cues"] = true
+	var play: Control = main.show_play(demo, "drums")
+	var transport: Node = main.transport
+	await _until(func(): return not play.tone._cues.busy())
+	var cue: AudioStreamPlayer = transport.players.get("cue:0")
+	check(cue != null and cue.stream.stereo and cue.bus == "Music" and is_equal_approx(cue.volume_db, NoteCues.LEVEL),
+		"note cues play along with the song, on the bus that keeps their pitch")
+	play.tone.update()
+	check(not play.tone._cues.busy() and transport.players.get("cue:0") == cue, "...and aren't made again when nothing changed")
+	await _wait(0.6)
+	transport.seek(12.0)
+	transport.set_speed(0.5)
+	await _wait(0.4)
+	var apart: float = absf(cue.get_playback_position() - transport.master.get_playback_position())
+	check(cue.playing and cue.pitch_scale == 0.5 and apart < 0.05, "in step with the song after a jump and at half speed (%.3f s apart)" % apart)
+	transport.set_speed(1.0)
+	check(play.by_ear.start(0) and is_equal_approx(cue.volume_db, -80.0), "not heard while the game plays the part (listen, then play)")
+	play._finish_loop()
+	check(play.by_ear.phase == "play" and is_equal_approx(cue.volume_db, NoteCues.LEVEL), "heard again when it's your turn")
+	play.by_ear.stop()
+	check(_cue_switch(play), "the pause menu switches them")
+	s["note_cues"] = false
+	play.tone.update()
+	await _until(func(): return not play.tone._cues.busy())
+	check(not transport.players.has("cue:0"), "switched off, they're gone")
+	# Beside loudspeakers a microphone first works out how late they are, and the cues' sharp starts would get in the way.
+	s["note_cues"] = true
+	var guitar: Control = main.show_play(demo, "guitar")
+	await _wait(0.1)
+	var found: Dictionary = s["input_delay_found"]
+	var had: Dictionary = found.duplicate()
+	found.erase("guitar")
+	main.live_audio.active = true
+	main._told_cue_headphones = false
+	main.cue_headphones("vocals")
+	var sung: bool = main._told_cue_headphones
+	main.cue_headphones("guitar")
+	check(not sung and main._told_cue_headphones, "a guitar microphone is told about headphones, a singer isn't")
+	var held: float = guitar.tone._cue_level()
+	guitar._delay_found = true
+	var then: float = guitar.tone._cue_level()
+	guitar._delay_found = false
+	found["guitar"] = 120.0
+	var known: float = guitar.tone._cue_level()
+	main.live_audio.active = false
+	s["input_delay_found"] = had
+	check(held == -80.0 and then == NoteCues.LEVEL and known == NoteCues.LEVEL,
+		"a microphone's cues wait until the game knows how late the loudspeakers are (%s, %s, %s)" % [held, then, known])
+	s["note_cues"] = false
+	main.show_play(demo, "pads")
+	await _wait(0.1)
+	check(main.current.play_as == "pads" and not _cue_switch(main.current), "pads play the song's own sounds: no cues")
+	main.show_menu()
+
+
+func _cue_switch(play: Control) -> bool:
+	## Whether the play screen's pause menu has the note cues switch.
+	var menu: Control = load("res://scripts/screens/play/pause_menu.gd").build(play)
+	play.add_child(menu)
+	var found := _find_button(menu, "Note cues (hear what's coming)") != null
+	menu.free()
+	return found
 
 
 func _by_ear() -> void:
