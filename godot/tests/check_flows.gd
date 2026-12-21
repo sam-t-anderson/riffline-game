@@ -74,6 +74,7 @@ func _run() -> void:
 	await _computer_asks()
 	await _without_mouse()
 	await _by_ear()
+	await _song_folders()
 	main.queue_free()
 	await process_frame
 	for name in ["mine/chart.original.json", "mine/chart.json", "mine/chart.json.bak", "mine", "song-index.json", ""]:
@@ -1045,6 +1046,61 @@ func _by_ear() -> void:
 	check("%" in play._spoken.text and play._spoken.accessibility_live == AccessibilityServer.LIVE_POLITE, "...and the result at the end")
 	main.settings.data["listen_first"] = false
 	main.show_menu()
+
+
+func _song_folders() -> void:
+	## Many songs to a folder and back: doubles skipped, a damaged one told, a full disk, a copy cut off.
+	var Folders := load("res://scripts/song_folders.gd")
+	var work := "user://flow-folders-%d" % OS.get_process_id()
+	var library := Songs.library_override
+	var before: Array = Array(DirAccess.get_directories_at(library))
+	for name in ["One", "Two"]:  # two songs, as another computer would have copied them out
+		var folder := work.path_join("in").path_join(name.to_lower())
+		DirAccess.make_dir_recursive_absolute(folder)
+		var chart: Dictionary = Songs.load_song("res://songs/demo", "builtin")["chart"].duplicate(true)
+		chart["song"]["title"] = name
+		chart["audio"] = {}
+		var f := FileAccess.open(folder.path_join("chart.json"), FileAccess.WRITE)
+		f.store_string(JSON.stringify(chart))
+		f.close()
+		FileAccess.open(folder.path_join("chart.draft.json"), FileAccess.WRITE).store_string("{}")
+	DirAccess.make_dir_recursive_absolute(work.path_join("in/broken"))
+	FileAccess.open(work.path_join("in/broken/chart.json"), FileAccess.WRITE).store_string("{ not a chart")
+	DirAccess.make_dir_recursive_absolute(library.path_join("cut-off.partial"))
+	FileAccess.open(library.path_join("cut-off.partial/chart.json"), FileAccess.WRITE).store_string("{}")
+	check(not Songs.list_songs().any(func(s): return str(s["id"]).ends_with(".partial")), "a copy cut off half way isn't a song")
+	check(Folders.clear_leftovers(library) == 1 and not DirAccess.dir_exists_absolute(library.path_join("cut-off.partial")),
+		"...and is cleared away")
+	var copier: RefCounted = main.folders
+	var results := []
+	copier.finished.connect(func(r): results.append(r))
+	copier.bring_in(Folders.found_in(work.path_join("in")))
+	await _until(func(): return results.size() == 1)
+	var r: Dictionary = results[0]
+	var added: Array = Array(DirAccess.get_directories_at(library)).filter(func(n): return not n in before)
+	check(r["copied"].size() == 2 and r["unreadable"] == 1 and added.size() == 2
+		and not FileAccess.file_exists(library.path_join(added[0]).path_join("chart.draft.json")), "songs come in from a folder; a damaged one is told")
+	copier.bring_in(Folders.found_in(work.path_join("in")))
+	await _until(func(): return results.size() == 2)
+	check(results[1]["copied"].is_empty() and results[1]["there"] == 2, "songs that are there already aren't copied again")
+	var mine := Songs.list_songs().filter(func(s): return s["origin"] == "library" and Songs.title(s) in ["One", "Two"])
+	copier.send_out(mine, work.path_join("out"))
+	await _until(func(): return results.size() == 3)
+	var out: Array = Folders.found_in(work.path_join("out"))
+	check(results[2]["copied"].size() == 2 and out.size() == 2 and out.any(func(o): return o.get_file() == "riffline-one"), "songs go out to a folder, named so anybody can read them")
+	Folders.pretend_room = 0
+	copier.send_out(mine, work.path_join("full"))
+	await _until(func(): return results.size() == 4)
+	Folders.pretend_room = -1
+	check(results[3]["no_room"] and results[3]["copied"].is_empty() and Folders.found_in(work.path_join("full")).is_empty(), "a full disk is told, and nothing half copied stays")
+	var files: Array = Folders._files(str(mine[0]["folder"]))
+	check(files.back() == "chart.json", "a song's chart is copied last")
+	check(not copier._copy(str(mine[0]["folder"]), work.path_join("cut"), files + ["not-there.ogg"]) and not DirAccess.dir_exists_absolute(work.path_join("cut"))
+		and not DirAccess.dir_exists_absolute(work.path_join("cut.partial")), "a copy that fails leaves nothing behind")
+	for name in added:
+		Folders._remove(library.path_join(name))
+	Folders._remove(work)
+	DirAccess.remove_absolute(library.path_join("song-index.json"))
 
 
 func _daily() -> void:

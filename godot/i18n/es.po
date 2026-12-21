@@ -620,6 +620,7 @@ msgid "Your progress shows here after a couple of plays"
 msgstr "Tu progreso aparece aquí después de tocar un par de veces"
 
 #: importer.gd
+#: song_folders.gd
 #: song_media.gd
 #: take_file.gd
 msgid "There isn't enough room on the disk."
@@ -1519,6 +1520,11 @@ msgstr ""
 #, c-format
 msgid "   (+%d waiting)"
 msgstr "   (+%d en espera)"
+
+#: main.gd
+#, c-format
+msgid "Copying %s"
+msgstr "Copiando %s"
 
 #: main.gd
 #, c-format
@@ -2727,6 +2733,7 @@ msgid "Tick the songs you want first."
 msgstr "Marca primero las canciones que quieras."
 
 #: screens/get_songs.gd
+#: song_folders.gd
 #, c-format
 msgid "Added %d song."
 msgid_plural "Added %d songs."
@@ -2949,8 +2956,8 @@ msgid "Import songs…"
 msgstr "Importar canciones…"
 
 #: screens/library.gd
-msgid "Add a song folder…"
-msgstr "Añadir una carpeta…"
+msgid "Add songs from a folder…"
+msgstr "Añadir canciones de una carpeta…"
 
 #: screens/library.gd
 msgid "Open a song pack…"
@@ -2965,6 +2972,10 @@ msgid "Send to a phone…"
 msgstr "Enviar a un móvil…"
 
 #: screens/library.gd
+msgid "Copy songs to a folder…"
+msgstr "Copiar canciones a una carpeta…"
+
+#: screens/library.gd
 msgid "Add songs…"
 msgstr "Añadir canciones…"
 
@@ -2974,12 +2985,8 @@ msgid "%s  ·  %d BPM"
 msgstr "%s  ·  %d BPM"
 
 #: screens/library.gd
-msgid "On this device, add song folders made by Riffline on a computer"
-msgstr "En este dispositivo, añade carpetas de canciones hechas con Riffline en un ordenador"
-
-#: screens/library.gd
-msgid " (copy them into Riffline's folder in the Files app)."
-msgstr " (cópialas en la carpeta de Riffline en la app Archivos)."
+msgid "On this device, add songs made by Riffline on a computer: there, Copy songs to a folder… (a cloud folder works); here, Add songs from a folder…, or Get songs from a computer… over Wi-Fi."
+msgstr "En este dispositivo, añade canciones hechas por Riffline en un ordenador: allí, Copiar canciones a una carpeta… (sirve una carpeta en la nube); aquí, Añadir canciones de una carpeta…, o Traer de un ordenador… por wifi."
 
 #: screens/library.gd
 msgid "To import audio, set up Riffline's song analyser (README: \"Importing songs\"), or set its command in Settings."
@@ -3574,8 +3581,37 @@ msgid "Removed %s"
 msgstr "%s quitada"
 
 #: screens/library.gd
-msgid "That folder has no Riffline chart.json."
-msgstr "Esa carpeta no tiene un chart.json de Riffline."
+msgid "There are no Riffline songs in that folder."
+msgstr "No hay canciones de Riffline en esa carpeta."
+
+#: screens/library.gd
+msgid "Songs are being copied already."
+msgstr "Ya se están copiando canciones."
+
+#: screens/library.gd
+#: screens/send_songs.gd
+msgid "Your library has no songs of your own to send yet: import some first."
+msgstr "Aún no tienes canciones propias que enviar: importa alguna primero."
+
+#: screens/library.gd
+msgid "Copy songs to a folder"
+msgstr "Copiar canciones a una carpeta"
+
+#: screens/library.gd
+msgid "Choose the folder…"
+msgstr "Elegir la carpeta…"
+
+#: screens/library.gd
+msgid "Each song goes into a folder of its own, with its sound, for your own devices. On another computer, or a phone that reads the same cloud folder: Add songs from a folder…"
+msgstr "Cada canción va en su propia carpeta, con su sonido, para tus propios dispositivos. En otro ordenador, o en un teléfono que lea la misma carpeta en la nube: Añadir canciones de una carpeta…"
+
+#: screens/library.gd
+msgid "All"
+msgstr "Todas"
+
+#: screens/library.gd
+msgid "None"
+msgstr "Ninguna"
 
 #: screens/menu.gd
 msgid "Set up my instrument"
@@ -4411,10 +4447,6 @@ msgid "this computer"
 msgstr "este ordenador"
 
 #: screens/send_songs.gd
-msgid "Your library has no songs of your own to send yet: import some first."
-msgstr "Aún no tienes canciones propias que enviar: importa alguna primero."
-
-#: screens/send_songs.gd
 msgid "On your phone or tablet (on the same Wi-Fi), open Riffline, go to Songs and choose \"Get songs from a computer\". It finds this computer by itself; if it doesn't, type the address."
 msgstr "En tu móvil o tableta (en la misma Wi-Fi), abre Riffline, ve a Canciones y elige \"Traer canciones de un ordenador\". Encuentra este ordenador solo; si no, escribe la dirección."
 
@@ -5032,6 +5064,34 @@ msgstr "Ir a mis canciones"
 #: setlists.gd
 msgid "My setlist"
 msgstr "Mi repertorio"
+
+#: song_folders.gd
+#, c-format
+msgid "Copied %d song to %s."
+msgid_plural "Copied %d songs to %s."
+msgstr[0] "Copiada %d canción a %s."
+msgstr[1] "Copiadas %d canciones a %s."
+
+#: song_folders.gd
+#, c-format
+msgid "%d was there already."
+msgid_plural "%d were there already."
+msgstr[0] "%d ya estaba."
+msgstr[1] "%d ya estaban."
+
+#: song_folders.gd
+#, c-format
+msgid "%d couldn't be read."
+msgid_plural "%d couldn't be read."
+msgstr[0] "%d no se pudo leer."
+msgstr[1] "%d no se pudieron leer."
+
+#: song_folders.gd
+#, c-format
+msgid "%d couldn't be copied."
+msgid_plural "%d couldn't be copied."
+msgstr[0] "%d no se pudo copiar."
+msgstr[1] "%d no se pudieron copiar."
 
 #: song_media.gd
 msgid "Couldn't copy that picture."

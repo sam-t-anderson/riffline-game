@@ -135,6 +135,7 @@ and Steam. See MOBILE.md.
 - [ ] First Android and iOS builds on real devices
 - [x] Songs from a computer to a phone over Wi-Fi ("Send to a phone" / "Get songs from a computer":
       found by broadcast or typed address, six-digit code)
+- [x] Songs to a folder and back: many at once, to a cloud folder or a USB stick, and in on another computer
 - [ ] Phones import songs analysed on a computer (a cloud
       folder) in the first version; an on-device analyser (native DSP + small
       ONNX/Core ML models) later. No server-side analysis of players' music

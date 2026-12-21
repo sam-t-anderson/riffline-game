@@ -109,6 +109,10 @@ you play along on the real thing.
   play its pitch, without picking it.
 * **Songs to your phone:** "Send to a phone" on the computer and "Get songs from a
   computer" on the phone or tablet move songs over your Wi-Fi with a six-digit code.
+* **Songs anywhere:** "Copy songs to a folder…" puts the songs you tick into a folder (a cloud folder, a USB
+  stick), each with its sound; "Add songs from a folder…" brings them all in on another computer, or a phone
+  that reads the same cloud folder. Songs that are there already aren't copied twice, and a copy cut off half
+  way never shows up as a song.
 * **Other languages:** every text in the game can be translated. Spanish, French, German and Brazilian
   Portuguese are there as first drafts, and [anyone can improve them or add another](docs/TRANSLATING.md)
   without building anything.
