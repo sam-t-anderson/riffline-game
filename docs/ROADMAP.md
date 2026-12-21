@@ -163,6 +163,8 @@ and Steam. See MOBILE.md.
 - [x] Screen readers: every control named, the drawn pictures described, messages read out, scrolling that
       follows the keys; checked on every screen in every language and through Windows UI Automation
 - [x] "Reduce motion" and a new "High contrast" follow Windows' own settings until the player chooses
+- [x] Without a mouse: something chosen on every screen, Tab and the D-pad reach every control (checked on every
+      screen), Esc goes back, keys for the kit layout and the bar strip, a visible choice for lists and sliders
 - [ ] Screen readers tried by somebody who uses one every day; playing a song without seeing the highway
 - [x] Saving a performance: sound alone or with the song behind it (WAV, MP3), or MIDI
 - [x] Keyboards' sustain pedal, in Listen back and saved files (not on phones: the plugin passes notes only)

@@ -116,6 +116,9 @@ you play along on the real thing.
   Narrator): every button and setting has a name, the charts and the tuner say what they show, and messages
   are read out as they come up. "Reduce motion" and "High contrast" come on by themselves when Windows asks
   for them.
+* **Without a mouse:** every screen opens with something chosen, Tab or a gamepad's D-pad reaches every
+  control, and Esc (or B) goes back. The kit layout and the bars after a song work with keys too. The choice
+  shows only once a key or a gamepad is used.
 * **Achievements:** 22 of them, from your first song to a full combo on Expert; on Steam
   they show there too.
 * **Song structure:** the analyser names the parts of a song (Intro, Verse 1,

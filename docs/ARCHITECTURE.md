@@ -235,6 +235,20 @@ their own words. The rest needs help:
   that doesn't follow the focus, on every screen in every language. `main.system_asks()` reads Windows'
   "animation effects" and contrast themes (1 yes, 0 no, -1 can't tell).
 
+### Without a mouse
+* `main.focus_first()` chooses something on every screen when it opens, and `_keep_focus()` chooses again when a
+  screen builds part of itself anew: what the screen's `focus_here()` returns, else its first list, else the first
+  control below the heading (`HEADING`). Playing, band mode and the chart editor (`KEYS_OF_THEIR_OWN`) use the keys
+  themselves, so only a window over the song (pause, results) gets the choice there, or a gamepad.
+* The choice is given hidden (`grab_focus(true)`) until a key or a gamepad button is pressed (`showing_focus`), so
+  mouse players don't see a ring on the first button.
+* Esc does what the gamepad's B does: Back or Cancel, on every screen but those three.
+* Godot leaves MenuButtons out of Tab and the D-pad: each gets `FOCUS_ALL`. A focused slider shows a knob with a
+  blue ring (Godot draws nothing else); a focused list a blue edge.
+* The kit layout's plan and the bar strip take keys: Enter picks up and puts down, the arrows move or step, Page
+  Up and Down (the shoulder buttons) choose another drum.
+* `check_layout.gd` reports a screen that opens with nothing chosen, and a control that Tab can't reach from there.
+
 ### Many songs, long songs
 * `main.gd` loads a screen when it's first needed, and the likely ones (song list, playing, editor, settings, lessons) in
   the background while the menu shows: loading them all at once made the game take a second to start.

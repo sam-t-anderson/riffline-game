@@ -134,12 +134,14 @@ static func _list_mark() -> ImageTexture:
 		return Color(D.MUTED, clampf(0.5 - away, 0.0, 1.0)))
 
 
-static func _knob(hover := false) -> ImageTexture:
+static func _knob(hover := false, chosen := false) -> ImageTexture:
 	var size := 30
 	return _texture(size, size, func(p: Vector2) -> Color:
 		var d := p.distance_to(Vector2(15, 15))
 		var c := Color(D.ACCENT, (0.35 if hover else 0.2) * clampf(1.0 - (d - 8.0) / 7.0, 0.0, 1.0))
 		c = _over(c, Color(D.ACCENT, clampf(0.5 - (d - 9.0), 0.0, 1.0)))
+		if chosen:  # with keys or a gamepad: a blue ring, as the other controls' glow
+			c = _over(c, Color(D.ACCENT2, clampf(1.0 - absf(d - 12.5) / 1.5, 0.0, 1.0)))
 		return _over(c, Color(1, 1, 1, clampf(0.5 - (d - 5.5), 0.0, 1.0))))
 
 
@@ -203,7 +205,9 @@ static func make_theme() -> Theme:
 	t.set_stylebox("hovered_selected_focus", "ItemList", picked)
 	t.set_stylebox("cursor", "ItemList", StyleBoxEmpty.new())
 	t.set_stylebox("cursor_unfocused", "ItemList", StyleBoxEmpty.new())
-	t.set_stylebox("focus", "ItemList", StyleBoxEmpty.new())
+	# Chosen with keys or a gamepad: the same blue glow as a button's (Godot hides it after a click).
+	t.set_stylebox("focus", "ItemList", _style(Color(0, 0, 0, 0), 16, D.ACCENT2, 2))  # (a glow would tint the whole list)
+	t.set_stylebox("focus", "HSlider", _glow(_style(Color(0, 0, 0, 0), 9, D.ACCENT2, 2), Color(D.ACCENT2, 0.25), 8))
 	t.set_color("font_color", "ItemList", D.TEXT)
 	t.set_color("font_selected_color", "ItemList", Color.WHITE)
 	t.set_color("font_hovered_color", "ItemList", Color.WHITE)
@@ -377,6 +381,9 @@ static func _fit_words(row: HBoxContainer) -> void:
 		b.add_theme_font_size_override("font_size", maxi(12, fits))
 
 
+static var _chosen_knob: ImageTexture
+
+
 static func slider(text: String, value: float, lo: float, hi: float, step: float, fmt: Callable,
 		on_change: Callable) -> VBoxContainer:
 	var box := VBoxContainer.new()
@@ -393,6 +400,15 @@ static func slider(text: String, value: float, lo: float, hi: float, step: float
 	s.value = value
 	s.custom_minimum_size = Vector2(0, 32)
 	s.accessibility_name = text  # (what a screen reader says, with the value as the game shows it)
+	s.focus_entered.connect(func():  # Godot shows nothing when a slider is chosen with keys: a ringed knob does
+		if s.has_focus(true):
+			if _chosen_knob == null:
+				_chosen_knob = _knob(true, true)
+			s.add_theme_icon_override("grabber", _chosen_knob)
+			s.add_theme_icon_override("grabber_highlight", _chosen_knob))  # (what a focused slider draws)
+	s.focus_exited.connect(func():
+		s.remove_theme_icon_override("grabber")
+		s.remove_theme_icon_override("grabber_highlight"))
 	s.accessibility_description = fmt.call(value)
 	s.value_changed.connect(func(v):
 		shown.text = fmt.call(v)

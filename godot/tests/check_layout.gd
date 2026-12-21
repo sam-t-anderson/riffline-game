@@ -129,6 +129,14 @@ func _look(where: String) -> void:
 	if shade != null and is_instance_valid(shade) and shade.visible:
 		top = shade
 	_examine(top, where, main.get_viewport_rect(), false)
+	var window: AcceptDialog = null
+	for box in main.current.get_children():
+		if box is AcceptDialog and box.visible:
+			window = box
+	if window == null:
+		_without_mouse(top, main.get_viewport(), where)
+	else:
+		_without_mouse(window, window, where)
 	for box in main.current.get_children():  # a window over it
 		if box is AcceptDialog and box.visible:
 			if box.size.x > main.get_viewport_rect().size.x or box.size.y > main.get_viewport_rect().size.y:
@@ -346,6 +354,33 @@ func _written(ci: CanvasItem, text: String, box: Rect2) -> void:
 	var window: Rect2 = main.get_viewport_rect().grow(3.0)
 	if at.position.y < window.end.y and at.end.y > 0.0 and (at.position.x < window.position.x or at.end.x > window.end.x) and at.size.x > 0.0:
 		_report("\"%s\" is drawn off the side by %d" % [text.left(40), maxi(int(window.position.x - at.position.x), int(at.end.x - window.end.x))], here)
+
+
+func _without_mouse(top: Node, view: Viewport, where: String) -> void:
+	## With keys, a gamepad or a screen reader: something is chosen when it opens, and Tab reaches every control.
+	if main._keys_its_own(main.current) and top == main.current:
+		return
+	var wanted := []
+	for c in top.find_children("*", "Control", true, false):
+		if c.is_visible_in_tree() and c.get_global_rect().size.x > 0.0 and (c is BaseButton and not c.disabled or c is LineEdit
+				or c is TextEdit or c is ItemList or c is Slider or c is SpinBox):
+			wanted.append(c)
+	if wanted.is_empty():
+		return
+	var at: Control = view.gui_get_focus_owner()
+	if at == null or not top.is_ancestor_of(at):
+		_report("nothing is chosen when it opens", where)
+		return
+	var seen := {at: true}
+	var c := at
+	for i in 600:
+		c = c.find_next_valid_focus()
+		if c == null or seen.has(c):
+			break
+		seen[c] = true
+	for w in wanted:
+		if not seen.has(w):
+			_report("%s can't be reached with Tab or a gamepad" % _name_of(w), where)
 
 
 func _wants_name(c: Control) -> bool:

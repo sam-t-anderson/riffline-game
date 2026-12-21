@@ -82,6 +82,11 @@ static func color_of(bar: Dictionary) -> Color:
 
 func _ready() -> void:
 	accessibility_name = tr("Bar by bar")
+	focus_mode = Control.FOCUS_ALL  # (keys and gamepads choose bars too)
+	focus_entered.connect(queue_redraw)
+	focus_exited.connect(func():
+		_hover = -1
+		queue_redraw())
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	resized.connect(_fit)
 	mouse_exited.connect(func():
@@ -113,6 +118,18 @@ func bar_at(point: Vector2) -> int:
 
 
 func _gui_input(event: InputEvent) -> void:
+	## With keys or a gamepad: left and right go through the bars, Enter (A) picks one as a click would.
+	if bars.size() > 0 and (event.is_action_pressed("ui_left") or event.is_action_pressed("ui_right")):
+		var step := -1 if event.is_action_pressed("ui_left") else 1
+		_hover = clampi((_hover if _hover >= 0 else (from if from >= 0 else 0) - step) + step, 0, bars.size() - 1)
+		accessibility_description = about(_hover)
+		queue_redraw()
+		accept_event()
+		return
+	if _hover >= 0 and event.is_action_pressed("ui_accept"):
+		choose(_hover)
+		accept_event()
+		return
 	if event is InputEventMouseMotion:
 		var i := bar_at(event.position)
 		if i != _hover:
@@ -138,8 +155,12 @@ func choose(i: int) -> void:
 
 
 func _get_tooltip(at: Vector2) -> String:
-	var i := bar_at(at)
-	if i < 0:
+	return about(bar_at(at))
+
+
+func about(i: int) -> String:
+	## One bar, in words: for the tooltip and for a screen reader.
+	if i < 0 or i >= bars.size():
 		return ""
 	var bar: Dictionary = bars[i]
 	var how := tr("nothing to play") if bar["notes"] == 0 else (tr("not played yet") if bar["judged"] == 0
@@ -148,6 +169,8 @@ func _get_tooltip(at: Vector2) -> String:
 
 
 func _draw() -> void:
+	if has_focus(true):  # chosen with keys or a gamepad (not after a click)
+		D.box(self, Rect2(Vector2(-4, -4), size + Vector2(8, 8)), Color(0, 0, 0, 0), 8, D.ACCENT, 2)
 	for i in bars.size():
 		var r := cell(i)
 		var chosen := i >= from and i <= to and from >= 0

@@ -2791,6 +2791,10 @@ msgid "Start from:"
 msgstr "Ausgehend von:"
 
 #: screens/kit_editor.gd
+msgid "With keys or a gamepad: Enter (A) picks the selected one up and the arrows move it; Page Up and Page Down (the shoulder buttons) choose another; + and − change its size."
+msgstr "Mit Tasten oder Gamepad: Enter (A) nimmt das ausgewählte auf, die Pfeile bewegen es; Bild auf und Bild ab (die Schultertasten) wählen ein anderes; + und − ändern seine Größe."
+
+#: screens/kit_editor.gd
 msgid "Smaller"
 msgstr "Kleiner"
 
@@ -2799,9 +2803,21 @@ msgid "Bigger"
 msgstr "Größer"
 
 #: screens/kit_editor.gd
+msgid "Your kit, seen from the throne"
+msgstr "Dein Set, vom Hocker aus gesehen"
+
+#: screens/kit_editor.gd
 #, c-format
 msgid "Selected: %s"
 msgstr "Ausgewählt: %s"
+
+#: screens/kit_editor.gd
+msgid "Moving it: the arrows move it, Enter puts it down."
+msgstr "Wird bewegt: Die Pfeile bewegen es, Enter setzt es ab."
+
+#: screens/kit_editor.gd
+msgid "Enter picks it up to move it; Page Up and Page Down choose another."
+msgstr "Enter nimmt es zum Bewegen auf; Bild auf und Bild ab wählen ein anderes."
 
 #: screens/kit_editor.gd
 msgid "you sit here"

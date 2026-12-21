@@ -139,6 +139,7 @@ func _ready() -> void:
 		ways.append([tr("Send to a phone…"), _share_dialog.bind(SendSongs)])
 	if small:  # one button that opens them all, so the song list keeps its room
 		var add := MenuButton.new()
+		add.focus_mode = Control.FOCUS_ALL  # (Godot leaves a MenuButton out of Tab and the gamepad)
 		add.text = tr("Add songs…")
 		add.flat = false
 		add.custom_minimum_size = Vector2(0, 48)
@@ -262,6 +263,11 @@ func _fill_list(again := false) -> void:
 	_list.ensure_current_is_visible.call_deferred()  # a long list opens at the song
 	if again or songs[_shown[pick]]["id"] != _details_of:
 		_select(_shown[pick])  # (while somebody types, the song that's shown usually stays)
+
+
+func focus_here() -> Control:
+	## What keys and a gamepad start on (main.focus_first): the list, where the arrows choose a song.
+	return _list if _list.item_count > 0 else null
 
 
 func _forget_order() -> void:
@@ -552,6 +558,7 @@ func _show_best(label: Label, song: Dictionary) -> void:
 
 func _setlist_menu(song: Dictionary) -> MenuButton:
 	var menu := MenuButton.new()
+	menu.focus_mode = Control.FOCUS_ALL  # (Godot leaves a MenuButton out of Tab and the gamepad)
 	menu.text = tr("Add to setlist…")
 	menu.flat = false
 	menu.custom_minimum_size = Vector2(150, 40)
