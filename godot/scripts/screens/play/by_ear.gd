@@ -14,6 +14,14 @@ var on := false
 var phase := ""  ## "listen" or "play"
 var first := 0  ## the first of the bars being learned
 var _bars: Array = []
+var _stats := {}  ## the judge's numbers before the game played the bars itself
+
+
+func _own_stats() -> void:
+	## What the game played while you listened doesn't count as yours: hits, score and streak as they were.
+	if not _stats.is_empty():
+		play.judge.stats = _stats.duplicate(true)
+		_stats = {}
 
 
 func _init(screen: Control) -> void:
@@ -42,6 +50,8 @@ func start(from_bar := 0) -> bool:
 func stop() -> void:
 	if not on:
 		return
+	if phase == "listen":
+		_own_stats()
 	on = false
 	phase = ""
 	play.autoplay = false
@@ -77,6 +87,8 @@ func _name() -> String:
 
 
 func _listen(before: String) -> void:
+	if phase != "listen":
+		_stats = play.judge.stats.duplicate(true)  # (put back once it's the player's turn)
 	phase = "listen"
 	play.loop = Vector2(_bars[_span().x]["start"], _bars[_span().y]["end"])
 	play.autoplay = true
@@ -87,6 +99,7 @@ func _listen(before: String) -> void:
 
 
 func _turn() -> void:
+	_own_stats()
 	phase = "play"
 	play.autoplay = false
 	_loud(false)

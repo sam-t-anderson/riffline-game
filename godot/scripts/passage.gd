@@ -41,11 +41,12 @@ static func inside(beats: Array, item: Dictionary, start: float, end: float) -> 
 # ---- whole bars ------------------------------------------------------------------------------------------
 
 static func keep_strumming(track: Dictionary) -> void:
-	## Before a part made of chords gets its first note (or loses some chords): from then on each chord says itself
-	## whether it's played (Songs.strummed).
-	if track.get("notes", []).is_empty() and not track.get("chords", []).any(func(c): return c.has("strum")):
+	## Before notes or chords change: from then on each chord says itself whether it's played (Songs.strummed), as it
+	## is now. (Else a part whose last notes go would have every chord played, and one that gets its first note none.)
+	if not track.get("chords", []).any(func(c): return c.has("strum")):
+		var played: bool = track.get("notes", []).is_empty()
 		for c in track.get("chords", []):
-			c["strum"] = true
+			c["strum"] = played
 
 
 static func _cut(track: Dictionary, beats: Array, start: float, end: float) -> Array:
@@ -156,9 +157,15 @@ static func by_octaves(track: Dictionary, beats: Array, start: float, end: float
 	var moved := 0
 	for kind in ["notes", "harmony"]:
 		var chosen: Array = track.get(kind, []).filter(func(n): return inside(beats, n, start, end))
-		var can := chosen.filter(func(n):
+		var fits := func(n: Dictionary) -> bool:
 			var midi := int(n["midi"]) + 12 * octaves
-			return midi >= (21 if strings.is_empty() else int(strings.min())) and midi <= (108 if strings.is_empty() else int(strings.max()) + HIGHEST_FRET))
+			return midi >= (21 if strings.is_empty() else int(strings.min())) and midi <= (108 if strings.is_empty() else int(strings.max()) + HIGHEST_FRET)
+		# A chord moves whole or not at all: else a note that moves can land on a string another one is still on.
+		var stuck := {}
+		for n in chosen:
+			if not fits.call(n):
+				stuck[snappedf(float(n["t"]), 0.01)] = true
+		var can := chosen.filter(func(n): return fits.call(n) and not stuck.has(snappedf(float(n["t"]), 0.01)))
 		for n in can:
 			n["midi"] = int(n["midi"]) + 12 * octaves
 		moved += can.size()
@@ -189,7 +196,7 @@ static func change_piece(track: Dictionary, beats: Array, start: float, end: flo
 	## Drums: every hit on one drum is on another instead (a ride taken for a hi-hat, say).
 	var changed := 0
 	for n in track.get("notes", []):
-		if inside(beats, n, start, end) and Instruments.lane_of_piece(n["piece"]) == from:
+		if inside(beats, n, start, end) and Instruments.lane_of_piece(n["piece"]) == from and n["piece"] != "hihat-pedal":  # (a foot)
 			n["piece"] = to
 			n["midi"] = midi
 			changed += 1

@@ -18,12 +18,15 @@ var _plan: Control  ## the top-down plan you drag pieces on
 var _preview: Control  ## the kit view, as it will look while playing
 var _dragging := ""
 var _carrying := false  ## keys or a gamepad picked the selected piece up: the arrows move it
+var _picked_from := []  ## ...from there
+var _was := {}  ## the layout when the screen opened, to tell whether there are changes
 var _hint: Label
 const SIZE_SCALE := 0.7  ## pieces on the plan, relative to its width (the kit view draws them smaller too)
 
 
 func _ready() -> void:
 	working = Instruments.kit_map.duplicate(true)
+	_was = working.duplicate(true)
 	var root := VBoxContainer.new()
 	root.add_theme_constant_override("separation", 12)
 	var top := HBoxContainer.new()
@@ -163,6 +166,12 @@ func _keys(event: InputEvent) -> bool:
 	## Keys and gamepads on the plan. True when the event was theirs.
 	if event.is_action_pressed("ui_accept"):
 		_carrying = not _carrying
+		_picked_from = working[selected].duplicate() if _carrying else []
+		_update()
+		return true
+	if _carrying and event.is_action_pressed("ui_cancel"):  # put it back where it was
+		working[selected] = _picked_from
+		_carrying = false
 		_update()
 		return true
 	if _carrying:
@@ -255,6 +264,29 @@ func _save() -> void:
 
 
 func _back() -> void:
+	if working != _was:  # (Esc and a gamepad's B come here too: changes aren't thrown away without asking)
+		var ask := ConfirmationDialog.new()
+		ask.title = tr("Kit layout")
+		ask.dialog_text = tr("Save the changes to your kit layout?")
+		ask.dialog_autowrap = true
+		ask.min_size = Vector2i(420, 0)
+		ask.ok_button_text = tr("Save")
+		ask.cancel_button_text = tr("Keep editing")
+		ask.add_button(tr("Don't save"), true, "leave")
+		ask.confirmed.connect(_save)
+		ask.custom_action.connect(func(_what):
+			ask.hide()
+			_leave())
+		ask.visibility_changed.connect(func():
+			if not ask.visible:
+				ask.queue_free())
+		add_child(ask)
+		ask.popup_centered()
+		return
+	_leave()
+
+
+func _leave() -> void:
 	Instruments.apply_kit_layout(main.settings.data["kit_layout"])  # leave without saving
 	main.show_settings()
 

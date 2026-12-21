@@ -44,6 +44,8 @@ var dirty := false
 var _draft_due := 0  ## when (ms) the fixes so far are put by, in case the game goes down; 0: nothing new
 var _drafting := -1  ## the task doing it
 const DRAFT_AFTER := 4000  ## ms without another change
+const BASE := ".base"  ## beside the draft: which chart.json it was made from (_chart_stamp)
+var _base := ""
 var undo: Array = []
 var flats := false
 var playfield: Control
@@ -72,6 +74,7 @@ const LONGEST_SYLLABLE := 0.35  ## a held note turned into rap gets no longer th
 
 func _ready() -> void:
 	chart = song["chart"].duplicate(true)
+	_base = _chart_stamp()
 	flats = Songs.uses_flats(song)
 	playhead = start_at
 	var root := VBoxContainer.new()
@@ -119,6 +122,12 @@ func _ready() -> void:
 
 # ---- fixes not saved yet ------------------------------------------------------------------------------
 
+func _chart_stamp() -> String:
+	## Which chart.json this is: a draft says which one it was made from.
+	var path := String(song["folder"]).path_join("chart.json")
+	return "%d %d" % [FileAccess.get_modified_time(path), FileAccess.get_size(path)] if FileAccess.file_exists(path) else ""
+
+
 func _draft_path() -> String:
 	return String(song["folder"]).path_join(SongMedia.DRAFT)
 
@@ -128,6 +137,7 @@ func keep_draft() -> void:
 	_wait_for_draft()
 	if dirty and song["origin"] == "library":
 		SafeFile.write(_draft_path(), JSON.stringify(chart))
+		SafeFile.write(_draft_path().get_basename() + BASE, _base)
 
 
 func _keep_draft_soon() -> void:
@@ -135,10 +145,13 @@ func _keep_draft_soon() -> void:
 		return
 	_wait_for_draft()
 	_draft_due = 0
-	if song["origin"] == "library":
+	if song["origin"] == "library" and dirty:
 		var copy := chart.duplicate(true)
 		var path := _draft_path()
-		_drafting = WorkerThreadPool.add_task(func(): SafeFile.write(path, JSON.stringify(copy)))
+		var base := _base
+		_drafting = WorkerThreadPool.add_task(func():
+			SafeFile.write(path, JSON.stringify(copy))
+			SafeFile.write(path.get_basename() + BASE, base))
 
 
 func _wait_for_draft() -> void:
@@ -152,6 +165,8 @@ func _forget_draft() -> void:
 	_draft_due = 0
 	if song["origin"] == "library" and FileAccess.file_exists(_draft_path()):
 		DirAccess.remove_absolute(_draft_path())
+	if song["origin"] == "library" and FileAccess.file_exists(_draft_path().get_basename() + BASE):
+		DirAccess.remove_absolute(_draft_path().get_basename() + BASE)
 
 
 func _offer_draft() -> void:
@@ -160,6 +175,11 @@ func _offer_draft() -> void:
 		return
 	var draft: Variant = SafeFile.read_json(_draft_path(), ChartShape.mend, [])
 	if draft == null:
+		return
+	var based_on := FileAccess.get_file_as_string(_draft_path().get_basename() + BASE)
+	if based_on != "" and based_on != _base:  # the chart was changed since (notes added to it, put back): those win
+		_forget_draft()
+		main.notify(tr("This chart was changed since the fixes that weren't saved, so those were set aside."), 6.0)
 		return
 	var dialog := ConfirmationDialog.new()
 	dialog.title = "Riffline"
@@ -943,6 +963,7 @@ func _save() -> void:
 		return
 	song["chart"] = chart.duplicate(true)
 	dirty = false
+	_base = _chart_stamp()
 	_forget_draft()
 	main.notify(tr("Saved your fixes to %s") % Songs.title(song))
 

@@ -56,12 +56,18 @@ func _song_time(usec: int) -> float:
 	return transport.now() - (Time.get_ticks_usec() - usec) / 1e6 * transport.speed
 
 
+func _played_as() -> String:
+	## Whose delay a MIDI note has: a voice, guitar or bass part played on a keyboard has the keyboard's, not that of the
+	## microphone they're usually heard through.
+	return play_as if play_as in ["drums", "keys", "pads"] else "keys"
+
+
 func _on_note(midi: int, velocity: float, on: bool, time_usec: int, _source: String) -> void:
 	var settings: Dictionary = _main.settings.data
 	var t := _song_time(time_usec)
 	if not on:
 		if _held.has(midi):
-			_held[midi]["end"] = t - Calibration.delay_seconds(settings, play_as, str(midi)) * _main.transport.speed
+			_held[midi]["end"] = t - Calibration.delay_seconds(settings, _played_as(), str(midi)) * _main.transport.speed
 			_held.erase(midi)
 		return
 	var n := {"vel": velocity, "midi": midi}
@@ -73,7 +79,7 @@ func _on_note(midi: int, velocity: float, on: bool, time_usec: int, _source: Str
 		n["piece"] = "hihat-open" if input == "hihat" and midi == 46 else input
 	else:
 		_held[midi] = n
-	n["t"] = t - Calibration.delay_seconds(settings, play_as, input) * _main.transport.speed
+	n["t"] = t - Calibration.delay_seconds(settings, _played_as(), input) * _main.transport.speed
 	n["end"] = n["t"] if play_as == "drums" else INF
 	notes.append(n)
 	strokes = notes.size()

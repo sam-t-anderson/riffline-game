@@ -301,7 +301,7 @@ Nothing a player has made should get lost, whatever happens.
   else. Models that look like the data say what's expected; what doesn't fit is left out or replaced, and the rest is used.
   Names of files in a chart that lead out of its folder are left out, so a pack can't have the game delete something else.
 * **The chart editor** puts unsaved fixes by as `chart.draft.json` four seconds after a change and when the game is closed,
-  and offers them the next time.
+  and offers them the next time. `chart.draft.base` beside it says which chart.json it was made from: if that was changed since (notes added from a file, put back), the draft is set aside, not put over it; and nothing is put by when nothing changed.
 * **Imports** are written down while they last (`user://importing.json`). If the game goes down, the next start clears away
   what was half done and offers to import the rest. An import only begins with 400 MB free.
 * **Unplugged:** an instrument that disappears in the middle of a song pauses it. For MIDI the list of devices says so; a
@@ -422,7 +422,9 @@ play (`live_audio.late()`). Tune can play a few peeps instead, and while playing
 as it's known, unless the player has set or tuned it (`Calibration.find_out`). In the first seconds `loopback.gd` can be
 sure of the wrong place and put it right a few seconds on: in half the test plays of a late singer it first said 0.23 s,
 the player's own voice against the song's, then 0.28 s, the loudspeakers. So the play screen looks again twice a second
-and goes along with a change of 8 ms or more, as long as the delay is one the game found itself.
+and goes along with a change of 8 ms or more, as long as the delay is one the game found itself. When a while of song
+goes by with no loudspeakers heard (headphones, a cable), a delay it found beside them is set aside
+(`Calibration.set_aside`): otherwise every note would be judged that much early.
 
 The test plays beside loudspeakers (`playtest.gd`, `guitar-late` and the like) hold the song back exactly 100 ms on its
 way to the microphone. They used to keep whatever more the first moments left, up to one buffer (93 ms), for the whole

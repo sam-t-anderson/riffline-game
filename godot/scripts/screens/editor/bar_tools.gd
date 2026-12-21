@@ -19,6 +19,7 @@ var looping := false
 var recorder: Recorder  ## while a passage is played in
 var snap := -1  ## what's played in moves to the nearest: 4 sixteenth, 3 triplet, 0 stays (-1: not chosen yet)
 var strums = null  ## guitar, by its sound: strums are played in (true) or single notes; null: like what's there
+var _kinds: Control  ## the choice between them, when it's shown
 var _bars: Array = []
 var _clip := {}  ## the bars copied
 var _paste: Button
@@ -33,6 +34,11 @@ var _writer: Thread  ## makes notes of what was played
 
 func _init(screen: Control) -> void:
 	editor = screen
+
+
+func ready() -> bool:
+	## Whether there are bars to work on (a song whose bars aren't known has none).
+	return not _bars.is_empty() and first >= 0 and last < _bars.size()
 
 
 func start() -> float:
@@ -123,6 +129,7 @@ func _record_row() -> HFlowContainer:
 	row.add_child(snaps)
 	if editor.play_as == "guitar" and editor.main.live_audio.active and not editor._track().get("chords", []).is_empty():
 		var kinds := UI.segmented([[false, editor.tr("Single notes"), true], [true, editor.tr("Strums"), true]], _strums(), func(v): strums = v)
+		_kinds = kinds
 		kinds.tooltip_text = editor.tr("What you're going to play. A strum becomes the chord it sounds like, out of the ones in this part.")
 		kinds.custom_minimum_size = Vector2(260, 0)
 		row.add_child(kinds)
@@ -175,6 +182,9 @@ func choose(a: int, b: int) -> void:
 		return
 	first = a
 	last = b
+	if strums == null and is_instance_valid(_kinds):  # what's shown is what will be used, for the bars chosen now
+		for button in _kinds.find_children("*", "BaseButton", true, false):
+			button.set_pressed_no_signal(button.text == (editor.tr("Strums") if _strums() else editor.tr("Single notes")))
 	_say()
 
 
@@ -182,7 +192,7 @@ func choose(a: int, b: int) -> void:
 
 func _do(change: Callable, nothing: String) -> int:
 	## `change` returns how many notes it was about. With none, the chart is as it was.
-	if busy():
+	if busy() or not ready():
 		return 0
 	var was: bool = editor.dirty
 	editor._remember()
@@ -190,6 +200,8 @@ func _do(change: Callable, nothing: String) -> int:
 	if n == 0:
 		editor._undo()
 		editor.dirty = was
+		if not was:
+			editor._draft_due = 0  # (nothing to keep)
 		editor.main.notify(nothing)
 		return 0
 	editor._changed()
@@ -197,6 +209,8 @@ func _do(change: Callable, nothing: String) -> int:
 
 
 func copy() -> void:
+	if not ready():
+		return
 	_clip = Passage.copy(editor._track(), editor._beats(), start(), end())
 	_say()
 	var n := Passage.count(_clip)
@@ -205,7 +219,7 @@ func copy() -> void:
 
 
 func paste() -> void:
-	if _clip.is_empty():
+	if _clip.is_empty() or not ready():
 		return
 	var beats: Array = editor._beats()
 	_do(func():

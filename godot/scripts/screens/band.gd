@@ -427,6 +427,8 @@ func _process(delta: float) -> void:
 		var arriving: float = now - Calibration.delay_seconds(main.settings.data, p["play_as"]) * t.speed
 		if p.get("live") and not paused:
 			_listen(p, now)
+		elif p.get("live") and p["play_as"] == "vocals":
+			p["voice_in"].drop(p["live"])
 		judge.update(arriving)
 		p["field"].scene = {
 			"now": now, "callout": p["fx"].callout, "targets": p["targets"], "beats": tempo["beats"], "downbeats": downbeats,

@@ -91,6 +91,7 @@ var strings_in: StringInput  ## guitar and bass: hears what's played by its soun
 var voice_in: VoiceInput  ## ...and a singer
 var _delay_found := false  ## it has been looked at how late the microphone is...
 var _delay_heard := NAN  ## ...and what it was then (seconds)
+var _set_aside := false  ## no loudspeakers were heard: a delay found beside them isn't used
 var offsets: Array = []  ## hit time minus note time, for every hit this run (the timing chart)
 var assisted := false  ## autoplay, wait mode or a slower speed was used: not a personal best
 var follow: Follow  ## the difficulty goes with how you play, or null
@@ -102,6 +103,7 @@ var tone := VoiceTone.new(self)  ## sings or plays your part with you
 var by_ear := ByEar.new(self)  ## listen, then play, two bars at a time
 var _spoken: Label  ## what say() shows, for a screen reader (a live region; it can't be seen)
 var _section := -1  ## the section playing now, to tell a screen reader when it changes
+var _said_until := 0  ## (ms) something said is still being read out
 var race := Race.new()  ## this run against your best one
 var _resume_at := 0  ## msec when a resume countdown ends, or 0
 var _devices := 0
@@ -189,15 +191,15 @@ func _ready() -> void:
 	main.live_audio.profile = play_as if play_as in ["bass", "vocals"] else "guitar"
 	strings_in = StringInput.new(play_as)
 	voice_in = VoiceInput.new()
-	if not lesson.is_empty():
-		guide.start_step(0)
-		return
-	transport.set_speed(s["speed"])
-	_spoken = Label.new()
+	_spoken = Label.new()  # (before a lesson's first step: lessons are spoken too)
 	_spoken.modulate.a = 0.0  # only heard
 	_spoken.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_spoken.accessibility_live = AccessibilityServer.LIVE_POLITE
 	add_child(_spoken)
+	if not lesson.is_empty():
+		guide.start_step(0)
+		return
+	transport.set_speed(s["speed"])
 	from_start()
 	if not s["seen_hint"].get(play_as, false) and main.screenshot_dir.is_empty():
 		_show_hint()
@@ -361,6 +363,7 @@ func freeze_at(t: float) -> void:
 func say(text: String, seconds := 2.5) -> void:
 	_banner = text
 	_banner_until = Time.get_ticks_msec() + int(seconds * 1000)
+	_said_until = _banner_until  # (a section's name doesn't talk over it)
 	speak(text)
 
 
@@ -664,6 +667,8 @@ func _process(delta: float) -> void:
 	if play_as == "vocals" and main.live_audio.active and not paused:
 		judge.holding = waiting
 		_listen_to_voice(now)
+	elif play_as == "vocals" and main.live_audio.active:
+		voice_in.drop(main.live_audio)
 	if autoplay and not paused:
 		judge.autoplay(now)
 	if judge.wait_mode and not paused and not guide.passed:
@@ -684,6 +689,14 @@ func _process(delta: float) -> void:
 		var late: float = main.live_audio.late()
 		if not is_nan(late) and not absf(late - _delay_heard) < 0.008:
 			_find_delay(late)
+		elif is_nan(late) and not _set_aside and main.live_audio.loop and main.live_audio.loop.compared >= 20 \
+				and is_nan(main.live_audio.loop.seconds) and main.live_audio.loop.height < 6.0:
+			_set_aside = true  # (a while of song and no loudspeakers heard: headphones, or a cable)
+			var before := _delay()
+			if Calibration.set_aside(main.settings.data, play_as):
+				listening.take.earlier(_delay() - before)
+				main.settings.save()
+				main.notify(tr("No loudspeakers heard here, so the delay found beside them is set aside."), 5.0)
 	if not paused:
 		_follow_along(now)
 	if transport.playing and not paused and not assisted and loop == Vector2.ZERO:
@@ -831,7 +844,9 @@ func _tell_section(now: float) -> void:
 			at = i
 	if at != _section:
 		_section = at
-		if at >= 0 and main.transport.playing and not paused and not by_ear.on:
+		var in_loop := loop == Vector2.ZERO or (now >= loop.x and now < loop.y)
+		if at >= 0 and main.transport.playing and not paused and not by_ear.on and in_loop \
+				and Time.get_ticks_msec() > _said_until:
 			speak(Words.section(sections[at]["name"]))
 
 
@@ -875,6 +890,8 @@ func toggle_pause() -> void:
 	if listening.on:
 		listening.stop()
 		return
+	if _overlay and is_instance_valid(_overlay) and _overlay.get_meta("results", false):
+		return  # (the song is over: Esc, B or II don't start it again with nothing to play)
 	if _resume_at > 0:  # Esc during the countdown: back to the menu
 		_resume_at = 0
 		_open_overlay(PauseMenu.build(self))
@@ -967,6 +984,7 @@ func _open_overlay(content: Control, tall := true, footer: Control = null) -> vo
 	shade.add_child(center)
 	_overlay = shade
 	add_child(shade)
+	main.focus_first.call_deferred(self)  # (its main button: a gamepad's A mustn't press what's behind it)
 
 
 func _close_overlay() -> void:
@@ -1068,6 +1086,8 @@ func _set_difficulty(value: int) -> void:
 	tone.update()
 	judge.wait_mode = wait
 	judge.reset(main.transport.now())
+	if loop != Vector2.ZERO:  # (else this pass's notes before now would count as missed)
+		restart_from(loop.x)
 
 
 func _quit() -> void:

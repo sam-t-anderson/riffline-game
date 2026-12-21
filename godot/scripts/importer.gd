@@ -28,6 +28,7 @@ const AUDIO_EXTENSIONS := ["mp3", "flac", "wav", "wave", "aif", "aiff", "aifc", 
 const NOTE_EXTENSIONS := ["mid", "midi", "kar", "gp", "gpx", "gp5", "gp4", "gp3", "musicxml", "mxl", "xml"]  # the same as score.py's
 const WRONG_SONG := 3  # the analyser's exit code when a file's notes don't fit the recording
 
+var _probe_again := false  ## the command changed while looking for the analyser
 var engine: Array = []  ## command + leading args, e.g. ["riffline"] or ["py", "-m", "riffline"]
 var engine_info := {}
 var custom_command := ""  ## from Settings; tried first
@@ -73,6 +74,7 @@ func check_engine() -> void:
 	# On a PC with Windows' Python manager but no Python, merely asking for `py` downloads one. Not for this.
 	OS.set_environment("PYTHON_MANAGER_AUTOMATIC_INSTALL", "false")
 	if _probe:
+		_probe_again = true  # (what that search finds is for the command it started with)
 		return
 	_probe = Thread.new()
 	_probe.start(func(): _probed.call_deferred(_find_engine()))
@@ -83,6 +85,10 @@ func _probed(found: Array) -> void:
 		return
 	_probe.wait_to_finish()
 	_probe = null
+	if _probe_again:  # the command was changed meanwhile: look again for that
+		_probe_again = false
+		check_engine()
+		return
 	_on_engine_found(found[0], found[1])
 
 
@@ -316,7 +322,7 @@ func _next() -> void:
 
 
 func _start(args: Array, out: String) -> void:
-	if room_left() < ROOM:
+	if notes_for == "" and room_left() < ROOM:  # (notes for a song already in: a chart, a few hundred KB)
 		_finish.call_deferred(false, out, tr("There isn't enough room on the disk. An import needs 400 MB."))
 		busy = true
 		return

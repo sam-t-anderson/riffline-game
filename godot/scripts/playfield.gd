@@ -1319,9 +1319,9 @@ func _draw_lyrics(rect: Rect2, now: float) -> void:
 		widths.append(width)
 		total += width
 	var leftward := Lyrics.right_to_left(Lyrics.line(line_words.map(func(w): return str(w["text"]))))  # Arabic, Hebrew
-	var x := rect.get_center().x + (total if leftward else -total) / 2.0
+	var x := rect.get_center().x - total / 2.0
 	var y := rect.position.y + 30
-	for i in line_words.size():
+	for i in Lyrics.visual_order(line_words.map(func(w): return str(w["text"])), leftward):  # from the left
 		var w: Dictionary = line_words[i]
 		var t0 := float(w["t"])
 		var colour := D.MUTED
@@ -1329,9 +1329,8 @@ func _draw_lyrics(rect: Rect2, now: float) -> void:
 			colour = D.judgement_color("perfect")
 		elif now >= t0:
 			colour = D.TEXT
-		var wide: float = -widths[i] if leftward else widths[i]
-		D.outlined(self, Vector2(x + wide / 2.0, y), str(w["text"]), size_big, colour)
-		x += wide
+		D.outlined(self, Vector2(x + widths[i] / 2.0, y), str(w["text"]), size_big, colour)
+		x += widths[i]
 	var next_words := words.filter(func(w): return int(w["line"]) == current + 1)
 	if not next_words.is_empty():
 		var text := Lyrics.line(next_words.map(func(w): return str(w["text"])))

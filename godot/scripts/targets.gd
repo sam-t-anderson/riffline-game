@@ -8,6 +8,7 @@ extends RefCounted
 
 const Instruments := preload("res://scripts/instruments.gd")
 const Songs := preload("res://scripts/songs.gd")
+const Lyrics := preload("res://scripts/lyrics.gd")
 const Hands := preload("res://scripts/hands.gd")
 const Fretting := preload("res://scripts/fretting.gd")
 const ChordShapes := preload("res://scripts/chord_shapes.gd")
@@ -403,8 +404,8 @@ static func _until_next(spoken: Array, i: int) -> float:
 static func _words_on(words: Array, note: Dictionary) -> String:
 	var t0 := float(note["t"])
 	var t1 := t0 + float(note["d"])
-	return " ".join(words.filter(func(w): return float(w["t"]) >= t0 - 0.05 and float(w["t"]) < t1 - 0.02)
-		.map(func(w): return str(w["text"])))
+	return Lyrics.line(words.filter(func(w): return float(w["t"]) >= t0 - 0.05 and float(w["t"]) < t1 - 0.02)
+		.map(func(w): return str(w["text"])))  # (Japanese and Chinese without spaces)
 
 
 static func _number(targets: Array) -> void:

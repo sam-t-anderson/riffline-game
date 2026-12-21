@@ -13,7 +13,7 @@ const PARTIAL := ".partial"
 const MARK := ".riffline-copy"  ## in a copy being made, so it's known to be the game's
 const CHART := "chart.json"
 ## Left behind: the safe-saving and the chart editor's own files.
-const LEAVE_OUT := [".new", ".bak", "chart.draft.json"]
+const LEAVE_OUT := [".new", ".bak", "chart.draft.json", "chart.draft.base"]
 
 signal progress(text: String, fraction: float)  ## (sent from the copying thread, so connect it deferred)
 signal finished(result: Dictionary)  ## {"copied": [names], "there": n, "unreadable": n, "failed": n, "no_room": bool}

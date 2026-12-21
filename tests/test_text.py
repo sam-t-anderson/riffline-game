@@ -66,6 +66,14 @@ def test_syllables_in_other_languages():
         assert not text.is_english(line), line
 
 
+def test_timed_words_in_pieces_stay_in_order():
+    """A timed Japanese word is split into its characters; those between two times are spread between them."""
+    lines = lyrics.parse_lrc("[00:10.00]<00:12.00>夜明けの<00:13.50>歌")
+    words = lyrics.align(lines, [], 20.0)
+    times = [w["t"] for w in words]
+    assert [w["text"] for w in words][:1] == ["夜"] and times == sorted(times) and times[0] == 12.0 and times[-1] == 13.5, words
+
+
 def test_japanese_lyrics_land_on_the_notes():
     """Each character on a note of its own, where the whole line used to be one word."""
     notes = [{"t": 1.0 + i * 0.25, "d": 0.25} for i in range(6)]
@@ -82,6 +90,7 @@ def test_names_of_files_without_tags():
                                 ("99 Problems", "", "99 Problems"), ("self-titled", "", "self-titled"), ("my_band_-_my_song", "my band", "my song"),
                                 ("22", "", "22"), ("01 - Intro", "", "Intro")):
         assert text.artist_and_title(name) == (artist, title), name
+    assert text.artist_and_title("___") == ("", "___") and text.artist_and_title("  ") == ("", "  ")  # (nothing to go by)
 
 
 def test_the_game_gets_any_alphabet_back(tmp_path):

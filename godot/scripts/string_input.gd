@@ -30,6 +30,7 @@ var _brought := {}  ## what the latest attack looked at brought, and...
 var _brought_by := Vector2i(-1, -1)  ## ...which that was: [its sample, whether it was the early look]
 var _looked := {}  ## attacks (their sample) that had their first look
 var _done := -1  ## attacks up to this sample are dealt with
+var _early_hits := {}  ## attacks after that one already counted on their first look
 var _counted := -INF  ## song time of the latest attack that was a hit
 var _onset_usec := -1  ## the latest attack heard...
 var _onset_t := NAN  ## ...and its song time, fixed once its pitch is known
@@ -63,6 +64,7 @@ func listen(live: Node, judge, settings: Dictionary, now: float, speed: float, s
 		live.listen_with(ear)
 		_looked.clear()
 		_done = -1
+		_early_hits.clear()
 	ear.a4 = 440.0 * pow(2.0, judge.reference_cents / 1200.0)
 	for attack in ear.attacks.duplicate():
 		_look_at(attack, roundi(heard["midi"]) if known else -1, live, judge, settings, speed, song_time)
@@ -87,7 +89,7 @@ func _what(attack: Array, early: bool) -> Dictionary:
 
 func _is_own(live: Node, onset: int, clear: int, judge, time: float) -> bool:
 	## Whether a note came from the player, and not from the loudspeakers: the song has the same part in it.
-	if not ear.room.comes_back:
+	if ear.room == null or not ear.room.comes_back:  # (the ear starts a moment after the screen)
 		return true
 	for attack in ear.attacks:
 		if absf(live.usec_of(ear.sample_of(attack)) - onset) > SAME * 1e6 or not ear.ready_for(attack, EARLY):
@@ -105,7 +107,7 @@ func _is_own(live: Node, onset: int, clear: int, judge, time: float) -> bool:
 
 func _look_at(attack: Array, clear: int, live: Node, judge, settings: Dictionary, speed: float, song_time: Callable) -> void:
 	var id: int = attack[0]
-	if id <= _done:
+	if id <= _done or _early_hits.has(id):
 		return
 	var early := not ear.ready_for(attack, LATE)
 	if early and (play_as == "bass" or _looked.has(id) or not ear.ready_for(attack, EARLY)):
@@ -134,7 +136,8 @@ func _look_at(attack: Array, clear: int, live: Node, judge, settings: Dictionary
 				likely = maxf(likely, NoteCheck.likely(brought, [pitches[0] + octave], every, early, play_as == "bass"))
 		if kind == "note" and instead > likely and clear != pitches[0] and not (judge.octave_lenient and posmod(clear - pitches[0], 12) == 0):
 			continue
-		var off: float = clampf((absf(time - float(target["t"])) - 0.04) / 0.1, 0.0, 1.0) if not judge.wait_mode else 0.0
+		var played_at: float = time - Calibration.audio_delay_seconds(settings, play_as, float(pitches[0])) * speed
+		var off: float = clampf((absf(played_at - float(target["t"])) - 0.04) / 0.1, 0.0, 1.0) if not judge.wait_mode else 0.0
 		if ear.room.comes_back and NoteCheck.own(brought, pitches) < OWN:
 			continue
 		if likely >= minf(0.97, (NEED_EARLY if early else NEED) + FAR * off) and likely > most + (0.0 if best.is_empty() else 0.25):
@@ -146,6 +149,12 @@ func _look_at(attack: Array, clear: int, live: Node, judge, settings: Dictionary
 	if absf(at - _counted) <= SAME:  # it has been heard as that already
 		return
 	_counted = at
-	_done = id
-	_looked.clear()
+	if early:
+		_early_hits[id] = true  # (its own later look isn't needed; an earlier attack's still is)
+	else:
+		_done = id
+		_looked.clear()
+		for k in _early_hits.keys():
+			if k <= id:
+				_early_hits.erase(k)
 	judge.struck(best, at)

@@ -83,6 +83,7 @@ func _run() -> void:
 	await _bin()
 	await _find_a_song()
 	await _review_fixes()
+	await _older_review()
 	await _away()
 	await _delay_put_right()
 	main.queue_free()
@@ -943,8 +944,8 @@ func _computer_asks() -> void:
 	main.pretend_system = {"motion": true, "contrast": true}
 	var before: Theme = main.theme
 	main.apply_look_and_sound()
-	check(s["reduce_motion"] and s["high_contrast"] and D.high_contrast and D.MUTED != D.MUTED_USUAL and main.theme != before,
-		"less motion and more contrast come on when the computer asks for them")
+	check(not s["reduce_motion"] and not s["high_contrast"] and main.backdrop.still and D.high_contrast and D.MUTED != D.MUTED_USUAL
+		and main.theme != before, "less motion and more contrast come on when the computer asks for them (not kept as the player's choice)")
 	main.show_settings()
 	await _wait(0.1)
 	var contrast: CheckButton = null
@@ -1122,6 +1123,7 @@ func _by_ear() -> void:
 	check(not play.by_ear.on and play.loop == Vector2.ZERO and not play.autoplay, "after the last bars, the whole song in one go")
 	var sections: Array = demo["chart"]["sections"]
 	play._section = -1
+	play._said_until = 0  # (nothing being said just now)
 	play._tell_section(float(sections[1]["start"]) + 0.1)
 	check(play._spoken.text.begins_with(load("res://scripts/words.gd").section(sections[1]["name"])), "a screen reader hears each section as it starts")
 	play.results.show()
@@ -1249,6 +1251,97 @@ func _bin() -> void:
 	main.setlists.remove(main.setlists.lists.size() - 1)
 	Songs.remove_tree(Songs.bin_dir())
 	main.show_menu()
+
+
+func _older_review() -> void:
+	## What a review of the batches before those found.
+	var demo := Songs.load_song("res://songs/demo", "builtin")
+	# The pause menu starts on Resume, not on its list of sections (a key press there would start a loop).
+	var play: Control = main.show_play(demo, "drums")
+	await _wait(0.3)
+	play.toggle_pause()
+	await _wait(0.1)
+	var on: Control = get_root().gui_get_focus_owner()
+	check(on != null and on.get_meta("primary", false) and play.loop == Vector2.ZERO, "the pause menu starts on Resume")
+	play.toggle_pause()
+	# On the results, Esc, B or Pause don't start the finished song again.
+	play.judge.update(Songs.duration(play.song) + 5.0)
+	main.transport.pause()
+	play.results.show()
+	await _wait(0.1)
+	play.toggle_pause()
+	await _wait(0.05)
+	check(play._overlay != null and play._overlay.get_meta("results", false) and play._resume_at == 0, "the results stay up")
+	# Listen, then play: what the game played while you listened isn't yours.
+	play = main.show_play(demo, "drums")
+	await _wait(0.2)
+	var hits_before: int = play.judge.stats["perfect"]
+	play.by_ear.start(0)
+	play.judge.autoplay(play.loop.y)
+	var played_by_game: int = play.judge.stats["perfect"]
+	play._finish_loop()
+	check(played_by_game > hits_before and play.judge.stats["perfect"] == hits_before and play.by_ear.phase == "play",
+		"listen, then play: the bars the game played don't count as your hits")
+	play.by_ear.stop()
+	# A loop picked in the pause menu takes over from Listen, then play.
+	play.by_ear.start(0)
+	load("res://scripts/screens/play/pause_menu.gd")._own_loop(play)
+	check(not play.by_ear.on and not main.settings.data["listen_first"], "a loop picked by hand ends listen, then play")
+	main.show_menu()
+	# The kit layout: Esc puts a piece that's being moved back; leaving with changes asks first.
+	var kit: Control = main.show_kit_editor()
+	await _wait(0.1)
+	var piece: String = kit.selected
+	var where: Array = kit.working[piece].duplicate()
+	var key := func(action: String) -> void:
+		var e := InputEventAction.new()
+		e.action = action
+		e.pressed = true
+		kit._keys(e)
+	key.call("ui_accept")
+	key.call("ui_right")
+	key.call("ui_right")
+	var moved: bool = kit.working[piece] != where
+	key.call("ui_cancel")
+	check(moved and kit.working[piece] == where and not kit._carrying, "the kit layout: Esc puts the piece being moved back")
+	key.call("ui_accept")
+	key.call("ui_right")
+	key.call("ui_accept")
+	kit._back()
+	await _wait(0.05)
+	var asking: Array = kit.get_children().filter(func(c): return c is ConfirmationDialog and c.visible)
+	check(main.current == kit and asking.size() == 1, "...and leaving with changes asks first")
+	asking[0].custom_action.emit("leave")
+	await _wait(0.1)
+	check(main.current != kit, "...where Don't save leaves")
+	# Bar tools on a song whose bars aren't known: nothing happens, and nothing counts as changed.
+	main.show_editor(demo, "drums", 3.0)
+	await _wait(0.1)
+	var editor: Control = main.current
+	editor.bars._bars = []
+	editor.bars.first = -1
+	editor.bars.empty()
+	editor.bars.copy()
+	check(not editor.dirty, "Whole bars without known bars: nothing happens, nothing to save")
+	main.show_menu()
+	await _wait(0.05)
+	# Fixes kept from before the chart was changed by other means are set aside, not put over it.
+	var mine := _mine()
+	var folder := str(mine["folder"])
+	FileAccess.open(folder.path_join("chart.draft.json"), FileAccess.WRITE).store_string(FileAccess.get_file_as_string(folder.path_join("chart.json")))
+	FileAccess.open(folder.path_join("chart.draft.base"), FileAccess.WRITE).store_string("1 1")
+	main.show_editor(mine, "drums")
+	await _wait(0.2)
+	check(not FileAccess.file_exists(folder.path_join("chart.draft.json")) and "changed since" in main._toast_label.text,
+		"fixes not saved, from before the chart was changed since, are set aside")
+	main.show_menu()
+	await _wait(0.05)
+	# Android's Back button goes back, as Esc does, instead of closing the game.
+	main.show_library()
+	await _wait(0.1)
+	main._notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	await _wait(0.1)
+	check(main.current.get_script().resource_path == "res://scripts/screens/menu.gd", "Android's Back button goes back")
 
 
 func _review_fixes() -> void:
