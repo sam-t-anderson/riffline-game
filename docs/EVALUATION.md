@@ -80,9 +80,9 @@ Drums, built-in detector → drum model:
 | Tiny AAM (20) | 96.4 → 95.8 | 61.5 → 88.1 | 67.3 → 77.6 | 0 → 68.6 | 35.4 → 26.4 |
 | BabySlakh (20) | 88.5 → 89.3 | 57.2 → 76.6 | 51.7 → 38.5 | 0 → 30.2 | 10.6 → 17.1 |
 
-Still weak: chords on solo guitar (GuitarSet: the chord model is trained on full mixes, and
-sevenths dropped 11 points), keys and guitar notes inside full mixes, hi-hats on BabySlakh,
-and downbeats in Brazilian samba (BRID). BabySlakh's exact-octave bass score is 0 because its
+Still weak: keys and guitar notes inside full mixes, hi-hats on BabySlakh, and downbeats in
+Brazilian samba (BRID). GuitarSet's chords and bars looked weak too, but those 40 recordings were half
+single melody lines: on a guitar strumming or picking chords alone both are good (see "A guitar alone" below). BabySlakh's exact-octave bass score is 0 because its
 references sit an octave from the sounding bass; the any-octave score is the one to read.
 
 ### Whole imports with the full analyser (December 2026)
@@ -255,7 +255,39 @@ tuned; what's missing is from the first seconds, before the delay is known.
 Not measured: real amplifiers with a lot of distortion, real bass guitars, and real rooms with loudspeakers in them. How the
 cleaned recordings sound, nobody has judged yet.
 
+### A guitar alone (December 2026)
+
+All 360 GuitarSet recordings (`scripts/measure_chords.py`): 180 accompaniments, strummed or picked chords, and 180
+solos, a single melody line. The truth is the chords the guitarists played, checked by hand. Players 00, 02 and 04 were
+for trying things, 01, 03 and 05 only for the results. Major/minor chords right, % of the time:
+
+| | Learn half | Test half |
+|---|---|---|
+| Accompaniments: the chord model (what imports use) | 90.7 | 81.9 |
+| ...templates on the sound / on the transcribed notes / both | 76.4 / 83.1 / 83.3 | 72.2 / 82.2 / 81.7 |
+| Solos (a melody line): the chord model | 12.8 | 1.5 |
+| ...templates on the sound / on the notes / both | 16.7 / 18.1 / 18.4 | 20.0 / 20.3 / 23.8 |
+
+By style, the model on accompaniments: singer-songwriter 95, rock 90, bossa nova 83, funk 70, jazz 70. Nearly all of
+what it gets wrong is the root (8.5 % of the time; "no chord" 0.6 %, major for minor 1.5 %): jazz and funk voicings
+that leave out the root or move quickly. 41 % of the wrong time is within 0.3 s of a change, but the model's changes
+are 20 ms early at the median, so there's nothing to shift.
+
+Beats and bar starts (Beat This!, F-measure): accompaniments 96.0 and 93.6 (jazz 91.0 and 86.1, the rest 92 or more);
+solos 61.8 and 42.1. On a solo the beat came out at half speed in 33 of 180, but those tempos (56-100 BPM) overlap the
+right ones (from 67), so no tempo rule separates them.
+
+From a melody alone, neither the chords nor the bars can be told reliably. A guitar strumming alone is in good hands.
+
 ### Tried and not kept
+
+* **The chord model, the sound and the notes weighed together** (a guitar alone, every weighting of the three with
+  two kinds of smoothing, on the learn half): the model alone stayed best. On the test half the transcribed notes
+  name major/minor as well as the model (82.2 against 81.9), but adding them to it didn't help on the learn half.
+* **Moving the chord model's changes** 50-150 ms either way, or snapping them to beats from further away: within half a
+  point either way.
+* **Doubling a slow beat on a melody line** (below 80 BPM): would fix 17 of 33 half-speed solos and break 2 right ones
+  there and 5 accompaniments, and real music has many slow songs. Not kept.
 
 * **Template chords on solo recordings** (GuitarSet, 40): sevenths 28.8 → 37.6 but
   maj/min 43.4 → 41.8 and roots 45.2 → 42.9. The sevenths gain came only from no longer

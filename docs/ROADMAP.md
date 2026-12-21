@@ -71,7 +71,9 @@
 - [x] The demo song has a pad kit; band mode is test-played in CI
 - [x] A Windows build with the full analyser beside the game (scripts/package_game.py);
       the analyser imports real songs with no Python, offline
-- [ ] Hi-hats in dense mixes (BabySlakh), cymbals; chords on solo guitar
+- [x] Chords and bars of a guitar alone, measured on all of GuitarSet: good when it strums or picks chords (major/minor
+      82-91 %, bar starts 94 %), weakest on jazz and funk voicings (70 %); a lone melody line can't be told
+- [ ] Hi-hats in dense mixes (BabySlakh), cymbals
 - [x] Low notes leaking into kick detection without separation: a weak low attack whose sound
       doesn't drop into a kick's thud is a note (on the demo: 48 kicks found for 32, now 32 for 32)
 - [x] Faster speed changes: the Godot game changes speed live (pitch-kept); the Python prototype
