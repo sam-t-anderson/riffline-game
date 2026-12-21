@@ -2339,6 +2339,25 @@ func test_safe_files() -> void:
 	hub._input(press)
 	check(with_ctrl == 0 and heard.size() == (1 if hub.handles_key(KEY_Z) else 0), "a key with Ctrl is a shortcut, not a note")
 	hub.queue_free()
+	# Which songs the listed list shows.
+	var Library := load("res://scripts/screens/library.gd")
+	var now_s := int(Time.get_unix_time_from_system())
+	var listed := {"id": "x"}
+	check(Library.shows("all", listed, false, 0, 0, 0.0) and Library.shows("favourites", listed, true, 0, 0, 0.0)
+		and not Library.shows("favourites", listed, false, 0, 0, 3.0), "favourites, or everything")
+	check(Library.shows("mine", listed, false, 0, 0, 2.0) and not Library.shows("mine", listed, false, 0, 0, 0.0), "a listed with a part for the instrument")
+	check(Library.shows("new", listed, false, 0, 0, 2.0) and not Library.shows("new", listed, false, now_s, 0, 2.0)
+		and not Library.shows("new", listed, false, 0, 0, 0.0), "a listed not played yet, that has a part")
+	check(Library.shows("easy", listed, false, 0, 0, 2.0) and not Library.shows("easy", listed, false, 0, 0, 2.5)
+		and not Library.shows("easy", listed, false, 0, 0, 0.0), "easy: 2 dots or fewer")
+	check(Library.shows("hard", listed, false, 0, 0, 4.0) and not Library.shows("hard", listed, false, 0, 0, 3.9), "a challenge: 4 dots or more")
+	check(Library.shows("recent", listed, false, 0, now_s - 86400, 0.0) and not Library.shows("recent", listed, false, 0, now_s - 8 * 86400, 0.0)
+		and not Library.shows("recent", listed, false, 0, 0, 0.0), "added this week")
+	var Settings := load("res://scripts/settings.gd")
+	var older: RefCounted = Settings.new()
+	older.persist = false
+	older.take({"favourites_only": true})
+	check(older.data["library_show"] == "favourites", "favourites switched on before still show only favourites")
 	# Scores, settings.
 	var Scores := load("res://scripts/scores.gd")
 	var kept: RefCounted = Scores.new()

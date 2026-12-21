@@ -47,7 +47,7 @@ var data := {
 	"fullscreen": false,
 	"vsync": true,  ## play a snippet of the selected song in the song list
 	"library_sort": "title",  ## title | artist | added | played | best
-	"favourites_only": false,
+	"library_show": "all",  ## which songs the song list shows (library.gd SHOWS)
 	"volume": {"master": 1.0, "music": 1.0, "click": 0.8, "effects": 0.9},  ## "off" | "forgiving" | "normal" | "strict": songs stop when the meter runs out
 	"keyboard_size": 61,
 	"keyboard_low": 36,
@@ -84,6 +84,7 @@ const FORMS := {"input_delay_detail": {"*": {"*": 0.0}}, "input_delay_found": {"
 		"difficulty?": 1.0}], "done!": [true], "language?": ""}}
 const CHOICES := {"mode": ["names", "diagram"], "fail_mode": ["off", "forgiving", "normal", "strict"], "drum_style": ["fan", "kit", "lanes", "lanes-bar"],
 	"keys_hand": ["both", "left", "right"], "pads_layout": ["kit", "melodic"], "library_sort": ["title", "artist", "added", "played", "best", "easiest", "hardest"],
+	"library_show": ["all", "favourites", "mine", "new", "easy", "hard", "recent"],
 	"play_as": Instruments.PLAY_AS, "keyboard_size": [25, 32, 37, 49, 61, 76, 88], "audio_channel": [0, 1]}
 const RANGES := {"difficulty": [1, 4], "speed": [0.25, 1.5], "part_volume": [0.0, 1.0], "note_speed": [0.5, 2.5], "ui_scale": [0.75, 1.5],
 	"background_dim": [0.0, 1.0], "input_gate": [0.0005, 0.1], "take_level": [-12.0, 12.0], "keyboard_low": [0, 103]}
@@ -103,6 +104,8 @@ func take(saved: Dictionary) -> void:
 	if saved.has("latency_ms") and not saved.has("input_delay"):  # the old single offset
 		for instrument in data["input_delay"]:
 			data["input_delay"][instrument] = float(Shape.like(0.0, saved["latency_ms"]))
+	if saved.get("favourites_only", false) == true and not saved.has("library_show"):
+		data["library_show"] = "favourites"  # the switch that was there before
 	if not saved.has("key_labels") and data["drum_style"] == "kit":
 		data["drum_style"] = "fan"  # settings from before the fan view: start with it once
 	repair()

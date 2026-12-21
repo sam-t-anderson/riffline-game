@@ -136,6 +136,8 @@ and Steam. See MOBILE.md.
 - [x] Songs from a computer to a phone over Wi-Fi ("Send to a phone" / "Get songs from a computer":
       found by broadcast or typed address, six-digit code)
 - [x] Removed songs kept 30 days in "Recently removed", Undo after removing a song or a setlist
+- [x] Show in the song list (a part for me, not played yet, easy for me, a challenge, added this week) and
+      "Surprise me"
 - [x] Songs to a folder and back: many at once, to a cloud folder or a USB stick, and in on another computer
 - [ ] Phones import songs analysed on a computer (a cloud
       folder) in the first version; an on-device analyser (native DSP + small

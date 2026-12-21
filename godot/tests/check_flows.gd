@@ -76,6 +76,7 @@ func _run() -> void:
 	await _by_ear()
 	await _song_folders()
 	await _bin()
+	await _find_a_song()
 	main.queue_free()
 	await process_frame
 	for name in ["mine/chart.original.json", "mine/chart.json", "mine/chart.json.bak", "mine", "song-index.json", ""]:
@@ -1163,6 +1164,29 @@ func _bin() -> void:
 	check(gone and main.setlists.lists.size() == was + 1 and main.setlists.lists.back()["name"] == "Bin test", "a deleted setlist comes back with Undo")
 	main.setlists.remove(main.setlists.lists.size() - 1)
 	Songs.remove_tree(Songs.bin_dir())
+	main.show_menu()
+
+
+func _find_a_song() -> void:
+	## Show: which songs; Surprise me picks one of them.
+	var s: Dictionary = main.settings.data
+	var was: String = s["library_show"]
+	var favourites: Dictionary = main.scores.data["favourites"].duplicate()
+	main.scores.data["favourites"].clear()
+	s["library_show"] = "favourites"
+	main.show_library("mine")
+	await _wait(0.1)
+	var list: Control = main.current
+	list.surprise()
+	check(list._shown.is_empty() and main._toast.visible, "with no favourites, Surprise me says why nothing comes")
+	s["library_show"] = "all"
+	list._fill_list()
+	var before: String = list.select_id
+	list.surprise()
+	await _wait(0.05)
+	check(list._shown.size() > 1 and list.select_id != before and list._details_of == list.select_id, "Surprise me chooses another song, and shows it")
+	s["library_show"] = was
+	main.scores.data["favourites"] = favourites
 	main.show_menu()
 
 

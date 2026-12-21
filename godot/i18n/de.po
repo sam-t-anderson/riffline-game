@@ -2912,6 +2912,34 @@ msgid "Hardest first"
 msgstr "Schwerste zuerst"
 
 #: screens/library.gd
+msgid "All songs"
+msgstr "Alle"
+
+#: screens/library.gd
+msgid "Favourites"
+msgstr "Favoriten"
+
+#: screens/library.gd
+msgid "With a part for me"
+msgstr "Mit Part für mich"
+
+#: screens/library.gd
+msgid "Not played yet"
+msgstr "Noch nicht gespielt"
+
+#: screens/library.gd
+msgid "Easy for me"
+msgstr "Leicht für mich"
+
+#: screens/library.gd
+msgid "A challenge"
+msgstr "Eine Herausforderung"
+
+#: screens/library.gd
+msgid "Added this week"
+msgstr "Diese Woche hinzugefügt"
+
+#: screens/library.gd
 msgid "MIDI files, tabs and scores"
 msgstr "MIDI-Dateien, Tabs und Noten"
 
@@ -2938,17 +2966,22 @@ msgid "Search songs and artists"
 msgstr "Songs und Künstler suchen"
 
 #: screens/library.gd
+msgid "Surprise me"
+msgstr "Überrasch mich"
+
+#: screens/library.gd
+msgid "A song from the ones shown, chosen at random"
+msgstr "Ein Song aus den angezeigten, zufällig gewählt"
+
+#: screens/library.gd
 #, c-format
 msgid "Sort: %s"
 msgstr "Sortieren: %s"
 
 #: screens/library.gd
-msgid "★ Favourites"
-msgstr "★ Favoriten"
-
-#: screens/library.gd
-msgid "Only favourites"
-msgstr "Nur Favoriten"
+#, c-format
+msgid "Show: %s"
+msgstr "Zeigen: %s"
 
 #: screens/library.gd
 msgid "Drop audio files, MIDI files, tabs or scores anywhere on this window to add them."
@@ -2990,6 +3023,10 @@ msgstr "Songs hinzufügen…"
 #, c-format
 msgid "%s  ·  %d BPM"
 msgstr "%s  ·  %d BPM"
+
+#: screens/library.gd
+msgid "No song is shown. Try another choice under Show."
+msgstr "Es wird kein Song angezeigt. Versuch eine andere Wahl unter Zeigen."
 
 #: screens/library.gd
 msgid "On this device, add songs made by Riffline on a computer: there, Copy songs to a folder… (a cloud folder works); here, Add songs from a folder…, or Get songs from a computer… over Wi-Fi."

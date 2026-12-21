@@ -41,7 +41,7 @@ TABLES = {
     ("targets.gd", "TECH_WORD"): None,
     ("screens/get_songs.gd", "LOOKING"): None,
     ("screens/lessons.gd", "HOW_TO_CONNECT"): None,
-    ("screens/library.gd", "SORTS"): (1,),
+    ("screens/library.gd", "SORTS"): (1,), ("screens/library.gd", "SHOWS"): (1,),
     ("screens/play.gd", "SHORTCUTS"): None, ("screens/play.gd", "HINTS"): None,
     ("screens/welcome.gd", "TILES"): (1, 2),
     ("words.gd", "SECTIONS"): None,
