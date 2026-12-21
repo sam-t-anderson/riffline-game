@@ -65,3 +65,15 @@ def test_only_the_chord_models_own_files_are_trusted(tmp_path, monkeypatch):
         torch.load(str(tmp_path / "weights" / "chords.sdict"))
         torch.load(str(tmp_path / "somewhere" / "else.pt"))
     assert asked == [("chords.sdict", False), ("else.pt", None)] and torch.load is load
+
+
+def test_hi_hats_are_not_held_to_the_trained_threshold():
+    """The trained 0.7 missed most hi-hats in drums separated from a full mix (docs/EVALUATION.md)."""
+    import pytest
+    from riffline.engine import drum_model
+
+    if not drum_model.available():
+        pytest.skip("no drum model here")
+    _, thresholds = drum_model._model()
+    assert thresholds["hihat"] <= drum_model.HIHAT_THRESHOLD and thresholds["hihat-open"] <= drum_model.HIHAT_THRESHOLD
+    assert thresholds["kick"] > drum_model.HIHAT_THRESHOLD  # (the other pieces keep theirs)
