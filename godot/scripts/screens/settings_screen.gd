@@ -137,6 +137,7 @@ func _ready() -> void:
 		func(v): s["vocals_any_octave"] = v))
 	left.add_child(UI.slider(tr("Note speed (how fast notes travel)"), s["note_speed"], 0.5, 2.5, 0.1,
 		func(v): return "%.1f×" % v, func(v): s["note_speed"] = v))
+	left.add_child(UI.toggle(tr("Pause when another window is in front"), s["pause_away"], func(v): s["pause_away"] = v))
 	left.add_child(UI.toggle(tr("Count-in: a bar of clicks before a song"), s["count_in"], func(v): s["count_in"] = v))
 	left.add_child(UI.toggle(tr("Pick what's next by playing (hands-free)"), s["hands_free"], func(v): s["hands_free"] = v))
 	left.add_child(UI.toggle(tr("Listen back or save it after a song"), s["listen_back"], func(v): s["listen_back"] = v))

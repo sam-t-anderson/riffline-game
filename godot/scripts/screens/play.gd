@@ -853,6 +853,13 @@ func _on_ended() -> void:
 
 # ---- pause / practice menu ----------------------------------------------------------------------
 
+func pause_away() -> void:
+	## The game went behind another window (or a phone took a call): pause, unless that's done already or the song
+	## isn't going (results, listening back, a lesson's card).
+	if not paused and _resume_at == 0 and main.transport.playing and not listening.on and _overlay == null:
+		toggle_pause()
+
+
 func toggle_pause() -> void:
 	if listening.on:
 		listening.stop()

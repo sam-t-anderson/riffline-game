@@ -4674,6 +4674,10 @@ msgid "Note speed (how fast notes travel)"
 msgstr ""
 
 #: screens/settings_screen.gd
+msgid "Pause when another window is in front"
+msgstr ""
+
+#: screens/settings_screen.gd
 msgid "Count-in: a bar of clicks before a song"
 msgstr ""
 

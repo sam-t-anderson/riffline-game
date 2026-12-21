@@ -77,6 +77,7 @@ func _run() -> void:
 	await _song_folders()
 	await _bin()
 	await _find_a_song()
+	await _away()
 	main.queue_free()
 	await process_frame
 	for name in ["mine/chart.original.json", "mine/chart.json", "mine/chart.json.bak", "mine", "song-index.json", ""]:
@@ -1187,6 +1188,34 @@ func _find_a_song() -> void:
 	check(list._shown.size() > 1 and list.select_id != before and list._details_of == list.select_id, "Surprise me chooses another song, and shows it")
 	s["library_show"] = was
 	main.scores.data["favourites"] = favourites
+	main.show_menu()
+
+
+func _away() -> void:
+	## Another window in front: a song pauses (unless the player said not to), the editor stops; the song list opens on
+	## the song chosen last.
+	var s: Dictionary = main.settings.data
+	var play: Control = main.show_play(_mine(), "drums")
+	await _wait(0.3)
+	s["pause_away"] = false
+	main._notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	var kept_going: bool = not play.paused
+	s["pause_away"] = true
+	main._notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	check(kept_going and play.paused and play._overlay != null, "the song pauses when the game goes behind another window (if wanted)")
+	main.show_editor(_mine(), "drums")
+	await _wait(0.1)
+	var editor: Control = main.current
+	editor._toggle_play()
+	main._notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	check(not editor.playing, "...and the chart editor stops playing")
+	main.show_library("demo")
+	await _wait(0.1)
+	main.show_menu()
+	await _wait(0.05)
+	main.show_library()
+	await _wait(0.1)
+	check(main.current.select_id == "demo" and s["last_song"] == "demo", "the song list opens on the song chosen last")
 	main.show_menu()
 
 

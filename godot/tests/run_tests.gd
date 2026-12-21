@@ -2358,6 +2358,13 @@ func test_safe_files() -> void:
 	older.persist = false
 	older.take({"favourites_only": true})
 	check(older.data["library_show"] == "favourites", "favourites switched on before still show only favourites")
+	# The window opens where it was, if that's still on a screen.
+	var Main := load("res://scripts/main.gd")
+	var screens := [Rect2(0, 0, 1920, 1040), Rect2(1920, 0, 2560, 1400)]
+	check(Main.place_fits([100, 80, 1280, 760, 0], screens) and Main.place_fits([2100, 50, 1280, 760, 1], screens), "a window place on a screen is used")
+	check(not Main.place_fits([4600, 50, 1280, 760, 0], screens) and not Main.place_fits([100, -600, 1280, 760, 0], screens),
+		"one off every screen (a screen unplugged since) isn't")
+	check(not Main.place_fits([100, 80, 120, 90, 0], screens) and not Main.place_fits([], screens), "nor one too small, or none")
 	# Scores, settings.
 	var Scores := load("res://scripts/scores.gd")
 	var kept: RefCounted = Scores.new()
