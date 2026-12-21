@@ -141,7 +141,7 @@ func _input(event: InputEvent) -> void:
 		return
 	if keyboard_enabled and event is InputEventKey and not event.echo:
 		var k := event as InputEventKey
-		if handles_key(k.keycode):
+		if handles_key(k.keycode) and not (k.ctrl_pressed or k.alt_pressed or k.meta_pressed):  # (Ctrl+Z and the like are shortcuts)
 			get_viewport().set_input_as_handled()
 			if keyboard_mode == "keys" and k.keycode in [KEY_Z, KEY_X]:
 				if k.pressed:

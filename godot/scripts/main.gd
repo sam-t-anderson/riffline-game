@@ -75,6 +75,8 @@ var _themed: Array = []  ## what has its own copy of the theme (on a CanvasLayer
 var pretend_system := {}
 var showing_focus := false  ## the last thing pressed was a key or a gamepad button: the chosen control shows  ## tests: "motion" / "contrast" -> what the computer asks for
 var _toast_label: Label
+var _undo_button: Button  ## in the message, while something just done can be undone
+var _undo := Callable()
 var _toast_until := 0
 var _unsaved_told := 0  ## not again before this (ms)
 var _import_panel: PanelContainer
@@ -158,6 +160,7 @@ func _ready() -> void:
 			checker.run.call_deferred(arg.split("=", true, 1)[1], song)
 			return
 	SongFolders.clear_leftovers(Songs.library_dir())  # copies cut off last time
+	Songs.empty_bin()  # songs removed more than a month ago
 	Songs.warm_index()
 	sounds = UISounds.new()
 	sounds.main = self
@@ -282,6 +285,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		settings.data["fullscreen"] = not settings.data["fullscreen"]
 		apply_look_and_sound()
 		settings.save()
+	elif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_Z and event.is_command_or_control_pressed() \
+			and undo_last():
+		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE and current \
 			and not _keys_its_own(current):
 		_go_back()  # Esc is Back (or Cancel) everywhere
@@ -663,8 +669,28 @@ func hear_part(on: bool, play_as: String) -> void:
 		notify(tr("Playing into a microphone? Use headphones: the game's notes are hard to tell from yours."), 6.0)
 
 
+func notify_undo(text: String, undo: Callable, seconds := 10.0) -> void:
+	## A message with an Undo button (Ctrl+Z does it too), for as long as it shows.
+	notify(text, seconds)
+	_undo = undo
+	_undo_button.visible = true
+
+
+func undo_last() -> bool:
+	if not _undo.is_valid() or not _toast.visible:
+		return false
+	var undo := _undo
+	_undo = Callable()
+	_undo_button.visible = false
+	_toast.visible = false
+	undo.call()
+	return true
+
+
 func notify(text: String, seconds := 4.0, gold := false) -> void:
 	## `gold`: a gold frame, for achievements.
+	_undo = Callable()
+	_undo_button.visible = false
 	_toast_label.text = text
 	var frame: StyleBoxFlat = _toast.get_theme_stylebox("panel")
 	frame.border_color = D.GOLD if gold else Color(D.ACCENT, 0.8)
@@ -687,6 +713,8 @@ func _process(_delta: float) -> void:
 		_keep_focus()
 	if _toast.visible and Time.get_ticks_msec() > _toast_until:
 		_toast.visible = false
+		_undo = Callable()  # (too late now)
+		_undo_button.visible = false
 	if SafeFile.unsaved != "":
 		if Time.get_ticks_msec() > _unsaved_told:
 			notify(tr("Couldn't save everything. Is the disk full?"), 8.0)
@@ -746,7 +774,16 @@ func _build_overlay() -> void:
 	_toast = PanelContainer.new()
 	_toast_label = UI.label("", 16, D.TEXT, true, true)
 	_toast_label.accessibility_live = AccessibilityServer.LIVE_POLITE  # a screen reader says what comes up here
-	_toast.add_child(UI.margin(_toast_label, 14))
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override("separation", 12)
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_toast_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	line.add_child(_toast_label)
+	_undo_button = UI.button(tr("Undo"), undo_last, false, Vector2(90, 40))
+	_undo_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_undo_button.visible = false
+	line.add_child(_undo_button)  # (the one thing in a message that takes a click)
+	_toast.add_child(UI.margin(line, 14))
 	_toast.visible = false
 	_toast.add_theme_stylebox_override("panel", UI._glow(UI._style(Color(D.SURFACE_HI, 0.96), 12, Color(D.ACCENT, 0.8), 1),
 		Color(0, 0, 0, 0.5), 18))
@@ -763,6 +800,7 @@ func _build_overlay() -> void:
 	_themed.append(top)
 	for part in [_toast, _toast.get_child(0), _toast_label]:
 		part.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_undo_button.mouse_filter = Control.MOUSE_FILTER_STOP
 	_toast_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	top.add_child(_toast)
 	_overlay.add_child(top)

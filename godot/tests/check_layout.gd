@@ -80,7 +80,7 @@ func _run() -> void:
 	var made := ["own-song/chart.original.json", "own-song/chart.json", "own-song/cover.jpg", "own-song"]
 	for i in MORE_SONGS:
 		made += ["other-%d/chart.json" % i, "other-%d" % i]
-	for name in made + ["song-index.json", ""]:
+	for name in made + ["song-index.json", ".removed", ""]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(Songs.library_override.path_join(name)))
 	for what in problems:
 		print("LAYOUT: %s\n        in %s" % [what, ", ".join(problems[what].slice(0, 6)) + (" and %d more" % (problems[what].size() - 6)
@@ -160,6 +160,12 @@ func _every_screen(size_name: String) -> void:
 	main.show_library("own-song")
 	main.current._copy_out()
 	await _look("copy songs to a folder " + size_name)
+	var gone := Songs.load_song(Songs.library_dir().path_join("other-0"), "library")
+	Songs.remove(gone)
+	main.show_library("own-song")
+	main.current._show_removed()
+	await _look("recently removed " + size_name)
+	Songs.restore("other-0")
 	main.show_library("own-song")
 	var which := NotesDialog.new()
 	which.song = Songs.load_song(Songs.library_dir().path_join("own-song"), "library")

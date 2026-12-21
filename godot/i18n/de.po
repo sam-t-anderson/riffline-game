@@ -1618,6 +1618,11 @@ msgid "%s: the file is damaged and can't be read. It's kept as %s, and a new one
 msgstr "%s: Die Datei ist beschädigt und nicht lesbar. Sie wird als %s aufbewahrt, und eine neue wird angefangen."
 
 #: main.gd
+#: screens/editor.gd
+msgid "Undo"
+msgstr "Rückgängig"
+
+#: main.gd
 #: screens/get_songs.gd
 #: screens/menu.gd
 #: screens/progress_screen.gd
@@ -2189,6 +2194,7 @@ msgstr "Song auswählen"
 #: screens/daily_screen.gd
 #: screens/editor.gd
 #: screens/get_songs.gd
+#: screens/library.gd
 #: the_song_analyser
 msgid "Done"
 msgstr "Fertig"
@@ -2476,10 +2482,6 @@ msgid "Restore original"
 msgstr "Original wiederherstellen"
 
 #: screens/editor.gd
-msgid "Undo"
-msgstr "Rückgängig"
-
-#: screens/editor.gd
 #, c-format
 msgid "Editing  ·  %s"
 msgstr "Bearbeiten  ·  %s"
@@ -2612,6 +2614,7 @@ msgid "Snap to beat"
 msgstr "Auf den Schlag setzen"
 
 #: screens/editor.gd
+#: screens/library.gd
 #: screens/setlists_screen.gd
 msgid "Delete"
 msgstr "Löschen"
@@ -2974,6 +2977,10 @@ msgstr "An ein Handy senden…"
 #: screens/library.gd
 msgid "Copy songs to a folder…"
 msgstr "Songs in einen Ordner kopieren…"
+
+#: screens/library.gd
+msgid "Recently removed…"
+msgstr "Kürzlich entfernt…"
 
 #: screens/library.gd
 msgid "Add songs…"
@@ -3570,10 +3577,15 @@ msgstr "Ein Song braucht einen Titel."
 #, c-format
 msgid ""
 "Remove \"%s\" from your songs?\n"
-"This deletes its chart and audio from Riffline (your original file isn't touched)."
+"It stays in Recently removed for 30 days, then its chart and audio are deleted from Riffline (your original file isn't touched)."
 msgstr ""
 "„%s“ aus deinen Songs entfernen?\n"
-"Das löscht seine Noten und sein Audio aus Riffline (deine Originaldatei bleibt unberührt)."
+"Er bleibt 30 Tage unter Kürzlich entfernt, dann werden seine Noten und sein Audio aus Riffline gelöscht (deine Originaldatei bleibt unberührt)."
+
+#: screens/library.gd
+#, c-format
+msgid "Couldn't remove %s."
+msgstr "%s konnte nicht entfernt werden."
 
 #: screens/library.gd
 #, c-format
@@ -3587,6 +3599,28 @@ msgstr "In diesem Ordner sind keine Riffline-Songs."
 #: screens/library.gd
 msgid "Songs are being copied already."
 msgstr "Es werden schon Songs kopiert."
+
+#: screens/library.gd
+msgid "Recently removed"
+msgstr "Kürzlich entfernt"
+
+#: screens/library.gd
+msgid "Songs you removed stay here for 30 days, with their fixes and sound."
+msgstr "Songs, die du entfernst, bleiben 30 Tage hier, mit ihren Korrekturen und ihrem Klang."
+
+#: screens/library.gd
+msgid "Bring back"
+msgstr "Zurückholen"
+
+#: screens/library.gd
+#, c-format
+msgid "%s is back."
+msgstr "%s ist wieder da."
+
+#: screens/library.gd
+#, c-format
+msgid "Couldn't bring %s back."
+msgstr "%s konnte nicht zurückgeholt werden."
 
 #: screens/library.gd
 #: screens/send_songs.gd
@@ -4565,6 +4599,11 @@ msgstr "Diese Setlist löschen?"
 #, c-format
 msgid "\"%s\" will be deleted. Your songs stay."
 msgstr "„%s“ wird gelöscht. Deine Songs bleiben."
+
+#: screens/setlists_screen.gd
+#, c-format
+msgid "Deleted %s"
+msgstr "%s gelöscht"
 
 #: screens/settings_screen.gd
 msgid "Language"

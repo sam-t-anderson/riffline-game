@@ -139,6 +139,8 @@ func _ready() -> void:
 	if not main.handheld():
 		ways.append([tr("Send to a phone…"), _share_dialog.bind(SendSongs)])
 		ways.append([tr("Copy songs to a folder…"), _copy_out])
+	if not Songs.removed().is_empty():
+		ways.append([tr("Recently removed…"), _show_removed])
 	if small:  # one button that opens them all, so the song list keeps its room
 		var add := MenuButton.new()
 		add.focus_mode = Control.FOCUS_ALL  # (Godot leaves a MenuButton out of Tab and the gamepad)
@@ -1092,25 +1094,21 @@ func _rename(song: Dictionary) -> void:
 func _confirm_remove(song: Dictionary) -> void:
 	var dialog := ConfirmationDialog.new()
 	dialog.cancel_button_text = tr("Cancel")
-	dialog.dialog_text = tr("Remove \"%s\" from your songs?\nThis deletes its chart and audio from Riffline (your original file isn't touched).") % Songs.title(song)
+	dialog.dialog_text = tr("Remove \"%s\" from your songs?\nIt stays in Recently removed for 30 days, then its chart and audio are deleted from Riffline (your original file isn't touched).") % Songs.title(song)
 	dialog.ok_button_text = tr("Remove")
 	dialog.confirmed.connect(func():
-		_remove_dir(song["folder"])
-		main.notify(tr("Removed %s") % Songs.title(song))
+		var name := str(song["folder"]).get_file()
+		var host: Node = main
+		if not Songs.remove(song):
+			main.notify(tr("Couldn't remove %s.") % Songs.title(song))
+			return
+		main.notify_undo(tr("Removed %s") % Songs.title(song), func():
+			var back := Songs.restore(name)
+			if back != "" and host.current and host.current.get_script().resource_path == "res://scripts/screens/library.gd":
+				host.show_library(back))
 		main.show_library())
 	add_child(dialog)
 	dialog.popup_centered()
-
-
-func _remove_dir(path: String) -> void:
-	var dir := DirAccess.open(path)
-	if dir == null:
-		return
-	for f in dir.get_files():
-		DirAccess.remove_absolute(path.path_join(f))
-	for sub in dir.get_directories():
-		_remove_dir(path.path_join(sub))
-	DirAccess.remove_absolute(path)
 
 
 func _mmss(t: float) -> String:
@@ -1158,6 +1156,48 @@ func _copy_with(start: Callable, into_library: bool, to := "") -> void:
 	copier.progress.connect(func(text, fraction): host.copying.call_deferred(text, fraction))
 	copier.finished.connect(func(result): SongFolders.told(host, result, into_library, to), CONNECT_ONE_SHOT)
 	start.call()
+
+
+func _show_removed() -> void:
+	## The bin: each song back, or gone for good.
+	var dialog := AcceptDialog.new()
+	dialog.title = tr("Recently removed")
+	dialog.ok_button_text = tr("Done")
+	dialog.min_size = Vector2i(560, 0)
+	var box := VBoxContainer.new()
+	var about := UI.label(tr("Songs you removed stay here for 30 days, with their fixes and sound."), 15, D.MUTED, false, true)
+	about.custom_minimum_size = Vector2(520, 0)
+	box.add_child(about)
+	var list := VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var scroll := ScrollContainer.new()
+	scroll.follow_focus = true  # (moving through it with keys, a pad or a screen reader shows what's chosen)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.custom_minimum_size = Vector2(0, 100 if UI.compact() else 240)
+	scroll.add_child(list)
+	box.add_child(scroll)
+	var refill := func(again: Callable) -> void:
+		for c in list.get_children():
+			c.queue_free()
+		for entry in Songs.removed():
+			var row := HBoxContainer.new()
+			var name := UI.label("%s%s" % [entry["title"], ("  ·  " + entry["artist"]) if entry["artist"] != "" else ""], 15, D.TEXT, false, true)
+			name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			row.add_child(name)
+			var id: String = entry["name"]
+			row.add_child(UI.button(tr("Bring back"), func():
+				var back := Songs.restore(id)
+				main.notify(tr("%s is back.") % entry["title"] if back != "" else tr("Couldn't bring %s back.") % entry["title"])
+				dialog.hide()
+				main.show_library(back), false, Vector2(130, 38)))
+			row.add_child(UI.button(tr("Delete"), func():
+				Songs.forget(id)
+				again.call(again), false, Vector2(100, 38)))
+			list.add_child(row)
+	refill.call(refill)
+	dialog.add_child(box)
+	add_child(dialog)
+	dialog.popup_centered()
 
 
 func _copy_out() -> void:
