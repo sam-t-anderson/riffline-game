@@ -57,6 +57,9 @@ def problems(report: dict) -> list[str]:
                 out.append(f"{key}: only {r['recognised_%']}% recognised")
             if credited > (2 if name.endswith("-late") else 1):  # (until it's known how late, a voice sounds into the next note)
                 out.append(f"{key}: {credited} skipped or wrong notes were counted as hits")
+            timing = r.get("timing_ms", {})
+            if name.endswith("-late") and timing.get("n", 0) >= 10 and abs(timing["mean"]) > 40.0:
+                out.append(f"{key}: notes judged {timing['mean']:+.0f} ms off on average: the delay found isn't the room's")
         if skill == "silent" and credited > 0.2 * c["intended_misses"]:
             out.append(f"{key}: {credited} notes counted although nobody played")
         if skill == "bad" and r.get("fail_mode", "off") != "off" and not r["failed"]:

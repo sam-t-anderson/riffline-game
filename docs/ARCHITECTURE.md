@@ -400,7 +400,15 @@ player's. What was found out about a room is kept until the game is closed, for 
 **The input delay, by itself.** Whoever plays along with loudspeakers plays along with what's heard in the room, and the
 microphone hears that at the same moment. So the delay of the loudspeakers is the one Tune measures by having somebody
 play (`live_audio.late()`). Tune can play a few peeps instead, and while playing a song the delay is allowed for as soon
-as it's known, unless the player has set or tuned it (`Calibration.find_out`).
+as it's known, unless the player has set or tuned it (`Calibration.find_out`). In the first seconds `loopback.gd` can be
+sure of the wrong place and put it right a few seconds on: in half the test plays of a late singer it first said 0.23 s,
+the player's own voice against the song's, then 0.28 s, the loudspeakers. So the play screen looks again twice a second
+and goes along with a change of 8 ms or more, as long as the delay is one the game found itself.
+
+The test plays beside loudspeakers (`playtest.gd`, `guitar-late` and the like) hold the song back exactly 100 ms on its
+way to the microphone. They used to keep whatever more the first moments left, up to one buffer (93 ms), for the whole
+song: then the delay found was right, but the test player, late by a fixed amount, was judged about 65 ms early.
+`check_playtest.py` now fails a late play whose notes are judged more than 40 ms off on average.
 
 **Recordings.** Afterwards there's time to take off the sound itself and not only its loudness (`without_song.gd`): in each
 part of the spectrum the microphone is explained as well as can be by the song now and up to two looks before (least

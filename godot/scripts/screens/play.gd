@@ -89,7 +89,8 @@ var meter: FailMeter  ## null unless failing songs is on (never in lessons)
 var _in_song := {}  ## everything the song has for this part, whatever the difficulty (Levels.times_of)
 var strings_in: StringInput  ## guitar and bass: hears what's played by its sound
 var voice_in: VoiceInput  ## ...and a singer
-var _delay_found := false  ## it has been looked at how late the microphone is
+var _delay_found := false  ## it has been looked at how late the microphone is...
+var _delay_heard := NAN  ## ...and what it was then (seconds)
 var offsets: Array = []  ## hit time minus note time, for every hit this run (the timing chart)
 var assisted := false  ## autoplay, wait mode or a slower speed was used: not a personal best
 var follow: Follow  ## the difficulty goes with how you play, or null
@@ -676,8 +677,10 @@ func _process(_delta: float) -> void:
 			wait_t = nxt[0]["t"]
 			transport.pause()
 	judge.update(arriving)
-	if not _delay_found and not is_nan(main.live_audio.late()):
-		_find_delay()
+	if not _delay_found or Engine.get_process_frames() % 30 == 0:  # (it may know better a few seconds on)
+		var late: float = main.live_audio.late()
+		if not is_nan(late) and not absf(late - _delay_heard) < 0.008:
+			_find_delay(late)
 	if not paused:
 		_follow_along(now)
 	if transport.playing and not paused and not assisted and loop == Vector2.ZERO:
@@ -829,11 +832,14 @@ func _tell_section(now: float) -> void:
 			speak(Words.section(sections[at]["name"]))
 
 
-func _find_delay() -> void:
-	## Beside loudspeakers the microphone hears how late it is, within a few seconds. From then on it's allowed for.
+func _find_delay(late: float) -> void:
+	## Beside loudspeakers the microphone hears how late it is, within a few seconds. From then on it's allowed for. In
+	## the first seconds it can settle on the wrong place and then put that right; if the game found the delay
+	## itself, it goes along.
 	_delay_found = true
+	_delay_heard = late
 	var before := _delay()
-	if Calibration.find_out(main.settings.data, play_as, main.live_audio.late()):
+	if Calibration.find_out(main.settings.data, play_as, late):
 		listening.take.earlier(_delay() - before)
 		main.settings.save()
 		main.notify(tr("Your microphone is %d ms late here. The game allows for that from now on.") % roundi(main.settings.data["input_delay"][play_as]), 5.0)
