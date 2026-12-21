@@ -80,10 +80,33 @@ Drums, built-in detector → drum model:
 | Tiny AAM (20) | 96.4 → 95.8 | 61.5 → 88.1 | 67.3 → 77.6 | 0 → 68.6 | 35.4 → 26.4 |
 | BabySlakh (20) | 88.5 → 89.3 | 57.2 → 76.6 | 51.7 → 38.5 | 0 → 30.2 | 10.6 → 17.1 |
 
-Still weak: keys and guitar notes inside full mixes, hi-hats on BabySlakh, and downbeats in
+Still weak: keys and guitar notes inside full mixes, and downbeats in
 Brazilian samba (BRID). GuitarSet's chords and bars looked weak too, but those 40 recordings were half
 single melody lines: on a guitar strumming or picking chords alone both are good (see "A guitar alone" below). BabySlakh's exact-octave bass score is 0 because its
 references sit an octave from the sounding bass; the any-octave score is the one to read.
+
+### Hi-hats in full mixes (December 2026)
+
+On BabySlakh the drum model found under a third of the hi-hats. Its hi-hat thresholds (0.7, chosen when it was
+trained, on drum recordings) were too strict for the fainter hi-hats in drums separated from a full mix: what it
+called a hi-hat was mostly right (precision 74), but it missed most (recall 30). The thresholds are now 0.4 at most
+(`drum_model.HIHAT_THRESHOLD`). Hi-hat F1, the drum model's hits taken from each song's separated drums (the same as
+the whole analysis gives: 37.6 both ways, before):
+
+| Hi-hat threshold | BabySlakh (19 with hi-hats) | precision | recall | ±140 ms (the game's) | demo song |
+|---|---|---|---|---|---|
+| 0.7 (before) | 37.6 | 74.0 | 30.0 | 38.8 | 94 |
+| 0.5 | 57.9 | 68.6 | 55.0 | 60.2 | 93 |
+| **0.4** | **62.3** | **66.0** | **65.0** | **65.3** | **92** |
+| 0.3 | 64.7 | 62.4 | 75.8 | 68.4 | 90 |
+| 0.25 | 64.8 | 60.1 | 79.2 | 68.4 | |
+| hybrid (model + band hi-hats) | 59.3 | 70.1 | 55.9 | 61.2 | |
+
+Chosen on one half of BabySlakh and scored on the other, the best threshold was 0.25 or 0.3 both ways (35.6 → 65.2
+and 39.8 → 63.8). 0.4 is the more careful choice: most of the gain, a little more precision, and the demo song's
+clean mix (where the extra hits are wrong ones) gives up 2 rather than 4. Kick, snare, toms and cymbals don't change.
+Not measured here: real mixes (STAR Drums, Tiny AAM weren't on the machine). Retraining the model on full mixes
+would need its training data again.
 
 ### Whole imports with the full analyser (December 2026)
 

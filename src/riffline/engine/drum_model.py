@@ -75,6 +75,12 @@ def available() -> bool:
         return False
 
 
+HIHAT_THRESHOLD = 0.4
+"""The most a hi-hat's probability has to be. The training validation chose 0.7, on drum recordings; in full mixes
+the separated drums' hi-hats come out fainter and 0.7 found under a third of BabySlakh's (precision 77, recall 30).
+Measured on BabySlakh, tuned on one half and scored on the other (see docs/EVALUATION.md)."""
+
+
 @functools.lru_cache(maxsize=1)
 def _model():
     import torch
@@ -83,7 +89,10 @@ def _model():
     model = build_model()
     model.load_state_dict(saved["state_dict"])
     model.eval()
-    return model, saved.get("thresholds", {c: 0.5 for c in CLASSES})
+    thresholds = dict(saved.get("thresholds", {c: 0.5 for c in CLASSES}))
+    for piece in ("hihat", "hihat-open"):
+        thresholds[piece] = min(thresholds.get(piece, 0.5), HIHAT_THRESHOLD)
+    return model, thresholds
 
 
 def activations(y: np.ndarray, sr: int, chunk: int = 3000) -> np.ndarray:
