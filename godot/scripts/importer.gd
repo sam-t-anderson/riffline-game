@@ -8,6 +8,7 @@
 ## Desktop only: phones add song folders made on a computer instead.
 extends Node
 
+const EngineDownload := preload("res://scripts/engine_download.gd")
 const Songs := preload("res://scripts/songs.gd")
 const Instruments := preload("res://scripts/instruments.gd")
 const Words := preload("res://scripts/words.gd")
@@ -119,6 +120,7 @@ static func bundled_engine_paths() -> Array:
 		dirs.push_front(game_dir.get_base_dir().path_join("Resources/riffline-engine"))
 	if OS.has_feature("editor"):  # running from the Godot editor: the repo's dist/ folder
 		dirs.append(ProjectSettings.globalize_path("res://").path_join("../dist/riffline-engine").simplify_path())
+	dirs.append(EngineDownload.install_dir())  # downloaded in the game (engine_download.gd)
 	var out := []
 	for dir in dirs:
 		out.append(dir.path_join(exe))

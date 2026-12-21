@@ -86,6 +86,7 @@ func _run() -> void:
 	await _song_folders()
 	await _bin()
 	await _find_a_song()
+	await _analyser_download()
 	await _review_fixes()
 	await _older_review()
 	await _away()
@@ -1515,6 +1516,117 @@ func _delay_put_right() -> void:
 	s["input_delay_found"] = had[1]
 	s["input_delay_detail"] = had[2]
 	main.show_menu()
+
+
+func _analyser_download() -> void:
+	## The song analyser as a download, from a little server of this test's own: in pieces, again after a dropped piece,
+	## on from where it stopped, checked, and found by the importer.
+	var fetch: Node = main.engine_download
+	var here := ProjectSettings.globalize_path("user://download-test")
+	Songs.remove_tree(here)
+	DirAccess.make_dir_recursive_absolute(here)
+	var zip_path := here.path_join("engine.zip")
+	var packer := ZIPPacker.new()
+	packer.open(zip_path)
+	var exe := "riffline-engine.exe" if OS.get_name() == "Windows" else "riffline-engine"
+	packer.start_file(exe)
+	packer.write_file("not really an analyser".to_utf8_buffer())
+	packer.close_file()
+	packer.start_file("lib/weights.bin")
+	var noise := RandomNumberGenerator.new()
+	noise.seed = 11
+	var weights := PackedByteArray()
+	weights.resize(3 * 1024 * 1024 + 17)
+	for i in weights.size():
+		weights[i] = noise.randi() % 256  # (doesn't compress: a download in several pieces)
+	packer.write_file(weights)
+	packer.close_file()
+	packer.close()
+	var data := FileAccess.get_file_as_bytes(zip_path)
+	var hash := HashingContext.new()
+	hash.start(HashingContext.HASH_SHA256)
+	hash.update(data)
+	var sha := hash.finish().hex_encode()
+	var files := {"/manifest.json": JSON.stringify({"version": "0.1.0", "builds": [
+		{"platform": fetch.platform(), "gpu": "", "file": "engine.zip", "size": data.size(), "sha256": sha},
+		{"platform": fetch.platform(), "gpu": "some-other-card", "file": "other.zip", "size": 1, "sha256": "x"}]}).to_utf8_buffer(),
+		"/engine.zip": data}
+	var server := TCPServer.new()
+	var port := 39000 + randi() % 2000
+	server.listen(port, "127.0.0.1")
+	var served := {"drop": 1, "asked": 0}  # the second piece asked for fails once
+	var serve := func() -> void:
+		while server.is_connection_available():
+			var peer := server.take_connection()
+			var text := ""
+			for wait in 200:
+				peer.poll()
+				if peer.get_available_bytes() > 0:
+					text += peer.get_utf8_string(peer.get_available_bytes())
+				if "\r\n\r\n" in text:
+					break
+				OS.delay_msec(2)
+			var path := text.get_slice(" ", 1)
+			var body: PackedByteArray = files.get(path, PackedByteArray())
+			var head := "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+			var m := RegEx.create_from_string("Range: bytes=(\\d+)-(\\d+)").search(text)
+			if files.has(path) and m:
+				served["asked"] += 1
+				if served["asked"] == 2 and served["drop"] > 0:
+					served["drop"] -= 1
+					head = "HTTP/1.1 500 Oops\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+					body = PackedByteArray()
+				else:
+					var a := int(m.get_string(1))
+					var b := mini(int(m.get_string(2)), body.size() - 1)
+					head = "HTTP/1.1 206 Partial Content\r\nContent-Range: bytes %d-%d/%d\r\nContent-Length: %d\r\nConnection: close\r\n\r\n" % [a, b, body.size(), b - a + 1]
+					body = body.slice(a, b + 1)
+			elif files.has(path):
+				head = "HTTP/1.1 200 OK\r\nContent-Length: %d\r\nConnection: close\r\n\r\n" % body.size()
+			else:
+				body = PackedByteArray()
+			peer.put_data(head.to_utf8_buffer() + body)
+			peer.poll()
+			peer.disconnect_from_host()
+	var serving := func(done: Callable, seconds := 20.0) -> void:
+		var until := Time.get_ticks_msec() + int(seconds * 1000)
+		while not done.call() and Time.get_ticks_msec() < until:
+			serve.call()
+			await process_frame
+	var was := [fetch.source, fetch.piece, fetch.install_override, main.settings.data["engine_downloaded"]]
+	fetch.source = "http://127.0.0.1:%d" % port
+	fetch.piece = 1024 * 1024
+	fetch.install_override = here.path_join("riffline-engine")
+	fetch.list()
+	await serving.call(func(): return fetch.state != "listing")
+	check(fetch.builds.size() == 1 and fetch.builds[0]["file"] == "engine.zip", "the analyser's download: the build for this computer (%s)" % [fetch.builds])
+	fetch.start(fetch.builds[0])
+	await serving.call(func(): return fetch.got >= 2 * 1024 * 1024 or fetch.state != "fetching")
+	fetch.cancel()
+	var stopped_at: int = fetch.got
+	check(fetch.state == "" and stopped_at >= 2 * 1024 * 1024 and stopped_at < data.size(), "...in pieces, a dropped one asked for again, and it can be stopped (%s, %d of %d, %s)" % [fetch.state, stopped_at, data.size(), served])
+	fetch.start(fetch.builds[0])
+	check(fetch.got == stopped_at, "...going on from where it stopped")
+	await serving.call(func(): return fetch.state in ["done", "failed"], 30.0)
+	var exe_there := FileAccess.get_file_as_string(fetch.install_dir().path_join(exe)) == "not really an analyser"
+	check(fetch.state == "done" and exe_there and FileAccess.get_file_as_bytes(fetch.install_dir().path_join("lib/weights.bin")) == weights
+		and not FileAccess.file_exists(here.path_join("engine.zip.part")), "...checked, and unpacked where the game looks for it (%s)" % fetch.said)
+	check(main.importer.bundled_engine_paths().has(fetch.install_dir().path_join(exe)), "...which the importer looks in")
+	var spoilt := data.duplicate()
+	spoilt[data.size() / 2] = spoilt[data.size() / 2] ^ 0xFF  # the same size, not the same
+	files["/engine.zip"] = spoilt
+	fetch.state = ""
+	fetch.start(fetch.builds[0])
+	await serving.call(func(): return fetch.state in ["done", "failed"], 30.0)
+	check(fetch.state == "failed" and "wasn't right" in fetch.said and exe_there, "a download that isn't what was meant is thrown away, the one there kept (%s: %s)" % [fetch.state, fetch.said])
+	server.stop()
+	fetch.source = was[0]
+	fetch.piece = was[1]
+	fetch.install_override = was[2]
+	main.settings.data["engine_downloaded"] = was[3]
+	fetch.state = ""
+	fetch.builds = []
+	Songs.remove_tree(here)
 
 
 func _away() -> void:

@@ -526,6 +526,51 @@ msgstr "TÔT"
 msgid "LATE"
 msgstr "TARD"
 
+#: engine_download.gd
+#: screens/settings_screen.gd
+msgid "Looking for the song analyser…"
+msgstr "Recherche de l'analyseur de morceaux…"
+
+#: engine_download.gd
+msgid "Couldn't reach the download."
+msgstr "Impossible d'atteindre le téléchargement."
+
+#: engine_download.gd
+msgid "Stopped. It goes on from there next time."
+msgstr "Arrêté. La prochaine fois, ça reprend de là."
+
+#: engine_download.gd
+msgid "There's no song analyser to download for this computer yet."
+msgstr "Il n'y a pas encore d'analyseur de morceaux à télécharger pour cet ordinateur."
+
+#: engine_download.gd
+msgid "The download stopped. It goes on from there next time."
+msgstr "Le téléchargement s'est arrêté. La prochaine fois, il reprend de là."
+
+#: engine_download.gd
+msgid "Couldn't save the download: is the disk full?"
+msgstr "Impossible d'enregistrer le téléchargement : le disque est-il plein ?"
+
+#: engine_download.gd
+msgid "Checking the download…"
+msgstr "Vérification du téléchargement…"
+
+#: engine_download.gd
+msgid "The song analyser is ready."
+msgstr "L'analyseur de morceaux est prêt."
+
+#: engine_download.gd
+msgid "Couldn't read the download."
+msgstr "Impossible de lire le téléchargement."
+
+#: engine_download.gd
+msgid "The download wasn't right, so it was thrown away. Try again."
+msgstr "Le téléchargement n'était pas correct, il a donc été supprimé. Réessaie."
+
+#: engine_download.gd
+msgid "The song analyser that's there is in use. Close what uses it and try again."
+msgstr "L'analyseur de morceaux actuel est utilisé. Ferme ce qui l'utilise et réessaie."
+
 #: fail_meter.gd
 #: screens/settings_screen.gd
 msgid "Forgiving"
@@ -2288,6 +2333,7 @@ msgid "Play them in"
 msgstr "Les jouer"
 
 #: screens/editor/bar_tools.gd
+#: screens/settings_screen.gd
 msgid "Stop"
 msgstr "Arrêter"
 
@@ -4992,8 +5038,19 @@ msgid "Reset mapping"
 msgstr "Réinitialiser l'assignation"
 
 #: screens/settings_screen.gd
-msgid "Looking for the song analyser…"
-msgstr "Recherche de l'analyseur de morceaux…"
+#, c-format
+msgid "Downloading the song analyser: %s of %s"
+msgstr "Téléchargement de l'analyseur de morceaux : %s sur %s"
+
+#: screens/settings_screen.gd
+#, c-format
+msgid "Download the song analyser for your graphics card (%s): about a third faster"
+msgstr "Télécharger l'analyseur de morceaux pour ta carte graphique (%s) : environ un tiers plus rapide"
+
+#: screens/settings_screen.gd
+#, c-format
+msgid "Download the song analyser (%s)"
+msgstr "Télécharger l'analyseur de morceaux (%s)"
 
 #: screens/settings_screen.gd
 msgid "Not found. See \"Importing songs\" in the README, or enter the command that runs it."

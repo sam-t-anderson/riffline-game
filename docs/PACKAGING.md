@@ -118,6 +118,27 @@ run on macOS or Linux.
 sign every one of them (`codesign --deep` is not enough for notarization: sign
 inside-out with the hardened runtime), then sign and notarize the app.
 
+## The analyser as a download
+
+A game can ship without the analyser and fetch it from Settings → Song analyser (`godot/scripts/engine_download.gd`),
+or fetch the faster build for an NVIDIA graphics card (RTX, or GTX 16; CUDA 13 needs Turing or newer). Make the
+downloads with
+
+```bash
+python scripts/build_engine.py --full --ffmpeg <ffmpeg>                         # dist/riffline-engine
+python scripts/package_engine.py --engine dist/riffline-engine --out downloads/
+# the GPU build: the same, from a Python with PyTorch for CUDA (torch 2.16.0+cu132 and NVIDIA's libraries);
+# it bundles all of NVIDIA's libraries, and its own check fails if it can't use this computer's card
+python scripts/build_engine.py --full --ffmpeg <ffmpeg> --dist dist-gpu
+python scripts/package_engine.py --engine dist-gpu/riffline-engine --gpu nvidia --out downloads/
+```
+
+and put everything in `downloads/` (the zips and `manifest.json`) where `EngineDownload.SOURCE` points: a public
+release, as the game asks for byte ranges (GitHub releases answer them). The game fetches 32 MB at a time, goes on
+from the last whole piece after a dropped connection, checks the SHA-256 in the manifest and unpacks into the
+computer's own app data (`%LOCALAPPDATA%\Riffline\riffline-engine` on Windows, not the roaming profile), where the
+importer looks. `SOURCE` is empty until there is such a release, and the Settings button stays hidden till then.
+
 ## Steam
 * A Steamworks partner account and the Steam Direct fee per app are required,
   including for free games.

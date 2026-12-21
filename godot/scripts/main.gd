@@ -16,6 +16,7 @@ const TransportScript := preload("res://scripts/transport.gd")
 const InputHubScript := preload("res://scripts/input_hub.gd")
 const LiveAudioScript := preload("res://scripts/live_audio.gd")
 const ImporterScript := preload("res://scripts/importer.gd")
+const EngineDownloadScript := preload("res://scripts/engine_download.gd")
 const WelcomeScreen := "res://scripts/screens/welcome.gd"
 const LessonsScreen := "res://scripts/screens/lessons.gd"
 const PlaytestScript := "res://scripts/playtest.gd"
@@ -64,6 +65,7 @@ var transport: Node
 var input_hub: Node
 var live_audio: Node
 var importer: Node
+var engine_download: Node  ## the song analyser as a download (engine_download.gd)
 var current: Control
 var backdrop: Control  ## the stage behind every screen (backdrop.gd)
 var screenshot_dir := ""
@@ -128,6 +130,8 @@ func _ready() -> void:
 	add_child(input_hub)
 	live_audio = LiveAudioScript.new()
 	add_child(live_audio)
+	engine_download = EngineDownloadScript.new()
+	add_child(engine_download)
 	importer = ImporterScript.new()
 	importer.custom_command = settings.data["engine_command"]
 	add_child(importer)

@@ -45,6 +45,12 @@ def configure_frozen(here: Path, cache: Path) -> None:
     bundled_torch = here / "models" / "torch"
     os.environ.setdefault("TORCH_HOME", str(bundled_torch if bundled_torch.is_dir() else cache / "torch"))
     os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
+    nvidia = here / "_internal" / "nvidia"
+    if sys.platform == "win32" and nvidia.is_dir():  # the GPU build: where NVIDIA's libraries are, before PyTorch loads
+        folders = sorted({str(dll.parent) for dll in nvidia.rglob("*.dll")})
+        for folder in folders:
+            os.add_dll_directory(folder)
+        os.environ["PATH"] = os.pathsep.join(folders + [os.environ.get("PATH", "")])
 
 
 def main(argv: list[str] | None = None) -> int:

@@ -14,6 +14,7 @@ var _learn_buttons := {}
 var _map_labels := {}
 var _midi_label: Label
 var _engine_label: Label
+var _fetching: VBoxContainer  ## the song analyser's download
 
 
 func _ready() -> void:
@@ -203,8 +204,15 @@ func _ready() -> void:
 		command.text_submitted.connect(_set_engine_command)
 		command.focus_exited.connect(func(): _set_engine_command(command.text))
 		left.add_child(command)
+		_fetching = VBoxContainer.new()
+		left.add_child(_fetching)
 		_show_engine(main.importer.engine_info)
 		main.importer.engine_checked.connect(_show_engine)
+		if main.engine_download.offered():
+			main.engine_download.changed.connect(_show_download)
+			if main.engine_download.builds.is_empty() and main.engine_download.state == "":
+				main.engine_download.list()
+			_show_download()
 
 	# Right: drums, pads, MIDI.
 	var right := _column(columns)
@@ -285,6 +293,46 @@ func _set_engine_command(text: String) -> void:
 	main.importer.check_engine()
 
 
+func _show_download() -> void:
+	## The song analyser as a download: what there is for this computer, or how far it's got.
+	if not is_instance_valid(_fetching):
+		return
+	for c in _fetching.get_children():
+		c.queue_free()
+	var fetch: Node = main.engine_download
+	var s: Dictionary = main.settings.data
+	if fetch.state in ["fetching", "checking", "unpacking"]:
+		var bar := ProgressBar.new()
+		bar.max_value = 1.0
+		bar.step = 0.001
+		bar.value = float(fetch.got) / maxf(1.0, float(fetch.total)) if fetch.state == "fetching" else 1.0
+		bar.custom_minimum_size = Vector2(0, 22)
+		_fetching.add_child(UI.label(fetch.said if fetch.said != "" else tr("Downloading the song analyser: %s of %s") % [
+			_size(fetch.got), _size(fetch.total)], 14, D.MUTED, false, true))
+		_fetching.add_child(bar)
+		if fetch.state == "fetching":
+			_fetching.add_child(UI.button(tr("Stop"), fetch.cancel, false, Vector2(0, 40)))
+		return
+	if fetch.state == "done" and s["engine_downloaded"] != str(fetch._build.get("file", "")):
+		s["engine_downloaded"] = str(fetch._build.get("file", ""))
+		main.settings.save()
+		main.importer.check_engine()
+	if fetch.said != "":
+		_fetching.add_child(UI.label(fetch.said, 14, D.MUTED, false, true))
+	for build in fetch.builds:
+		var gpu := str(build.get("gpu", "")) != ""
+		if str(build["file"]) == s["engine_downloaded"] or not (gpu or main.importer.engine_info.is_empty()):
+			continue  # (there already, or not better than the one that's there)
+		var b := UI.button((tr("Download the song analyser for your graphics card (%s): about a third faster") if gpu
+			else tr("Download the song analyser (%s)")) % _size(int(build["size"])), fetch.start.bind(build), not gpu, Vector2(0, 44))
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_fetching.add_child(b)
+
+
+static func _size(bytes: int) -> String:
+	return "%.1f GB" % (bytes / 1e9) if bytes >= 1e9 else "%d MB" % roundi(bytes / 1e6)
+
+
 func _show_engine(info: Dictionary) -> void:
 	if not is_instance_valid(_engine_label):
 		return
@@ -309,6 +357,8 @@ func _toggle_effect(on: bool, kind: String) -> void:
 
 
 func _exit_tree() -> void:
+	if main.engine_download.changed.is_connected(_show_download):
+		main.engine_download.changed.disconnect(_show_download)
 	if main.input_hub.devices_changed.is_connected(_on_devices_changed):
 		main.input_hub.devices_changed.disconnect(_on_devices_changed)
 	if main.importer.engine_checked.is_connected(_show_engine):

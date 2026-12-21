@@ -526,6 +526,51 @@ msgstr "CEDO"
 msgid "LATE"
 msgstr "TARDE"
 
+#: engine_download.gd
+#: screens/settings_screen.gd
+msgid "Looking for the song analyser…"
+msgstr "Procurando o analisador de músicas…"
+
+#: engine_download.gd
+msgid "Couldn't reach the download."
+msgstr "Não foi possível acessar o download."
+
+#: engine_download.gd
+msgid "Stopped. It goes on from there next time."
+msgstr "Parado. Da próxima vez continua dali."
+
+#: engine_download.gd
+msgid "There's no song analyser to download for this computer yet."
+msgstr "Ainda não há um analisador de músicas para baixar neste computador."
+
+#: engine_download.gd
+msgid "The download stopped. It goes on from there next time."
+msgstr "O download parou. Da próxima vez continua dali."
+
+#: engine_download.gd
+msgid "Couldn't save the download: is the disk full?"
+msgstr "Não foi possível salvar o download: o disco está cheio?"
+
+#: engine_download.gd
+msgid "Checking the download…"
+msgstr "Verificando o download…"
+
+#: engine_download.gd
+msgid "The song analyser is ready."
+msgstr "O analisador de músicas está pronto."
+
+#: engine_download.gd
+msgid "Couldn't read the download."
+msgstr "Não foi possível ler o download."
+
+#: engine_download.gd
+msgid "The download wasn't right, so it was thrown away. Try again."
+msgstr "O download não estava certo, então foi descartado. Tente de novo."
+
+#: engine_download.gd
+msgid "The song analyser that's there is in use. Close what uses it and try again."
+msgstr "O analisador de músicas que já existe está em uso. Feche o que o usa e tente de novo."
+
 #: fail_meter.gd
 #: screens/settings_screen.gd
 msgid "Forgiving"
@@ -2288,6 +2333,7 @@ msgid "Play them in"
 msgstr "Tocar"
 
 #: screens/editor/bar_tools.gd
+#: screens/settings_screen.gd
 msgid "Stop"
 msgstr "Parar"
 
@@ -4992,8 +5038,19 @@ msgid "Reset mapping"
 msgstr "Redefinir mapeamento"
 
 #: screens/settings_screen.gd
-msgid "Looking for the song analyser…"
-msgstr "Procurando o analisador de músicas…"
+#, c-format
+msgid "Downloading the song analyser: %s of %s"
+msgstr "Baixando o analisador de músicas: %s de %s"
+
+#: screens/settings_screen.gd
+#, c-format
+msgid "Download the song analyser for your graphics card (%s): about a third faster"
+msgstr "Baixar o analisador de músicas para sua placa de vídeo (%s): cerca de um terço mais rápido"
+
+#: screens/settings_screen.gd
+#, c-format
+msgid "Download the song analyser (%s)"
+msgstr "Baixar o analisador de músicas (%s)"
 
 #: screens/settings_screen.gd
 msgid "Not found. See \"Importing songs\" in the README, or enter the command that runs it."
