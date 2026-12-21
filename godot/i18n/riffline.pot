@@ -369,6 +369,12 @@ msgstr ""
 
 #: credits.gd
 msgid ""
+"For other alphabets (Greek, Cyrillic, Arabic, Hebrew, Devanagari, Thai, Japanese, Korean and Chinese): Noto Sans.\n"
+"\n"
+msgstr ""
+
+#: credits.gd
+msgid ""
 "This game is made with the Godot Engine (godotengine.org).\n"
 "\n"
 msgstr ""

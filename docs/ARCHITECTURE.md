@@ -329,6 +329,17 @@ volume, and loading a floating-point WAV turns it into 16 bits. Sound recorded a
 keeps its pitch only at that speed, so it can't have the song behind it. MIDI files use the same tempo
 map as an exported chart (`MidiExport.TickMap`). For an MP3 the game runs `riffline mp3`.
 
+### Fonts for other alphabets
+Barlow has Latin letters only. For menus in a language written otherwise (Russian, Greek, Arabic, Hebrew, Hindi, Thai,
+Japanese, Korean, Chinese), `draw.gd` `set_fallbacks()` gives each of its five faces that language's Noto Sans as a
+fallback (`D.FOR_LANGUAGE`), loaded in the background once the game has started. Each is a `FontVariation` as heavy
+(and, where the font can, as narrow) as the face it stands in for, and leant like Barlow's italic for headings. Godot
+takes the axes by name ("weight", "width"), not by the tags "wght" and "wdth", which leave a variable font at its
+default: Thin, for the Japanese one. In a language in Latin letters nothing is added: Godot makes every line as tall as
+the tallest of a font and its fallbacks (the Japanese one is much taller than Barlow), and song names and lyrics in
+other alphabets are drawn by the system's fonts anyway, as before. A menu language in another alphabet needs its
+screens checked at that height.
+
 ### Hearing your part
 `part_sound.gd` turns the targets into tracks as long as the song, so their timing is exact at any speed: drums
 and keys with the sounds of listening back, guitar and bass as plucked strings (a burst of noise going round a

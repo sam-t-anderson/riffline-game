@@ -37,8 +37,55 @@ const FONT_CONDENSED := preload("res://assets/fonts/BarlowCondensed-Bold.ttf")
 const FONT_DISPLAY := preload("res://assets/fonts/BarlowCondensed-ExtraBoldItalic.ttf")
 const Words := preload("res://scripts/words.gd")
 
+## Menus in a language Barlow hasn't the letters for: Noto Sans, as heavy and as narrow as the Barlow it stands in for
+## (see set_fallbacks). Only for such a language: a fallback font makes every line as tall as its own (Godot takes the
+## tallest), and song names or lyrics in other alphabets are drawn by the system's fonts anyway.
+const NOTO := "res://assets/fonts/noto/%s-VF.ttf"
+const WITH_WIDTH := ["NotoSans", "NotoSansArabic", "NotoSansHebrew", "NotoSansDevanagari", "NotoSansThai"]  ## (a width axis too)
+const FOR_LANGUAGE := {"ru": "NotoSans", "uk": "NotoSans", "be": "NotoSans", "bg": "NotoSans", "sr": "NotoSans", "mk": "NotoSans",
+	"kk": "NotoSans", "el": "NotoSans", "ar": "NotoSansArabic", "fa": "NotoSansArabic", "ur": "NotoSansArabic", "he": "NotoSansHebrew",
+	"hi": "NotoSansDevanagari", "mr": "NotoSansDevanagari", "ne": "NotoSansDevanagari", "th": "NotoSansThai", "ja": "NotoSansJP",
+	"ko": "NotoSansKR", "zh": "NotoSansSC", "zh_CN": "NotoSansSC", "zh_TW": "NotoSansTC", "zh_HK": "NotoSansTC"}
+const SLANT := 0.18  ## Barlow Condensed ExtraBold Italic leans this much; the Noto standing in for it is leant as far
+
 static var colour_blind := false
 static var high_contrast := false
+
+
+static func fallback_paths() -> Array:
+	## Every one there is (they all ship with the game).
+	var names := []
+	for n in FOR_LANGUAGE.values():
+		if not n in names:
+			names.append(n)
+	return names.map(func(n): return NOTO % n)
+
+
+static func fonts_for(language: String) -> Array:
+	## The Noto Sans the menus need in `language` (a code such as "ru", "ja" or "zh_TW"); none for one in Latin letters.
+	var name: String = FOR_LANGUAGE.get(language, FOR_LANGUAGE.get(language.left(2), ""))
+	return [NOTO % name] if name != "" else []
+
+
+static func set_fallbacks(fonts: Dictionary, language: String) -> void:
+	## `fonts`: path -> FontFile (main.gd loads them). Chinese characters come out the way `language` writes them.
+	for spec in [[FONT_REGULAR, 400, 100.0, false], [FONT_SEMIBOLD, 600, 100.0, false], [FONT_BOLD, 700, 100.0, false],
+			[FONT_CONDENSED, 700, 75.0, false], [FONT_DISPLAY, 800, 75.0, true]]:
+		var list: Array[Font] = []
+		for path in fonts_for(language):
+			var font: Variant = fonts.get(path)
+			if font == null:
+				continue
+			var name: String = path.get_file().trim_suffix("-VF.ttf")
+			var heavier := FontVariation.new()
+			heavier.base_font = font
+			# (by name: Godot takes "weight" and "width", but not the tags "wght" and "wdth", which it leaves at the
+			# font's own default, Thin for the Japanese one)
+			heavier.variation_opentype = {"weight": spec[1], "width": spec[2]} if name in WITH_WIDTH else {"weight": spec[1]}
+			if spec[3]:
+				heavier.variation_transform = Transform2D(Vector2(1.0, 0.0), Vector2(SLANT, 1.0), Vector2.ZERO)  # (y up in a font)
+			list.append(heavier)
+		spec[0].fallbacks = list
 
 
 static func set_contrast(on: bool) -> void:

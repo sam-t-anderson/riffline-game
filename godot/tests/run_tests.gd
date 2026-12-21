@@ -2378,6 +2378,50 @@ func test_safe_files() -> void:
 	check(not Main.place_fits([4600, 50, 1280, 760, 0], screens) and not Main.place_fits([100, -600, 1280, 760, 0], screens),
 		"one off every screen (a screen unplugged since) isn't")
 	check(not Main.place_fits([100, 80, 120, 90, 0], screens) and not Main.place_fits([], screens), "nor one too small, or none")
+	# Menus in a language Barlow hasn't the letters for come out in the game's own Noto Sans, as heavy as the Barlow they
+	# stand in for; in a language in Latin letters nothing changes (a fallback font makes every line as tall as it is).
+	var Look := load("res://scripts/draw.gd")
+	var noto := {}
+	for font_path in Look.fallback_paths():
+		noto[font_path] = load(font_path)
+	var ts := TextServerManager.get_primary_interface()
+	var from_fonts := func(font: Font, said: String) -> Array:  # [fonts used, letters missing]
+		var line := TextLine.new()
+		line.add_string(said, font, 24)
+		var used := {}
+		var missing := 0
+		for g in ts.shaped_text_get_glyphs(line.get_rid()):
+			if not RID(g["font_rid"]).is_valid() or int(g["index"]) == 0:
+				missing += 1
+			else:
+				used[ts.font_get_name(g["font_rid"])] = true
+		return [used.keys(), missing]
+	var alphabets := {"ru": ["Ночная дорога", "Noto Sans"], "el": ["Νυχτερινός δρόμος", "Noto Sans"], "ja": ["夜明けの歌", "Noto Sans JP"],
+		"ko": ["밤길의 노래", "Noto Sans KR"], "zh": ["夜晚的路", "Noto Sans SC"], "zh_TW": ["夜晚的路", "Noto Sans TC"],
+		"ar": ["طريق الليل", "Noto Sans Arabic"], "he": ["דרך הלילה", "Noto Sans Hebrew"], "hi": ["रात की सड़क", "Noto Sans Devanagari"],
+		"th": ["ถนนยามค่ำคืน", "Noto Sans Thai"]}
+	var wrong := []
+	for language in alphabets:
+		Look.set_fallbacks(noto, language)
+		for font in [Look.FONT_REGULAR, Look.FONT_DISPLAY]:
+			var got: Array = from_fonts.call(font, alphabets[language][0])
+			var want: String = alphabets[language][1]
+			if got[1] > 0 or not got[0].any(func(n): return n == want or n.begins_with(want + " ") and not n.trim_prefix(want + " ") in ["JP", "KR", "SC", "TC", "Arabic", "Hebrew", "Devanagari", "Thai"]):
+				wrong.append("%s %s" % [language, got])
+	check(wrong.is_empty(), "menus in other alphabets: the game's own fonts, nothing missing: %s" % [wrong])
+	var wide := func(font: Font) -> float:
+		var line := TextLine.new()
+		line.add_string("НАСТРОЙКИ", font, 40)
+		return line.get_size().x
+	Look.set_fallbacks(noto, "ru")
+	check(wide.call(Look.FONT_BOLD) > wide.call(Look.FONT_REGULAR) * 1.03 and wide.call(Look.FONT_CONDENSED) < wide.call(Look.FONT_BOLD) * 0.92,
+		"...as heavy and as narrow as the Barlow they stand in for")
+	var regular: FontFile = Look.FONT_REGULAR
+	var tall_before: float = regular.get_height(24)
+	Look.set_fallbacks(noto, "es")
+	check(regular.fallbacks.is_empty() and regular.get_height(24) < tall_before and Look.fonts_for("en").is_empty() and Look.fonts_for("pt_BR").is_empty(),
+		"...and in Latin letters nothing is added (lines stay as tall as Barlow's)")
+
 	# Note cues: what's coming, a little before it comes.
 	var Cues := load("res://scripts/note_cues.gd")
 	var every_half := []

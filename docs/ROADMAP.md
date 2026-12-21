@@ -166,7 +166,10 @@ and Steam. See MOBILE.md.
 - [x] Other languages: every text translatable, files anyone can add, a stretched tryout language that
       finds what was missed or no longer fits
 - [x] French, German and Brazilian Portuguese as first drafts, fitted on every screen at every size
-- [ ] The drafts gone through by people who speak them; languages in other alphabets (fonts)
+- [x] Fonts for menus in other alphabets: Noto Sans for Greek, Cyrillic, Arabic, Hebrew, Devanagari, Thai, Japanese,
+      Korean and Chinese, used for a menu language written in them, as heavy and as narrow as the Barlow they stand in
+      for (and leant in headings)
+- [ ] The drafts gone through by people who speak them; menus translated into languages in other alphabets
 - [x] Screen readers: every control named, the drawn pictures described, messages read out, scrolling that
       follows the keys; checked on every screen in every language and through Windows UI Automation
 - [x] "Reduce motion" and a new "High contrast" follow Windows' own settings until the player chooses

@@ -51,6 +51,8 @@ const Words := preload("res://scripts/words.gd")
 
 var _told_cue_headphones := false  ## (main.cue_headphones)
 var heard_for := {}  ## instrument -> seconds a microphone has listened to songs playing, since the game started
+var _fallback_fonts := {}  ## path -> FontFile: Noto Sans for other alphabets (D.set_fallbacks)
+var _fallbacks_due := false
 var settings: Settings
 var scores  ## personal bests and favourites (scores.gd)
 var achievements  ## achievements.gd: unlocked once, shown as a toast (and on Steam when it's there)
@@ -119,6 +121,7 @@ func _ready() -> void:
 	add_child(transport)
 	auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED  # a song called "Drums" keeps its name (words.gd)
 	Words.use(Words.choose(settings.data["language"]))
+	_load_fallback_fonts()
 	apply_look_and_sound()
 	get_window().size_changed.connect(apply_scale)
 	input_hub = InputHubScript.new()
@@ -241,6 +244,10 @@ func set_language(code: String) -> void:
 	settings.data["language"] = code
 	settings.save()
 	Words.use(Words.choose(code))
+	for path in D.fonts_for(Words.current):  # (a language in another alphabet: its font now, it's been asked for)
+		if not _fallback_fonts.has(path):
+			_fallback_fonts[path] = load(path)
+	D.set_fallbacks(_fallback_fonts, Words.current)
 
 
 func handheld() -> bool:
@@ -728,7 +735,29 @@ func _exit_tree() -> void:
 		load(TakeFile).finish()
 
 
+func _load_fallback_fonts() -> void:
+	## Menus in a language in another alphabet: its Noto Sans, in the background (up to 18 MB): till then the system's.
+	for path in D.fonts_for(Words.current):
+		ResourceLoader.load_threaded_request(path, "FontFile")
+		_fallbacks_due = true
+
+
+func _fallback_fonts_ready() -> void:
+	for path in D.fonts_for(Words.current):
+		if ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			return
+	_fallbacks_due = false
+	for path in D.fonts_for(Words.current):
+		var font: Resource = ResourceLoader.load_threaded_get(path)
+		if font is FontFile:
+			_fallback_fonts[path] = font
+	D.set_fallbacks(_fallback_fonts, Words.current)
+	get_tree().root.propagate_notification(Control.NOTIFICATION_THEME_CHANGED)  # (what's on screen is drawn with them)
+
+
 func _process(_delta: float) -> void:
+	if _fallbacks_due:
+		_fallback_fonts_ready()
 	if Engine.get_process_frames() % 4 == 0:
 		_keep_focus()
 	if _toast.visible and Time.get_ticks_msec() > _toast_until:
