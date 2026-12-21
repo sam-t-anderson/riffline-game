@@ -120,7 +120,51 @@ Wake Me Up 70 → 78, Clarity 53 → 67, Follow You 64 → 67.
 **Twice the same.** Demucs starts at a random moment, so a song imported twice came out slightly different.
 It doesn't any more.
 
-Not measured: rap by real people, and songs with two real singers whose notes are known.
+### Real singers whose notes are known (December 2026)
+
+`scripts/measure_voices.py` measures the voices against recordings where every singer's notes are known (data for
+measuring only, never shipped).
+
+**Harmonies, and three and more voices.** The Cantoría Dataset (zenodo.org/records/5878677, CC BY-NC 4.0) is a vocal
+quartet, each singer recorded alone, with a pitch line for each. Its 14 songs (the first minute of each), every singer
+alone, every pair, the four trios and the quartet, mixed equally loud, given to the voice finder (`voices.py`, which
+follows a tune and at most one more voice) and compared every 10 ms, the reference rounded to the nearest note after
+the recording's own tuning:
+
+| Singing at once | mixes | voices found | notes found that are right | both found at once |
+|---|---|---|---|---|
+| 1 | 56 | 81.1 | 87.9 | |
+| 2 | 84 | 60.0 | 79.0 | 30.1 |
+| 3 | 56 | 48.5 (at most 67) | 79.2 | |
+| 4 | 14 | 40.6 (at most 50) | 80.2 | |
+
+By pair, both voices are found 57.6% of the time for soprano and alto, 52.0 alto and tenor, 37.3 soprano and tenor,
+23.0 tenor and bass, 10.1 alto and bass, 0.3 soprano and bass. A second voice has to be within a sixth of the tune
+(the earlier change, so that overtones aren't taken for a singer), so voices further apart aren't found together,
+as meant: in a pop song the harmony is close. Alone: soprano 84, alto 82, tenor 81, bass 77.
+
+**Rap by real people.** The nine hip-hop songs of JamendoLyrics MultiLang (huggingface.co/datasets/jamendolyrics,
+each under its own Creative Commons licence; English, French, German, Spanish), every word's start known, 4,071 words,
+analysed whole (separation on the GPU):
+
+| | words |
+|---|---|
+| heard as rap (a spoken syllable within 0.15 s) | 41.6% |
+| heard as sung notes instead | 35.1% |
+| the song's lyrics given as text: placed within 0.3 s | 11.6% |
+| ...within 1 s | 33.4% |
+
+By song, rap was heard for 0 to 76% of the words. Two French songs had none: their phrases hold their pitch as long as
+singing does (85 to 87% of the time; Follow You, sung, 83%), so nothing that goes by how a pitch is held can tell them
+from it. The other phrases taken for singing hold it about 66% of the time, a little over what their syllable rate
+allows. Tried, and not kept:
+
+* **Letting a phrase hold its pitch longer and still be rap** (+0.05 to +0.2): rap words heard 51 → 57 to 74% (by
+  phrase), but of 40 solo singers (vocadito) and Follow You, 6 to 15 rather than 5 had some of their singing taken for
+  rap, 3.1 to 12.9% of their time rather than 2.5. A sung song with rap in it is the worse mistake.
+* **Lyrics lines started at the phrase that fits them best**, rather than spread over the whole song: within 1 s 33.4
+  → 5.7. Rap hardly pauses, so its "phrases" are long (13 in a song of 518 notes and syllables), and lines put to the
+  wrong one are further out than spreading evenly. Lyrics with times (.lrc) don't have this problem.
 
 ### Notes from a file (December 2026)
 

@@ -58,7 +58,8 @@
       key and chords, a guide tone, two singers in band mode, vibrato and slides drawn on the notes
 - [x] Whole imports measured (docs/EVALUATION.md): no notes for parts nobody plays, tunes of real singers that
       keep their pitch, no rap where there's singing, the same song from the same file every time
-- [ ] Harmonies measured on recordings whose two parts are known; rap by real people; three and more voices
+- [x] Harmonies, three and four voices and rap by real people measured (Cantoría, JamendoLyrics; `measure_voices.py`)
+- [ ] Rap held on steady notes told from singing; plain-text lyrics placed on rap (now 33% within a second)
 - [x] Lyrics heard in the vocals (faster-whisper "small", bundled in the full analyser)
 - [x] More lessons: strumming, roots and fifths, reading rhythms (keys, drums, pads),
       a first drum fill
