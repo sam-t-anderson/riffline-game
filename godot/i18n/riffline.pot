@@ -2743,6 +2743,10 @@ msgid "Start from:"
 msgstr ""
 
 #: screens/kit_editor.gd
+msgid "With keys or a gamepad: Enter (A) picks the selected one up and the arrows move it; Page Up and Page Down (the shoulder buttons) choose another; + and − change its size."
+msgstr ""
+
+#: screens/kit_editor.gd
 msgid "Smaller"
 msgstr ""
 
@@ -2751,8 +2755,20 @@ msgid "Bigger"
 msgstr ""
 
 #: screens/kit_editor.gd
+msgid "Your kit, seen from the throne"
+msgstr ""
+
+#: screens/kit_editor.gd
 #, c-format
 msgid "Selected: %s"
+msgstr ""
+
+#: screens/kit_editor.gd
+msgid "Moving it: the arrows move it, Enter puts it down."
+msgstr ""
+
+#: screens/kit_editor.gd
+msgid "Enter picks it up to move it; Page Up and Page Down choose another."
 msgstr ""
 
 #: screens/kit_editor.gd

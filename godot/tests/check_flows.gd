@@ -3,6 +3,7 @@
 ##   godot --headless --audio-driver Dummy --path godot --script res://tests/check_flows.gd
 extends SceneTree
 
+const Instruments := preload("res://scripts/instruments.gd")
 const D := preload("res://scripts/draw.gd")
 const Songs := preload("res://scripts/songs.gd")
 const SafeFile := preload("res://scripts/safe_file.gd")
@@ -71,6 +72,7 @@ func _run() -> void:
 	await _input_gone()
 	await _daily()
 	await _computer_asks()
+	await _without_mouse()
 	main.queue_free()
 	await process_frame
 	for name in ["mine/chart.original.json", "mine/chart.json", "mine/chart.json.bak", "mine", "song-index.json", ""]:
@@ -948,6 +950,61 @@ func _computer_asks() -> void:
 	main.pretend_system = {}
 	s.merge({"reduce_motion": was[0], "high_contrast": was[1], "follow_system": was[2]}, true)
 	main.apply_look_and_sound()
+	main.show_menu()
+
+
+func _without_mouse() -> void:
+	## Keys alone: a screen opens with something chosen, Esc goes back, the kit's drums and the bars move.
+	var press := func(code: int) -> void:
+		for down in [true, false]:
+			var e := InputEventKey.new()
+			e.keycode = code
+			e.pressed = down
+			root.push_input(e, true)
+	var chosen := func() -> Control: return main.get_viewport().gui_get_focus_owner()
+	main.show_settings()
+	await _wait(0.1)
+	check(chosen.call() != null and main.current.is_ancestor_of(chosen.call()), "a screen opens with something chosen")
+	main.showing_focus = false
+	main.focus_first(main.current)
+	var hidden: bool = not chosen.call().has_focus(true)
+	press.call(KEY_TAB)
+	await _wait(0.05)
+	check(hidden and main.showing_focus and chosen.call().has_focus(true), "the choice shows only once a key is pressed")
+	press.call(KEY_ESCAPE)
+	await _wait(0.1)
+	check(main.current.get_script() == main.MenuScreen, "Esc goes back")
+	var map: Dictionary = Instruments.kit_map.duplicate(true)
+	var kit: Control = main.show_kit_editor()
+	await _wait(0.1)
+	kit._plan.grab_focus()
+	var was: Array = kit.working[kit.selected].duplicate()
+	for code in [KEY_ENTER, KEY_RIGHT, KEY_RIGHT, KEY_UP]:
+		press.call(code)
+	await _wait(0.05)
+	var moved: Array = kit.working[kit.selected]
+	check(kit._carrying and moved[0] > was[0] and moved[1] > was[1], "Enter picks a drum up; the arrows move it")
+	press.call(KEY_ENTER)
+	var piece: String = kit.selected
+	press.call(KEY_PAGEDOWN)
+	var size: float = kit.working[kit.selected][2]
+	press.call(KEY_EQUAL)
+	await _wait(0.05)
+	check(not kit._carrying and kit.selected != piece and kit.working[kit.selected][2] > size and "Selected" in kit._plan.accessibility_description,
+		"Enter puts it down; Page Down chooses another; + makes it bigger")
+	Instruments.kit_map = map
+	var play := await _results()
+	var strip: Control = play.find_children("*", "Control", true, false).filter(func(c): return c.get_script() == load("res://scripts/bar_strip.gd"))[0]
+	var picked := []
+	strip.picked.connect(func(a, b): picked.append([a, b]))
+	strip.grab_focus()
+	strip.from = -1
+	press.call(KEY_RIGHT)
+	press.call(KEY_RIGHT)
+	var said: String = strip.accessibility_description
+	press.call(KEY_ENTER)  # (practising it takes the results away)
+	await _wait(0.05)
+	check(picked.size() == 1 and picked[0] == [1, 1] and "Bar 2" in said, "keys go through the bars and pick one")
 	main.show_menu()
 
 

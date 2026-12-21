@@ -16,6 +16,7 @@ const Backup := preload("res://scripts/backup.gd")
 
 const TREND_WEEKS := 12
 
+var _choice: HBoxContainer  ## the instruments for the weekly chart
 var main: Node
 var today := ""  ## a date to pretend it is (tests and screenshots)
 var _instrument := ""
@@ -72,9 +73,10 @@ func _ready() -> void:
 		_trend_box = VBoxContainer.new()
 		_trend_box.add_theme_constant_override("separation", 10)
 		var options := Instruments.PLAY_AS.map(func(p): return [p, Instruments.name_of(p), not Progress.runs_of(data["history"], p).is_empty()])
-		box.add_child(UI.segmented(options, _instrument, func(v):
+		_choice = UI.segmented(options, _instrument, func(v):
 			_instrument = v
-			_show_trend()))
+			_show_trend())
+		box.add_child(_choice)
 		box.add_child(_trend_box)))
 	columns.add_child(_panel(tr("Within reach"), func(box: VBoxContainer): _reach(box, Progress.within_reach(data["bests"], songs))))
 	page.add_child(columns)
@@ -221,3 +223,11 @@ func _reach(box: VBoxContainer, list: Array) -> void:
 			main.settings.data["difficulty"] = o["difficulty"]
 			main.show_play(o["song"], o["play_as"]), false, Vector2(90, 42)))
 		box.add_child(row)
+
+
+func focus_here() -> Control:
+	## Keys and gamepads start on the instrument chosen for the chart (main.focus_first).
+	for b in _choice.get_children() if _choice else []:
+		if b is BaseButton and b.button_pressed:
+			return b
+	return null

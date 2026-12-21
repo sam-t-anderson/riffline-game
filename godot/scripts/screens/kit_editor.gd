@@ -8,6 +8,7 @@ extends Control
 const D := preload("res://scripts/draw.gd")
 const UI := preload("res://scripts/ui.gd")
 const Instruments := preload("res://scripts/instruments.gd")
+const PictureArea := preload("res://scripts/picture_area.gd")
 const Playfield := preload("res://scripts/playfield.gd")
 
 var main: Node
@@ -16,6 +17,7 @@ var selected := "snare"
 var _plan: Control  ## the top-down plan you drag pieces on
 var _preview: Control  ## the kit view, as it will look while playing
 var _dragging := ""
+var _carrying := false  ## keys or a gamepad picked the selected piece up: the arrows move it
 var _hint: Label
 const SIZE_SCALE := 0.7  ## pieces on the plan, relative to its width (the kit view draws them smaller too)
 
@@ -40,6 +42,8 @@ func _ready() -> void:
 	for id in Instruments.KIT_PRESETS:
 		presets.add_child(UI.button(tr(Instruments.KIT_PRESETS[id]["label"]), _use_preset.bind(id), false, Vector2(0, 40)))
 	root.add_child(presets)
+	root.add_child(UI.label(tr("With keys or a gamepad: Enter (A) picks the selected one up and the arrows move it; Page Up and Page "
+		+ "Down (the shoulder buttons) choose another; + and − change its size."), 14, D.MUTED, false, true))
 	var size_row := HBoxContainer.new()
 	size_row.add_theme_constant_override("separation", 8)
 	_hint = UI.label("", 15, D.TEXT, true)
@@ -52,7 +56,13 @@ func _ready() -> void:
 	panes.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	panes.add_theme_constant_override("separation", 16)
 	root.add_child(panes)
-	_plan = Control.new()
+	_plan = PictureArea.new()
+	_plan.focus_mode = Control.FOCUS_ALL  # keys and gamepads move pieces too
+	_plan.accessibility_name = tr("Your kit, seen from the throne")
+	_plan.focus_entered.connect(_plan.queue_redraw)
+	_plan.focus_exited.connect(func():
+		_carrying = false
+		_update())
 	_plan.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_plan.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_plan.draw.connect(_draw_plan)
@@ -122,7 +132,15 @@ func piece_at(p: Vector2) -> String:
 	return ""
 
 
+func focus_here() -> Control:
+	## Keys and gamepads start on the plan (main.focus_first).
+	return _plan
+
+
 func _plan_input(event: InputEvent) -> void:
+	if _keys(event):
+		_plan.accept_event()
+		return
 	var down: bool = (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT) or event is InputEventScreenTouch
 	if down and event.pressed:
 		var piece := piece_at(event.position)
@@ -139,6 +157,31 @@ func _plan_input(event: InputEvent) -> void:
 		if piece != "":
 			selected = piece
 			_resize(1.06 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / 1.06)
+
+
+func _keys(event: InputEvent) -> bool:
+	## Keys and gamepads on the plan. True when the event was theirs.
+	if event.is_action_pressed("ui_accept"):
+		_carrying = not _carrying
+		_update()
+		return true
+	if _carrying:
+		for way in [["ui_left", Vector2.LEFT], ["ui_right", Vector2.RIGHT], ["ui_up", Vector2.UP], ["ui_down", Vector2.DOWN]]:
+			if event.is_action_pressed(way[0], true):
+				var m: Array = working[selected]
+				move(selected, _from_screen(_to_screen(m[0], m[1]) + way[1] * 12.0))
+				return true
+	var pad: int = event.button_index if event is InputEventJoypadButton and event.pressed else -1
+	if event.is_action_pressed("ui_page_up") or event.is_action_pressed("ui_page_down") or pad in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER]:
+		var order: Array = working.keys()
+		var step := -1 if event.is_action_pressed("ui_page_up") or pad == JOY_BUTTON_LEFT_SHOULDER else 1
+		selected = order[posmod(order.find(selected) + step, order.size())]
+		_update()
+		return true
+	if event is InputEventKey and event.pressed and event.keycode in [KEY_PLUS, KEY_EQUAL, KEY_KP_ADD, KEY_MINUS, KEY_KP_SUBTRACT]:
+		_resize(1.06 if event.keycode in [KEY_PLUS, KEY_EQUAL, KEY_KP_ADD] else 1.0 / 1.06)
+		return true
+	return false
 
 
 func move(piece: String, to: Vector2) -> void:
@@ -164,6 +207,8 @@ func _update() -> void:
 	Instruments.kit_map = working.duplicate(true)
 	var lane := Instruments.drum_lane(selected)
 	_hint.text = tr("Selected: %s") % tr(lane["label"])
+	_plan.accessibility_description = _hint.text + "  ·  " + (tr("Moving it: the arrows move it, Enter puts it down.") if _carrying
+		else tr("Enter picks it up to move it; Page Up and Page Down choose another."))
 	_hint.add_theme_color_override("font_color", lane["color"])
 	_plan.queue_redraw()
 	_preview.queue_redraw()
@@ -171,7 +216,8 @@ func _update() -> void:
 
 func _draw_plan() -> void:
 	var a := _area()
-	D.box(_plan, a, Color(D.SURFACE, 0.92), 14, Color(D.LINE, 0.9), 1)
+	var keys := _plan.has_focus(true)  # chosen with keys or a gamepad
+	D.box(_plan, a, Color(D.SURFACE, 0.92), 14, D.ACCENT if keys else Color(D.LINE, 0.9), 2 if keys else 1)
 	D.text(_plan, Vector2(a.get_center().x, a.end.y - 8), tr("you sit here"), 13, D.MUTED, "center", "bottom")
 	D.text(_plan, Vector2(a.get_center().x, a.position.y + 8), tr("back of the kit"), 13, D.MUTED, "center", "top")
 	var order: Array = working.keys()
@@ -192,7 +238,7 @@ func _draw_plan() -> void:
 			_plan.draw_circle(c, r, Color(color, 0.55))
 			_plan.draw_arc(c, r, 0, TAU, 48, color.lightened(0.3), 3.0, true)
 		if piece == selected:
-			_plan.draw_arc(c, r + 6, 0, TAU, 48, Color.WHITE, 2.0, true)
+			_plan.draw_arc(c, r + 6, 0, TAU, 48, D.ACCENT if _carrying else Color.WHITE, 4.0 if _carrying else 2.0, true)
 		D.text(_plan, c, tr(lane["label"]), 14, D.TEXT, "center", "middle", true)
 
 

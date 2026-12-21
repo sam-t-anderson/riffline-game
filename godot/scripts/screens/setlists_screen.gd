@@ -122,6 +122,7 @@ func _show() -> void:
 	for i in list["songs"].size():
 		_details.add_child(_song_row(list, i, s["play_as"]))
 	var add := MenuButton.new()
+	add.focus_mode = Control.FOCUS_ALL  # (Godot leaves a MenuButton out of Tab and the gamepad)
 	add.text = tr("Add a song…")
 	add.flat = false
 	add.custom_minimum_size = Vector2(0, 46)

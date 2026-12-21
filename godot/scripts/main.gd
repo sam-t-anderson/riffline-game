@@ -6,6 +6,9 @@ const D := preload("res://scripts/draw.gd")
 const UI := preload("res://scripts/ui.gd")
 const Settings := preload("res://scripts/settings.gd")
 const Songs := preload("res://scripts/songs.gd")
+## Screens that use the keys themselves (to play, to edit): Esc and the first button are theirs to handle.
+const HEADING := 90.0  ## how far down a screen's heading row reaches (its Back and the like), in the screen's units
+const KEYS_OF_THEIR_OWN := ["res://scripts/screens/play.gd", "res://scripts/screens/band.gd", "res://scripts/screens/editor.gd"]
 ## Screens and the rest are loaded when they're first needed: all of them at once made the game take a second to start.
 const TakeFile := "res://scripts/take_file.gd"
 const TransportScript := preload("res://scripts/transport.gd")
@@ -67,7 +70,8 @@ var insets := Vector4.ZERO  ## left, top, right, bottom: kept clear of a notch a
 var _overlay: CanvasLayer
 var _toast: PanelContainer
 var _themed: Array = []  ## what has its own copy of the theme (on a CanvasLayer)
-var pretend_system := {}  ## tests: "motion" / "contrast" -> what the computer asks for
+var pretend_system := {}
+var showing_focus := false  ## the last thing pressed was a key or a gamepad button: the chosen control shows  ## tests: "motion" / "contrast" -> what the computer asks for
 var _toast_label: Label
 var _toast_until := 0
 var _unsaved_told := 0  ## not again before this (ms)
@@ -262,11 +266,23 @@ func _fit(screen: Control) -> void:
 
 # ---- controllers (Steam Deck, gamepads) -----------------------------------------------------------
 
+func _input(event: InputEvent) -> void:
+	## Keys or a gamepad show which control is chosen; the mouse or a finger hide it again.
+	if (event is InputEventMouseButton or event is InputEventScreenTouch) and event.pressed:
+		showing_focus = false
+	elif (event is InputEventKey or event is InputEventJoypadButton) and event.pressed:
+		showing_focus = true
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F11:
 		settings.data["fullscreen"] = not settings.data["fullscreen"]
 		apply_look_and_sound()
 		settings.save()
+	elif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE and current \
+			and not _keys_its_own(current):
+		_go_back()  # Esc is Back (or Cancel) everywhere
+		get_viewport().set_input_as_handled()
 	elif event is InputEventJoypadButton and event.pressed and current:
 		if event.button_index == JOY_BUTTON_START and current.has_method("toggle_pause"):
 			current.call("toggle_pause")
@@ -287,14 +303,47 @@ func _go_back() -> void:
 			return
 
 
+func _keys_its_own(screen: Node) -> bool:
+	var script: Script = screen.get_script()
+	return script != null and script.resource_path in KEYS_OF_THEIR_OWN
+
+
+func _keep_focus() -> void:
+	## A screen that builds part of itself again (Tune, a step that's done) can take away what was chosen: choose
+	## again, so keys and gamepads aren't left with nothing.
+	if current and is_instance_valid(current) and get_viewport().gui_get_focus_owner() == null \
+			and not get_viewport().get_embedded_subwindows().any(func(w): return w.visible):  # (not behind a window or a list)
+		focus_first(current)
+
+
 func focus_first(screen: Node) -> void:
-	## With a gamepad connected, the first button gets focus so the D-pad can move from it.
-	if Input.get_connected_joypads().is_empty() or not is_instance_valid(screen):
+	## Every screen opens with something chosen, so that keys, a gamepad or a screen reader start there: what
+	## the screen says (its focus_here()), else its first button or list. Mouse players don't see it until they
+	## press a key. Playing, band mode and the chart editor use the keys themselves, so a button there gets
+	## them only with a gamepad.
+	if not is_instance_valid(screen):
 		return
-	for b in screen.find_children("*", "BaseButton", true, false):
-		if b.is_visible_in_tree() and b.focus_mode != Control.FOCUS_NONE and not b.disabled:
-			b.grab_focus()
-			return
+	var pad := not Input.get_connected_joypads().is_empty()
+	var over: Variant = screen.get("_overlay")  # a window over the song (pause, how to play, results): its buttons
+	if over is Control and is_instance_valid(over) and over.is_visible_in_tree():
+		screen = over
+	elif _keys_its_own(screen) and not pad:
+		return
+	var first: Control = screen.call("focus_here") if screen.has_method("focus_here") else null
+	if first == null:  # a list, else the first control below the screen's heading (Back and the like are up there)
+		var all := []
+		var lists := []
+		var below := []
+		for c in screen.find_children("*", "Control", true, false):
+			if c.focus_mode == Control.FOCUS_ALL and c.is_visible_in_tree() and (c is BaseButton and not c.disabled or c is ItemList):
+				all.append(c)
+				if c is ItemList:
+					lists.append(c)
+				if c.get_global_rect().get_center().y > HEADING:
+					below.append(c)
+		first = lists[0] if not lists.is_empty() else (below[0] if not below.is_empty() else (all[0] if not all.is_empty() else null))
+	if first != null and first.is_visible_in_tree():
+		first.grab_focus(not (showing_focus or pad))
 
 
 func apply_input_settings() -> void:
@@ -621,6 +670,8 @@ func _exit_tree() -> void:
 
 
 func _process(_delta: float) -> void:
+	if Engine.get_process_frames() % 4 == 0:
+		_keep_focus()
 	if _toast.visible and Time.get_ticks_msec() > _toast_until:
 		_toast.visible = false
 	if SafeFile.unsaved != "":

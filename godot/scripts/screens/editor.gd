@@ -755,6 +755,7 @@ static func rap_between(track: Dictionary, start: float, end: float) -> int:
 
 func _rap_menu() -> MenuButton:
 	var menu := MenuButton.new()
+	menu.focus_mode = Control.FOCUS_ALL  # (Godot leaves a MenuButton out of Tab and the gamepad)
 	menu.text = tr("This section…")
 	menu.flat = false
 	menu.custom_minimum_size = Vector2(130, 44)
