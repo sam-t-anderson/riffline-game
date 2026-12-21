@@ -235,6 +235,14 @@ their own words. The rest needs help:
   that doesn't follow the focus, on every screen in every language. `main.system_asks()` reads Windows'
   "animation effects" and contrast themes (1 yes, 0 no, -1 can't tell).
 
+### Songs to a folder and back
+`song_folders.gd` copies song folders on a thread of its own (`main.folders`), out to a folder the player chooses
+or into the library, with progress in the corner the imports use. A copy goes into `<name>.partial` with
+chart.json last and is renamed when every file is there and the right size; `.partial` folders are cleared at the
+start and never indexed (`song_index.gd`). A song is there already when its title, artist and length (within a
+second) match. Each file is checked; a full disk stops the copy (`pretend_room` for tests). The safe-saving's
+`.new` and `.bak` files and the editor's draft stay behind.
+
 ### Listen, then play
 `screens/play/by_ear.gd` runs the song two bars at a time on the loop the speed trainer uses: a pass with
 autoplay on, the player's stem at full volume and the part played by the game (`VoiceTone` plays it while

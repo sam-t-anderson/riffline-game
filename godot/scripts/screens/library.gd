@@ -7,6 +7,7 @@
 ## Riffline's folder in the Files app.
 extends Control
 
+const SongFolders := preload("res://scripts/song_folders.gd")
 const Unspoken := preload("res://scripts/unspoken.gd")
 const QuietPlayer := preload("res://scripts/quiet_player.gd")
 const LISTENER := 2  # the same as in src/riffline/engine/voices.py (a test compares them)
@@ -132,11 +133,12 @@ func _ready() -> void:
 	var ways := []  ## ways to add songs: [text, what it does]
 	if main.importer.supported():
 		ways.append([tr("Import songs…"), _import_audio])
-	ways.append([tr("Add a song folder…"), _add_folder])
+	ways.append([tr("Add songs from a folder…"), _add_folder])
 	ways.append([tr("Open a song pack…"), _open_pack])
 	ways.append([tr("Get songs from a computer…"), _share_dialog.bind(GetSongs)])
 	if not main.handheld():
 		ways.append([tr("Send to a phone…"), _share_dialog.bind(SendSongs)])
+		ways.append([tr("Copy songs to a folder…"), _copy_out])
 	if small:  # one button that opens them all, so the song list keeps its room
 		var add := MenuButton.new()
 		add.focus_mode = Control.FOCUS_ALL  # (Godot leaves a MenuButton out of Tab and the gamepad)
@@ -315,8 +317,7 @@ func on_song_imported(song_id: String) -> void:
 
 func _update_engine_status(info: Dictionary) -> void:
 	if not main.importer.supported():
-		_engine.text = tr("On this device, add song folders made by Riffline on a computer") + \
-			(tr(" (copy them into Riffline's folder in the Files app).") if OS.get_name() == "iOS" else ".")
+		_engine.text = tr("On this device, add songs made by Riffline on a computer: there, Copy songs to a folder… (a cloud folder works); here, Add songs from a folder…, or Get songs from a computer… over Wi-Fi.")
 	elif info.is_empty():
 		_engine.text = tr("To import audio, set up Riffline's song analyser (README: \"Importing songs\"), or set its command in Settings.")
 	else:
@@ -1135,20 +1136,78 @@ func _add_folder() -> void:
 
 
 func _copy_song_folder(path: String) -> void:
-	if Songs.load_song(path, "library").is_empty():
-		main.notify(tr("That folder has no Riffline chart.json."))
+	## One song's folder, or a folder of them (as "Copy songs to a folder…" makes on another computer).
+	var found := SongFolders.found_in(path)
+	if found.is_empty():
+		main.notify(tr("There are no Riffline songs in that folder."))
 		return
-	var target := Songs.library_dir().path_join("%s-%d" % [path.get_file().to_lower(), Time.get_unix_time_from_system()])
-	_copy_dir(path, target)
-	main.show_library(target.get_file())
+	_copy_with(func(): main.folders.bring_in(found), true)
 
 
-func _copy_dir(from: String, to: String) -> void:
-	DirAccess.make_dir_recursive_absolute(to)
-	var dir := DirAccess.open(from)
-	if dir == null:
+func _copy_with(start: Callable, into_library: bool, to := "") -> void:
+	## Runs a copy by song_folders.gd, its progress in the corner, and says how it went.
+	var copier: RefCounted = main.folders
+	if copier.busy():
+		main.notify(tr("Songs are being copied already."))
 		return
-	for f in dir.get_files():
-		DirAccess.copy_absolute(from.path_join(f), to.path_join(f))
-	for sub in dir.get_directories():
-		_copy_dir(from.path_join(sub), to.path_join(sub))
+	for c in copier.progress.get_connections():
+		copier.progress.disconnect(c["callable"])
+	for c in copier.finished.get_connections():
+		copier.finished.disconnect(c["callable"])
+	var host: Node = main
+	copier.progress.connect(func(text, fraction): host.copying.call_deferred(text, fraction))
+	copier.finished.connect(func(result): SongFolders.told(host, result, into_library, to), CONNECT_ONE_SHOT)
+	start.call()
+
+
+func _copy_out() -> void:
+	## Ticks for the songs to copy, then the folder.
+	var own := songs.filter(func(s): return s["origin"] == "library")
+	if own.is_empty():
+		main.notify(tr("Your library has no songs of your own to send yet: import some first."))
+		return
+	var dialog := ConfirmationDialog.new()
+	dialog.title = tr("Copy songs to a folder")
+	dialog.ok_button_text = tr("Choose the folder…")
+	dialog.cancel_button_text = tr("Cancel")
+	dialog.min_size = Vector2i(520, 0)
+	var box := VBoxContainer.new()
+	var about := UI.label(tr("Each song goes into a folder of its own, with its sound, for your own devices. On another computer, or a phone that reads the same cloud folder: Add songs from a folder…"),
+		15, D.MUTED, false, true)
+	about.custom_minimum_size = Vector2(480, 0)  # (a wrapping label needs a width, or it stands a word to a line)
+	box.add_child(about)
+	var ticks := []
+	var list := VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL  # (the whole width, so the titles have room)
+	for song in own:
+		var tick := CheckBox.new()
+		tick.text = Songs.title(song) + (("  ·  " + str(song["chart"]["song"]["artist"])) if str(song["chart"]["song"].get("artist", "")) != "" else "")
+		tick.button_pressed = true
+		tick.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART  # a long title takes two lines rather than widening the window
+		tick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tick.tooltip_text = tick.text
+		ticks.append([tick, song])
+		list.add_child(tick)
+	var scroll := ScrollContainer.new()
+	scroll.follow_focus = true  # (moving through it with keys, a pad or a screen reader shows what's chosen)
+	scroll.custom_minimum_size = Vector2(0, 100 if UI.compact() else 240)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.add_child(list)
+	box.add_child(scroll)
+	var row := HBoxContainer.new()
+	row.add_child(UI.button(tr("All"), func(): for t in ticks: t[0].button_pressed = true, false, Vector2(90, 38)))
+	row.add_child(UI.button(tr("None"), func(): for t in ticks: t[0].button_pressed = false, false, Vector2(90, 38)))
+	box.add_child(row)
+	dialog.add_child(box)
+	dialog.confirmed.connect(func():
+		var chosen := ticks.filter(func(t): return t[0].button_pressed).map(func(t): return t[1])
+		if chosen.is_empty():
+			return
+		var pick := _dialog(FileDialog.FILE_MODE_OPEN_DIR, [])
+		pick.dir_selected.connect(func(to: String): _copy_with(func(): main.folders.send_out(chosen, to), false, to))
+		pick.popup_centered_ratio(0.7))
+	add_child(dialog)
+	dialog.popup_centered()
+
+
+

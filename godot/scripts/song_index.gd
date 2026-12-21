@@ -59,6 +59,8 @@ static func _refresh(library: String, load_song: Callable) -> void:
 	for name in dir.get_directories():
 		if _stop:
 			break
+		if name.ends_with(".partial"):  # a copy that isn't finished (song_folders.gd)
+			continue
 		var path := library.path_join(name).path_join("chart.json")
 		if not SafeFile.exists(path):
 			continue

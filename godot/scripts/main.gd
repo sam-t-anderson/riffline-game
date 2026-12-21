@@ -2,6 +2,7 @@
 ## Run with `-- --screenshots=DIR` to render every screen to PNG and quit.
 extends Control
 
+const SongFolders := preload("res://scripts/song_folders.gd")
 const D := preload("res://scripts/draw.gd")
 const UI := preload("res://scripts/ui.gd")
 const Settings := preload("res://scripts/settings.gd")
@@ -69,6 +70,7 @@ var insets := Vector4.ZERO  ## left, top, right, bottom: kept clear of a notch a
 # Shown above every screen: notifications and import progress.
 var _overlay: CanvasLayer
 var _toast: PanelContainer
+var folders := SongFolders.new()  ## copies many songs to a folder or from one, in the background
 var _themed: Array = []  ## what has its own copy of the theme (on a CanvasLayer)
 var pretend_system := {}
 var showing_focus := false  ## the last thing pressed was a key or a gamepad button: the chosen control shows  ## tests: "motion" / "contrast" -> what the computer asks for
@@ -155,6 +157,7 @@ func _ready() -> void:
 					song = other.split("=", true, 1)[1]
 			checker.run.call_deferred(arg.split("=", true, 1)[1], song)
 			return
+	SongFolders.clear_leftovers(Songs.library_dir())  # copies cut off last time
 	Songs.warm_index()
 	sounds = UISounds.new()
 	sounds.main = self
@@ -601,6 +604,15 @@ func _on_import_progress(file: String, fraction: float, stage: String, waiting: 
 	_import_bar.value = fraction
 
 
+func copying(text: String, fraction: float) -> void:
+	## song_folders.gd's progress, in the panel imports use (when none is going on).
+	if importer.busy:
+		return
+	_import_panel.visible = text != ""
+	_import_label.text = tr("Copying %s") % text
+	_import_bar.value = fraction
+
+
 func _on_imported(song_id: String, summary: String) -> void:
 	_import_panel.visible = importer.busy
 	var song := Songs.load_song(Songs.library_dir().path_join(song_id), "library")
@@ -663,6 +675,7 @@ func notify(text: String, seconds := 4.0, gold := false) -> void:
 
 
 func _exit_tree() -> void:
+	folders.stop()
 	scores.write_now()
 	Songs.stop_index()
 	if ResourceLoader.has_cached(TakeFile):  # (nothing was saved if it was never loaded)

@@ -158,6 +158,9 @@ func _every_screen(size_name: String) -> void:
 	main.current.offer_notes("C:/scores/A score with a fairly long name of its own.musicxml")
 	await _look("a score dropped " + size_name)
 	main.show_library("own-song")
+	main.current._copy_out()
+	await _look("copy songs to a folder " + size_name)
+	main.show_library("own-song")
 	var which := NotesDialog.new()
 	which.song = Songs.load_song(Songs.library_dir().path_join("own-song"), "library")
 	which.song["chart"]["analysis"]["edited"] = true
