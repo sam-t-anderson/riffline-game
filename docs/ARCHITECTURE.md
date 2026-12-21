@@ -235,6 +235,13 @@ their own words. The rest needs help:
   that doesn't follow the focus, on every screen in every language. `main.system_asks()` reads Windows'
   "animation effects" and contrast themes (1 yes, 0 no, -1 can't tell).
 
+### Listen, then play
+`screens/play/by_ear.gd` runs the song two bars at a time on the loop the speed trainer uses: a pass with
+autoplay on, the player's stem at full volume and the part played by the game (`VoiceTone` plays it while
+`by_ear.listening()`), then a pass that's judged. `_finish_loop()` hands each pass's accuracy to it: 80 % moves on,
+less listens again; after the last bars the whole song starts. Everything `say()` shows also goes to a hidden
+live region (`play.speak()`), with each section's name as it starts and the result at the end.
+
 ### Without a mouse
 * `main.focus_first()` chooses something on every screen when it opens, and `_keep_focus()` chooses again when a
   screen builds part of itself anew: what the screen's `focus_here()` returns, else its first list, else the first

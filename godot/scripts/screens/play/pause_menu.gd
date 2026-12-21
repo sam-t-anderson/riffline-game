@@ -46,6 +46,18 @@ static func build(play: Control) -> Control:
 	left.add_child(UI.toggle(Words.t("Wait mode"), play.judge.wait_mode, func(v):
 		play.judge.wait_mode = v
 		play.assisted = play.assisted or v))
+	if play.lesson.is_empty():
+		left.add_child(UI.toggle(Words.t("Listen, then play (two bars at a time)"), play.by_ear.on, func(v):
+			s["listen_first"] = v
+			var at: float = play.main.transport.now()
+			play.paused = false
+			play._close_overlay()
+			if v:
+				play.by_ear.start(play.by_ear.bar_at(at) if play.by_ear.on else BarStrip.measure(play.song, play.targets).map(
+					func(b): return float(b["end"]) <= at).count(true))
+			else:
+				play.by_ear.stop()
+				play.restart_from(at)))
 	left.add_child(UI.toggle(Words.t("Autoplay (watch the chart)"), play.autoplay, func(v):
 		play.autoplay = v
 		play.assisted = play.assisted or v))

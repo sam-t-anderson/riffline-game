@@ -73,6 +73,7 @@ func _run() -> void:
 	await _daily()
 	await _computer_asks()
 	await _without_mouse()
+	await _by_ear()
 	main.queue_free()
 	await process_frame
 	for name in ["mine/chart.original.json", "mine/chart.json", "mine/chart.json.bak", "mine", "song-index.json", ""]:
@@ -1005,6 +1006,44 @@ func _without_mouse() -> void:
 	press.call(KEY_ENTER)  # (practising it takes the results away)
 	await _wait(0.05)
 	check(picked.size() == 1 and picked[0] == [1, 1] and "Bar 2" in said, "keys go through the bars and pick one")
+	main.show_menu()
+
+
+func _by_ear() -> void:
+	## Listen, then play: two bars played to you, then your turn; a good pass moves on, a poor one listens again.
+	var demo := Songs.load_song("res://songs/demo", "builtin")
+	var play: Control = main.show_play(demo, "drums")
+	await _wait(0.1)
+	var part: float = main.settings.data["part_volume"]
+	check(play.by_ear.start(0) and play.by_ear.phase == "listen" and play.autoplay and main.transport.part_volume == 1.0
+		and play.loop.x < play.loop.y, "listen first: two bars play themselves, your part turned up")
+	check("Listen" in play._spoken.text, "a screen reader hears what's happening")
+	play._finish_loop()
+	check(play.by_ear.phase == "play" and not play.autoplay and is_equal_approx(main.transport.part_volume, part), "then it's your turn")
+	play.judge.autoplay(play.loop.y)
+	play._finish_loop()
+	check(play.by_ear.phase == "listen" and play.by_ear.first == 2, "a good pass moves on two bars")
+	play._finish_loop()
+	play.judge.update(play.loop.y + 1.0)
+	play._finish_loop()
+	check(play.by_ear.first == 2 and play.by_ear.phase == "listen" and "again" in play._spoken.text, "a poor one hears them again")
+	play.by_ear.first = 9999
+	play.by_ear.stop()
+	main.settings.data["listen_first"] = true
+	play.from_start()
+	var bars: int = play.by_ear._bars.size()
+	play.by_ear.first = bars - 2 if bars % 2 == 0 else bars - 1
+	play.by_ear._turn()
+	play.judge.autoplay(play.loop.y)
+	play._finish_loop()
+	check(not play.by_ear.on and play.loop == Vector2.ZERO and not play.autoplay, "after the last bars, the whole song in one go")
+	var sections: Array = demo["chart"]["sections"]
+	play._section = -1
+	play._tell_section(float(sections[1]["start"]) + 0.1)
+	check(play._spoken.text.begins_with(load("res://scripts/words.gd").section(sections[1]["name"])), "a screen reader hears each section as it starts")
+	play.results.show()
+	check("%" in play._spoken.text and play._spoken.accessibility_live == AccessibilityServer.LIVE_POLITE, "...and the result at the end")
+	main.settings.data["listen_first"] = false
 	main.show_menu()
 
 

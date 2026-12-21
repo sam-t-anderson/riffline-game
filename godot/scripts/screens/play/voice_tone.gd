@@ -26,7 +26,7 @@ func wanted() -> Array:
 		return []
 	var mine: Array = play.targets.filter(func(t): return t["kind"] == "sung").map(func(t):
 		return {"t": t["t"], "d": t["d"], "midi": t["parts"][0]["midi"]})
-	var which: String = "mine" if play.main.settings.data["guide_tone"] else ""
+	var which: String = "mine" if play.main.settings.data["guide_tone"] or play.by_ear.listening() else ""
 	if not play.lesson.is_empty():
 		which = play.guide.step().get("tone", which)
 	return {"mine": [mine], "tune": [play.other_voice], "both": [mine, play.other_voice]}.get(which, []).filter(func(v): return not v.is_empty())
@@ -39,7 +39,7 @@ func update() -> void:
 	var what: String = play.play_as
 	if play.listening.on:
 		_player.stop()
-	elif what in PartSound.PLAYED and play.main.settings.data["hear_part"]:
+	elif what in PartSound.PLAYED and (play.main.settings.data["hear_part"] or play.by_ear.listening()):
 		var notes := PartSound.notes_of(play.targets, what)
 		_player.play(func(): return PartSound.tracks(notes, what), PartSound.LEVEL[what])
 	else:
