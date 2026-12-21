@@ -45,6 +45,9 @@ var data := {
 	"follow_system": true,  ## the two above come on when the computer asks for them, until the player chooses
 	"ui_scale": 1.0,  ## size of menus and text: 0.75 to 1.5
 	"fullscreen": false,
+	"window_place": [],  ## [x, y, width, height, maximised (0 or 1)] where the window was last, on a computer
+	"pause_away": true,  ## a song pauses when the game is no longer in front (another window, a call on a phone)
+	"last_song": "",  ## the song chosen last in the song list, to open it on
 	"vsync": true,  ## play a snippet of the selected song in the song list
 	"library_sort": "title",  ## title | artist | added | played | best
 	"library_show": "all",  ## which songs the song list shows (library.gd SHOWS)
@@ -79,7 +82,7 @@ var persist := true  ## off for screenshots and tests
 
 ## What's in the settings that are lists of things, as shape.gd wants it.
 const FORMS := {"input_delay_detail": {"*": {"*": 0.0}}, "input_delay_found": {"*": 0.0}, "seen_hint": {"*": true}, "lessons_done": {"*": true},
-	"tuning_choice": {"*": ""}, "kit_layout": {"*": [0.0]}, "pad_effect_set": [""],
+	"tuning_choice": {"*": ""}, "kit_layout": {"*": [0.0]}, "pad_effect_set": [""], "window_place": [0.0],
 	"daily": {"day!": "", "play_as!": "", "steps!": [{"kind!": "", "title!": "", "why": "", "lesson?": "", "song?": "", "name?": "", "start?": 0.0, "end?": 0.0,
 		"difficulty?": 1.0}], "done!": [true], "language?": ""}}
 const CHOICES := {"mode": ["names", "diagram"], "fail_mode": ["off", "forgiving", "normal", "strict"], "drum_style": ["fan", "kit", "lanes", "lanes-bar"],

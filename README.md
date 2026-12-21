@@ -109,6 +109,8 @@ you play along on the real thing.
   play its pitch, without picking it.
 * **Songs to your phone:** "Send to a phone" on the computer and "Get songs from a
   computer" on the phone or tablet move songs over your Wi-Fi with a six-digit code.
+* **Home comforts:** a song pauses when the game goes behind another window (or a phone takes a call), the
+  window opens where and as large as it was, and the song list opens on the song you chose last.
 * **Find a song:** search, sort, and Show: all songs, favourites, those with a part for your instrument, not
   played yet, easy for you, a challenge, or added this week. "Surprise me" picks one of those shown.
 * **Nothing removed for good by mistake:** a removed song stays in "Recently removed" for 30 days, with its

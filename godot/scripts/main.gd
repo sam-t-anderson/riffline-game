@@ -161,6 +161,7 @@ func _ready() -> void:
 			return
 	SongFolders.clear_leftovers(Songs.library_dir())  # copies cut off last time
 	Songs.empty_bin()  # songs removed more than a month ago
+	_put_window_back()
 	Songs.warm_index()
 	sounds = UISounds.new()
 	sounds.main = self
@@ -822,8 +823,54 @@ func _build_overlay() -> void:
 	_themed.append(bottom)
 
 
+func _keep_window_place() -> void:
+	## Where the window is, to open there next time (computers only; not full screen).
+	if not _places_window():
+		return
+	var mode := DisplayServer.window_get_mode()
+	if mode == DisplayServer.WINDOW_MODE_FULLSCREEN or mode == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN or mode == DisplayServer.WINDOW_MODE_MINIMIZED:
+		return
+	var at := DisplayServer.window_get_position()
+	var size := DisplayServer.window_get_size()
+	settings.data["window_place"] = [at.x, at.y, size.x, size.y, int(mode == DisplayServer.WINDOW_MODE_MAXIMIZED)]
+
+
+func _places_window() -> bool:
+	return screenshot_dir.is_empty() and DisplayServer.get_name() != "headless" and not OS.get_name() in ["Android", "iOS", "Web"]
+
+
+static func place_fits(place: Array, screens: Array) -> bool:
+	## Whether a kept window place is still on a screen (one may have been unplugged since): most of its title bar.
+	if place.size() != 5 or place[2] < 320 or place[3] < 200:
+		return false
+	var bar := Rect2(place[0], place[1], place[2], 40)
+	for screen in screens:
+		var r: Rect2 = screen
+		if r.intersection(bar).get_area() >= 0.5 * bar.get_area():
+			return true
+	return false
+
+
+func _put_window_back() -> void:
+	## Where it was last time (once, at the start).
+	var place: Array = settings.data["window_place"]
+	if not _places_window() or settings.data["fullscreen"]:
+		return
+	var screens := range(DisplayServer.get_screen_count()).map(func(i): return Rect2(DisplayServer.screen_get_usable_rect(i)))
+	if not place_fits(place, screens):
+		return
+	DisplayServer.window_set_size(Vector2i(int(place[2]), int(place[3])))
+	DisplayServer.window_set_position(Vector2i(int(place[0]), int(place[1])))
+	if int(place[4]) == 1:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MAXIMIZED)
+
+
 func _notification(what: int) -> void:
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED] and settings and settings.data["pause_away"] \
+			and current and current.has_method("pause_away"):
+		current.call("pause_away")  # another window in front, or a phone call: the song waits
 	if what in [NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_APPLICATION_PAUSED]:  # (a phone may end a paused game any time)
+		_keep_window_place()
 		settings.save()
 		scores.write_now()
 		if current and current.has_method("keep_draft"):

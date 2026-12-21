@@ -70,6 +70,8 @@ var _preview_tween: Tween
 
 func _ready() -> void:
 	songs = Songs.list_songs()
+	if select_id == "":  # where the player was last time
+		select_id = str(main.settings.data["last_song"])
 	var root := VBoxContainer.new()
 	root.add_theme_constant_override("separation", 14)
 	var top := HBoxContainer.new()
@@ -387,6 +389,7 @@ func _select(index: int) -> void:
 	var song: Dictionary = Songs.full(songs[index])
 	select_id = songs[index]["id"]
 	_details_of = select_id
+	main.settings.data["last_song"] = select_id  # (the list opens on it next time)
 	if song.is_empty():  # deleted while the list was open
 		_details.add_child(UI.label(tr("This song isn't there any more."), 17, D.MUTED))
 		return

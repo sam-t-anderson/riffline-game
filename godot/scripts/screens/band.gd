@@ -494,6 +494,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		toggle_pause()
 
 
+func pause_away() -> void:
+	## (see play.gd)
+	if state == "playing" and not paused:
+		toggle_pause()
+
+
 func toggle_pause() -> void:
 	if state != "playing":
 		return

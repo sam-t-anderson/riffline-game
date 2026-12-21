@@ -390,6 +390,12 @@ func _step(beats: float) -> void:
 	_seek(float(grid[clampi(target, 0, grid.size() - 1)]))
 
 
+func pause_away() -> void:
+	## The game went behind another window: the song stops where it is.
+	if playing:
+		_toggle_play()
+
+
 func _toggle_play() -> void:
 	if playing and bars.recorder:
 		bars.cancel()
