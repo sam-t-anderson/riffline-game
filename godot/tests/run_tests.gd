@@ -2434,6 +2434,38 @@ func test_safe_files() -> void:
 	check(open_e <= one_note * 1.05 and big <= one_note * 1.05 and open_e > one_note * 0.8 and open_e < int(Cues.PEAK),
 		"a chord's cue is about as loud as one note's, and nothing is cut off (%d, %d, %d)" % [one_note, open_e, big])
 
+	# What a review of the batches before found.
+	var half_beats := []
+	for i in 33:
+		half_beats.append(i * 0.5)
+	var chords_part := {"notes": [{"t": 1.0, "d": 0.4, "midi": 60}],
+		"chords": [{"t": 0.0, "d": 2.0, "name": "C"}, {"t": 4.0, "d": 2.0, "name": "F"}]}
+	Passage.silence(chords_part, half_beats, 0.5, 2.0)
+	check(chords_part["notes"].is_empty() and Songs.strummed(chords_part).is_empty(),
+		"emptying the bars with a part's last notes doesn't have every chord in the song played")
+	var power := {"notes": [{"t": 1.0, "d": 0.5, "midi": 40, "string": 0}, {"t": 1.0, "d": 0.5, "midi": 47, "string": 1},
+		{"t": 1.0, "d": 0.5, "midi": 52, "string": 2}]}
+	var moved_down: int = Passage.by_octaves(power, half_beats, 0.5, 2.0, -1, [40, 45, 50, 55, 59, 64])
+	check(moved_down == 0 and power["notes"].map(func(n): return int(n["midi"])) == [40, 47, 52],
+		"an octave lower moves a chord whole or not at all (no two notes on one string)")
+	var feet := {"notes": [{"t": 1.0, "d": 0.0, "piece": "hihat", "midi": 42}, {"t": 1.5, "d": 0.0, "piece": "hihat-pedal", "midi": 44}]}
+	Passage.change_piece(feet, half_beats, 0.5, 2.0, "hihat", "ride", 51)
+	check(feet["notes"].map(func(n): return n["piece"]) == ["ride", "hihat-pedal"], "every hi-hat to the ride leaves the foot's alone")
+	var Lines := load("res://scripts/lyrics.gd")
+	check(Lines.right_to_left("“שלום עולם”") and Lines.right_to_left("♪ שיר") and Lines.right_to_left("…حبيبي") and not Lines.right_to_left("♪ song"),
+		"a line's direction goes by its letters, not quotes, ♪ or dots")
+	check(Lines.visual_order(["אני", "אומר", "hello", "world", "לך"], true) == [4, 2, 3, 1, 0]
+		and Lines.visual_order(["I", "said", "שלום", "עולם", "today"], false) == [0, 1, 3, 2, 4],
+		"a phrase in the other direction keeps its own order")
+	check(Targets._words_on([{"t": 1.0, "text": "夜"}, {"t": 1.1, "text": "明"}, {"t": 1.2, "text": "け"}], {"t": 1.0, "d": 0.5}) == "夜明け",
+		"Japanese words on a note without spaces between them")
+	var Delays := load("res://scripts/calibration.gd")
+	var found_here := {"input_delay": {"guitar": 250.0}, "input_delay_found": {"guitar": 250.0}, "input_delay_detail": {}}
+	var set_here := {"input_delay": {"guitar": 120.0}, "input_delay_found": {"guitar": Delays.BY_HAND}, "input_delay_detail": {}}
+	check(Delays.set_aside(found_here, "guitar") and found_here["input_delay"]["guitar"] == 0.0 and not found_here["input_delay_found"].has("guitar")
+		and not Delays.set_aside(set_here, "guitar") and set_here["input_delay"]["guitar"] == 120.0,
+		"no loudspeakers: a delay found beside them is set aside, one the player set stays")
+
 	# Scores, settings.
 	var Scores := load("res://scripts/scores.gd")
 	var kept: RefCounted = Scores.new()

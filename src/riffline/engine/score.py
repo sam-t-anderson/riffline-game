@@ -231,6 +231,7 @@ def suggest(score: Score) -> dict[str, list[int]]:
 def _settle_words(score: Score, karaoke: list[tuple[float, str]]) -> list[tuple[float, str]]:
     """A MIDI file doesn't say what its texts are in, and a syllable alone is too little to tell. So they're read
     byte by byte (latin-1) and put right here, all of them together."""
+    karaoke = [(t, text.replace("\x00", "")) for t, text in karaoke]  # (texts often end in a 0)
     texts = [score.title, *(p.name for p in score.parts), *(t for _, t in karaoke)]
     encoding = encoding_of("\n".join(texts).encode("latin-1"))
 

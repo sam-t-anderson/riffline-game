@@ -2358,6 +2358,10 @@ msgid "Where you are in the song"
 msgstr ""
 
 #: screens/editor.gd
+msgid "This chart was changed since the fixes that weren't saved, so those were set aside."
+msgstr ""
+
+#: screens/editor.gd
 msgid "There are fixes to this chart that weren't saved last time. Go on with them?"
 msgstr ""
 
@@ -2795,6 +2799,18 @@ msgstr ""
 
 #: screens/kit_editor.gd
 msgid "Saved your kit layout."
+msgstr ""
+
+#: screens/kit_editor.gd
+msgid "Save the changes to your kit layout?"
+msgstr ""
+
+#: screens/kit_editor.gd
+msgid "Keep editing"
+msgstr ""
+
+#: screens/kit_editor.gd
+msgid "Don't save"
 msgstr ""
 
 #: screens/lessons.gd
@@ -4249,6 +4265,10 @@ msgstr ""
 
 #: screens/play.gd
 msgid "Autoplay off"
+msgstr ""
+
+#: screens/play.gd
+msgid "No loudspeakers heard here, so the delay found beside them is set aside."
 msgstr ""
 
 #: screens/play.gd

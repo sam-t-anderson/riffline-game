@@ -107,6 +107,16 @@ def test_karaoke_in_old_encodings(tmp_path):
         assert part.name == name and "".join(n.lyric.rstrip("-") for n in part.notes) == "".join(pieces).replace(" ", ""), encoding
 
 
+def test_texts_ending_in_a_zero(tmp_path):
+    """Many programs end a MIDI text with a 0 byte: that mustn't make every text read as UTF-16."""
+    pieces = ["Ma", "ña", "na ", "se", "rá ", "un ", "día "]
+    tune = [(0, meta(3, "Voz".encode() + b"\x00"))]
+    for k, word in enumerate(pieces):
+        tune += note(0, 60 + k, k * 480, 400) + [(k * 480, meta(5, word.encode() + b"\x00"))]
+    part = read(tmp_path, midi([tune])).parts[0]
+    assert part.name == "Voz" and "".join(n.lyric.rstrip("-") for n in part.notes) == "".join(pieces).replace(" ", "")
+
+
 def test_midi_lyrics_go_to_the_tune(tmp_path):
     tune = [(0, meta(3, b"Lead"))]
     for k, word in enumerate([b"First ", b"light ", b"com", b"ing ", b"\r\nov", b"er "]):

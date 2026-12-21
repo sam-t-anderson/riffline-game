@@ -188,6 +188,7 @@ func show() -> void:
 	if run != null:
 		_record_in_set(false)
 		play._open_overlay(box, true, _setlist_buttons(run))
+		play._overlay.set_meta("results", true)
 		return
 	var choices := [[tr("Play again"), play.quick_restart]]
 	if play.main.daily_step >= 0:
@@ -201,6 +202,7 @@ func show() -> void:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		buttons.add_child(b)
 	play._open_overlay(box, true, with_hands_free(buttons, choices))
+	play._overlay.set_meta("results", true)
 
 
 func with_hands_free(buttons: Control, choices: Array) -> Control:

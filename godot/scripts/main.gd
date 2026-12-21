@@ -211,11 +211,11 @@ func system_asks(what: String) -> bool:
 func apply_look_and_sound() -> void:
 	## Colour-blind colours, volumes, UI size and the window (called at start and from Settings).
 	var s: Dictionary = settings.data
-	if s["follow_system"]:  # Windows' "animation effects" off, or a contrast theme on
-		s["reduce_motion"] = s["reduce_motion"] or system_asks("motion")
-		s["high_contrast"] = s["high_contrast"] or system_asks("contrast")
-	if D.high_contrast != s["high_contrast"]:
-		D.set_contrast(s["high_contrast"])
+	# Windows' "animation effects" off, or a contrast theme on: followed while it asks, not kept as the player's choice
+	var motion: bool = s["reduce_motion"] or (s["follow_system"] and system_asks("motion"))
+	var contrast: bool = s["high_contrast"] or (s["follow_system"] and system_asks("contrast"))
+	if D.high_contrast != contrast:
+		D.set_contrast(contrast)
 		theme = UI.make_theme()
 		for layer in _themed:
 			layer.theme = theme
@@ -224,7 +224,7 @@ func apply_look_and_sound() -> void:
 	Instruments.apply_kit_layout(s["kit_layout"])
 	Instruments.own_kind = s["own_instrument"].duplicate()
 	if backdrop:
-		backdrop.still = s["reduce_motion"] or not screenshot_dir.is_empty()
+		backdrop.still = motion or not screenshot_dir.is_empty()
 		backdrop.queue_redraw()
 	Mixer.apply(s["volume"])
 	apply_scale()
@@ -343,6 +343,11 @@ func focus_first(screen: Node) -> void:
 	elif _keys_its_own(screen) and not pad:
 		return
 	var first: Control = screen.call("focus_here") if screen.has_method("focus_here") else null
+	if first == null and screen == over:  # a window over the song: its main button (Resume, Play again)
+		for c in screen.find_children("*", "BaseButton", true, false):
+			if c.get_meta("primary", false) and c.is_visible_in_tree() and not c.disabled and c.focus_mode == Control.FOCUS_ALL:
+				first = c
+				break
 	if first == null:  # a list, else the first control below the screen's heading (Back and the like are up there)
 		var all := []
 		var lists := []
@@ -910,6 +915,13 @@ func _notification(what: int) -> void:
 		current.call("pause_away")  # another window in front, or a phone call: the song waits
 	if what in [NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_APPLICATION_PAUSED]:  # (a phone may end a paused game any time)
 		keep_all()
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST and current and not current.has_method("toggle_pause"):  # Android's Back
+		# (the play screen pauses itself); on the menu it leaves the game, as Back does on a phone
+		if current.get_script() and current.get_script().resource_path == "res://scripts/screens/menu.gd":
+			keep_all()
+			get_tree().quit()
+		else:
+			_go_back()
 
 
 func keep_all() -> void:

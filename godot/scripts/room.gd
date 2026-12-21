@@ -95,11 +95,15 @@ func begin_with(what: Dictionary) -> void:
 func told(loop: RefCounted) -> void:
 	## What comparing the sounds themselves has shown (loopback.gd): more certain than going by loudness.
 	if not is_nan(loop.seconds):
+		if _from_before and _silent:  # the last song was with headphones; this one is with loudspeakers
+			_from_before = false
 		_silent = false
 		_exactly = loop.seconds
 		_set_late(roundi(loop.seconds * _per_second))
 	elif loop.compared >= 15:
 		_silent = loop.height < 6.0
+		if _from_before and _silent and comes_back:  # the last song was with loudspeakers; this one isn't
+			_from_before = false
 		comes_back = comes_back and not _silent
 
 
@@ -141,6 +145,7 @@ func look(mic: PackedFloat32Array, song: PackedFloat32Array) -> PackedFloat32Arr
 	left.resize(_places)
 	var all := 0.0
 	var rest := 0.0
+	var song_heard := false
 	for k in _places:
 		var v := maxf(now[k], _tail[k] * hold)
 		_tail[k] = v
@@ -152,8 +157,12 @@ func look(mic: PackedFloat32Array, song: PackedFloat32Array) -> PackedFloat32Arr
 		all += heard
 		rest += own
 		_usual[k] += (v - _usual[k]) * slow
+		var counts := sounds and v > 0.3 * _usual[k] + 1e-10  # (1e-5 is silence)
+		song_heard = song_heard or counts
 		if keeping:
-			_shares[k * MOMENTS + _moment] = heard / v if sounds and v > 0.3 * _usual[k] + 1e-10 else -1.0  # (1e-5 is silence)
+			_shares[k * MOMENTS + _moment] = heard / v if counts else -1.0
+	if not song_heard:  # paused, the results, a break: nothing about the room in that (and the next moment overwrites it)
+		return left
 	_energies.append(Vector2(all, rest))
 	if _energies.size() > _memory * _per_second / _every:
 		_energies.pop_front()

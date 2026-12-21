@@ -2406,6 +2406,10 @@ msgid "Where you are in the song"
 msgstr "Dónde estás en la canción"
 
 #: screens/editor.gd
+msgid "This chart was changed since the fixes that weren't saved, so those were set aside."
+msgstr "Las notas cambiaron después de las correcciones sin guardar, así que se dejaron aparte."
+
+#: screens/editor.gd
 msgid "There are fixes to this chart that weren't saved last time. Go on with them?"
 msgstr "Hay correcciones de estas notas que no se guardaron la última vez. ¿Seguir con ellas?"
 
@@ -2844,6 +2848,18 @@ msgstr "fondo de la batería"
 #: screens/kit_editor.gd
 msgid "Saved your kit layout."
 msgstr "Se ha guardado la disposición."
+
+#: screens/kit_editor.gd
+msgid "Save the changes to your kit layout?"
+msgstr "¿Guardar los cambios en la disposición de tu batería?"
+
+#: screens/kit_editor.gd
+msgid "Keep editing"
+msgstr "Seguir editando"
+
+#: screens/kit_editor.gd
+msgid "Don't save"
+msgstr "No guardar"
 
 #: screens/lessons.gd
 msgid "Plug your guitar into your audio interface and turn on listening in Settings."
@@ -4302,6 +4318,10 @@ msgstr "Automático activado"
 #: screens/play.gd
 msgid "Autoplay off"
 msgstr "Automático desactivado"
+
+#: screens/play.gd
+msgid "No loudspeakers heard here, so the delay found beside them is set aside."
+msgstr "Aquí no se oyen altavoces, así que se deja aparte el retardo medido junto a ellos."
 
 #: screens/play.gd
 #, c-format

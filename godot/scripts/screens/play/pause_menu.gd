@@ -60,8 +60,10 @@ static func build(play: Control) -> Control:
 			play.paused = false
 			play._close_overlay()
 			if v:
-				play.by_ear.start(play.by_ear.bar_at(at) if play.by_ear.on else BarStrip.measure(play.song, play.targets).map(
-					func(b): return float(b["end"]) <= at).count(true))
+				if not play.by_ear.start(play.by_ear.bar_at(at) if play.by_ear.on else BarStrip.measure(play.song, play.targets).map(
+						func(b): return float(b["end"]) <= at).count(true)):
+					s["listen_first"] = false  # (this song's bars aren't known: it goes on as it was)
+					play.restart_from(at)
 			else:
 				play.by_ear.stop()
 				play.restart_from(at)))
@@ -106,6 +108,7 @@ static func build(play: Control) -> Control:
 		sections.add_item("%s    %s - %s" % [Words.section(sec["name"]), play._mmss(sec["start"]), play._mmss(sec["end"])])
 	sections.item_selected.connect(func(i):
 		var sec: Dictionary = play.song["chart"]["sections"][i]
+		_own_loop(play)
 		play.loop = Vector2(sec["start"], sec["end"])
 		play.say(Words.t("Looping %s") % Words.section(sec["name"])))
 	right.add_child(sections)
@@ -125,6 +128,7 @@ static func build(play: Control) -> Control:
 			strip.from = -1
 		strip.picked.connect(func(a, b):
 			sections.deselect_all()
+			_own_loop(play)
 			play.loop = Vector2(bars[a]["start"], bars[b]["end"])
 			play.say(Words.t("Looping %s") % BarStrip.name_of(a, b)))
 		right.add_child(strip)
@@ -141,6 +145,7 @@ static func build(play: Control) -> Control:
 	right.add_child(UI.toggle(Words.t("Speed trainer (+5% per clean pass)"), play.trainer, func(v): play.trainer = v))
 	var buttons := HBoxContainer.new()
 	var stop := UI.button(Words.t("Stop looping"), func():
+		_own_loop(play)
 		play.loop = Vector2.ZERO
 		sections.deselect_all()
 		for also in cleared:
@@ -156,3 +161,10 @@ static func build(play: Control) -> Control:
 	row.add_child(left)
 	row.add_child(right)
 	return row
+
+
+static func _own_loop(play: Control) -> void:
+	## A loop picked by hand takes over from Listen, then play (two bars at a time).
+	if play.by_ear.on:
+		play.by_ear.stop()
+		play.main.settings.data["listen_first"] = false

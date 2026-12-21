@@ -234,8 +234,11 @@ def _script(word: str) -> str:
 def artist_and_title(name: str) -> tuple[str, str]:
     """A file's name as (artist, title), for files without tags: "03 - Artist - Title" and the like. ("", name)
     when it doesn't say."""
+    original = name
     name = re.sub(r"[_\s]+", " ", name).strip() if " " not in name else " ".join(name.split())
     parts = [p.strip() for p in re.split(r"\s+[-–—]\s+", name) if p.strip()]
+    if not parts:  # "___", "  ": nothing in it to go by
+        return "", original
     if len(parts) > 1 and re.fullmatch(r"\d{1,3}\.?", parts[0]):  # a track number
         parts = parts[1:]
     elif len(parts) == 1 or not re.match(r"\d{1,3}\s", parts[0]):

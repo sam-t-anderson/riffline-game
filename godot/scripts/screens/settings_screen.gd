@@ -171,11 +171,13 @@ func _ready() -> void:
 	left.add_child(UI.toggle(tr("Sounds for on-screen drums and keys"), s["tap_sounds"], func(v): s["tap_sounds"] = v))
 	left.add_child(UI.toggle(tr("Even volume between songs"), s["even_volume"], func(v): s["even_volume"] = v))
 	left.add_child(UI.toggle(tr("Song previews in the song list"), s["previews"], func(v): s["previews"] = v))
-	left.add_child(UI.toggle(tr("Reduce motion (still background, quick changes)"), s["reduce_motion"], func(v):
+	left.add_child(UI.toggle(tr("Reduce motion (still background, quick changes)"), s["reduce_motion"]
+			or (s["follow_system"] and main.system_asks("motion")), func(v):  # (on while Windows asks, until it's chosen here)
 		s["reduce_motion"] = v
 		s["follow_system"] = false  # (the player has chosen)
 		main.apply_look_and_sound()))
-	left.add_child(UI.toggle(tr("High contrast (brighter words and edges)"), s["high_contrast"], func(v):
+	left.add_child(UI.toggle(tr("High contrast (brighter words and edges)"), s["high_contrast"]
+			or (s["follow_system"] and main.system_asks("contrast")), func(v):
 		s["high_contrast"] = v
 		s["follow_system"] = false
 		main.apply_look_and_sound()

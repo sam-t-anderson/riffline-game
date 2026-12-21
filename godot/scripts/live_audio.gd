@@ -289,7 +289,9 @@ func _find_silence(peak: float, samples: int) -> void:
 	var quiet := sorted[sorted.size() / 10]
 	var loud := sorted[sorted.size() * 19 / 20]
 	if loud > quiet * 2.5 and gate <= USUAL_GATE:  # (who raised it has a reason)
-		var noise := sorted[2] * 1.5 if sorted[2] < loud * 0.06 else 0.0
+		if sorted[2] >= loud * 0.06:  # (no pause to tell the noise by: the gate stays as it is, not under the noise)
+			return
+		var noise := sorted[2] * 1.5
 		var wanted := clampf(maxf(noise, loud * 0.03), gate * 0.08, gate)
 		threshold = wanted if wanted < threshold else lerpf(threshold, wanted, 0.05)
 

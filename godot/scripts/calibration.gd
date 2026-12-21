@@ -133,6 +133,18 @@ static func audio_delay_seconds(settings: Dictionary, instrument: String, midi: 
 	return (ms + extra) / 1000.0
 
 
+static func set_aside(settings: Dictionary, instrument: String) -> bool:
+	## No loudspeakers now (headphones, a cable): a delay the game found beside them goes back to none. One the player
+	## set or tuned stays. Returns whether it changed.
+	var found: Dictionary = settings["input_delay_found"]
+	if not found.has(instrument) or float(found[instrument]) == BY_HAND or not settings["input_delay_detail"].get(instrument, {}).is_empty() \
+			or float(settings["input_delay"].get(instrument, 0.0)) != float(found[instrument]):
+		return false
+	settings["input_delay"][instrument] = 0.0
+	found.erase(instrument)
+	return true
+
+
 static func find_out(settings: Dictionary, instrument: String, late: float) -> bool:
 	## The delay as the microphone heard it from the loudspeakers (live_audio.late()) goes into the settings, unless the
 	## player has seen to that, or it's there already. Returns whether it changed.

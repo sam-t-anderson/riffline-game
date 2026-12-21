@@ -15,14 +15,45 @@ static func line(words: Array) -> String:
 
 
 static func right_to_left(text: String) -> bool:
-	## Hebrew, Arabic and the like, going by the first letter that says.
+	## Hebrew, Arabic and the like, going by the first letter that says (quotes, ♪, emoji and figures don't).
+	return _direction(text) > 0
+
+
+static func _direction(text: String) -> int:
+	## 1: right to left, -1: left to right, 0: nothing in it says (punctuation, figures, symbols).
 	for i in text.length():
 		var c := text.unicode_at(i)
 		if (c >= 0x590 and c <= 0x8FF) or (c >= 0xFB1D and c <= 0xFDFF) or (c >= 0xFE70 and c <= 0xFEFE):
-			return true
-		if (c >= 0x41 and c <= 0x24F and String.chr(c).to_upper() != String.chr(c).to_lower()) or (c >= 0x370 and c <= 0x58F) or c >= 0x1100:
-			return false
-	return false
+			return 1
+		var neutral := c < 0x41 or (c >= 0x5B and c <= 0x60) or (c >= 0x7B and c <= 0xBF) or c == 0xD7 or c == 0xF7 \
+			or (c >= 0x2B0 and c <= 0x36F) or (c >= 0x2000 and c <= 0x2BFF) or (c >= 0x3000 and c <= 0x303F) \
+			or (c >= 0xFE00 and c <= 0xFE0F) or (c >= 0xFF00 and c <= 0xFF20) or c >= 0x1F000
+		if not neutral:
+			return -1
+	return 0
+
+
+static func visual_order(words: Array, leftward: bool) -> Array:
+	## The words' places from left to right. A right-to-left line runs right to left, but an English phrase in it
+	## still reads left to right (and an Arabic or Hebrew phrase in an English line right to left).
+	var line_way := 1 if leftward else -1
+	var runs := []  # [direction, [indexes]]
+	for i in words.size():
+		var way := _direction(str(words[i]))
+		if way == 0:
+			way = line_way
+		if runs.is_empty() or runs[-1][0] != way:
+			runs.append([way, []])
+		runs[-1][1].append(i)
+	if leftward:
+		runs.reverse()
+	var out := []
+	for run in runs:
+		var each: Array = run[1].duplicate()
+		if run[0] == 1:
+			each.reverse()
+		out.append_array(each)
+	return out
 
 
 static func _wide(c: int) -> bool:

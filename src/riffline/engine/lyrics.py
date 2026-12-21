@@ -141,6 +141,33 @@ def _spread(words: list[str], notes: list[dict], start: float, end: float, line:
     return out
 
 
+def _filled(times: list, start: float, end: float) -> list[float]:
+    """Word times with the missing ones (the other characters of a timed Japanese or Chinese word, say) spread evenly
+    between the known ones around them, so they stay in order."""
+    out = list(times)
+    i = 0
+    while i < len(out):
+        if out[i] is not None:
+            i += 1
+            continue
+        j = i
+        while j < len(out) and out[j] is None:
+            j += 1
+        before = out[i - 1] if i > 0 else start
+        after = out[j] if j < len(out) else max(end, before + 0.3 * (j - i))
+        after = max(after, before)
+        if i == 0:  # the line starts with them: the first one at the line's start
+            step = (after - before) / (j - i + (1 if j < len(out) else 0))
+            for k in range(i, j):
+                out[k] = before + step * (k - i)
+        else:
+            step = (after - before) / (j - i + 1)
+            for k in range(i, j):
+                out[k] = before + step * (k - i + 1)
+        i = j
+    return out
+
+
 def align(lines: list[Line], notes: list[dict], duration: float) -> list[dict]:
     """Each word with a time: [{"t", "d", "text", "line"}], `line` numbering the lyric lines."""
     if not lines:
@@ -159,8 +186,7 @@ def align(lines: list[Line], notes: list[dict], duration: float) -> list[dict]:
             end = lines[i + 1].t if i + 1 < len(lines) else (notes[-1]["t"] + notes[-1]["d"] if notes else start + 4.0)
             end = max(end, start + 0.3)
             if any(t is not None for t in line.word_times):  # enhanced LRC: words already timed
-                for j, (w, t) in enumerate(zip(line.words, line.word_times)):
-                    t = t if t is not None else start + j * 0.3
+                for w, t in zip(line.words, _filled(line.word_times, start, end)):
                     words.append({"t": round(t, 3), "d": 0.0, "text": w, "line": i})
                 continue
             inside = [n for n in notes if start - 0.15 <= n["t"] < end - 0.05]
@@ -221,10 +247,11 @@ def transcribe(vocals, sr: int) -> list[Line]:
         ws = [w for w in (seg.words or []) if w.word.strip()]
         if ws:
             parts, times = [], []
-            for w in ws:  # (it may hear two characters as one word)
+            for w in ws:  # (it may hear two characters as one word: they share its time between them)
                 found = texts.words(w.word)
                 parts += found
-                times += [float(w.start)] + [None] * (len(found) - 1)
+                step = (float(w.end) - float(w.start)) / max(1, len(found))
+                times += [float(w.start) + k * step for k in range(len(found))]
             lines.append(Line(texts.join(parts), float(seg.start), times, parts))
     return lines
 

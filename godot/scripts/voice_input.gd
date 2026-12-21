@@ -17,6 +17,13 @@ var _spans: Array = []  ## when there was sound, until it's known whose...
 var _attacks: Array = []  ## ...and when syllables began
 
 
+func drop(live: Node) -> void:
+	## While the song is paused: what's heard then is for no note (it would be counted at times before the pause).
+	ear.take_looks()
+	live.take_sounding()
+	live.take_syllables()
+
+
 func listen(live: Node, judge, settings: Dictionary, speed: float, moving: bool, song_time: Callable, rap_row: float) -> Dictionary:
 	## Every frame. `song_time(usec)`: the song time of a moment; `moving`: the song isn't waiting. `rap_row`: where
 	## the voice is drawn while rapping, which has no pitch. Returns what was heard: {"midi", "clarity", "level"}.

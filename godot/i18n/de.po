@@ -2406,6 +2406,10 @@ msgid "Where you are in the song"
 msgstr "Wo du im Song bist"
 
 #: screens/editor.gd
+msgid "This chart was changed since the fixes that weren't saved, so those were set aside."
+msgstr "Die Noten wurden seit den nicht gespeicherten Korrekturen geändert, deshalb wurden sie beiseitegelegt."
+
+#: screens/editor.gd
 msgid "There are fixes to this chart that weren't saved last time. Go on with them?"
 msgstr "Es gibt Korrekturen an diesen Noten, die letztes Mal nicht gespeichert wurden. Damit weitermachen?"
 
@@ -2844,6 +2848,18 @@ msgstr "hinten am Set"
 #: screens/kit_editor.gd
 msgid "Saved your kit layout."
 msgstr "Dein Set-Aufbau wurde gespeichert."
+
+#: screens/kit_editor.gd
+msgid "Save the changes to your kit layout?"
+msgstr "Änderungen an deinem Set-Aufbau speichern?"
+
+#: screens/kit_editor.gd
+msgid "Keep editing"
+msgstr "Weiter bearbeiten"
+
+#: screens/kit_editor.gd
+msgid "Don't save"
+msgstr "Nicht speichern"
 
 #: screens/lessons.gd
 msgid "Plug your guitar into your audio interface and turn on listening in Settings."
@@ -4302,6 +4318,10 @@ msgstr "Autoplay an"
 #: screens/play.gd
 msgid "Autoplay off"
 msgstr "Autoplay aus"
+
+#: screens/play.gd
+msgid "No loudspeakers heard here, so the delay found beside them is set aside."
+msgstr "Hier sind keine Lautsprecher zu hören, deshalb wird die bei ihnen gemessene Verzögerung beiseitegelegt."
 
 #: screens/play.gd
 #, c-format
