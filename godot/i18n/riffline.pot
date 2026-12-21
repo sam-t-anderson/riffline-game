@@ -2864,6 +2864,34 @@ msgid "Hardest first"
 msgstr ""
 
 #: screens/library.gd
+msgid "All songs"
+msgstr ""
+
+#: screens/library.gd
+msgid "Favourites"
+msgstr ""
+
+#: screens/library.gd
+msgid "With a part for me"
+msgstr ""
+
+#: screens/library.gd
+msgid "Not played yet"
+msgstr ""
+
+#: screens/library.gd
+msgid "Easy for me"
+msgstr ""
+
+#: screens/library.gd
+msgid "A challenge"
+msgstr ""
+
+#: screens/library.gd
+msgid "Added this week"
+msgstr ""
+
+#: screens/library.gd
 msgid "MIDI files, tabs and scores"
 msgstr ""
 
@@ -2890,16 +2918,21 @@ msgid "Search songs and artists"
 msgstr ""
 
 #: screens/library.gd
+msgid "Surprise me"
+msgstr ""
+
+#: screens/library.gd
+msgid "A song from the ones shown, chosen at random"
+msgstr ""
+
+#: screens/library.gd
 #, c-format
 msgid "Sort: %s"
 msgstr ""
 
 #: screens/library.gd
-msgid "★ Favourites"
-msgstr ""
-
-#: screens/library.gd
-msgid "Only favourites"
+#, c-format
+msgid "Show: %s"
 msgstr ""
 
 #: screens/library.gd
@@ -2941,6 +2974,10 @@ msgstr ""
 #: screens/library.gd
 #, c-format
 msgid "%s  ·  %d BPM"
+msgstr ""
+
+#: screens/library.gd
+msgid "No song is shown. Try another choice under Show."
 msgstr ""
 
 #: screens/library.gd

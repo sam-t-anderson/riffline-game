@@ -37,6 +37,9 @@ const HistoryChart := preload("res://scripts/history_chart.gd")
 const Words := preload("res://scripts/words.gd")
 const SORTS := [["title", "Title"], ["artist", "Artist"], ["added", "Recently added"], ["played", "Recently played"],
 	["best", "Best score"], ["easiest", "Easiest first"], ["hardest", "Hardest first"]]
+## Which songs the list shows: [setting, words].
+const SHOWS := [["all", "All songs"], ["favourites", "Favourites"], ["mine", "With a part for me"], ["new", "Not played yet"],
+	["easy", "Easy for me"], ["hard", "A challenge"], ["recent", "Added this week"]]
 const PREVIEW_SECONDS := 15.0
 const NOTE_FILTERS := ["*.mid, *.midi, *.kar, *.gp, *.gpx, *.gp5, *.gp4, *.gp3, *.musicxml, *.mxl, *.xml ; MIDI files, tabs and scores", "* ; All files"]
 const IMPORT_FILTERS := ["*.mp3, *.flac, *.wav, *.aif, *.aiff, *.m4a, *.aac, *.alac, *.caf, *.dsf, *.dff, *.ogg, *.opus, *.wma, *.ape, *.wv, *.mp4, *.mkv, *.mid, *.midi, *.kar, *.gp, *.gpx, *.gp5, *.gp4, *.gp3, *.musicxml, *.mxl ; Audio, MIDI files, tabs and scores", "* ; All files"]
@@ -91,7 +94,14 @@ func _ready() -> void:
 	_search.clear_button_enabled = true
 	_search.custom_minimum_size = Vector2(0, 44)
 	_search.text_changed.connect(func(_t): _fill_list())
-	left.add_child(_search)
+	_search.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var search_row := HBoxContainer.new()
+	search_row.add_theme_constant_override("separation", 8)
+	search_row.add_child(_search)
+	var lucky := UI.button(tr("Surprise me"), surprise, false, Vector2(0, 44))
+	lucky.tooltip_text = tr("A song from the ones shown, chosen at random")
+	search_row.add_child(lucky)
+	left.add_child(search_row)
 	var s: Dictionary = main.settings.data
 	var sort_row := HBoxContainer.new()
 	sort_row.add_theme_constant_override("separation", 8)
@@ -106,18 +116,23 @@ func _ready() -> void:
 		s["library_sort"] = SORTS[i][0]
 		_fill_list())
 	sort_row.add_child(sort)
-	var favs := CheckButton.new()
-	favs.text = "★" if small else tr("★ Favourites")
-	favs.tooltip_text = tr("Only favourites")
-	if small:  # (only a star: a screen reader says the words)
-		Unspoken.sign(favs, tr("Only favourites"))
 	sort.clip_text = true
-	sort.fit_to_longest_item = not small
-	favs.button_pressed = s["favourites_only"]
-	favs.toggled.connect(func(on):
-		s["favourites_only"] = on
+	sort.fit_to_longest_item = false
+	var show := OptionButton.new()
+	show.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	show.custom_minimum_size = Vector2(0, 40)
+	show.clip_text = true
+	show.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS  # (a long choice ends in "…")
+	show.fit_to_longest_item = false
+	show.focus_mode = Control.FOCUS_ALL
+	for i in SHOWS.size():
+		show.add_item(tr("Show: %s") % tr(SHOWS[i][1]))
+		if SHOWS[i][0] == s["library_show"]:
+			show.select(i)
+	show.item_selected.connect(func(i):
+		s["library_show"] = SHOWS[i][0]
 		_fill_list())
-	sort_row.add_child(favs)
+	sort_row.add_child(show)
 	left.add_child(sort_row)
 	_list = ItemList.new()
 	_list.accessibility_name = tr("Songs")
@@ -246,7 +261,7 @@ func _fill_list(again := false) -> void:
 		if query != "" and not query in _words_of(song):
 			continue
 		var fav: bool = main.scores.is_favourite(song["id"])
-		if s["favourites_only"] and not fav:
+		if not shows(s["library_show"], song, fav, main.scores.last_played(song["id"]), int(_added.get(song["id"], 0)), _rating_of(song)):
 			continue
 		_shown.append(i)
 		_list.add_item("%s%s  ·  %s%s" % ["★ " if fav else "", Songs.title(song), (who + "  ·  ") if who != "" else "", _mmss(Songs.duration(song))], _blank)
@@ -272,6 +287,40 @@ func _fill_list(again := false) -> void:
 func focus_here() -> Control:
 	## What keys and a gamepad start on (main.focus_first): the list, where the arrows choose a song.
 	return _list if _list.item_count > 0 else null
+
+
+static func shows(which: String, song: Dictionary, favourite: bool, last_played: int, added: int, rating: float) -> bool:
+	## Whether the list shows `song` under SHOWS[which]. `rating`: how hard its part is for this instrument (0: none).
+	match which:
+		"favourites":
+			return favourite
+		"mine":
+			return rating > 0.0
+		"new":
+			return rating > 0.0 and last_played == 0
+		"easy":
+			return rating > 0.0 and rating <= 2.0
+		"hard":
+			return rating >= 4.0
+		"recent":
+			return added > 0 and Time.get_unix_time_from_system() - added <= 7 * 86400
+	return true
+
+
+func surprise() -> void:
+	## A song from those shown, at random: not the one chosen now, if there's another.
+	if _shown.is_empty():
+		main.notify(tr("No song is shown. Try another choice under Show."))
+		return
+	var pick: int = _shown.pick_random()
+	if _shown.size() > 1:
+		while songs[pick]["id"] == select_id:
+			pick = _shown.pick_random()
+	select_id = songs[pick]["id"]
+	var row := _shown.find(pick)
+	_list.select(row)
+	_list.ensure_current_is_visible()
+	_select(pick)
 
 
 func _forget_order() -> void:
@@ -303,6 +352,9 @@ func _rating_of(song: Dictionary) -> float:
 func _rate_again() -> void:
 	## The instrument or difficulty changed: the dots in the list follow.
 	_order_by = ""  # (sorted by how hard they are, the order changes too)
+	if main.settings.data["library_show"] in ["mine", "new", "easy", "hard"]:  # which songs show changes too
+		_fill_list.call_deferred()  # (after the details that asked have been built)
+		return
 	_covers_due.clear()
 	for row in _shown.size():
 		_covers_due.append([row, songs[_shown[row]]])
