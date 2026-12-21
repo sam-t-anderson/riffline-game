@@ -7,6 +7,7 @@ const NoteCues := preload("res://scripts/note_cues.gd")
 const Instruments := preload("res://scripts/instruments.gd")
 const D := preload("res://scripts/draw.gd")
 const Songs := preload("res://scripts/songs.gd")
+const Calibration := preload("res://scripts/calibration.gd")
 const SafeFile := preload("res://scripts/safe_file.gd")
 const KIT := "Test kit"
 const CRASH := 49
@@ -80,6 +81,7 @@ func _run() -> void:
 	await _bin()
 	await _find_a_song()
 	await _away()
+	await _delay_put_right()
 	main.queue_free()
 	await process_frame
 	for name in ["mine/chart.original.json", "mine/chart.json", "mine/chart.json.bak", "mine", "song-index.json", ""]:
@@ -1258,6 +1260,38 @@ func _find_a_song() -> void:
 	check(list._shown.size() > 1 and list.select_id != before and list._details_of == list.select_id, "Surprise me chooses another song, and shows it")
 	s["library_show"] = was
 	main.scores.data["favourites"] = favourites
+	main.show_menu()
+
+
+func _delay_put_right() -> void:
+	## Beside loudspeakers the microphone finds out how late it is; if it puts that right a few seconds on, the game
+	## goes along, unless the player has set the delay.
+	var s: Dictionary = main.settings.data
+	var had := [s["input_delay"].duplicate(), s["input_delay_found"].duplicate(), s["input_delay_detail"].duplicate()]
+	s["input_delay"]["guitar"] = 0.0
+	s["input_delay_found"].erase("guitar")
+	s["input_delay_detail"].erase("guitar")
+	var play: Control = main.show_play(_mine(), "guitar")
+	var audio: Node = main.live_audio
+	audio.loop = load("res://scripts/loopback.gd").new()
+	audio._since_mix = [0.0]
+	var out_late: float = AudioServer.get_output_latency()
+	audio.loop.seconds = 0.24 + 2.0 * out_late
+	await _wait(0.2)
+	var first: float = s["input_delay"]["guitar"]
+	audio.loop.seconds = 0.29 + 2.0 * out_late
+	await _wait(1.0)
+	var then: float = s["input_delay"]["guitar"]
+	s["input_delay_found"]["guitar"] = Calibration.BY_HAND
+	audio.loop.seconds = 0.33 + 2.0 * out_late
+	await _wait(1.0)
+	check(first == 240.0 and then == 290.0 and s["input_delay"]["guitar"] == 290.0,
+		"the delay found beside loudspeakers follows when it's put right, unless the player set it (%s, %s, %s)" % [first, then, s["input_delay"]["guitar"]])
+	audio.loop = null
+	audio._since_mix = []
+	s["input_delay"] = had[0]
+	s["input_delay_found"] = had[1]
+	s["input_delay_detail"] = had[2]
 	main.show_menu()
 
 

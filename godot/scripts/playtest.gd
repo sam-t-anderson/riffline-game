@@ -768,7 +768,7 @@ func _add_the_song(buf: PackedVector2Array) -> void:
 		_air.append(_cone.y)
 	var late := int(0.1 * AudioServer.get_mix_rate())
 	var echo := int(0.013 * AudioServer.get_mix_rate())
-	if _air.size() > late + 2 * buf.size():  # what came before the microphone was listening
+	if _air.size() > late + buf.size():  # (always as late: else the start can leave up to a buffer more, for good)
 		_air = _air.slice(-late - buf.size())
 	for i in mini(buf.size(), _air.size() - late):
 		var x := _air[i + echo] + 0.4 * _air[i]
