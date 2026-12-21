@@ -50,6 +50,7 @@ const DeviceScale := preload("res://scripts/device_scale.gd")
 const Words := preload("res://scripts/words.gd")
 
 var _told_cue_headphones := false  ## (main.cue_headphones)
+var heard_for := {}  ## instrument -> seconds a microphone has listened to songs playing, since the game started
 var settings: Settings
 var scores  ## personal bests and favourites (scores.gd)
 var achievements  ## achievements.gd: unlocked once, shown as a toast (and on Steam when it's there)
@@ -161,7 +162,7 @@ func _ready() -> void:
 					song = other.split("=", true, 1)[1]
 			checker.run.call_deferred(arg.split("=", true, 1)[1], song)
 			return
-	SongFolders.clear_leftovers(Songs.library_dir())  # copies cut off last time
+	SongFolders.clear_leftovers(Songs.library_dir(), false)  # copies cut off last time (the library is the game's own)
 	Songs.empty_bin()  # songs removed more than a month ago
 	_put_window_back()
 	Songs.warm_index()
@@ -289,7 +290,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		apply_look_and_sound()
 		settings.save()
 	elif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_Z and event.is_command_or_control_pressed() \
-			and undo_last():
+			and not (current and _keys_its_own(current)) and undo_last():
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE and current \
 			and not _keys_its_own(current):
@@ -850,7 +851,12 @@ func _keep_window_place() -> void:
 		return
 	var at := DisplayServer.window_get_position()
 	var size := DisplayServer.window_get_size()
-	settings.data["window_place"] = [at.x, at.y, size.x, size.y, int(mode == DisplayServer.WINDOW_MODE_MAXIMIZED)]
+	if mode == DisplayServer.WINDOW_MODE_MAXIMIZED:  # the size it had before, for when it's made smaller again
+		var was: Array = settings.data["window_place"]
+		settings.data["window_place"] = was.slice(0, 4) + [1] if was.size() == 5 else \
+			[at.x + size.x / 8, at.y + size.y / 8, size.x * 3 / 4, size.y * 3 / 4, 1]
+		return
+	settings.data["window_place"] = [at.x, at.y, size.x, size.y, 0]
 
 
 func _places_window() -> bool:
@@ -869,6 +875,20 @@ static func place_fits(place: Array, screens: Array) -> bool:
 	return false
 
 
+static func on_screen(place: Array, screens: Array) -> Rect2:
+	## The kept place, no larger than the screen most of its title bar is on, and moved onto that screen whole (a larger
+	## screen may have been unplugged since).
+	var bar := Rect2(place[0], place[1], place[2], 40)
+	var best: Rect2 = screens[0]
+	for screen in screens:
+		var r: Rect2 = screen
+		if r.intersection(bar).get_area() > best.intersection(bar).get_area():
+			best = r
+	var size := Vector2(minf(place[2], best.size.x), minf(place[3], best.size.y))
+	var at := Vector2(clampf(place[0], best.position.x, best.end.x - size.x), clampf(place[1], best.position.y, best.end.y - size.y))
+	return Rect2(at, size)
+
+
 func _put_window_back() -> void:
 	## Where it was last time (once, at the start).
 	var place: Array = settings.data["window_place"]
@@ -877,8 +897,9 @@ func _put_window_back() -> void:
 	var screens := range(DisplayServer.get_screen_count()).map(func(i): return Rect2(DisplayServer.screen_get_usable_rect(i)))
 	if not place_fits(place, screens):
 		return
-	DisplayServer.window_set_size(Vector2i(int(place[2]), int(place[3])))
-	DisplayServer.window_set_position(Vector2i(int(place[0]), int(place[1])))
+	var rect := on_screen(place, screens)
+	DisplayServer.window_set_size(Vector2i(rect.size))
+	DisplayServer.window_set_position(Vector2i(rect.position))
 	if int(place[4]) == 1:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MAXIMIZED)
 
@@ -888,11 +909,16 @@ func _notification(what: int) -> void:
 			and current and current.has_method("pause_away"):
 		current.call("pause_away")  # another window in front, or a phone call: the song waits
 	if what in [NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_APPLICATION_PAUSED]:  # (a phone may end a paused game any time)
-		_keep_window_place()
-		settings.save()
-		scores.write_now()
-		if current and current.has_method("keep_draft"):
-			current.call("keep_draft")
+		keep_all()
+
+
+func keep_all() -> void:
+	## Before the game closes (or a phone may close it): settings, the window's place, scores, an editor's draft.
+	_keep_window_place()
+	settings.save()
+	scores.write_now()
+	if current and current.has_method("keep_draft"):
+		current.call("keep_draft")
 
 
 # ---- screenshots ---------------------------------------------------------------------------

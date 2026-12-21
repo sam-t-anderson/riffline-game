@@ -40,7 +40,7 @@ func _ready() -> void:
 	if not main.handheld() and OS.get_name() != "Web":  # phones close apps themselves
 		more.append([tr("Credits"), func(): main.show_credits()])  # (on phones they're in Settings only)
 		more.append([tr("Quit"), func():
-			main.settings.save()
+			main.keep_all()
 			get_tree().quit()])
 	for item in more:
 		var b := UI.button(item[0], item[1], false, Vector2(0, 46 if small else 54))

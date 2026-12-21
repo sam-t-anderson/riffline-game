@@ -237,17 +237,25 @@ their own words. The rest needs help:
 
 ### Removed songs
 `Songs.remove()` moves a song's folder into `.removed` in the library (on the same disk, so it's instant) with the
-time in `removed.txt`; the index never reads it (no chart.json at its top). `Songs.restore()` moves it back under
-its old name when that's free, so its scores and setlist places find it again. `Songs.empty_bin()` deletes what's
-older than 30 days when the game starts. `main.notify_undo()` gives the message an Undo button (and Ctrl+Z) while
+time, title and artist in `removed.txt`, so the bin is listed without reading charts; the index never reads it (no
+chart.json at its top). A song with no such note (one that couldn't be written, or an older one with the time alone)
+gets one when the bin is next listed, starting its 30 days then: it's never deleted for want of a time.
+`Songs.restore()` moves it back under its old name when that's free, so its scores and setlist places find it again,
+trying again for a moment if something holds a file. `Songs.empty_bin()` deletes what's older than 30 days when the
+game starts; Delete in Recently removed asks first. `main.notify_undo()` gives the message an Undo button (and Ctrl+Z) while
 it shows; the computer-keyboard instrument leaves keys with Ctrl, Alt or the Windows key alone.
 
 ### Songs to a folder and back
 `song_folders.gd` copies song folders on a thread of its own (`main.folders`), out to a folder the player chooses
 or into the library, with progress in the corner the imports use. A copy goes into `<name>.partial` with
-chart.json last and is renamed when every file is there and the right size; `.partial` folders are cleared at the
-start and never indexed (`song_index.gd`). A song is there already when its title, artist and length (within a
-second) match. Each file is checked; a full disk stops the copy (`pretend_room` for tests). The safe-saving's
+chart.json last and is renamed when every file is there and the right size (trying again for a moment if a cloud
+folder or virus scanner holds a file); `.partial` folders are cleared at the start and never indexed
+(`song_index.gd`). In a folder the player chose, only those with the game's mark (`.riffline-copy`) are cleared:
+another program's folder may happen to end so. A song is there already when its title, artist and length (within a
+second) match; a song whose sound files aren't all there yet (a cloud folder still syncing) isn't brought in, and the
+player is told to add it again later. What's in the other folder is read on the thread. Copied out, a folder is
+named in the song's own alphabet; in the library it stays plain letters (it's the song's id). Each file is checked;
+a full disk stops the copy (`pretend_room` for tests). The safe-saving's
 `.new` and `.bak` files and the editor's draft stay behind.
 
 ### Listen, then play
@@ -331,8 +339,11 @@ another difficulty, Follow me, or a fix in the chart editor.
 `note_cues.gd` makes note cues the same way: one stereo track at 11 kHz, each cue cut to end before the next, laid
 along the song by appending bytes, so 20 minutes of busy drumming is made in about a tenth of a second. It plays on
 the Music bus (Transport.set_tracks "cue") so it keeps its pitch at every speed; the Click bus doesn't. The ears and
-the loudspeaker delay finder hear it as part of the song. For a microphone the cues stay quiet until that delay is
-known (8 s at most): their sharp starts made the finder settle on a peak 74 ms late more often. A guitar or bass
+the loudspeaker delay finder hear it as part of the song. Their sharp starts made the finder settle on the wrong
+place more often, so for a microphone the cues stay quiet for the first 8 s it listens to songs each time the game is
+started (`main.heard_for`), while the delay is found and put right; after that the cues are heard and the delay isn't
+looked at again until the game is started again (`voice_tone.cues_heard()`). Not if the player set the delay. A
+chord's cue is brought down to a single note's loudness, as its notes start together and their peaks add up. A guitar or bass
 microphone beside loudspeakers can still take a cue for a note (a quarter beat early, 8 of 64 unplayed notes counted
 in the test plays against 3), so `main.cue_headphones` suggests headphones; singing came out the same.
 

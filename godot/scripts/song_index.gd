@@ -41,8 +41,18 @@ static func songs(library: String, load_song: Callable) -> Array:
 	var out := []
 	for name in _entries:
 		out.append({"id": name, "folder": library.path_join(name), "origin": "library", "summary": true,
-			"chart": _entries[name]["chart"], "ratings": _entries[name]["ratings"], "added": int(_entries[name]["stamp"])})
+			"chart": _entries[name]["chart"], "ratings": _entries[name]["ratings"], "added": added(name, _entries[name])})
 	return out
+
+
+static func added(name: String, entry: Dictionary) -> int:
+	## When a song came into the library: from its folder's name ("my-song-1734700000", as importing and copying in
+	## name it), else when the index first saw it. Not when its chart last changed: renaming it, its lyrics or a fix in
+	## the chart editor don't make it new.
+	var m := RegEx.create_from_string("-(1[5-9]\\d{8})$").search(name)
+	if m and int(m.get_string(1)) <= int(Time.get_unix_time_from_system()) + 86400:
+		return int(m.get_string(1))
+	return int(entry.get("first", entry["stamp"]))
 
 
 static func _refresh(library: String, load_song: Callable) -> void:
@@ -89,6 +99,8 @@ static func _refresh(library: String, load_song: Callable) -> void:
 		var path := library.path_join(name).path_join("chart.json")
 		entry["stamp"] = int(FileAccess.get_modified_time(path))  # (a damaged one has been replaced just now)
 		entry["size"] = int(FileAccess.get_size(path))
+		var before: Dictionary = _entries.get(name, {})
+		entry["first"] = int(before.get("first", before.get("stamp", entry["stamp"])))
 		_entries[name] = entry
 	for name in _entries.keys():
 		if not here.has(name) and not _stop:

@@ -2343,16 +2343,21 @@ func test_safe_files() -> void:
 	var Library := load("res://scripts/screens/library.gd")
 	var now_s := int(Time.get_unix_time_from_system())
 	var listed := {"id": "x"}
-	check(Library.shows("all", listed, false, 0, 0, 0.0) and Library.shows("favourites", listed, true, 0, 0, 0.0)
-		and not Library.shows("favourites", listed, false, 0, 0, 3.0), "favourites, or everything")
-	check(Library.shows("mine", listed, false, 0, 0, 2.0) and not Library.shows("mine", listed, false, 0, 0, 0.0), "a listed with a part for the instrument")
-	check(Library.shows("new", listed, false, 0, 0, 2.0) and not Library.shows("new", listed, false, now_s, 0, 2.0)
-		and not Library.shows("new", listed, false, 0, 0, 0.0), "a listed not played yet, that has a part")
-	check(Library.shows("easy", listed, false, 0, 0, 2.0) and not Library.shows("easy", listed, false, 0, 0, 2.5)
-		and not Library.shows("easy", listed, false, 0, 0, 0.0), "easy: 2 dots or fewer")
-	check(Library.shows("hard", listed, false, 0, 0, 4.0) and not Library.shows("hard", listed, false, 0, 0, 3.9), "a challenge: 4 dots or more")
-	check(Library.shows("recent", listed, false, 0, now_s - 86400, 0.0) and not Library.shows("recent", listed, false, 0, now_s - 8 * 86400, 0.0)
-		and not Library.shows("recent", listed, false, 0, 0, 0.0), "added this week")
+	check(Library.shows("all", listed, false, false, 0, 0.0) and Library.shows("favourites", listed, true, false, 0, 0.0)
+		and not Library.shows("favourites", listed, false, false, 0, 3.0), "favourites, or everything")
+	check(Library.shows("mine", listed, false, false, 0, 2.0) and not Library.shows("mine", listed, false, false, 0, 0.0), "a listed with a part for the instrument")
+	check(Library.shows("new", listed, false, false, 0, 2.0) and not Library.shows("new", listed, false, true, 0, 2.0)
+		and not Library.shows("new", listed, false, false, 0, 0.0), "a listed not played yet on this instrument, that has a part")
+	check(Library.shows("easy", listed, false, false, 0, 2.4) and not Library.shows("easy", listed, false, false, 0, 2.5)
+		and not Library.shows("easy", listed, false, false, 0, 0.0), "easy: 2 dots or fewer, as shown")
+	check(Library.shows("hard", listed, false, false, 0, 3.5) and not Library.shows("hard", listed, false, false, 0, 3.4), "a challenge: 4 dots or more, as shown")
+	check(Library.shows("recent", listed, false, false, now_s - 86400, 0.0) and not Library.shows("recent", listed, false, false, now_s - 8 * 86400, 0.0)
+		and not Library.shows("recent", listed, false, false, 0, 0.0), "added this week")
+	var Index := load("res://scripts/song_index.gd")
+	check(Index.added("my-song-1734700000", {"stamp": 1766000000, "first": 1765000000}) == 1734700000
+		and Index.added("my-song", {"stamp": 1766000000, "first": 1765000000}) == 1765000000
+		and Index.added("my-song", {"stamp": 1766000000}) == 1766000000 and Index.added("tour-2023", {"stamp": 5}) == 5,
+		"a song came when its folder says, or when the index first saw it; not when its chart last changed")
 	var Settings := load("res://scripts/settings.gd")
 	var older: RefCounted = Settings.new()
 	older.persist = false
@@ -2362,6 +2367,14 @@ func test_safe_files() -> void:
 	var Main := load("res://scripts/main.gd")
 	var screens := [Rect2(0, 0, 1920, 1040), Rect2(1920, 0, 2560, 1400)]
 	check(Main.place_fits([100, 80, 1280, 760, 0], screens) and Main.place_fits([2100, 50, 1280, 760, 1], screens), "a window place on a screen is used")
+	var laptop := [Rect2(0, 0, 1920, 1040)]
+	check(Main.on_screen([100, 80, 1280, 760, 0], laptop) == Rect2(100, 80, 1280, 760) and Main.on_screen([100, 100, 2200, 1200, 0], laptop) == Rect2(0, 0, 1920, 1040)
+		and Main.on_screen([1000, 500, 1280, 760, 0], laptop) == Rect2(640, 280, 1280, 760),
+		"...no larger than that screen, and all of it on it (a larger screen unplugged since)")
+	var Folders := load("res://scripts/song_folders.gd")
+	var far_song := {"chart": {"song": {"title": "夜明けの歌", "artist": "Группа"}}}
+	check(Folders.folder_name(far_song) == "группа-夜明けの歌" and Folders.folder_name(far_song, false) == "song",
+		"a song copied out gets a folder name in its own alphabet (in the library, plain letters: it's the song's id)")
 	check(not Main.place_fits([4600, 50, 1280, 760, 0], screens) and not Main.place_fits([100, -600, 1280, 760, 0], screens),
 		"one off every screen (a screen unplugged since) isn't")
 	check(not Main.place_fits([100, 80, 120, 90, 0], screens) and not Main.place_fits([], screens), "nor one too small, or none")
@@ -2409,6 +2422,17 @@ func test_safe_files() -> void:
 	check(wav.stereo and wav.mix_rate == Cues.RATE and first - roundi(0.5 * Cues.RATE) in [0, 1] and data.size() == (roundi(1.0 * Cues.RATE) + int(0.16 * Cues.RATE)) * 4,
 		"the cues as one stereo track, each at its time")
 	check(hat[0] > 1.4 * hat[1] and absf(kick[0] - kick[1]) < 0.05 * kick[0], "a drum is heard from where it sits on the kit (%s, %s)" % [hat, kick])
+	check(Cues.pans(true)["hihat"] > 0.3 and Cues.pans(false)["hihat"] < -0.3, "on a left-handed kit, from the other side")
+	var loudest := func(pcm: PackedByteArray) -> int:
+		var most := 0
+		for f in pcm.size() / 2:
+			most = maxi(most, absi(pcm.decode_s16(f * 2)))
+		return most
+	var one_note: int = loudest.call(Cues.sound([40], 0.16, "guitar", {}))
+	var open_e: int = loudest.call(Cues.sound([40, 47, 52, 56, 59, 64], 0.16, "guitar", {}))
+	var big: int = loudest.call(Cues.sound([36, 43, 48, 52, 55, 60, 64, 67], 0.16, "keys", {}))
+	check(open_e <= one_note * 1.05 and big <= one_note * 1.05 and open_e > one_note * 0.8 and open_e < int(Cues.PEAK),
+		"a chord's cue is about as loud as one note's, and nothing is cut off (%d, %d, %d)" % [one_note, open_e, big])
 
 	# Scores, settings.
 	var Scores := load("res://scripts/scores.gd")

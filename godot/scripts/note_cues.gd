@@ -25,16 +25,18 @@ const NOISY := {"snare": 0.35, "hihat": 0.5, "hihat-open": 0.5, "crash": 0.4, "r
 const RINGS := {"hihat-open": 1.6, "crash": 1.8, "ride": 1.3}  ## cymbals ring longer than LONGEST, by this much
 const SPOKEN := 81  ## a rapped line has no note to give: a high tick
 const PEAK := 20000.0
+const SINGLE := 0.7  ## about the highest a single note's cue goes in one ear (before PEAK)
 const HEARD := ["guitar", "bass", "vocals"]  ## played into a microphone, which hears the cues too...
-const HOLD := 8.0  ## ...so, until the game knows how late the loudspeakers are there, cues wait this long at most
+const HOLD := 8.0  ## ...so for the first seconds it listens each time the game is started, cues wait (voice_tone.gd)
 
 
-static func pans() -> Dictionary:
-	## Where each drum is heard, -0.8 (left) to 0.8 (right), from where it sits on the player's kit. Main thread only.
+static func pans(mirrored := false) -> Dictionary:
+	## Where each drum is heard, -0.8 (left) to 0.8 (right), from where it sits on the player's kit; `mirrored` for a
+	## left-handed kit, as the kit views draw it. Main thread only.
 	var out := {}
 	for piece in DRUMS:
 		var at: Array = Instruments.kit_map.get("hihat" if piece == "hihat-open" else piece, [0.5])
-		out[piece] = clampf((float(at[0]) - 0.5) * 1.6, -0.8, 0.8)
+		out[piece] = clampf((float(at[0]) - 0.5) * 1.6, -0.8, 0.8) * (-1.0 if mirrored else 1.0)
 	return out
 
 
@@ -118,7 +120,8 @@ static func pitch_of(part, play_as: String) -> int:
 
 
 static func sound(parts: Array, seconds: float, play_as: String, pans: Dictionary) -> PackedByteArray:
-	## One cue, as 16-bit stereo: a soft blip at each part's pitch, together about as loud as one alone.
+	## One cue, as 16-bit stereo: a soft blip at each part's pitch, together no louder than one alone (the parts start
+	## together, so a chord's peaks add up: it's brought down to a single note's).
 	var n := maxi(1, int(seconds * RATE))
 	var left := PackedFloat32Array()
 	left.resize(n)
@@ -141,13 +144,17 @@ static func sound(parts: Array, seconds: float, play_as: String, pans: Dictionar
 				* minf(1.0, float(i) / rise) * exp(-i / fall)
 			left[i] += v * to_left
 			right[i] += v * to_right
+	var peak := 0.0
+	for i in n:
+		peak = maxf(peak, maxf(absf(left[i]), absf(right[i])))
+	var down := minf(1.0, SINGLE / peak) if parts.size() > 1 and peak > 0.0 else 1.0
 	var out := PackedByteArray()
 	out.resize(n * 4)
 	var fade := mini(n, int(0.008 * RATE))
 	for i in n:
 		var f := minf(1.0, float(n - 1 - i) / fade) * PEAK
-		out.encode_s16(i * 4, int(clampf(left[i], -1.0, 1.0) * f))
-		out.encode_s16(i * 4 + 2, int(clampf(right[i], -1.0, 1.0) * f))
+		out.encode_s16(i * 4, int(clampf(left[i] * down, -1.0, 1.0) * f))
+		out.encode_s16(i * 4 + 2, int(clampf(right[i] * down, -1.0, 1.0) * f))
 	return out
 
 

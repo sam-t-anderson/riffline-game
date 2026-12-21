@@ -10,6 +10,7 @@ const Songs := preload("res://scripts/songs.gd")
 const Importer := preload("res://scripts/importer.gd")
 
 const PARTIAL := ".partial"
+const MARK := ".riffline-copy"  ## in a copy being made, so it's known to be the game's
 const CHART := "chart.json"
 ## Left behind: the safe-saving and the chart editor's own files.
 const LEAVE_OUT := [".new", ".bak", "chart.draft.json"]
@@ -60,6 +61,9 @@ static func told(main: Node, result: Dictionary, into_library: bool, to: String)
 		words += " " + main.tr_n("%d was there already.", "%d were there already.", result["there"]) % result["there"]
 	if result["unreadable"]:
 		words += " " + main.tr_n("%d couldn't be read.", "%d couldn't be read.", result["unreadable"]) % result["unreadable"]
+	if result.get("not_yet", 0):
+		words += " " + main.tr_n("%d isn't all there yet (still syncing?): add it again later.",
+			"%d aren't all there yet (still syncing?): add them again later.", result["not_yet"]) % result["not_yet"]
 	if result["failed"]:
 		words += " " + main.tr_n("%d couldn't be copied.", "%d couldn't be copied.", result["failed"]) % result["failed"]
 	if result["no_room"]:
@@ -70,23 +74,26 @@ static func told(main: Node, result: Dictionary, into_library: bool, to: String)
 		main.current.call("on_song_imported", result["copied"][0])
 
 
-static func clear_leftovers(parent: String) -> int:
-	## Copies cut off half way (see above). How many were cleared.
+static func clear_leftovers(parent: String, ours_only := true) -> int:
+	## Copies cut off half way (see above). How many were cleared. In a folder the player chose, only those with the
+	## game's own mark (MARK): somebody else's folder may happen to end in ".partial".
 	var count := 0
 	var dir := DirAccess.open(parent)
 	if dir == null:
 		return 0
 	for name in dir.get_directories():
-		if name.ends_with(PARTIAL):
+		if name.ends_with(PARTIAL) and (not ours_only or FileAccess.file_exists(parent.path_join(name).path_join(MARK))):
 			_remove(parent.path_join(name))
 			count += 1
 	return count
 
 
-static func folder_name(song: Dictionary) -> String:
-	## "Artist - Title" as a folder name anybody can read in a file manager.
+static func folder_name(song: Dictionary, readable := true) -> String:
+	## "Artist - Title" as a folder name anybody can read in a file manager, in any alphabet ("夜明けの歌" stays so).
+	## In the library a song's folder is its id, kept to plain letters and numbers (`readable` false).
 	var artist := str(song["chart"]["song"].get("artist", ""))
-	return Importer.slug(("%s - %s" % [artist, Songs.title(song)]) if artist != "" else Songs.title(song))
+	var text := ("%s - %s" % [artist, Songs.title(song)]) if artist != "" else Songs.title(song)
+	return Importer.file_name(text) if readable else Importer.slug(text)
 
 
 func bring_in(folders: Array) -> void:
@@ -114,7 +121,7 @@ func stop() -> void:
 func _start(folders: Array, to: String, into_library: bool) -> void:
 	stop()
 	_stop = false
-	var there := Songs.list_songs() if into_library else _songs_in(to)
+	var there := Songs.list_songs() if into_library else []  # (what's in the other folder is read on the thread)
 	_thread = Thread.new()
 	_thread.start(_copy_all.bind(folders, to, into_library, there))
 
@@ -122,23 +129,38 @@ func _start(folders: Array, to: String, into_library: bool) -> void:
 static func _songs_in(path: String) -> Array:
 	var out := []
 	for f in found_in(path):
-		var song := Songs.load_song(f, "library")
+		var song := Songs.load_song(f, "folder")
 		if not song.is_empty():
 			out.append(song)
 	return out
 
 
+static func all_there(song: Dictionary) -> bool:
+	## Whether every sound file its chart names is there: a cloud folder that's still syncing may have the chart and not
+	## yet the sound.
+	var audio: Dictionary = song["chart"]["audio"]
+	var names: Array = audio.get("stems", {}).values()
+	if audio.get("mix"):
+		names.append(audio["mix"])
+	return names.all(func(n): return FileAccess.file_exists(str(song["folder"]).path_join(str(n))))
+
+
 func _copy_all(folders: Array, to: String, into_library: bool, there: Array) -> void:
-	var result := {"copied": [], "there": 0, "unreadable": 0, "failed": 0, "no_room": false}
+	var result := {"copied": [], "there": 0, "unreadable": 0, "not_yet": 0, "failed": 0, "no_room": false}
 	DirAccess.make_dir_recursive_absolute(to)
-	clear_leftovers(to)
+	clear_leftovers(to, not into_library)
+	if not into_library:
+		there = _songs_in(to)
 	for k in folders.size():
 		if _stop:
 			break
 		var from: String = folders[k]
-		var song := Songs.load_song(from, "library")
+		var song := Songs.load_song(from, "library" if not into_library else "folder")
 		if song.is_empty():
 			result["unreadable"] += 1
+			continue
+		if into_library and not all_there(song):
+			result["not_yet"] += 1
 			continue
 		if there.any(func(s): return same_song(s, song)):
 			result["there"] += 1
@@ -151,7 +173,7 @@ func _copy_all(folders: Array, to: String, into_library: bool, there: Array) -> 
 		if _room(to) < size + 50 * 1024 * 1024:  # (and a little to spare)
 			result["no_room"] = true
 			break
-		var name := _free_name(to, folder_name(song) if not into_library else "%s-%d" % [folder_name(song), Time.get_unix_time_from_system()])
+		var name := _free_name(to, folder_name(song) if not into_library else "%s-%d" % [folder_name(song, false), Time.get_unix_time_from_system()])
 		if _copy(from, to.path_join(name), files):
 			result["copied"].append(name)
 			there.append(song)
@@ -196,6 +218,10 @@ static func _room(path: String) -> int:
 
 func _copy(from: String, to: String, files: Array) -> bool:
 	var partial := to + PARTIAL
+	DirAccess.make_dir_recursive_absolute(partial)
+	var mark := FileAccess.open(partial.path_join(MARK), FileAccess.WRITE)
+	if mark:
+		mark.close()
 	for f in files:
 		if _stop:
 			_remove(partial)
@@ -205,10 +231,13 @@ func _copy(from: String, to: String, files: Array) -> bool:
 				or FileAccess.get_size(partial.path_join(f)) != FileAccess.get_size(from.path_join(f)):
 			_remove(partial)
 			return false
-	if DirAccess.rename_absolute(partial, to) != OK:
-		_remove(partial)
-		return false
-	return true
+	DirAccess.remove_absolute(partial.path_join(MARK))
+	for attempt in 10:  # (a cloud folder or virus scanner may hold on to a file for a moment)
+		if DirAccess.rename_absolute(partial, to) == OK:
+			return true
+		OS.delay_msec(50 * (attempt + 1))
+	_remove(partial)
+	return false
 
 
 static func _remove(path: String) -> void:

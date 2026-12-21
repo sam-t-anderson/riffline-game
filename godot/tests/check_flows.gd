@@ -7,6 +7,8 @@ const NoteCues := preload("res://scripts/note_cues.gd")
 const Instruments := preload("res://scripts/instruments.gd")
 const D := preload("res://scripts/draw.gd")
 const Songs := preload("res://scripts/songs.gd")
+const SongFolders := preload("res://scripts/song_folders.gd")
+const Ratings := preload("res://scripts/ratings.gd")
 const Calibration := preload("res://scripts/calibration.gd")
 const SafeFile := preload("res://scripts/safe_file.gd")
 const KIT := "Test kit"
@@ -80,6 +82,7 @@ func _run() -> void:
 	await _song_folders()
 	await _bin()
 	await _find_a_song()
+	await _review_fixes()
 	await _away()
 	await _delay_put_right()
 	main.queue_free()
@@ -1059,16 +1062,20 @@ func _cues() -> void:
 	var sung: bool = main._told_cue_headphones
 	main.cue_headphones("guitar")
 	check(not sung and main._told_cue_headphones, "a guitar microphone is told about headphones, a singer isn't")
+	var listened: Dictionary = main.heard_for.duplicate()
+	main.heard_for.erase("guitar")
 	var held: float = guitar.tone._cue_level()
-	guitar._delay_found = true
+	var measuring: bool = not guitar.tone.cues_heard()
+	main.heard_for["guitar"] = NoteCues.HOLD + 0.5
 	var then: float = guitar.tone._cue_level()
-	guitar._delay_found = false
-	found["guitar"] = 120.0
-	var known: float = guitar.tone._cue_level()
+	main.heard_for.erase("guitar")
+	found["guitar"] = Calibration.BY_HAND
+	var set_by_hand: float = guitar.tone._cue_level()
 	main.live_audio.active = false
+	main.heard_for = listened
 	s["input_delay_found"] = had
-	check(held == -80.0 and then == NoteCues.LEVEL and known == NoteCues.LEVEL,
-		"a microphone's cues wait until the game knows how late the loudspeakers are (%s, %s, %s)" % [held, then, known])
+	check(held == -80.0 and measuring and then == NoteCues.LEVEL and set_by_hand == NoteCues.LEVEL,
+		"a microphone's cues wait the first seconds it listens, while the game finds out how late the loudspeakers are; not after, nor when the player set that (%s, %s, %s)" % [held, then, set_by_hand])
 	s["note_cues"] = false
 	main.show_play(demo, "pads")
 	await _wait(0.1)
@@ -1144,8 +1151,12 @@ func _song_folders() -> void:
 	DirAccess.make_dir_recursive_absolute(library.path_join("cut-off.partial"))
 	FileAccess.open(library.path_join("cut-off.partial/chart.json"), FileAccess.WRITE).store_string("{}")
 	check(not Songs.list_songs().any(func(s): return str(s["id"]).ends_with(".partial")), "a copy cut off half way isn't a song")
-	check(Folders.clear_leftovers(library) == 1 and not DirAccess.dir_exists_absolute(library.path_join("cut-off.partial")),
-		"...and is cleared away")
+	var theirs := work.path_join("theirs.partial")  # (another program's, in a folder the player chose)
+	DirAccess.make_dir_recursive_absolute(theirs)
+	check(Folders.clear_leftovers(work) == 0 and DirAccess.dir_exists_absolute(theirs)
+		and Folders.clear_leftovers(library, false) == 1 and not DirAccess.dir_exists_absolute(library.path_join("cut-off.partial")),
+		"...and is cleared away; another program's folder that happens to end so isn't")
+	DirAccess.remove_absolute(theirs)
 	var copier: RefCounted = main.folders
 	var results := []
 	copier.finished.connect(func(r): results.append(r))
@@ -1237,6 +1248,120 @@ func _bin() -> void:
 	check(gone and main.setlists.lists.size() == was + 1 and main.setlists.lists.back()["name"] == "Bin test", "a deleted setlist comes back with Undo")
 	main.setlists.remove(main.setlists.lists.size() - 1)
 	Songs.remove_tree(Songs.bin_dir())
+	main.show_menu()
+
+
+func _review_fixes() -> void:
+	## What a review of the batches before found.
+	var s: Dictionary = main.settings.data
+	var was := [s["library_show"], s["difficulty"], s["play_as"]]
+	# The song list: a change of difficulty doesn't move the details off the song being looked at, though it no longer
+	# fits Show; choosing Show does apply.
+	s["difficulty"] = 1
+	s["play_as"] = "drums"
+	s["library_show"] = "all"
+	main.show_library()
+	await _wait(0.1)
+	var list: Control = main.current
+	var easiest := {}
+	for song in list.songs:
+		if list._rating_of(song) > 0.0 and (easiest.is_empty() or list._rating_of(song) < list._rating_of(easiest)):
+			easiest = song
+	list.select_id = easiest["id"]
+	list._fill_list(true)
+	s["library_show"] = "hard"
+	list._rate_again()
+	await _wait(0.05)
+	var in_it := func(): return list._shown.any(func(i): return list.songs[i]["id"] == easiest["id"])
+	var kept: bool = in_it.call() and list._details_of == easiest["id"]
+	list._fill_list()
+	check(Ratings.dots(list._rating_of(easiest)) < 4 and kept and not in_it.call(),
+		"Show: changing the difficulty keeps the song being looked at; choosing Show applies to it")
+	s["library_show"] = was[0]
+	s["difficulty"] = was[1]
+	s["play_as"] = was[2]
+	# The bin: Delete asks first; one with no note of when it came isn't deleted at the next start.
+	var chart_text := FileAccess.get_file_as_string("res://songs/demo/chart.json")
+	for name in ["ask-first", "no-note"]:
+		DirAccess.make_dir_recursive_absolute(Songs.bin_dir().path_join(name))
+		FileAccess.open(Songs.bin_dir().path_join(name).path_join("chart.json"), FileAccess.WRITE).store_string(chart_text)
+	var noted: Array = Songs.removed().filter(func(r): return r["name"] == "no-note")
+	var now := int(Time.get_unix_time_from_system())
+	Songs.empty_bin()
+	check(noted.size() == 1 and absi(int(noted[0]["when"]) - now) < 120 and DirAccess.dir_exists_absolute(Songs.bin_dir().path_join("no-note")),
+		"a song in the bin with no note of when it came there gets one now, and isn't deleted at the next start")
+	Songs.forget("no-note")
+	list._show_removed()
+	await _wait(0.1)
+	var bin: AcceptDialog = list.get_children().filter(func(c): return c is AcceptDialog and c.visible).back()
+	_find_button(bin, "Delete").pressed.emit()
+	await _wait(0.05)
+	var sure: Array = bin.get_children().filter(func(c): return c is ConfirmationDialog and c.visible)
+	var asked: bool = sure.size() == 1 and DirAccess.dir_exists_absolute(Songs.bin_dir().path_join("ask-first"))
+	sure[0].confirmed.emit()
+	check(asked and not DirAccess.dir_exists_absolute(Songs.bin_dir().path_join("ask-first")),
+		"Delete in Recently removed asks first, naming the song")
+	bin.hide()
+	# A song whose sound hasn't come yet (a cloud folder still syncing) isn't brought in.
+	var syncing := "user://review-syncing/half"
+	DirAccess.make_dir_recursive_absolute(syncing)
+	var half: Dictionary = Songs.load_song("res://songs/demo", "builtin")["chart"].duplicate(true)
+	half["song"]["title"] = "Half there"
+	half["audio"] = {"mix": "mix.ogg"}
+	FileAccess.open(syncing.path_join("chart.json"), FileAccess.WRITE).store_string(JSON.stringify(half))
+	var results := []
+	var copied := func(r): results.append(r)
+	main.folders.finished.connect(copied)
+	main.folders.bring_in(SongFolders.found_in(ProjectSettings.globalize_path("user://review-syncing")))
+	await _until(func(): return results.size() == 1)
+	main.folders.finished.disconnect(copied)
+	check(results.size() == 1 and results[0]["copied"].is_empty() and results[0]["not_yet"] == 1,
+		"a song whose sound hasn't come yet isn't brought in")
+	SongFolders._remove(ProjectSettings.globalize_path(syncing))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://review-syncing"))
+	# Ctrl+Z in the chart editor is the editor's.
+	var undone := [false]
+	main.notify_undo("Removed something", func(): undone[0] = true)
+	main.show_editor(Songs.load_song("res://songs/demo", "builtin"), "drums", 3.0)
+	await _wait(0.1)
+	for down in [true, false]:
+		var e := InputEventKey.new()
+		e.keycode = KEY_Z
+		e.pressed = down
+		e.ctrl_pressed = true
+		root.push_input(e, true)
+	await _wait(0.05)
+	check(not undone[0], "Ctrl+Z in the chart editor undoes there, not what the message offered")
+	main.undo_last()
+	# A key let go of with Ctrl down still ends its note.
+	main.show_menu()
+	await _wait(0.05)
+	var hub: Node = main.input_hub
+	var keys := [hub.keyboard_enabled, hub.keyboard_mode]
+	hub.keyboard_enabled = true
+	hub.keyboard_mode = "keys"
+	var heard := []
+	var note := func(_midi, _v, on, _t, _src): heard.append(on)
+	hub.note.connect(note)
+	for step in [[true, false], [false, true]]:
+		var e := InputEventKey.new()
+		e.keycode = KEY_A
+		e.pressed = step[0]
+		e.ctrl_pressed = step[1]
+		root.push_input(e, true)
+	await _wait(0.05)
+	hub.note.disconnect(note)
+	hub.keyboard_enabled = keys[0]
+	hub.keyboard_mode = keys[1]
+	check(heard == [true, false], "a note's key let go of with Ctrl down still ends it (%s)" % [heard])
+	# Going away while it counts back in after Resume: the pause menu again.
+	var play: Control = main.show_play(Songs.load_song("res://songs/demo", "builtin"), "drums")
+	await _wait(0.3)
+	play.toggle_pause()
+	play._close_overlay()
+	play._resume_at = Time.get_ticks_msec() + 2000
+	play.pause_away()
+	check(play._resume_at == 0 and play.paused and play._overlay != null, "going away while it counts back in pauses again")
 	main.show_menu()
 
 
