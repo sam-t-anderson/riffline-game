@@ -13,6 +13,7 @@ var data := {
 	"perspective": true,
 	"speed": 1.0,
 	"wait_mode": false,
+	"listen_first": false,  ## listen, then play: the song two bars at a time (screens/play/by_ear.gd)
 	"octave_lenient": false,
 	"part_volume": 0.25,
 	## How late each instrument's notes reach the game, in ms (set by hand, or measured by Tune).

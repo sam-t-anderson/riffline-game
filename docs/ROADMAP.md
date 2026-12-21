@@ -165,7 +165,9 @@ and Steam. See MOBILE.md.
 - [x] "Reduce motion" and a new "High contrast" follow Windows' own settings until the player chooses
 - [x] Without a mouse: something chosen on every screen, Tab and the D-pad reach every control (checked on every
       screen), Esc goes back, keys for the kit layout and the bar strip, a visible choice for lists and sliders
-- [ ] Screen readers tried by somebody who uses one every day; playing a song without seeing the highway
+- [x] Listen, then play: two bars played to you, then your turn, moving on when they're right; the play screen
+      tells a screen reader what it shows (turns, sections, the result)
+- [ ] Screen readers tried by somebody who uses one every day; cues for each note, to play without the highway
 - [x] Saving a performance: sound alone or with the song behind it (WAV, MP3), or MIDI
 - [x] Keyboards' sustain pedal, in Listen back and saved files (not on phones: the plugin passes notes only)
 - [x] Levels hands can play: chords struck together, room between notes at any speed, only as many at once

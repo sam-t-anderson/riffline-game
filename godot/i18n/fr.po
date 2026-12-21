@@ -3127,6 +3127,15 @@ msgstr "Mode attente (le morceau t'attend)"
 
 #: screens/library.gd
 #: screens/play/pause_menu.gd
+msgid "Listen, then play (two bars at a time)"
+msgstr "Écouter puis jouer (deux mesures à la fois)"
+
+#: screens/library.gd
+msgid "The game plays two bars with your part turned up, then it's your turn. Play them well and it moves on."
+msgstr "Le jeu joue deux mesures avec ta partie plus forte, puis c'est ton tour. Joue-les bien et il passe à la suite."
+
+#: screens/library.gd
+#: screens/play/pause_menu.gd
 msgid "3D highway"
 msgstr "Piste en 3D"
 
@@ -3658,6 +3667,35 @@ msgid_plural "%s (%d notes)"
 msgstr[0] "%s (%d note)"
 msgstr[1] "%s (%d notes)"
 
+#: screens/play/by_ear.gd
+msgid "This song's bars aren't known, so it can't go two bars at a time."
+msgstr "Les mesures de ce morceau ne sont pas connues, il ne peut donc pas avancer deux mesures à la fois."
+
+#: screens/play/by_ear.gd
+#, c-format
+msgid "%d%%: listen again."
+msgstr "%d %% : écoute encore."
+
+#: screens/play/by_ear.gd
+#, c-format
+msgid "%d%%: that's the whole song, two bars at a time. Now all of it in one go."
+msgstr "%d %% : voilà tout le morceau, deux mesures à la fois. Maintenant d'une traite."
+
+#: screens/play/by_ear.gd
+#, c-format
+msgid "%d%%: on to the next."
+msgstr "%d %% : à la suite."
+
+#: screens/play/by_ear.gd
+#, c-format
+msgid "Listen: %s"
+msgstr "Écoute : %s"
+
+#: screens/play/by_ear.gd
+#, c-format
+msgid "Your turn: %s"
+msgstr "À toi : %s"
+
 #: screens/play/lesson_guide.gd
 #: screens/play.gd
 #, c-format
@@ -3837,6 +3875,11 @@ msgstr "Arrêter la boucle"
 #: screens/play/pause_menu.gd
 msgid "Play loop"
 msgstr "Jouer la boucle"
+
+#: screens/play/results.gd
+#, c-format
+msgid "The song is over: %d%%, grade %s."
+msgstr "Le morceau est fini : %d %%, rang %s."
 
 #: screens/play/results.gd
 #, c-format
@@ -4139,6 +4182,14 @@ msgstr "vitesse %d %%   ·   %d %% pour passer"
 #: screens/play.gd
 msgid "WAIT MODE"
 msgstr "MODE ATTENTE"
+
+#: screens/play.gd
+msgid "LISTEN"
+msgstr "ÉCOUTE"
+
+#: screens/play.gd
+msgid "YOUR TURN"
+msgstr "À TOI"
 
 #: screens/play.gd
 msgid "AUTOPLAY"

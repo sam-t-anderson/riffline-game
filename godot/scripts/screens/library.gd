@@ -450,6 +450,9 @@ func _select(index: int) -> void:
 		hear.tooltip_text = tr("How it should sound, at any speed.")
 		_details.add_child(hear)
 	_details.add_child(UI.toggle(tr("Wait mode (the song waits for you)"), s["wait_mode"], func(v): s["wait_mode"] = v))
+	var by_ear := UI.toggle(tr("Listen, then play (two bars at a time)"), s["listen_first"], func(v): s["listen_first"] = v)
+	by_ear.tooltip_text = tr("The game plays two bars with your part turned up, then it's your turn. Play them well and it moves on.")
+	_details.add_child(by_ear)
 	_details.add_child(UI.toggle(tr("3D highway"), s["perspective"], func(v): s["perspective"] = v))
 	var play := UI.button(tr("Play"), _play.bind(song), true, Vector2(0, 58))
 	play.size_flags_horizontal = Control.SIZE_EXPAND_FILL

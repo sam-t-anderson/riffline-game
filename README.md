@@ -116,6 +116,9 @@ you play along on the real thing.
   Narrator): every button and setting has a name, the charts and the tuner say what they show, and messages
   are read out as they come up. "Reduce motion" and "High contrast" come on by themselves when Windows asks
   for them.
+* **Listen, then play:** the game plays two bars with your part turned up (and plays it too), then it's your
+  turn; play them well and it moves on, else you hear them again. At the end, the whole song in one go. With a
+  screen reader you hear what's happening as it plays: whose turn it is, each section's name, the result.
 * **Without a mouse:** every screen opens with something chosen, Tab or a gamepad's D-pad reaches every
   control, and Esc (or B) goes back. The kit layout and the bars after a song work with keys too. The choice
   shows only once a key or a gamepad is used.

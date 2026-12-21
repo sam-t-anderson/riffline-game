@@ -27,6 +27,7 @@ const Saving := preload("res://scripts/screens/play/saving.gd")
 const VoiceTone := preload("res://scripts/screens/play/voice_tone.gd")
 const PauseMenu := preload("res://scripts/screens/play/pause_menu.gd")
 const LessonGuide := preload("res://scripts/screens/play/lesson_guide.gd")
+const ByEar := preload("res://scripts/screens/play/by_ear.gd")
 const Harmony := preload("res://scripts/harmony.gd")
 const TapSounds := preload("res://scripts/tap_sounds.gd")
 const Follow := preload("res://scripts/follow.gd")
@@ -97,6 +98,9 @@ var saving := Saving.new(self)  ## ...or to keep it as a file
 var results := Results.new(self)  ## the windows at the end
 var guide := LessonGuide.new(self)  ## the lesson's steps
 var tone := VoiceTone.new(self)  ## sings or plays your part with you
+var by_ear := ByEar.new(self)  ## listen, then play, two bars at a time
+var _spoken: Label  ## what say() shows, for a screen reader (a live region; it can't be seen)
+var _section := -1  ## the section playing now, to tell a screen reader when it changes
 var race := Race.new()  ## this run against your best one
 var _resume_at := 0  ## msec when a resume countdown ends, or 0
 var _devices := 0
@@ -188,7 +192,12 @@ func _ready() -> void:
 		guide.start_step(0)
 		return
 	transport.set_speed(s["speed"])
-	restart_from(0.0)
+	_spoken = Label.new()
+	_spoken.modulate.a = 0.0  # only heard
+	_spoken.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_spoken.accessibility_live = AccessibilityServer.LIVE_POLITE
+	add_child(_spoken)
+	from_start()
 	if not s["seen_hint"].get(play_as, false) and main.screenshot_dir.is_empty():
 		_show_hint()
 	_devices = main.input_hub.devices().size()
@@ -351,6 +360,13 @@ func freeze_at(t: float) -> void:
 func say(text: String, seconds := 2.5) -> void:
 	_banner = text
 	_banner_until = Time.get_ticks_msec() + int(seconds * 1000)
+	speak(text)
+
+
+func speak(text: String) -> void:
+	## For a screen reader only. (The same words twice in a row are still read out.)
+	if _spoken:
+		_spoken.text = text + ("\u200b" if _spoken.text == text else "")
 
 
 # ---- input -------------------------------------------------------------------------------------
@@ -686,6 +702,7 @@ func _process(_delta: float) -> void:
 
 func _show_scene(now: float) -> void:
 	var transport: Node = main.transport
+	_tell_section(now)
 	var tempo: Dictionary = song["chart"]["tempo"]
 	if _downbeats.is_empty():
 		for b in tempo["downbeats"]:
@@ -730,7 +747,9 @@ func _draw_front() -> void:
 	var flags := []
 	if judge and judge.wait_mode:
 		flags.append(tr("WAIT MODE"))
-	if autoplay:
+	if by_ear.on:
+		flags.append(tr("LISTEN") if by_ear.listening() else tr("YOUR TURN"))
+	elif autoplay:
 		flags.append(tr("AUTOPLAY"))
 	if trainer:
 		flags.append(tr("SPEED TRAINER"))
@@ -774,6 +793,9 @@ func _draw_intro(now: float) -> void:
 
 func _finish_loop() -> void:
 	var acc := judge.accuracy_in(loop.x, loop.y)
+	if by_ear.on:
+		by_ear.finish_pass(acc)
+		return
 	_passes += 1
 	if acc >= 0.95 and main.transport.speed >= 0.999:  # cracked it: nothing to work on there any more
 		var known: Dictionary = main.scores.data["trouble"].get("%s|%s" % [song["id"], play_as], {})
@@ -792,6 +814,19 @@ func _finish_loop() -> void:
 	else:
 		say(tr("%d%% on that pass") % roundi(acc * 100))
 	restart_from(loop.x)
+
+
+func _tell_section(now: float) -> void:
+	## A screen reader hears the name of each section as it starts.
+	var sections: Array = song["chart"].get("sections", [])
+	var at := -1
+	for i in sections.size():
+		if now >= float(sections[i]["start"]):
+			at = i
+	if at != _section:
+		_section = at
+		if at >= 0 and main.transport.playing and not paused and not by_ear.on:
+			speak(Words.section(sections[at]["name"]))
 
 
 func _find_delay() -> void:
@@ -954,7 +989,13 @@ func _dismiss_hint() -> void:
 	main.settings.save()
 	paused = false
 	_close_overlay()
-	restart_from(0.0)
+	from_start()
+
+
+func from_start() -> void:
+	## From the top: two bars at a time if the player asked to listen first, else the whole song.
+	if not (lesson.is_empty() and main.settings.data["listen_first"] and by_ear.start(0)):
+		restart_from(0.0)
 
 
 func _play_loop() -> void:
@@ -976,6 +1017,7 @@ static func _bars_as_section(bars: Array, first: int, last: int) -> Dictionary:
 
 func _practise(section: Dictionary) -> void:
 	## Loop a section, or a few bars, slower, with the speed trainer on.
+	by_ear.stop()
 	loop = Vector2(section["start"], section["end"])
 	trainer = true
 	main.transport.set_speed(maxf(0.5, main.transport.speed - 0.25))
@@ -992,7 +1034,8 @@ func _restart() -> void:
 	paused = false
 	_close_overlay()
 	if lesson.is_empty():
-		restart_from(0.0)
+		by_ear.stop()
+		from_start()
 	else:
 		guide.start_step(guide.index)
 

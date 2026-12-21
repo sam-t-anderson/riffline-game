@@ -35,6 +35,7 @@ func show() -> void:
 		play.main.scores.played(play.song["id"])
 	play.main.daily_step_done()
 	play.main.play_sound("grade_" + GradeBadge.of(acc))
+	play.speak(tr("The song is over: %d%%, grade %s.") % [roundi(acc * 100.0), GradeBadge.of(acc)])
 	if play.lesson.is_empty() and play.loop == Vector2.ZERO and not play.autoplay:  # what to work on next time
 		var hard_bars := BarStrip.measure(play.song, play.targets)
 		var hard := BarStrip.hardest(hard_bars)

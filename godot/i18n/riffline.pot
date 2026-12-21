@@ -3079,6 +3079,15 @@ msgstr ""
 
 #: screens/library.gd
 #: screens/play/pause_menu.gd
+msgid "Listen, then play (two bars at a time)"
+msgstr ""
+
+#: screens/library.gd
+msgid "The game plays two bars with your part turned up, then it's your turn. Play them well and it moves on."
+msgstr ""
+
+#: screens/library.gd
+#: screens/play/pause_menu.gd
 msgid "3D highway"
 msgstr ""
 
@@ -3608,6 +3617,35 @@ msgid_plural "%s (%d notes)"
 msgstr[0] ""
 msgstr[1] ""
 
+#: screens/play/by_ear.gd
+msgid "This song's bars aren't known, so it can't go two bars at a time."
+msgstr ""
+
+#: screens/play/by_ear.gd
+#, c-format
+msgid "%d%%: listen again."
+msgstr ""
+
+#: screens/play/by_ear.gd
+#, c-format
+msgid "%d%%: that's the whole song, two bars at a time. Now all of it in one go."
+msgstr ""
+
+#: screens/play/by_ear.gd
+#, c-format
+msgid "%d%%: on to the next."
+msgstr ""
+
+#: screens/play/by_ear.gd
+#, c-format
+msgid "Listen: %s"
+msgstr ""
+
+#: screens/play/by_ear.gd
+#, c-format
+msgid "Your turn: %s"
+msgstr ""
+
 #: screens/play/lesson_guide.gd
 #: screens/play.gd
 #, c-format
@@ -3786,6 +3824,11 @@ msgstr ""
 
 #: screens/play/pause_menu.gd
 msgid "Play loop"
+msgstr ""
+
+#: screens/play/results.gd
+#, c-format
+msgid "The song is over: %d%%, grade %s."
 msgstr ""
 
 #: screens/play/results.gd
@@ -4086,6 +4129,14 @@ msgstr ""
 
 #: screens/play.gd
 msgid "WAIT MODE"
+msgstr ""
+
+#: screens/play.gd
+msgid "LISTEN"
+msgstr ""
+
+#: screens/play.gd
+msgid "YOUR TURN"
 msgstr ""
 
 #: screens/play.gd
