@@ -1,11 +1,12 @@
 ## The player's part sung (vocals: a guide tone) or played (guitar, bass, keys, drums) by the game along with
-## the song; and, for a singer, holding the note the song is waiting for.
+## the song; for a singer, holding the note the song is waiting for; and note cues (note_cues.gd).
 extends RefCounted
 
 const QuietPlayer := preload("res://scripts/quiet_player.gd")
 const GuideTone := preload("res://scripts/guide_tone.gd")
 const PartSound := preload("res://scripts/part_sound.gd")
 const PartPlayer := preload("res://scripts/part_player.gd")
+const NoteCues := preload("res://scripts/note_cues.gd")
 
 const LEVEL := -13.0  ## dB
 
@@ -13,6 +14,9 @@ var play: Control  ## screens/play.gd
 var _player: PartPlayer
 var _held: AudioStreamPlayer
 var _holding := -1  ## the note being held, or -1
+var _cues: PartPlayer
+var _cue_key := ""  ## what the cues were made for, so that they aren't made again for nothing
+var _cue_gain := 0.0
 
 
 func _init(screen: Control) -> void:
@@ -36,6 +40,7 @@ func update() -> void:
 	## Call when the song, the part or the wish for it changed.
 	if _player == null:
 		_player = PartPlayer.new(play.main.transport)
+	_update_cues()
 	var what: String = play.play_as
 	if play.listening.on:
 		_player.stop()
@@ -50,7 +55,55 @@ func update() -> void:
 			_player.play(func(): return voices.map(func(v): return GuideTone.track(v)), LEVEL)
 
 
+func _update_cues() -> void:
+	## Made again only when the notes or how early they come change. Not heard while the game plays the part itself
+	## (Listen, then play) or what you played is heard back.
+	var s: Dictionary = play.main.settings.data
+	if _cues == null:
+		_cues = PartPlayer.new(play.main.transport)
+		_cues.kind = "cue"
+	if not (s["note_cues"] and play.play_as in NoteCues.CUED):
+		if _cue_key != "":
+			_cue_key = ""
+			_cues.stop()
+		return
+	var gain := _cue_level()
+	var notes := NoteCues.notes_of(play.targets, play.play_as)
+	var lead := float(s["cue_lead"])
+	var key := "%s %s %d %d" % [play.play_as, lead, notes.size(), hash(notes)]
+	if key == _cue_key and (_cues.busy() or play.main.transport.players.has("cue:0")):
+		_cue_gain = gain
+		_cues.level(gain)
+		return
+	_cue_key = key
+	_cue_gain = gain
+	play.main.cue_headphones(play.play_as)
+	var beats: Array = play.song["chart"]["tempo"].get("beats", []).duplicate()
+	var pans := NoteCues.pans()
+	var what: String = play.play_as
+	_cues.play(func():
+		var cues := NoteCues.cues(notes, beats, lead, what)
+		return [NoteCues.track(cues, what, pans)] if not cues.is_empty() else [], gain)
+
+
+func _cue_level() -> float:
+	## Not heard while the game plays the part itself (Listen, then play) or what you played is heard back; nor, for a
+	## while, while a microphone beside loudspeakers is still finding out how late they are (play.gd _find_delay): the
+	## cues' sharp starts can lead that astray.
+	if play.listening.on or play.by_ear.listening():
+		return -80.0
+	if play.play_as in NoteCues.HEARD and play.main.live_audio.active and not play._delay_found \
+			and not play.main.settings.data["input_delay_found"].has(play.play_as) and play.main.transport.now() < NoteCues.HOLD:
+		return -80.0
+	return NoteCues.LEVEL
+
+
 func tick() -> void:
+	if _cues:
+		_cues.tick()
+		if _cue_key != "" and _cue_level() != _cue_gain:
+			_cue_gain = _cue_level()
+			_cues.level(_cue_gain)
 	if _player:
 		_player.tick()
 	_hold()
@@ -81,5 +134,7 @@ func _hold() -> void:
 
 
 func leave() -> void:
+	if _cues:
+		_cues.leave()
 	if _player:
 		_player.leave()

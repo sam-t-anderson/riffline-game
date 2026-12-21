@@ -49,6 +49,7 @@ const Backdrop := preload("res://scripts/backdrop.gd")
 const DeviceScale := preload("res://scripts/device_scale.gd")
 const Words := preload("res://scripts/words.gd")
 
+var _told_cue_headphones := false  ## (main.cue_headphones)
 var settings: Settings
 var scores  ## personal bests and favourites (scores.gd)
 var achievements  ## achievements.gd: unlocked once, shown as a toast (and on Steam when it's there)
@@ -143,6 +144,7 @@ func _ready() -> void:
 		bot.given_delay = float(playtest.get("playtest-delay", "0")) / 1000.0
 		bot.song_folder = playtest.get("playtest-song", "")
 		bot.level = clampi(int(playtest.get("playtest-level", "4")), 1, 4)
+		bot.cues = float(playtest.get("playtest-cues", "0"))
 		add_child(bot)
 		bot.run.call_deferred(Array(playtest["playtest"].split(",")),
 			Array(playtest.get("playtest-skill", "good").split(",")), playtest.get("playtest-fail", "off"),
@@ -668,6 +670,22 @@ func hear_part(on: bool, play_as: String) -> void:
 	settings.data["hear_part"] = on
 	if on and play_as in ["guitar", "bass"] and live_audio.active:
 		notify(tr("Playing into a microphone? Use headphones: the game's notes are hard to tell from yours."), 6.0)
+
+
+func note_cues(on: bool, play_as: String) -> void:
+	## Note cues (note_cues.gd) on or off.
+	settings.data["note_cues"] = on
+	if on:
+		cue_headphones(play_as)
+
+
+func cue_headphones(play_as: String) -> void:
+	## A guitar or bass microphone beside loudspeakers hears the cues too, and can take one for a note (a quarter beat
+	## early, 8 of 64 notes nobody played were counted in the test with loudspeakers, against 3 without cues), so the
+	## player is told about headphones, once while the game is open. Singing was the same with cues or without.
+	if play_as in ["guitar", "bass"] and live_audio.active and not _told_cue_headphones:
+		_told_cue_headphones = true
+		notify(tr("Playing into a microphone? Headphones keep the cues out of it."), 6.0)
 
 
 func notify_undo(text: String, undo: Callable, seconds := 10.0) -> void:

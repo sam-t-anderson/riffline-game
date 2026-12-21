@@ -1521,6 +1521,10 @@ msgid "Playing into a microphone? Use headphones: the game's notes are hard to t
 msgstr ""
 
 #: main.gd
+msgid "Playing into a microphone? Headphones keep the cues out of it."
+msgstr ""
+
+#: main.gd
 msgid "Couldn't save everything. Is the disk full?"
 msgstr ""
 
@@ -3884,6 +3888,15 @@ msgid "Guide tone (sings your part)"
 msgstr ""
 
 #: screens/play/pause_menu.gd
+#: screens/settings_screen.gd
+msgid "Note cues (hear what's coming)"
+msgstr ""
+
+#: screens/play/pause_menu.gd
+msgid "A sound just before each note, to play without watching the highway. How early: Settings."
+msgstr ""
+
+#: screens/play/pause_menu.gd
 msgid "Wait mode"
 msgstr ""
 
@@ -4767,6 +4780,22 @@ msgstr ""
 
 #: screens/settings_screen.gd
 msgid "High contrast (brighter words and edges)"
+msgstr ""
+
+#: screens/settings_screen.gd
+msgid "A sound just before each note, to play without watching the highway. How early it comes:"
+msgstr ""
+
+#: screens/settings_screen.gd
+msgid "A quarter beat"
+msgstr ""
+
+#: screens/settings_screen.gd
+msgid "Half a beat"
+msgstr ""
+
+#: screens/settings_screen.gd
+msgid "A beat"
 msgstr ""
 
 #: screens/settings_screen.gd

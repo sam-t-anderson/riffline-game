@@ -328,6 +328,14 @@ delay as long as one swing, the rest of a sample made up by an all-pass filter s
 densest four minutes take under a second. `part_player.gd` does it on a thread and again when the notes change:
 another difficulty, Follow me, or a fix in the chart editor.
 
+`note_cues.gd` makes note cues the same way: one stereo track at 11 kHz, each cue cut to end before the next, laid
+along the song by appending bytes, so 20 minutes of busy drumming is made in about a tenth of a second. It plays on
+the Music bus (Transport.set_tracks "cue") so it keeps its pitch at every speed; the Click bus doesn't. The ears and
+the loudspeaker delay finder hear it as part of the song. For a microphone the cues stay quiet until that delay is
+known (8 s at most): their sharp starts made the finder settle on a peak 74 ms late more often. A guitar or bass
+microphone beside loudspeakers can still take a cue for a note (a quarter beat early, 8 of 64 unplayed notes counted
+in the test plays against 3), so `main.cue_headphones` suggests headphones; singing came out the same.
+
 ### Whole bars in the chart editor
 `passage.gd` copies, pastes, silences and moves bars, and writes down what was played; `screens/editor/bar_tools.gd`
 has the buttons. Places are counted in beats, so bars fit where they're pasted however the tempo moved, and a note

@@ -180,6 +180,12 @@ func _ready() -> void:
 		s["follow_system"] = false
 		main.apply_look_and_sound()
 		main.show_settings()))  # (built again in the new colours)
+	left.add_child(UI.toggle(tr("Note cues (hear what's coming)"), s["note_cues"],
+		func(v): s["note_cues"] = v))
+	var early := UI.label(tr("A sound just before each note, to play without watching the highway. How early it comes:"), 14, D.MUTED, false, true)
+	left.add_child(early)
+	left.add_child(UI.segmented([[0.25, tr("A quarter beat"), true], [0.5, tr("Half a beat"), true], [1.0, tr("A beat"), true]],
+		s["cue_lead"], func(v): s["cue_lead"] = v))
 	left.add_child(UI.label(tr("Backgrounds"), 18, D.TEXT, true))
 	left.add_child(UI.toggle(tr("Show song backgrounds (pictures and videos)"), s["backgrounds"], func(v): s["backgrounds"] = v))
 	left.add_child(UI.slider(tr("Darken backgrounds"), s["background_dim"], 0.0, 0.9, 0.05,
