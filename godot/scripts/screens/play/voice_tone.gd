@@ -7,6 +7,7 @@ const GuideTone := preload("res://scripts/guide_tone.gd")
 const PartSound := preload("res://scripts/part_sound.gd")
 const PartPlayer := preload("res://scripts/part_player.gd")
 const NoteCues := preload("res://scripts/note_cues.gd")
+const Calibration := preload("res://scripts/calibration.gd")
 
 const LEVEL := -13.0  ## dB
 
@@ -79,7 +80,7 @@ func _update_cues() -> void:
 	_cue_gain = gain
 	play.main.cue_headphones(play.play_as)
 	var beats: Array = play.song["chart"]["tempo"].get("beats", []).duplicate()
-	var pans := NoteCues.pans()
+	var pans := NoteCues.pans(bool(s["left_handed"]))
 	var what: String = play.play_as
 	_cues.play(func():
 		var cues := NoteCues.cues(notes, beats, lead, what)
@@ -87,15 +88,21 @@ func _update_cues() -> void:
 
 
 func _cue_level() -> float:
-	## Not heard while the game plays the part itself (Listen, then play) or what you played is heard back; nor, for a
-	## while, while a microphone beside loudspeakers is still finding out how late they are (play.gd _find_delay): the
-	## cues' sharp starts can lead that astray.
+	## Not heard while the game plays the part itself (Listen, then play) or what you played is heard back. With a
+	## microphone, not in the first HOLD seconds it listens to songs each time the game is started: then it finds out
+	## how late the loudspeakers are, and puts that right (play.gd _find_delay), which the cues' sharp starts can lead
+	## astray. After that the cues are heard and that's left as it is. Not when the player set the delay.
 	if play.listening.on or play.by_ear.listening():
 		return -80.0
-	if play.play_as in NoteCues.HEARD and play.main.live_audio.active and not play._delay_found \
-			and not play.main.settings.data["input_delay_found"].has(play.play_as) and play.main.transport.now() < NoteCues.HOLD:
+	if play.play_as in NoteCues.HEARD and play.main.live_audio.active and float(play.main.heard_for.get(play.play_as, 0.0)) < NoteCues.HOLD \
+			and play.main.settings.data["input_delay_found"].get(play.play_as, 0.0) != Calibration.BY_HAND:
 		return -80.0
 	return NoteCues.LEVEL
+
+
+func cues_heard() -> bool:
+	## Note cues are on and can be heard now.
+	return _cue_key != "" and _cue_level() > -80.0
 
 
 func tick() -> void:

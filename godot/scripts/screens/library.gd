@@ -47,6 +47,8 @@ const AUDIO_FILTERS := ["*.mp3, *.flac, *.wav, *.aif, *.aiff, *.m4a, *.aac, *.al
 
 var main: Node
 var select_id := ""
+var _keep_chosen := false  ## the list's next fill keeps the chosen song, though it doesn't fit Show: after the
+## instrument or difficulty changed (its details mustn't jump to another song), or it was just added
 var open_import := false
 var songs: Array = []
 var _shown: Array = []  ## indexes into `songs` after the search filter
@@ -156,7 +158,7 @@ func _ready() -> void:
 	if not main.handheld():
 		ways.append([tr("Send to a phone…"), _share_dialog.bind(SendSongs)])
 		ways.append([tr("Copy songs to a folder…"), _copy_out])
-	if not Songs.removed().is_empty():
+	if Songs.has_removed():
 		ways.append([tr("Recently removed…"), _show_removed])
 	if small:  # one button that opens them all, so the song list keeps its room
 		var add := MenuButton.new()
@@ -263,12 +265,14 @@ func _fill_list(again := false) -> void:
 		if query != "" and not query in _words_of(song):
 			continue
 		var fav: bool = main.scores.is_favourite(song["id"])
-		if not shows(s["library_show"], song, fav, main.scores.last_played(song["id"]), int(_added.get(song["id"], 0)), _rating_of(song)):
+		var played: bool = not main.scores.history(song["id"], s["play_as"]).is_empty()
+		if not (_keep_chosen and song["id"] == select_id) and not shows(s["library_show"], song, fav, played, int(_added.get(song["id"], 0)), _rating_of(song)):
 			continue
 		_shown.append(i)
 		_list.add_item("%s%s  ·  %s%s" % ["★ " if fav else "", Songs.title(song), (who + "  ·  ") if who != "" else "", _mmss(Songs.duration(song))], _blank)
 		_list.set_item_tooltip(_list.item_count - 1, tr("%s  ·  %d BPM") % [Words.key(chart["key"]["name"]), roundi(chart["tempo"]["bpm"])])
 		_covers_due.append([_list.item_count - 1, song])
+	_keep_chosen = false
 	var own := songs.filter(func(s): return s["origin"] == "library").size()
 	_drop_hint.visible = own == 0 and main.importer.supported()
 	if _shown.is_empty():
@@ -291,19 +295,20 @@ func focus_here() -> Control:
 	return _list if _list.item_count > 0 else null
 
 
-static func shows(which: String, song: Dictionary, favourite: bool, last_played: int, added: int, rating: float) -> bool:
-	## Whether the list shows `song` under SHOWS[which]. `rating`: how hard its part is for this instrument (0: none).
+static func shows(which: String, song: Dictionary, favourite: bool, played: bool, added: int, rating: float) -> bool:
+	## Whether the list shows `song` under SHOWS[which]. `played`: on this instrument, all through or not. `rating`: how
+	## hard its part is for this instrument (0: none); easy and hard go by the dots shown (Ratings.dots).
 	match which:
 		"favourites":
 			return favourite
 		"mine":
 			return rating > 0.0
 		"new":
-			return rating > 0.0 and last_played == 0
+			return rating > 0.0 and not played
 		"easy":
-			return rating > 0.0 and rating <= 2.0
+			return rating > 0.0 and Ratings.dots(rating) <= 2
 		"hard":
-			return rating >= 4.0
+			return Ratings.dots(rating) >= 4
 		"recent":
 			return added > 0 and Time.get_unix_time_from_system() - added <= 7 * 86400
 	return true
@@ -355,6 +360,7 @@ func _rate_again() -> void:
 	## The instrument or difficulty changed: the dots in the list follow.
 	_order_by = ""  # (sorted by how hard they are, the order changes too)
 	if main.settings.data["library_show"] in ["mine", "new", "easy", "hard"]:  # which songs show changes too
+		_keep_chosen = true  # (but not the song being looked at)
 		_fill_list.call_deferred()  # (after the details that asked have been built)
 		return
 	_covers_due.clear()
@@ -365,6 +371,7 @@ func _rate_again() -> void:
 func on_song_imported(song_id: String) -> void:
 	## Called by main when an import finishes while this screen is open.
 	select_id = song_id
+	_keep_chosen = true  # (shown, whatever Show is set to)
 	songs = Songs.list_songs()
 	_forget_order()
 	_search.text = ""
@@ -1159,7 +1166,9 @@ func _confirm_remove(song: Dictionary) -> void:
 			return
 		main.notify_undo(tr("Removed %s") % Songs.title(song), func():
 			var back := Songs.restore(name)
-			if back != "" and host.current and host.current.get_script().resource_path == "res://scripts/screens/library.gd":
+			if back == "":
+				host.notify(host.tr("Couldn't bring %s back.") % Songs.title(song))
+			elif host.current and host.current.get_script().resource_path == "res://scripts/screens/library.gd":
 				host.show_library(back))
 		main.show_library())
 	add_child(dialog)
@@ -1246,8 +1255,21 @@ func _show_removed() -> void:
 				dialog.hide()
 				main.show_library(back), false, Vector2(130, 38)))
 			row.add_child(UI.button(tr("Delete"), func():
-				Songs.forget(id)
-				again.call(again), false, Vector2(100, 38)))
+				var sure := ConfirmationDialog.new()
+				sure.title = tr("Delete for good?")
+				sure.dialog_text = tr("%s will be deleted for good, with its fixes and sound. This can't be undone.") % entry["title"]
+				sure.dialog_autowrap = true
+				sure.min_size = Vector2i(440, 0)
+				sure.ok_button_text = tr("Delete")
+				sure.cancel_button_text = tr("Cancel")
+				sure.confirmed.connect(func():
+					Songs.forget(id)
+					again.call(again))
+				sure.visibility_changed.connect(func():
+					if not sure.visible:
+						sure.queue_free())
+				dialog.add_child(sure)
+				sure.popup_centered(), false, Vector2(100, 38)))
 			list.add_child(row)
 	refill.call(refill)
 	dialog.add_child(box)

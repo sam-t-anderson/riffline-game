@@ -64,6 +64,11 @@ static func _write(path: String, bytes: PackedByteArray, keep_last: bool) -> boo
 	return _move(fresh, path)
 
 
+static func move(from: String, to: String) -> bool:
+	## A file or folder to another name, trying again for a moment if something holds on to it.
+	return _move(from, to)
+
+
 static func _move(from: String, to: String) -> bool:
 	## Virus scanners and cloud folders hold on to a file for a moment now and then.
 	for attempt in 8:

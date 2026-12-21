@@ -30,24 +30,41 @@ static func remove(song: Dictionary) -> bool:
 	var to := bin_dir().path_join(from.get_file())
 	if DirAccess.dir_exists_absolute(to):
 		remove_tree(to)  # (removed once before, brought back, removed again)
-	if DirAccess.rename_absolute(from, to) != OK:
+	if not SafeFile.move(from, to):
 		return false
-	var f := FileAccess.open(to.path_join(REMOVED_AT), FileAccess.WRITE)
-	if f:
-		f.store_string(str(int(Time.get_unix_time_from_system())))
+	_note_removed(to, {"when": int(Time.get_unix_time_from_system()), "title": title(song),
+		"artist": str(song["chart"]["song"].get("artist", ""))})
 	return true
 
 
+static func _note_removed(folder: String, about: Dictionary) -> void:
+	var f := FileAccess.open(folder.path_join(REMOVED_AT), FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify(about))
+
+
+static func has_removed() -> bool:
+	return DirAccess.dir_exists_absolute(bin_dir()) and not DirAccess.get_directories_at(bin_dir()).is_empty()
+
+
 static func removed() -> Array:
-	## [{"name", "title", "artist", "when"}] in the bin, the last removed first.
+	## [{"name", "title", "artist", "when"}] in the bin, the last removed first. From the note each one has (REMOVED_AT),
+	## not its chart. One with no note, or a note that can't be read, gets one now: its 30 days start today, so a note
+	## that couldn't be written (a full disk, a crash) doesn't have it deleted at the next start.
 	var out := []
+	if not DirAccess.dir_exists_absolute(bin_dir()):
+		return out
 	for name in DirAccess.get_directories_at(bin_dir()):
 		var folder := bin_dir().path_join(name)
-		var song := load_song(folder, "library")
-		var when := FileAccess.get_file_as_string(folder.path_join(REMOVED_AT)).strip_edges()
-		out.append({"name": name, "title": title(song) if not song.is_empty() else name,
-			"artist": str(song["chart"]["song"].get("artist", "")) if not song.is_empty() else "",
-			"when": int(when) if when.is_valid_int() else 0})
+		var text := FileAccess.get_file_as_string(folder.path_join(REMOVED_AT)).strip_edges()
+		var about: Variant = JSON.parse_string(text) if text.begins_with("{") else null
+		if typeof(about) != TYPE_DICTIONARY or not about.has_all(["when", "title", "artist"]) or int(about["when"]) <= 0:
+			var song := load_song(folder, "bin")  # (an older note had only the time)
+			about = {"when": int(text) if text.is_valid_int() and int(text) > 0 else int(Time.get_unix_time_from_system()),
+				"title": title(song) if not song.is_empty() else name,
+				"artist": str(song["chart"]["song"].get("artist", "")) if not song.is_empty() else ""}
+			_note_removed(folder, about)
+		out.append({"name": name, "title": str(about["title"]), "artist": str(about["artist"]), "when": int(about["when"])})
 	out.sort_custom(func(a, b): return a["when"] > b["when"])
 	return out
 
@@ -60,7 +77,7 @@ static func restore(name: String) -> String:
 	while DirAccess.dir_exists_absolute(library_dir().path_join(back)):
 		back = "%s-%d" % [name, k]
 		k += 1
-	if DirAccess.rename_absolute(bin_dir().path_join(name), library_dir().path_join(back)) != OK:
+	if not SafeFile.move(bin_dir().path_join(name), library_dir().path_join(back)):
 		return ""
 	DirAccess.remove_absolute(library_dir().path_join(back).path_join(REMOVED_AT))
 	return back

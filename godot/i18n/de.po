@@ -3634,6 +3634,11 @@ msgid "Removed %s"
 msgstr "%s entfernt"
 
 #: screens/library.gd
+#, c-format
+msgid "Couldn't bring %s back."
+msgstr "%s konnte nicht zurückgeholt werden."
+
+#: screens/library.gd
 msgid "There are no Riffline songs in that folder."
 msgstr "In diesem Ordner sind keine Riffline-Songs."
 
@@ -3659,9 +3664,13 @@ msgid "%s is back."
 msgstr "%s ist wieder da."
 
 #: screens/library.gd
+msgid "Delete for good?"
+msgstr "Endgültig löschen?"
+
+#: screens/library.gd
 #, c-format
-msgid "Couldn't bring %s back."
-msgstr "%s konnte nicht zurückgeholt werden."
+msgid "%s will be deleted for good, with its fixes and sound. This can't be undone."
+msgstr "%s wird endgültig gelöscht, mit seinen Korrekturen und seinem Ton. Das lässt sich nicht rückgängig machen."
 
 #: screens/library.gd
 #: screens/send_songs.gd
@@ -5194,6 +5203,13 @@ msgid "%d couldn't be read."
 msgid_plural "%d couldn't be read."
 msgstr[0] "%d konnte nicht gelesen werden."
 msgstr[1] "%d konnten nicht gelesen werden."
+
+#: song_folders.gd
+#, c-format
+msgid "%d isn't all there yet (still syncing?): add it again later."
+msgid_plural "%d aren't all there yet (still syncing?): add them again later."
+msgstr[0] "%d ist noch nicht vollständig (wird noch synchronisiert?): füge es später noch einmal hinzu."
+msgstr[1] "%d sind noch nicht vollständig (werden noch synchronisiert?): füge sie später noch einmal hinzu."
 
 #: song_folders.gd
 #, c-format

@@ -391,8 +391,9 @@ func _step(beats: float) -> void:
 
 
 func pause_away() -> void:
-	## The game went behind another window: the song stops where it is.
-	if playing:
+	## The game went behind another window: the song stops where it is. Not while bars are being recorded (somebody may
+	## be playing into another program): stopping would throw that take away.
+	if playing and not bars.recorder:
 		_toggle_play()
 
 
@@ -457,9 +458,11 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_Z:
 				if event.ctrl_pressed or event.meta_pressed:
 					_undo()
+					get_viewport().set_input_as_handled()
 			KEY_S:
 				if event.ctrl_pressed or event.meta_pressed:
 					_save()
+					get_viewport().set_input_as_handled()
 			KEY_T:
 				if beat_mode:
 					_tap()

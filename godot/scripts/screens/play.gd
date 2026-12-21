@@ -643,7 +643,7 @@ func _notification(what: int) -> void:
 
 # ---- per frame -------------------------------------------------------------------------------
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	var transport: Node = main.transport
 	var now: float = transport.now()
 	listening.start_if_ready()
@@ -653,7 +653,7 @@ func _process(_delta: float) -> void:
 		_show_scene(now)
 		return
 	if transport.playing and not paused and not autoplay:
-		_played_seconds += _delta
+		_played_seconds += delta
 	if transport.playing and play_as in ["guitar", "bass", "vocals"]:
 		listening.keep_time(now)
 	# What the player plays reaches the game this much later: the judge's clock runs that far
@@ -677,7 +677,10 @@ func _process(_delta: float) -> void:
 			wait_t = nxt[0]["t"]
 			transport.pause()
 	judge.update(arriving)
-	if not _delay_found or Engine.get_process_frames() % 30 == 0:  # (it may know better a few seconds on)
+	if main.live_audio.active and main.transport.playing and not paused:
+		main.heard_for[play_as] = float(main.heard_for.get(play_as, 0.0)) + delta * main.transport.speed
+	if (not _delay_found or Engine.get_process_frames() % 30 == 0) and not tone.cues_heard():  # (it may know better a
+		# few seconds on; not with note cues to be heard, whose sharp starts can lead it astray)
 		var late: float = main.live_audio.late()
 		if not is_nan(late) and not absf(late - _delay_heard) < 0.008:
 			_find_delay(late)
@@ -862,7 +865,9 @@ func _on_ended() -> void:
 func pause_away() -> void:
 	## The game went behind another window (or a phone took a call): pause, unless that's done already or the song
 	## isn't going (results, listening back, a lesson's card).
-	if not paused and _resume_at == 0 and main.transport.playing and not listening.on and _overlay == null:
+	if _resume_at > 0:  # counting back in after Resume: the pause menu again
+		toggle_pause()
+	elif not paused and main.transport.playing and not listening.on and _overlay == null:
 		toggle_pause()
 
 
