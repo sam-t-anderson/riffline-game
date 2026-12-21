@@ -149,7 +149,10 @@ lyrics faster-whisper, CTranslate2 (MIT) and the Whisper "small" model (MIT), wi
 The Godot game bundles the Barlow and Barlow Condensed typefaces (© 2017 The Barlow
 Project Authors, SIL Open Font License 1.1): `godot/assets/fonts/OFL.txt` ships inside
 every export (the presets' include filter) and its text belongs in the store listing's
-third-party notices. The OFL allows bundling the fonts in a commercial or free game;
+third-party notices. For other alphabets it bundles Noto Sans (© The Noto Project Authors;
+the Japanese, Korean and Chinese faces © Adobe, from Source Han Sans; the same licence) as
+nine variable fonts, 53.6 MB, from github.com/google/fonts (loaded only for menus in such a language): `godot/assets/fonts/noto/OFL.txt`
+ships the same way and belongs in those notices too. The OFL allows bundling the fonts in a commercial or free game;
 they may not be sold on their own.
 
 lv-chordia's weights are pip *data files* (`<prefix>/share/lv-chordia/cache_data`), not package

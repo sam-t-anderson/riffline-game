@@ -79,6 +79,10 @@ func _run() -> void:
 	await _without_mouse()
 	await _by_ear()
 	await _cues()
+	var regular: FontFile = D.FONT_REGULAR  # (through a variable: a constant's property is read once, when this is compiled)
+	var display: FontFile = D.FONT_DISPLAY
+	check(regular.fallbacks.is_empty() and display.fallbacks.is_empty() and main._fallback_fonts.is_empty(),
+		"in English the fonts for other alphabets aren't loaded (lines stay as tall as Barlow's)")
 	await _song_folders()
 	await _bin()
 	await _find_a_song()

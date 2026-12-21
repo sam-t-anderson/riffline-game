@@ -66,6 +66,8 @@ func _inside() -> void:
 		sampler.queue_free()
 	var names := [D.FONT_REGULAR, D.FONT_SEMIBOLD, D.FONT_BOLD, D.FONT_CONDENSED, D.FONT_DISPLAY].map(func(font): return font.get_font_name())
 	check("fonts", names.all(func(n): return n.begins_with("Barlow")), ", ".join(names))
+	var others := D.fallback_paths().filter(func(p): return ResourceLoader.exists(p))
+	check("fonts for other alphabets", others.size() == D.fallback_paths().size(), "%d of %d Noto Sans" % [others.size(), D.fallback_paths().size()])
 	var languages := Words.available().map(func(l): return l[0])
 	Words.use("es")
 	var said := Words.t("Settings")

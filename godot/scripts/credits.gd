@@ -71,7 +71,9 @@ static func _riffline() -> String:
 
 
 static func _fonts() -> String:
-	return Words.t("Barlow and Barlow Condensed.\n\n") + FileAccess.get_file_as_string("res://assets/fonts/OFL.txt")
+	return Words.t("Barlow and Barlow Condensed.\n\n") + FileAccess.get_file_as_string("res://assets/fonts/OFL.txt") + "\n\n" \
+		+ Words.t("For other alphabets (Greek, Cyrillic, Arabic, Hebrew, Devanagari, Thai, Japanese, Korean and Chinese): Noto Sans.\n\n") \
+		+ FileAccess.get_file_as_string("res://assets/fonts/noto/OFL.txt")
 
 
 static func _godot() -> String:
