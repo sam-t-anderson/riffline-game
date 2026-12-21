@@ -2322,6 +2322,23 @@ func test_safe_files() -> void:
 	D.set_contrast(false)
 	check(bright.get_luminance() > D.MUTED_USUAL.get_luminance() + 0.15 and D.MUTED == D.MUTED_USUAL and D.LINE == D.LINE_USUAL
 		and D.MULTIPLIER_COLORS[0] == D.MUTED_USUAL, "high contrast brightens the quieter words and edges, and comes back")
+	# The computer-keyboard instrument leaves shortcuts alone (Ctrl+Z is Undo, not a drum and a Z).
+	var hub: Node = load("res://scripts/input_hub.gd").new()
+	hub.keyboard_enabled = true
+	hub.keyboard_mode = "drums"
+	var heard := []
+	hub.note.connect(func(a, b, c, d = "", e = 0): heard.append(a))
+	root.add_child(hub)
+	var press := InputEventKey.new()
+	press.keycode = KEY_Z
+	press.pressed = true
+	press.ctrl_pressed = true
+	hub._input(press)
+	var with_ctrl := heard.size()
+	press.ctrl_pressed = false
+	hub._input(press)
+	check(with_ctrl == 0 and heard.size() == (1 if hub.handles_key(KEY_Z) else 0), "a key with Ctrl is a shortcut, not a note")
+	hub.queue_free()
 	# Scores, settings.
 	var Scores := load("res://scripts/scores.gd")
 	var kept: RefCounted = Scores.new()

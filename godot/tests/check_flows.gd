@@ -75,6 +75,7 @@ func _run() -> void:
 	await _without_mouse()
 	await _by_ear()
 	await _song_folders()
+	await _bin()
 	main.queue_free()
 	await process_frame
 	for name in ["mine/chart.original.json", "mine/chart.json", "mine/chart.json.bak", "mine", "song-index.json", ""]:
@@ -1101,6 +1102,68 @@ func _song_folders() -> void:
 		Folders._remove(library.path_join(name))
 	Folders._remove(work)
 	DirAccess.remove_absolute(library.path_join("song-index.json"))
+
+
+func _bin() -> void:
+	## A removed song can come back (Undo, Ctrl+Z, Recently removed) for 30 days; a deleted setlist too.
+	var make := func(name: String) -> Dictionary:
+		var folder := Songs.library_override.path_join(name)
+		DirAccess.make_dir_recursive_absolute(folder)
+		var chart: Dictionary = Songs.load_song("res://songs/demo", "builtin")["chart"].duplicate(true)
+		chart["song"]["title"] = name.capitalize()
+		chart["audio"] = {}
+		FileAccess.open(folder.path_join("chart.json"), FileAccess.WRITE).store_string(JSON.stringify(chart))
+		return Songs.load_song(folder, "library")
+	var press := func(code: int, ctrl := false) -> void:
+		for down in [true, false]:
+			var e := InputEventKey.new()
+			e.keycode = code
+			e.ctrl_pressed = ctrl
+			e.pressed = down
+			root.push_input(e, true)
+	var song: Dictionary = make.call("binned")
+	var folder: String = song["folder"]
+	check(Songs.remove(song) and not DirAccess.dir_exists_absolute(folder) and Songs.removed().any(func(r): return r["name"] == "binned")
+		and not Songs.list_songs().any(func(s): return s["id"] == "binned"), "a removed song goes to the bin, out of the song list")
+	for w in main.get_viewport().get_embedded_subwindows():  # (a window left open takes the keys, as it should)
+		w.hide()
+	main.notify_undo("Removed", func(): Songs.restore("binned"))
+	press.call(KEY_Z, true)
+	await _wait(0.05)
+	check(DirAccess.dir_exists_absolute(folder) and not FileAccess.file_exists(folder.path_join(Songs.REMOVED_AT))
+		and not Songs.removed().any(func(r): return r["name"] == "binned"), "Ctrl+Z brings it back, under its own name")
+	main.show_library("binned")
+	await _wait(0.1)
+	main.current._confirm_remove(Songs.load_song(folder, "library"))
+	var ask: ConfirmationDialog = main.current.get_children().filter(func(c): return c is ConfirmationDialog).back()
+	ask.confirmed.emit()
+	await _wait(0.1)
+	check(not DirAccess.dir_exists_absolute(folder) and main._undo_button.visible, "Remove in the song list: the message offers Undo")
+	main._undo_button.pressed.emit()
+	await _wait(0.1)
+	check(DirAccess.dir_exists_absolute(folder) and main.current.select_id == "binned", "...which brings it back, chosen in the list")
+	Songs.remove(Songs.load_song(folder, "library"))
+	FileAccess.open(Songs.bin_dir().path_join("binned").path_join(Songs.REMOVED_AT), FileAccess.WRITE).store_string(
+		str(int(Time.get_unix_time_from_system()) - 31 * 86400))
+	var old := Songs.removed().size()
+	check(Songs.empty_bin() >= 1 and Songs.removed().size() == old - 1 and not DirAccess.dir_exists_absolute(Songs.bin_dir().path_join("binned")),
+		"after 30 days it's deleted for good")
+	var lists: Array = main.setlists.lists
+	var was := lists.size()
+	main.setlists.create("Bin test")
+	main.show_setlists()
+	await _wait(0.1)
+	main.current.pick = main.setlists.lists.size() - 1
+	main.current._delete()
+	var sure: ConfirmationDialog = main.current.get_children().filter(func(c): return c is ConfirmationDialog).back()
+	sure.confirmed.emit()
+	await _wait(0.05)
+	var gone: bool = main.setlists.lists.size() == was
+	main.undo_last()
+	check(gone and main.setlists.lists.size() == was + 1 and main.setlists.lists.back()["name"] == "Bin test", "a deleted setlist comes back with Undo")
+	main.setlists.remove(main.setlists.lists.size() - 1)
+	Songs.remove_tree(Songs.bin_dir())
+	main.show_menu()
 
 
 func _daily() -> void:

@@ -14,6 +14,86 @@ const BUILTIN := "res://songs"
 static var library_override := ""  ## tests use their own library folder
 
 
+const BIN := ".removed"  ## removed songs, in the library's own folder, until KEEP_DAYS have gone by
+const KEEP_DAYS := 30
+const REMOVED_AT := "removed.txt"  ## in a removed song's folder: when (Unix time)
+
+
+static func bin_dir() -> String:
+	return library_dir().path_join(BIN)
+
+
+static func remove(song: Dictionary) -> bool:
+	## Out of the library into the bin, where it can come back from (restore) for KEEP_DAYS.
+	var from := str(song["folder"])
+	DirAccess.make_dir_recursive_absolute(bin_dir())
+	var to := bin_dir().path_join(from.get_file())
+	if DirAccess.dir_exists_absolute(to):
+		remove_tree(to)  # (removed once before, brought back, removed again)
+	if DirAccess.rename_absolute(from, to) != OK:
+		return false
+	var f := FileAccess.open(to.path_join(REMOVED_AT), FileAccess.WRITE)
+	if f:
+		f.store_string(str(int(Time.get_unix_time_from_system())))
+	return true
+
+
+static func removed() -> Array:
+	## [{"name", "title", "artist", "when"}] in the bin, the last removed first.
+	var out := []
+	for name in DirAccess.get_directories_at(bin_dir()):
+		var folder := bin_dir().path_join(name)
+		var song := load_song(folder, "library")
+		var when := FileAccess.get_file_as_string(folder.path_join(REMOVED_AT)).strip_edges()
+		out.append({"name": name, "title": title(song) if not song.is_empty() else name,
+			"artist": str(song["chart"]["song"].get("artist", "")) if not song.is_empty() else "",
+			"when": int(when) if when.is_valid_int() else 0})
+	out.sort_custom(func(a, b): return a["when"] > b["when"])
+	return out
+
+
+static func restore(name: String) -> String:
+	## Back into the library, under its old name if that's free (its scores and setlists find it again).
+	## The name it has now, or "" if it couldn't come back.
+	var back := name
+	var k := 2
+	while DirAccess.dir_exists_absolute(library_dir().path_join(back)):
+		back = "%s-%d" % [name, k]
+		k += 1
+	if DirAccess.rename_absolute(bin_dir().path_join(name), library_dir().path_join(back)) != OK:
+		return ""
+	DirAccess.remove_absolute(library_dir().path_join(back).path_join(REMOVED_AT))
+	return back
+
+
+static func forget(name: String) -> void:
+	## Gone for good.
+	if name != "" and not "/" in name and not "\\" in name:
+		remove_tree(bin_dir().path_join(name))
+
+
+static func empty_bin(days := KEEP_DAYS) -> int:
+	## Deletes what has been in the bin longer than `days` (all of it with 0). How many.
+	var count := 0
+	var now := int(Time.get_unix_time_from_system())
+	for entry in removed():
+		if days <= 0 or now - int(entry["when"]) > days * 86400:
+			forget(entry["name"])
+			count += 1
+	return count
+
+
+static func remove_tree(path: String) -> void:
+	var dir := DirAccess.open(path)
+	if dir == null:
+		return
+	for f in dir.get_files():
+		DirAccess.remove_absolute(path.path_join(f))
+	for sub in dir.get_directories():
+		remove_tree(path.path_join(sub))
+	DirAccess.remove_absolute(path)
+
+
 static func library_dir() -> String:
 	var path := library_override if library_override != "" else "user://songs"
 	DirAccess.make_dir_recursive_absolute(path)

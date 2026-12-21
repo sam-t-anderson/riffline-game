@@ -1570,6 +1570,11 @@ msgid "%s: the file is damaged and can't be read. It's kept as %s, and a new one
 msgstr ""
 
 #: main.gd
+#: screens/editor.gd
+msgid "Undo"
+msgstr ""
+
+#: main.gd
 #: screens/get_songs.gd
 #: screens/menu.gd
 #: screens/progress_screen.gd
@@ -2141,6 +2146,7 @@ msgstr ""
 #: screens/daily_screen.gd
 #: screens/editor.gd
 #: screens/get_songs.gd
+#: screens/library.gd
 #: the_song_analyser
 msgid "Done"
 msgstr ""
@@ -2428,10 +2434,6 @@ msgid "Restore original"
 msgstr ""
 
 #: screens/editor.gd
-msgid "Undo"
-msgstr ""
-
-#: screens/editor.gd
 #, c-format
 msgid "Editing  ·  %s"
 msgstr ""
@@ -2564,6 +2566,7 @@ msgid "Snap to beat"
 msgstr ""
 
 #: screens/editor.gd
+#: screens/library.gd
 #: screens/setlists_screen.gd
 msgid "Delete"
 msgstr ""
@@ -2925,6 +2928,10 @@ msgstr ""
 
 #: screens/library.gd
 msgid "Copy songs to a folder…"
+msgstr ""
+
+#: screens/library.gd
+msgid "Recently removed…"
 msgstr ""
 
 #: screens/library.gd
@@ -3522,7 +3529,12 @@ msgstr ""
 #, c-format
 msgid ""
 "Remove \"%s\" from your songs?\n"
-"This deletes its chart and audio from Riffline (your original file isn't touched)."
+"It stays in Recently removed for 30 days, then its chart and audio are deleted from Riffline (your original file isn't touched)."
+msgstr ""
+
+#: screens/library.gd
+#, c-format
+msgid "Couldn't remove %s."
 msgstr ""
 
 #: screens/library.gd
@@ -3536,6 +3548,28 @@ msgstr ""
 
 #: screens/library.gd
 msgid "Songs are being copied already."
+msgstr ""
+
+#: screens/library.gd
+msgid "Recently removed"
+msgstr ""
+
+#: screens/library.gd
+msgid "Songs you removed stay here for 30 days, with their fixes and sound."
+msgstr ""
+
+#: screens/library.gd
+msgid "Bring back"
+msgstr ""
+
+#: screens/library.gd
+#, c-format
+msgid "%s is back."
+msgstr ""
+
+#: screens/library.gd
+#, c-format
+msgid "Couldn't bring %s back."
 msgstr ""
 
 #: screens/library.gd
@@ -4512,6 +4546,11 @@ msgstr ""
 #: screens/setlists_screen.gd
 #, c-format
 msgid "\"%s\" will be deleted. Your songs stay."
+msgstr ""
+
+#: screens/setlists_screen.gd
+#, c-format
+msgid "Deleted %s"
 msgstr ""
 
 #: screens/settings_screen.gd

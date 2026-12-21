@@ -235,6 +235,13 @@ their own words. The rest needs help:
   that doesn't follow the focus, on every screen in every language. `main.system_asks()` reads Windows'
   "animation effects" and contrast themes (1 yes, 0 no, -1 can't tell).
 
+### Removed songs
+`Songs.remove()` moves a song's folder into `.removed` in the library (on the same disk, so it's instant) with the
+time in `removed.txt`; the index never reads it (no chart.json at its top). `Songs.restore()` moves it back under
+its old name when that's free, so its scores and setlist places find it again. `Songs.empty_bin()` deletes what's
+older than 30 days when the game starts. `main.notify_undo()` gives the message an Undo button (and Ctrl+Z) while
+it shows; the computer-keyboard instrument leaves keys with Ctrl, Alt or the Windows key alone.
+
 ### Songs to a folder and back
 `song_folders.gd` copies song folders on a thread of its own (`main.folders`), out to a folder the player chooses
 or into the library, with progress in the corner the imports use. A copy goes into `<name>.partial` with

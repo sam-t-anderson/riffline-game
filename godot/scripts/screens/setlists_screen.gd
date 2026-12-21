@@ -202,8 +202,17 @@ func _delete() -> void:
 	ask.dialog_text = tr("\"%s\" will be deleted. Your songs stay.") % main.setlists.lists[pick]["name"]
 	ask.ok_button_text = tr("Delete")
 	ask.confirmed.connect(func():
-		main.setlists.remove(pick)
-		_fill())
+		var at := pick
+		var kept: Dictionary = main.setlists.lists[at].duplicate(true)
+		main.setlists.remove(at)
+		_fill()
+		var host: Node = main
+		var screen := self
+		main.notify_undo(tr("Deleted %s") % kept["name"], func():
+			host.setlists.lists.insert(mini(at, host.setlists.lists.size()), kept)
+			host.setlists.save()
+			if is_instance_valid(screen) and host.current == screen:
+				screen._fill()))
 	ask.visibility_changed.connect(func(): if not ask.visible: ask.queue_free())
 	add_child(ask)
 	ask.popup_centered()
