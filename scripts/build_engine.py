@@ -48,6 +48,15 @@ def exe_name() -> str:
     return NAME + (".exe" if sys.platform == "win32" else "")
 
 
+def cuda_torch() -> bool:
+    """Whether this Python's PyTorch is built for CUDA (then the build is the GPU one)."""
+    try:
+        import torch
+    except ImportError:
+        return False
+    return bool(torch.version.cuda)
+
+
 def pyinstaller_args(full: bool, work: Path, dist: Path) -> list[str]:
     args = [
         str(ROOT / "src" / "riffline" / "engine_main.py"),
@@ -75,6 +84,8 @@ def pyinstaller_args(full: bool, work: Path, dist: Path) -> list[str]:
                  "--exclude-module", "tensorboard", "--exclude-module", "grpc", "--exclude-module", "seaborn",  # for training
                  "--exclude-module", "tensorflow", "--exclude-module", "tflite_runtime",
                  "--exclude-module", "coremltools"]
+        if cuda_torch():  # the GPU build: all of NVIDIA's libraries, not only those PyInstaller sees linked (cuDNN's
+            args += ["--collect-binaries", "nvidia"]  # sub-libraries and the CUDA runtime are loaded as they're needed)
     else:
         for module in MODEL_PACKAGES:
             args += ["--exclude-module", module]
@@ -167,6 +178,8 @@ def smoke_test(out: Path, full: bool) -> None:
         sys.exit("The full build can't load Demucs or basic-pitch.")
     if full and not caps.get("lyricsTranscription"):
         print("note: lyrics transcription (faster-whisper) isn't in this build")
+    if full and cuda_torch() and shutil.which("nvidia-smi") and not caps.get("gpu"):
+        sys.exit("The GPU build can't use this computer's NVIDIA card: are all of NVIDIA's libraries bundled?")
     demo = ROOT / "godot" / "songs" / "demo" / "mix.ogg"
     ffmpeg = shipped_ffmpeg(out)
     if ffmpeg and not caps["ffmpeg"]:

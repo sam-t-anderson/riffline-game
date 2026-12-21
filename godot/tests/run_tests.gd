@@ -2363,6 +2363,17 @@ func test_safe_files() -> void:
 	older.persist = false
 	older.take({"favourites_only": true})
 	check(older.data["library_show"] == "favourites", "favourites switched on before still show only favourites")
+	# The song analyser as a download: the builds for this computer, the one for its graphics card first.
+	var Fetch := load("res://scripts/engine_download.gd")
+	var manifest_here := {"builds": [{"platform": "windows-x64", "gpu": "", "file": "a.zip", "size": 10, "sha256": "aa"},
+		{"platform": "windows-x64", "gpu": "nvidia", "file": "b.zip", "size": 30, "sha256": "bb"},
+		{"platform": "linux-x64", "gpu": "", "file": "c.zip", "size": 10, "sha256": "cc"},
+		{"platform": "windows-x64", "gpu": "", "file": "../evil.zip", "size": 1, "sha256": "dd"}, {"platform": "windows-x64"}]}
+	check(Fetch.choose(manifest_here, "windows-x64", "nvidia").map(func(b): return b["file"]) == ["b.zip", "a.zip"]
+		and Fetch.choose(manifest_here, "windows-x64", "").map(func(b): return b["file"]) == ["a.zip"]
+		and Fetch.choose(manifest_here, "macos", "").is_empty() and Fetch.choose("not a manifest", "windows-x64", "").is_empty(),
+		"the analyser's download: this computer's builds, the graphics card's first, nothing that could land elsewhere")
+
 	# The window opens where it was, if that's still on a screen.
 	var Main := load("res://scripts/main.gd")
 	var screens := [Rect2(0, 0, 1920, 1040), Rect2(1920, 0, 2560, 1400)]

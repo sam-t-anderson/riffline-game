@@ -479,6 +479,51 @@ msgstr ""
 msgid "LATE"
 msgstr ""
 
+#: engine_download.gd
+#: screens/settings_screen.gd
+msgid "Looking for the song analyser…"
+msgstr ""
+
+#: engine_download.gd
+msgid "Couldn't reach the download."
+msgstr ""
+
+#: engine_download.gd
+msgid "Stopped. It goes on from there next time."
+msgstr ""
+
+#: engine_download.gd
+msgid "There's no song analyser to download for this computer yet."
+msgstr ""
+
+#: engine_download.gd
+msgid "The download stopped. It goes on from there next time."
+msgstr ""
+
+#: engine_download.gd
+msgid "Couldn't save the download: is the disk full?"
+msgstr ""
+
+#: engine_download.gd
+msgid "Checking the download…"
+msgstr ""
+
+#: engine_download.gd
+msgid "The song analyser is ready."
+msgstr ""
+
+#: engine_download.gd
+msgid "Couldn't read the download."
+msgstr ""
+
+#: engine_download.gd
+msgid "The download wasn't right, so it was thrown away. Try again."
+msgstr ""
+
+#: engine_download.gd
+msgid "The song analyser that's there is in use. Close what uses it and try again."
+msgstr ""
+
 #: fail_meter.gd
 #: screens/settings_screen.gd
 msgid "Forgiving"
@@ -2232,6 +2277,7 @@ msgid "Play them in"
 msgstr ""
 
 #: screens/editor/bar_tools.gd
+#: screens/settings_screen.gd
 msgid "Stop"
 msgstr ""
 
@@ -4912,7 +4958,18 @@ msgid "Reset mapping"
 msgstr ""
 
 #: screens/settings_screen.gd
-msgid "Looking for the song analyser…"
+#, c-format
+msgid "Downloading the song analyser: %s of %s"
+msgstr ""
+
+#: screens/settings_screen.gd
+#, c-format
+msgid "Download the song analyser for your graphics card (%s): about a third faster"
+msgstr ""
+
+#: screens/settings_screen.gd
+#, c-format
+msgid "Download the song analyser (%s)"
 msgstr ""
 
 #: screens/settings_screen.gd

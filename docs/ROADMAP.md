@@ -27,8 +27,9 @@
       recording's (Godot client)
 - [x] Godot: first-run welcome (instrument, live connection test, first song),
       drag-and-drop import queue with progress, song search, one-time how-to cards
-- [ ] GPU detection; offer the models as an in-game download so the base
-      install stays small
+- [x] The analyser as an in-game download, and a build for NVIDIA graphics cards offered where there's one
+      (`scripts/package_engine.py`, `engine_download.gd`); needs a public place to download from
+- [ ] A public release to download the analyser from (the address in `EngineDownload.SOURCE`)
 - [x] Measurement tool (`riffline evaluate`) over eight openly licensed datasets;
       results in docs/EVALUATION.md
 - [x] Neural beats (Beat This!), chords (lv-chordia) and piano (Transkun); pyin
@@ -94,7 +95,7 @@
 - [x] Windows build: game, analyser and ffmpeg in one folder or zip; the finished game checks itself
 - [x] A trained model that breaks no longer stops an import: that part is done the built-in way
 - [ ] The same on macOS and Linux; sign and notarize on macOS; sign on Windows
-- [ ] Offer the full analyser (Demucs + basic-pitch) as an optional download
+- [x] Offer the full analyser (Demucs + basic-pitch) as an optional download (see above)
 - [ ] Bundle ffmpeg; first-run checks for audio/MIDI permissions (macOS)
 - [x] Achievements (21), shown in the game and set on Steam when GodotSteam is present
 - [x] Visual design: a stage look throughout (Barlow type, slanted glowing buttons, an animated

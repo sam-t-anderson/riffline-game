@@ -70,6 +70,7 @@ var data := {
 	"seen_hint": {},  ## instrument -> true once its how-to-play hint was shown
 	"tuning_choice": {},  ## "song id:instrument" -> tuning id the player switched to
 	"own_instrument": {"guitar": "6", "bass": "4"},  ## 6/7/8-string or ukulele; 4/5/6-string bass
+	"engine_downloaded": "",  ## the song analyser build downloaded in the game (engine_download.gd), its file
 	"engine_command": "",  ## e.g. "C:/Python/python.exe -m riffline"; empty = find it
 	"lessons_done": {},  ## lesson id -> true once finished
 	"backgrounds": true,  ## show songs' background pictures and videos while playing

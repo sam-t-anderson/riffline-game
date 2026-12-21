@@ -213,7 +213,10 @@ Importing runs the analysis engine, which the game finds by itself:
 2. the `riffline` command, or `python -m riffline` (after `pip install -e .`
    in this folder), or
 3. any command you enter under **Settings > Song analyser**, for example
-   `"C:/Python313/python.exe" -m riffline`.
+   `"C:/Python313/python.exe" -m riffline`, or
+4. one downloaded in the game: a game that came without the analyser offers it under **Settings > Song analyser**,
+   and a computer with an NVIDIA graphics card (RTX, or GTX 16) is offered the build that separates songs on the
+   card (about a third faster: a four-minute song in 90 s rather than 120 on an RTX 5080). The download goes on after a dropped connection and is checked before it's used.
 
 For the best charts, also install the optional models (see *Better analysis*
 below). On phones and tablets, add song folders made on a computer instead.

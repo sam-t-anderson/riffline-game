@@ -21,6 +21,18 @@ from . import __version__
 COMPILES = ("analyze", "notes", "voices", "attach-audio", "evaluate")  # commands that use numba
 
 
+def _gpu_name() -> str:
+    """The graphics card separation runs on ("" for none: then it runs on the processor)."""
+    try:
+        import torch
+    except ImportError:
+        return ""
+    try:
+        return torch.cuda.get_device_name(0) if torch.cuda.is_available() else ""
+    except Exception:  # (a driver that's too old, a library that's missing)
+        return ""
+
+
 def slugify(text: str) -> str:
     slug = re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
     return slug[:60] or "song"
@@ -200,7 +212,8 @@ def cmd_info(args: argparse.Namespace) -> int:
         from .engine.lyrics import transcriber_available
 
         print(json.dumps({"version": __version__, "ffmpeg": bool(find_ffmpeg()), "demucs": demucs_available(),
-                          "basicPitch": basic_pitch_available(), "lyricsTranscription": transcriber_available()}))
+                          "basicPitch": basic_pitch_available(), "lyricsTranscription": transcriber_available(),
+                          "gpu": _gpu_name()}))
         return 0
     print(f"riffline {__version__}")
     print(f"  ffmpeg       {find_ffmpeg() or 'not found'}")

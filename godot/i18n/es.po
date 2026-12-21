@@ -518,6 +518,51 @@ msgstr "PRONTO"
 msgid "LATE"
 msgstr "TARDE"
 
+#: engine_download.gd
+#: screens/settings_screen.gd
+msgid "Looking for the song analyser…"
+msgstr "Buscando el analizador de canciones…"
+
+#: engine_download.gd
+msgid "Couldn't reach the download."
+msgstr "No se pudo llegar a la descarga."
+
+#: engine_download.gd
+msgid "Stopped. It goes on from there next time."
+msgstr "Detenido. La próxima vez sigue desde ahí."
+
+#: engine_download.gd
+msgid "There's no song analyser to download for this computer yet."
+msgstr "Aún no hay un analizador de canciones para descargar en este ordenador."
+
+#: engine_download.gd
+msgid "The download stopped. It goes on from there next time."
+msgstr "La descarga se detuvo. La próxima vez sigue desde ahí."
+
+#: engine_download.gd
+msgid "Couldn't save the download: is the disk full?"
+msgstr "No se pudo guardar la descarga: ¿está lleno el disco?"
+
+#: engine_download.gd
+msgid "Checking the download…"
+msgstr "Comprobando la descarga…"
+
+#: engine_download.gd
+msgid "The song analyser is ready."
+msgstr "El analizador de canciones está listo."
+
+#: engine_download.gd
+msgid "Couldn't read the download."
+msgstr "No se pudo leer la descarga."
+
+#: engine_download.gd
+msgid "The download wasn't right, so it was thrown away. Try again."
+msgstr "La descarga no estaba bien, así que se descartó. Inténtalo de nuevo."
+
+#: engine_download.gd
+msgid "The song analyser that's there is in use. Close what uses it and try again."
+msgstr "El analizador de canciones que hay está en uso. Cierra lo que lo usa e inténtalo de nuevo."
+
 #: fail_meter.gd
 #: screens/settings_screen.gd
 msgid "Forgiving"
@@ -2280,6 +2325,7 @@ msgid "Play them in"
 msgstr "Tocarlos tú"
 
 #: screens/editor/bar_tools.gd
+#: screens/settings_screen.gd
 msgid "Stop"
 msgstr "Parar"
 
@@ -4964,8 +5010,19 @@ msgid "Reset mapping"
 msgstr "Restablecer la asignación"
 
 #: screens/settings_screen.gd
-msgid "Looking for the song analyser…"
-msgstr "Buscando el analizador de canciones…"
+#, c-format
+msgid "Downloading the song analyser: %s of %s"
+msgstr "Descargando el analizador de canciones: %s de %s"
+
+#: screens/settings_screen.gd
+#, c-format
+msgid "Download the song analyser for your graphics card (%s): about a third faster"
+msgstr "Descargar el analizador de canciones para tu tarjeta gráfica (%s): un tercio más rápido"
+
+#: screens/settings_screen.gd
+#, c-format
+msgid "Download the song analyser (%s)"
+msgstr "Descargar el analizador de canciones (%s)"
 
 #: screens/settings_screen.gd
 msgid "Not found. See \"Importing songs\" in the README, or enter the command that runs it."
