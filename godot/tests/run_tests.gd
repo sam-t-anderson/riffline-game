@@ -370,6 +370,7 @@ func test_importer() -> void:
 		check("\".%s\"" % ending in source, "the analyser reads .%s too" % ending)
 	_test_notes_dialog()
 	_test_hidden_files()
+	_test_microphone_clock()
 	var demo := Songs.load_song("res://songs/demo", "builtin")
 	var summary := Importer.summarize(demo)
 	check(demo["chart"]["key"]["name"] in summary and "BPM" in summary, "import summary names key and tempo: " + summary)
@@ -401,6 +402,19 @@ func _test_hidden_files() -> void:
 		f.close()
 	Songs.remove_tree(folder)
 	check(not DirAccess.dir_exists_absolute(folder), "a folder is removed with its hidden files")
+func _test_microphone_clock() -> void:
+	## When a sample was heard, from a sound card whose clock is 1 % slow and that hands over 93 ms at a time (as the
+	## silent driver does on a busy computer): it stays close, however long the song.
+	var audio: Node = load("res://scripts/live_audio.gd").new()
+	audio.mix_rate = 44100.0
+	var now := 5000000
+	for k in 400:
+		audio._written += 4096
+		now += int(4096.0 / 44100.0 * 1.01 * 1e6)
+		audio._keep_time(now)
+	var off: int = now - audio.usec_of(audio._written)
+	check(absi(off) < 12000, "the microphone's clock keeps up with a slow sound card (%.1f ms off)" % (off / 1000.0))
+	audio.free()
 
 
 func _test_notes_dialog() -> void:
