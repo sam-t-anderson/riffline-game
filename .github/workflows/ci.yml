@@ -30,6 +30,7 @@ jobs:
   godot:
     name: Godot game tests
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7  # v6.0.3+ can check out SHA-256 repositories
       - name: Download Godot 4.8

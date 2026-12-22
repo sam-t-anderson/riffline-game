@@ -8,7 +8,7 @@ const UI := preload("res://scripts/ui.gd")
 
 var play: Control  ## screens/play.gd
 var take := Take.new()  ## this run as it was played, to listen back to
-var _clock := []  ## song time minus real time in each of the last frames (keep_sound)
+var _clock := []  ## [real time, song time minus real time] in the frames of the last second and a half (keep_sound)
 var on := false  ## the take is being played back now
 var _kept := {}  ## what listening back puts aside: the real judge, targets and so on
 var _making: Thread  ## turns the take into sound
@@ -71,11 +71,14 @@ func restarted(from: float) -> void:
 
 func keep_time(now: float) -> void:
 	## Every frame of playing, for keep_sound.
-	var ahead: float = now - Time.get_ticks_usec() / 1e6 * play.main.transport.speed
-	if not _clock.is_empty() and absf(ahead - _clock[-1]) > 0.2:  # moved in the song, or a new speed
+	## As long a stretch as the microphone's clock looks at (live_audio._keep_time): the song's clock and the
+	## computer's drift apart, and over the same stretch that falls out of both.
+	var real := Time.get_ticks_usec() / 1e6
+	var ahead: float = now - real * play.main.transport.speed
+	if not _clock.is_empty() and absf(ahead - _clock[-1][1]) > 0.2:  # moved in the song, or a new speed
 		_clock.clear()
-	_clock.append(ahead)
-	if _clock.size() > 90:
+	_clock.append([real, ahead])
+	while real - _clock[0][0] > 1.5:
 		_clock.pop_front()
 
 
@@ -107,7 +110,7 @@ func keep_sound(samples: PackedVector2Array, at_usec: int, song: PackedVector2Ar
 	if taking() and play.main.transport.playing and not _clock.is_empty():
 		var ahead := 0.0
 		for c in _clock:
-			ahead += c / _clock.size()
+			ahead += c[1] / _clock.size()
 		var loop: RefCounted = play.main.live_audio.loop
 		take.beside = take.beside or (loop != null and not is_nan(loop.seconds))
 		take.sound(samples, play.main.live_audio.channel, play.main.live_audio.mix_rate, ahead + at_usec / 1e6 * speed - play._delay(), speed, song)

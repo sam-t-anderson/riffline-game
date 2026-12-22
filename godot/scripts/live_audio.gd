@@ -421,10 +421,14 @@ func _keep_time(now: int) -> void:
 	## Sound arrives in uneven chunks, so when a chunk turns up says little about when its samples
 	## were heard. Counting samples is exact: all it needs is where the count sits on the clock,
 	## the middle of the last second and a half of arrivals.
-	_arrivals.append(now - int(_written / mix_rate * 1e6))
-	while _arrivals.size() > 90:
+	## A second and a half by the clock, not so many arrivals: sound may come in few, large chunks, and a sound card's
+	## clock isn't quite the computer's, so where the count sits moves on.
+	if not _arrivals.is_empty() and now < int(_arrivals[-1][0]) - 1500000:  # another clock altogether (tests)
+		_arrivals.clear()
+	_arrivals.append([now, now - int(_written / mix_rate * 1e6)])
+	while now - int(_arrivals[0][0]) > 1500000:
 		_arrivals.pop_front()
-	var sorted := _arrivals.duplicate()
+	var sorted := _arrivals.map(func(a): return a[1])
 	sorted.sort()
 	_sample_zero = sorted[sorted.size() / 2]
 

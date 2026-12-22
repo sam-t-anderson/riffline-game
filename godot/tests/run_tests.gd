@@ -369,6 +369,9 @@ func test_importer() -> void:
 	for ending in Importer.NOTE_EXTENSIONS:
 		check("\".%s\"" % ending in source, "the analyser reads .%s too" % ending)
 	_test_notes_dialog()
+	_test_hidden_files()
+	_test_microphone_clock()
+	_test_web_addresses()
 	var demo := Songs.load_song("res://songs/demo", "builtin")
 	var summary := Importer.summarize(demo)
 	check(demo["chart"]["key"]["name"] in summary and "BPM" in summary, "import summary names key and tempo: " + summary)
@@ -387,6 +390,42 @@ func test_natural_harmonic() -> void:
 		"a natural harmonic: where to touch, what sounds and how (%s)" % t["detail"])
 	t = Targets.build(song, "guitar", 4, Vector2i(-1, -1), "e-standard")["targets"][0]
 	check(t["parts"][0]["midi"] == 62 and t["parts"][0]["fret"] == 3 and not t.has("tech"), "in another tuning it's fretted (%s)" % t["detail"])
+
+
+func _test_hidden_files() -> void:
+	## Files with a dot in front (a Mac's .DS_Store, the mark in a half-made copy) are hidden everywhere but on Windows:
+	## a folder the game removes goes with them in it.
+	var folder := ProjectSettings.globalize_path("user://hidden-files-test")
+	DirAccess.make_dir_recursive_absolute(folder.path_join(".more"))
+	for name in [".DS_Store", ".more/.riffline-copy", "chart.json"]:
+		var f := FileAccess.open(folder.path_join(name), FileAccess.WRITE)
+		f.store_string("x")
+		f.close()
+	Songs.remove_tree(folder)
+	check(not DirAccess.dir_exists_absolute(folder), "a folder is removed with its hidden files")
+func _test_web_addresses() -> void:
+	var Fetcher := load("res://scripts/fetcher.gd")
+	check(Fetcher.parts("https://example.org/a/b.zip?c=d#e") == ["https", "example.org", -1, "/a/b.zip?c=d"]
+		and Fetcher.parts("http://127.0.0.1:8080") == ["http", "127.0.0.1", 8080, "/"] and Fetcher.parts("file:///etc/x").is_empty(),
+		"a web address taken apart; anything else isn't one")
+	check(Fetcher.next_place("https://a.org/x", "https://b.org/y") == "https://b.org/y" and Fetcher.next_place("http://a.org:81/x", "/y") == "http://a.org:81/y"
+		and Fetcher.next_place("https://a.org/x", "http://b.org/y") == "" and Fetcher.next_place("https://a.org/x", "") == "",
+		"a redirect is followed, but not from a safe connection to one that isn't")
+
+
+func _test_microphone_clock() -> void:
+	## When a sample was heard, from a sound card whose clock is 1 % slow and that hands over 93 ms at a time (as the
+	## silent driver does on a busy computer): it stays close, however long the song.
+	var audio: Node = load("res://scripts/live_audio.gd").new()
+	audio.mix_rate = 44100.0
+	var now := 5000000
+	for k in 400:
+		audio._written += 4096
+		now += int(4096.0 / 44100.0 * 1.01 * 1e6)
+		audio._keep_time(now)
+	var off: int = now - audio.usec_of(audio._written)
+	check(absi(off) < 12000, "the microphone's clock keeps up with a slow sound card (%.1f ms off)" % (off / 1000.0))
+	audio.free()
 
 
 func _test_notes_dialog() -> void:

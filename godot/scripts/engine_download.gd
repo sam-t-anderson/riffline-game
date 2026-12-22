@@ -9,6 +9,7 @@
 ##                                  {"platform": "windows-x64", "gpu": "nvidia", ...}]}
 extends Node
 
+const Fetcher := preload("res://scripts/fetcher.gd")
 const Words := preload("res://scripts/words.gd")
 
 signal changed  ## the list of builds came, or a download moved on, ended or failed: see `state` and `said`
@@ -25,7 +26,7 @@ var said := ""  ## the latest thing to tell the player
 var got := 0  ## bytes so far, of...
 var total := 0
 var _build := {}
-var _http: HTTPRequest
+var _http: Node  ## fetcher.gd: can be stopped at once, whatever the connection does
 var _part := ""
 var _tries := 0
 var _task := -1
@@ -81,9 +82,7 @@ static func choose(manifest: Variant, here: String, card: String) -> Array:
 
 
 func _ready() -> void:
-	_http = HTTPRequest.new()
-	_http.use_threads = true
-	_http.timeout = 60.0
+	_http = Fetcher.new()
 	add_child(_http)
 	_http.request_completed.connect(_on_response)
 
@@ -243,6 +242,7 @@ static func _remove_tree(path: String) -> void:
 	var dir := DirAccess.open(path)
 	if dir == null:
 		return
+	dir.include_hidden = true  # (a name with a dot in front is hidden everywhere but on Windows)
 	for f in dir.get_files():
 		DirAccess.remove_absolute(path.path_join(f))
 	for sub in dir.get_directories():
