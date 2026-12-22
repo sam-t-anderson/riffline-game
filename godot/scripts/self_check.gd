@@ -137,6 +137,7 @@ func _remove(folder: String) -> void:
 	var dir := DirAccess.open(folder)
 	if dir == null or not "self-check-" in folder:
 		return
+	dir.include_hidden = true
 	for name in dir.get_files():
 		dir.remove(name)
 	for name in dir.get_directories():

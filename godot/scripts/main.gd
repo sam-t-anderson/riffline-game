@@ -344,12 +344,12 @@ func _keep_focus() -> void:
 		focus_first(current)
 
 
-func focus_first(screen: Node) -> void:
+func focus_first(screen: Variant) -> void:
 	## Every screen opens with something chosen, so that keys, a gamepad or a screen reader start there: what
 	## the screen says (its focus_here()), else its first button or list. Mouse players don't see it until they
 	## press a key. Playing, band mode and the chart editor use the keys themselves, so a button there gets
 	## them only with a gamepad.
-	if not is_instance_valid(screen):
+	if not is_instance_valid(screen):  # (called a moment later, a screen may be gone again: a Node wouldn't take that)
 		return
 	var pad := not Input.get_connected_joypads().is_empty()
 	var over: Variant = screen.get("_overlay")  # a window over the song (pause, how to play, results): its buttons

@@ -138,11 +138,7 @@ static func export_pack(song: Dictionary, path: String, include_audio: bool) -> 
 
 
 static func _remove(folder: String) -> void:
-	for name in _files(folder):
-		DirAccess.remove_absolute(folder.path_join(name))
-	for sub in DirAccess.get_directories_at(folder):
-		DirAccess.remove_absolute(folder.path_join(sub))
-	DirAccess.remove_absolute(folder)
+	Songs.remove_tree(folder)
 
 
 static func import_pack(path: String) -> Dictionary:
