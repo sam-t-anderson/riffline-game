@@ -5,6 +5,7 @@ const D := preload("res://scripts/draw.gd")
 const UI := preload("res://scripts/ui.gd")
 const Calibration := preload("res://scripts/calibration.gd")
 const Instruments := preload("res://scripts/instruments.gd")
+const EngineDownload := preload("res://scripts/engine_download.gd")
 
 var main: Node
 var _keyboard_label: Label
@@ -210,7 +211,8 @@ func _ready() -> void:
 		main.importer.engine_checked.connect(_show_engine)
 		if main.engine_download.offered():
 			main.engine_download.changed.connect(_show_download)
-			if main.engine_download.builds.is_empty() and main.engine_download.state == "":
+			main.engine_download.terms_ready.connect(_show_terms)
+			if main.engine_download.builds.is_empty() and main.engine_download.state == "" and _worth_asking():
 				main.engine_download.list()
 			_show_download()
 
@@ -300,33 +302,51 @@ func _show_download() -> void:
 	for c in _fetching.get_children():
 		c.queue_free()
 	var fetch: Node = main.engine_download
-	var s: Dictionary = main.settings.data
-	if fetch.state in ["fetching", "checking", "unpacking"]:
+	if fetch.state in ["fetching", "checking"]:
 		var bar := ProgressBar.new()
 		bar.max_value = 1.0
 		bar.step = 0.001
 		bar.value = float(fetch.got) / maxf(1.0, float(fetch.total)) if fetch.state == "fetching" else 1.0
 		bar.custom_minimum_size = Vector2(0, 22)
-		_fetching.add_child(UI.label(fetch.said if fetch.said != "" else tr("Downloading the song analyser: %s of %s") % [
-			_size(fetch.got), _size(fetch.total)], 14, D.MUTED, false, true))
+		bar.accessibility_name = tr("Downloading the song analyser: %s of %s") % [_size(fetch.got), _size(fetch.total)]
+		_fetching.add_child(UI.label(fetch.said if fetch.said != "" else bar.accessibility_name, 14, D.MUTED, false, true))
 		_fetching.add_child(bar)
 		if fetch.state == "fetching":
 			_fetching.add_child(UI.button(tr("Stop"), fetch.cancel, false, Vector2(0, 40)))
 		return
-	if fetch.state == "done" and s["engine_downloaded"] != str(fetch._build.get("file", "")):
-		s["engine_downloaded"] = str(fetch._build.get("file", ""))
-		main.settings.save()
-		main.importer.check_engine()
 	if fetch.said != "":
 		_fetching.add_child(UI.label(fetch.said, 14, D.MUTED, false, true))
 	for build in fetch.builds:
 		var gpu := str(build.get("gpu", "")) != ""
-		if str(build["file"]) == s["engine_downloaded"] or not (gpu or main.importer.engine_info.is_empty()):
+		if str(build["sha256"]) == str(EngineDownload.installed().get("sha256", "")) or not (gpu or main.importer.engine_info.is_empty()):
 			continue  # (there already, or not better than the one that's there)
 		var b := UI.button((tr("Download the song analyser for your graphics card (%s): about a third faster") if gpu
-			else tr("Download the song analyser (%s)")) % _size(int(build["size"])), fetch.start.bind(build), not gpu, Vector2(0, 44))
+			else tr("Download the song analyser (%s)")) % _size(EngineDownload.size_of(build)), fetch.start.bind(build), not gpu, Vector2(0, 44))
 		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		b.disabled = fetch.busy()
 		_fetching.add_child(b)
+
+
+func _worth_asking() -> bool:
+	## Whether a download could be of use here: the web isn't asked otherwise.
+	return main.importer.engine.is_empty() or (EngineDownload.graphics_card() != "" and not EngineDownload.preferred())
+
+
+func _show_terms(build: Dictionary, text: String) -> void:
+	## NVIDIA's terms, for the player to accept or not; accepted once, the download goes on by itself.
+	var dialog: ConfirmationDialog = load("res://scripts/screens/terms_dialog.gd").new()
+	dialog.terms = text
+	dialog.packages = build.get("also", []).size()
+	dialog.size_text = _size(EngineDownload.size_of(build) - int(build["size"]))
+	dialog.confirmed.connect(func():
+		main.settings.data["nvidia_terms"] = str(build["terms"]["sha256"])
+		main.settings.save()
+		main.engine_download.accept(build))
+	dialog.visibility_changed.connect(func():
+		if not dialog.visible:
+			dialog.queue_free())
+	add_child(dialog)
+	dialog.popup_centered()
 
 
 static func _size(bytes: int) -> String:
@@ -341,6 +361,10 @@ func _show_engine(info: Dictionary) -> void:
 	else:
 		_engine_label.text = tr("Ready: version %s, stem separation %s, note transcription %s.") % [info.get("version", "?"),
 			tr("on") if info.get("demucs") else tr("off"), tr("on") if info.get("basicPitch") else tr("off")]
+		if str(info.get("gpu", "")) != "":
+			_engine_label.text += " " + tr("It separates songs on your graphics card (%s).") % info["gpu"]
+	if main.engine_download.offered():
+		_show_download()  # (whether there's still something to offer)
 
 
 func _on_devices_changed() -> void:
@@ -359,6 +383,7 @@ func _toggle_effect(on: bool, kind: String) -> void:
 func _exit_tree() -> void:
 	if main.engine_download.changed.is_connected(_show_download):
 		main.engine_download.changed.disconnect(_show_download)
+		main.engine_download.terms_ready.disconnect(_show_terms)
 	if main.input_hub.devices_changed.is_connected(_on_devices_changed):
 		main.input_hub.devices_changed.disconnect(_on_devices_changed)
 	if main.importer.engine_checked.is_connected(_show_engine):

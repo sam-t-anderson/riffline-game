@@ -120,7 +120,10 @@ static func bundled_engine_paths() -> Array:
 		dirs.push_front(game_dir.get_base_dir().path_join("Resources/riffline-engine"))
 	if OS.has_feature("editor"):  # running from the Godot editor: the repo's dist/ folder
 		dirs.append(ProjectSettings.globalize_path("res://").path_join("../dist/riffline-engine").simplify_path())
-	dirs.append(EngineDownload.install_dir())  # downloaded in the game (engine_download.gd)
+	if EngineDownload.preferred():  # downloaded in the game (engine_download.gd)
+		dirs.push_front(EngineDownload.install_dir())
+	else:
+		dirs.append(EngineDownload.install_dir())
 	var out := []
 	for dir in dirs:
 		out.append(dir.path_join(exe))

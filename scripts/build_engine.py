@@ -92,6 +92,14 @@ def pyinstaller_args(full: bool, work: Path, dist: Path) -> list[str]:
     return args
 
 
+def drop_strays(out: Path) -> None:
+    """Without the two NVIDIA files other packages bring along: nothing here uses them (CTranslate2 runs on the
+    processor; PyTorch finds cuDNN in NVIDIA's own package), and what's published holds nothing of NVIDIA's
+    (scripts/package_engine.py)."""
+    for stray in ("ctranslate2/cudnn64_9.dll", "torch/lib/nvToolsExt64_1.dll"):
+        (out / "_internal" / stray).unlink(missing_ok=True)
+
+
 def copy_models(out: Path) -> None:
     """Bundle the Demucs weights from the local Hugging Face cache."""
     from huggingface_hub import constants
@@ -254,6 +262,7 @@ def main() -> int:
     work = Path(args.work) / ("engine-full" if args.full else "engine")
     pyinstaller.run(pyinstaller_args(args.full, work, dist))
     out = dist / NAME
+    drop_strays(out)
     if args.full:
         copy_models(out)
     if args.ffmpeg:

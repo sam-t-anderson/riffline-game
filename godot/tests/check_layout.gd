@@ -52,6 +52,7 @@ func _run() -> void:
 	main.scores.data = load("res://scripts/scores.gd").new().data
 	main.achievements.data = {"unlocked": {}, "instruments": {}}
 	main.settings.persist = false
+	main.engine_download.source = ""  # (the web isn't asked)
 	main.scores.persist = false
 	main.achievements.persist = false
 	main.setlists.persist = false
@@ -182,6 +183,23 @@ func _every_screen(size_name: String) -> void:
 	main.importer.engine = []
 	main.show_settings()
 	await _look("settings " + size_name)
+	var Fetch: Node = main.engine_download
+	Fetch.builds = [{"platform": "x", "gpu": "nvidia", "file": "g.zip", "size": 1510000000, "sha256": "a", "terms": {"sha256": "t"},
+		"also": range(10).map(func(i): return {"name": "nvidia-%d" % i, "size": 169000000})},
+		{"platform": "x", "gpu": "", "file": "e.zip", "size": 1070000000, "sha256": "b"}]
+	Fetch.source = "http://127.0.0.1:1"  # (offered, not asked for: the builds are here already)
+	main.show_settings()
+	await _look("settings, analyser to download " + size_name)
+	main.current._show_terms(Fetch.builds[0], FileAccess.get_file_as_string("res://assets/fonts/OFL.txt").repeat(4))
+	await _look("NVIDIA's terms " + size_name)
+	Fetch.state = "fetching"
+	Fetch.got = 1234000000
+	Fetch.total = 3200000000
+	main.show_settings()
+	await _look("settings, analyser downloading " + size_name)
+	Fetch.state = ""
+	Fetch.builds = []
+	Fetch.source = ""
 	main.show_achievements()
 	await _look("achievements " + size_name)
 	main.show_progress()

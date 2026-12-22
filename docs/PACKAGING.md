@@ -128,16 +128,27 @@ downloads with
 python scripts/build_engine.py --full --ffmpeg <ffmpeg>                         # dist/riffline-engine
 python scripts/package_engine.py --engine dist/riffline-engine --out downloads/
 # the GPU build: the same, from a Python with PyTorch for CUDA (torch 2.16.0+cu132 and NVIDIA's libraries);
-# it bundles all of NVIDIA's libraries, and its own check fails if it can't use this computer's card
+# its own check fails if it can't use this computer's card. Package it with that same Python:
 python scripts/build_engine.py --full --ffmpeg <ffmpeg> --dist dist-gpu
 python scripts/package_engine.py --engine dist-gpu/riffline-engine --gpu nvidia --out downloads/
 ```
 
-and put everything in `downloads/` (the zips and `manifest.json`) where `EngineDownload.SOURCE` points: a public
-release, as the game asks for byte ranges (GitHub releases answer them). The game fetches 32 MB at a time, goes on
-from the last whole piece after a dropped connection, checks the SHA-256 in the manifest and unpacks into the
-computer's own app data (`%LOCALAPPDATA%\Riffline\riffline-engine` on Windows, not the roaming profile), where the
-importer looks. `SOURCE` is empty until there is such a release, and the Settings button stays hidden till then.
+and put everything in `downloads/` (the zips, `manifest.json` and `nvidia-terms.txt`) where `EngineDownload.SOURCE`
+points: the release `analyser-<version>` of github.com/sam-t-anderson/riffline-game. (Only `manifest.json` says what the
+game offers: leave a build out of it and it isn't offered.) The game fetches 32 MB at a time, goes on from the last
+whole piece after a dropped connection, checks the SHA-256 in the manifest and unpacks into the computer's own app data
+(`%LOCALAPPDATA%\Riffline\riffline-engine` on Windows, not the roaming profile), where the importer looks. A build for the
+graphics card goes before an analyser that came with the game, while it's of the release that game goes with
+(`download.json` in its folder says which it is). A file in a GitHub release must be under 2 GiB.
+
+**NVIDIA's libraries are never published by us.** They're under NVIDIA's own licences (the CUDA Toolkit's, cuDNN's,
+cuSPARSELt's), so `package_engine.py` leaves them out of the zip, and refuses to make one with a stray file of NVIDIA's in
+it (CTranslate2 and PyTorch each bring one along; `build_engine.py` drops them). The manifest lists instead the packages
+NVIDIA publishes on pypi.org that have them, by SHA-256: 11 packages, 1.69 GB. In the game the player sees NVIDIA's licences
+(`nvidia-terms.txt`: their texts as they come in those packages) and has to accept them; "No, thanks" is the answer
+already chosen. Then the game fetches the packages from pypi.org's own servers (`also_from`: nowhere else is allowed), and
+puts their libraries where the analyser looks (`_internal/nvidia`), their licences beside them. If NVIDIA's terms change with
+a new release, the player is asked again.
 
 ## Steam
 * A Steamworks partner account and the Steam Direct fee per app are required,

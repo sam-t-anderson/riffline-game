@@ -536,6 +536,15 @@ msgid "Couldn't reach the download."
 msgstr "No se pudo llegar a la descarga."
 
 #: engine_download.gd
+msgid "Getting NVIDIA's terms…"
+msgstr "Buscando las condiciones de NVIDIA…"
+
+#: engine_download.gd
+#, c-format
+msgid "There isn't enough room on the disk: this needs %s."
+msgstr "No hay bastante espacio en el disco: hacen falta %s."
+
+#: engine_download.gd
 msgid "Stopped. It goes on from there next time."
 msgstr "Detenido. La próxima vez sigue desde ahí."
 
@@ -5070,6 +5079,11 @@ msgid "off"
 msgstr "no"
 
 #: screens/settings_screen.gd
+#, c-format
+msgid "It separates songs on your graphics card (%s)."
+msgstr "Separa las canciones en tu tarjeta gráfica (%s)."
+
+#: screens/settings_screen.gd
 msgid "nothing connected"
 msgstr "nada conectado"
 
@@ -5085,6 +5099,23 @@ msgstr "Pulsa tu tecla más grave…"
 #: screens/settings_screen.gd
 msgid "Hit it now…"
 msgstr "Golpéalo ahora…"
+
+#: screens/terms_dialog.gd
+msgid "NVIDIA's terms"
+msgstr "Condiciones de NVIDIA"
+
+#: screens/terms_dialog.gd
+msgid "I accept: download"
+msgstr "Acepto: descargar"
+
+#: screens/terms_dialog.gd
+msgid "No, thanks"
+msgstr "No, gracias"
+
+#: screens/terms_dialog.gd
+#, c-format
+msgid "To separate songs on your graphics card, Riffline needs %d packages of NVIDIA's (%s). They come from NVIDIA's own pages on pypi.org, under NVIDIA's terms, which only an adult can accept. Without them everything works as before, on the processor."
+msgstr "Para separar canciones en tu tarjeta gráfica, Riffline necesita %d paquetes de NVIDIA (%s). Vienen de las páginas de la propia NVIDIA en pypi.org, con las condiciones de NVIDIA, que solo puede aceptar una persona adulta. Sin ellos todo funciona como antes, en el procesador."
 
 #: screens/welcome.gd
 msgid "Electric or acoustic, through an audio interface (or a mic)"

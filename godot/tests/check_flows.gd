@@ -63,6 +63,7 @@ func _run() -> void:
 	await process_frame
 	for kept in [main.settings, main.scores, main.achievements, main.setlists]:
 		kept.persist = false
+	main.engine_download.source = ""  # (the web isn't asked)
 	check(OS.get_environment("PYTHON_MANAGER_AUTOMATIC_INSTALL") == "false", "looking for the analyser doesn't make Windows download Python")
 	main.scores.data = load("res://scripts/scores.gd").new().data
 	main.achievements.data = {"unlocked": {}, "instruments": {}}
@@ -1568,6 +1569,15 @@ func _analyser_download() -> void:
 		{"platform": fetch.platform(), "gpu": "", "file": "engine.zip", "size": data.size(), "sha256": sha},
 		{"platform": fetch.platform(), "gpu": "some-other-card", "file": "other.zip", "size": 1, "sha256": "x"}]}).to_utf8_buffer(),
 		"/engine.zip": data}
+	# A package of NVIDIA's, as pypi.org has them, and its terms.
+	packer.open(here.path_join("lib.whl"))
+	for entry in [["nvidia/bin/fake.dll", "a library"], ["nvidia/include/fake.h", "a header"], ["fake-1.0.dist-info/licenses/License.txt", "the licence"]]:
+		packer.start_file(entry[0])
+		packer.write_file(entry[1].to_utf8_buffer())
+		packer.close_file()
+	packer.close()
+	files["/pypi/fake-1.0-win_amd64.whl"] = FileAccess.get_file_as_bytes(here.path_join("lib.whl"))
+	files["/terms.txt"] = "NVIDIA's [terms]: line one".to_utf8_buffer()
 	var server := TCPServer.new()
 	server.listen(0, "127.0.0.1")  # (any port that's free: another run may be going on)
 	var port := server.get_local_port()
@@ -1612,7 +1622,7 @@ func _analyser_download() -> void:
 		while not done.call() and Time.get_ticks_msec() < until:
 			serve.call()
 			await process_frame
-	var was := [fetch.source, fetch.piece, fetch.install_override, main.settings.data["engine_downloaded"]]
+	var was := [fetch.source, fetch.piece, fetch.install_override, fetch.also_from, fetch.terms_accepted, main.settings.data["nvidia_terms"]]
 	fetch.source = "http://127.0.0.1:%d" % port
 	fetch.piece = 1024 * 1024
 	fetch.install_override = here.path_join("riffline-engine")
@@ -1638,6 +1648,49 @@ func _analyser_download() -> void:
 	fetch.start(fetch.builds[0])
 	await serving.call(func(): return fetch.state in ["done", "failed"], 30.0)
 	check(fetch.state == "failed" and "wasn't right" in fetch.said and exe_there, "a download that isn't what was meant is thrown away, the one there kept (%s: %s)" % [fetch.state, fetch.said])
+	# The build for a graphics card: NVIDIA's terms first, then its packages from where NVIDIA has them.
+	files["/engine.zip"] = data
+	Songs.remove_tree(fetch.install_dir())
+	fetch.also_from = ["http://127.0.0.1:%d/pypi/" % port]
+	var wheel: PackedByteArray = files["/pypi/fake-1.0-win_amd64.whl"]
+	var gpu := {"platform": fetch.platform(), "gpu": "nvidia", "file": "engine.zip", "size": data.size(), "unpacked": 10, "sha256": sha,
+		"terms": {"file": "terms.txt", "size": files["/terms.txt"].size(), "sha256": fetch._sha256(files["/terms.txt"])},
+		"also": [{"name": "fake 1.0", "url": fetch.also_from[0] + "fake-1.0-win_amd64.whl", "size": wheel.size(), "sha256": fetch._sha256(wheel)}]}
+	fetch.state = ""
+	fetch.said = ""
+	fetch.builds = fetch.choose({"builds": [gpu]}, fetch.platform(), "nvidia")
+	main.settings.data["nvidia_terms"] = ""
+	fetch.terms_accepted = ""
+	main.show_settings()
+	await _wait(0.05)
+	var offer: Array = main.current._fetching.get_children().filter(func(c): return c is Button and not c.is_queued_for_deletion())
+	check(offer.size() == 1 and "graphics card" in offer[0].text, "the build for the graphics card is offered in Settings (%s)" % [offer.map(func(b): return b.text)])
+	offer[0].pressed.emit()
+	await serving.call(func(): return fetch.state != "terms")
+	await _wait(0.05)
+	var shown: Array = main.current.get_children().filter(func(c): return c is ConfirmationDialog)
+	check(shown.size() == 1 and shown[0].terms == "NVIDIA's [terms]: line one" and fetch.state == ""
+		and shown[0].get_cancel_button().has_focus() and not FileAccess.file_exists(here.path_join("fake-1.0-win_amd64.whl.part")), "...NVIDIA's terms are shown first, nothing fetched yet")
+	shown[0].hide()
+	shown[0].canceled.emit()
+	await _wait(0.05)
+	check(fetch.state == "" and main.settings.data["nvidia_terms"] == "" and str(fetch.installed().get("gpu", "")) == "", "...not accepted: nothing is fetched")
+	fetch.start(gpu)
+	await serving.call(func(): return fetch.state != "terms")
+	await _wait(0.05)
+	shown = main.current.get_children().filter(func(c): return c is ConfirmationDialog and not c.is_queued_for_deletion())
+	shown[0].get_ok_button().pressed.emit()
+	await serving.call(func(): return fetch.state in ["done", "failed"], 30.0)
+	var inside: String = fetch.install_dir().path_join("_internal/nvidia")
+	check(fetch.state == "done" and FileAccess.get_file_as_string(inside.path_join("bin/fake.dll")) == "a library"
+		and FileAccess.get_file_as_string(inside.path_join("licences/fake-1.0/License.txt")) == "the licence"
+		and not FileAccess.file_exists(inside.path_join("include/fake.h")) and FileAccess.file_exists(fetch.install_dir().path_join(exe)),
+		"...accepted: the build and NVIDIA's libraries are put together, its licence beside them (%s, %s)" % [fetch.state, fetch.said])
+	check(main.settings.data["nvidia_terms"] == gpu["terms"]["sha256"] and main.importer.bundled_engine_paths()[0] == fetch.install_dir().path_join(exe),
+		"...remembered, and used before an analyser that came with the game")
+	fetch.source = "http://127.0.0.1:1/a-newer-release"
+	check(main.importer.bundled_engine_paths()[0] != fetch.install_dir().path_join(exe), "...but not once the game is newer than the download")
+	main.show_menu()
 	server.stop()
 	# A server that goes quiet (Wi-Fi out of reach): Stop works at once, and it gives up by itself. Neither holds up the game.
 	var quiet := TCPServer.new()
@@ -1660,7 +1713,9 @@ func _analyser_download() -> void:
 	fetch.source = was[0]
 	fetch.piece = was[1]
 	fetch.install_override = was[2]
-	main.settings.data["engine_downloaded"] = was[3]
+	fetch.also_from = was[3]
+	fetch.terms_accepted = was[4]
+	main.settings.data["nvidia_terms"] = was[5]
 	fetch.state = ""
 	fetch.builds = []
 	Songs.remove_tree(here)
