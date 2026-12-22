@@ -1569,8 +1569,8 @@ func _analyser_download() -> void:
 		{"platform": fetch.platform(), "gpu": "some-other-card", "file": "other.zip", "size": 1, "sha256": "x"}]}).to_utf8_buffer(),
 		"/engine.zip": data}
 	var server := TCPServer.new()
-	var port := 39000 + randi() % 2000
-	server.listen(port, "127.0.0.1")
+	server.listen(0, "127.0.0.1")  # (any port that's free: another run may be going on)
+	var port := server.get_local_port()
 	var served := {"drop": 1, "asked": 0}  # the second piece asked for fails once
 	var serve := func() -> void:
 		while server.is_connection_available():
@@ -1641,8 +1641,8 @@ func _analyser_download() -> void:
 	server.stop()
 	# A server that goes quiet (Wi-Fi out of reach): Stop works at once, and it gives up by itself. Neither holds up the game.
 	var quiet := TCPServer.new()
-	quiet.listen(port + 1, "127.0.0.1")
-	fetch.source = "http://127.0.0.1:%d" % (port + 1)
+	quiet.listen(0, "127.0.0.1")
+	fetch.source = "http://127.0.0.1:%d" % quiet.get_local_port()
 	fetch.state = ""
 	fetch.start(fetch.builds[0])
 	await _wait(0.5)
