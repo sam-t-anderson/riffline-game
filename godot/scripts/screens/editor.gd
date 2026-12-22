@@ -222,7 +222,7 @@ func _transport_row() -> HBoxContainer:
 	speeds.custom_minimum_size = Vector2(150, 0)
 	row.add_child(speeds)
 	_time = UI.label("", 15, D.MUTED)
-	_time.custom_minimum_size = Vector2(110, 0)
+	_time.custom_minimum_size = Vector2(84 if small else 110, 0)
 	row.add_child(_time)
 	return row
 
