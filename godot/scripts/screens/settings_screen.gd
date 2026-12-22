@@ -356,7 +356,9 @@ static func _size(bytes: int) -> String:
 func _show_engine(info: Dictionary) -> void:
 	if not is_instance_valid(_engine_label):
 		return
-	if info.is_empty():
+	if info.is_empty() and main.importer.searching():
+		_engine_label.text = tr("Looking for the song analyser…")
+	elif info.is_empty():
 		_engine_label.text = tr("Not found. See \"Importing songs\" in the README, or enter the command that runs it.")
 	else:
 		_engine_label.text = tr("Ready: version %s, stem separation %s, note transcription %s.") % [info.get("version", "?"),

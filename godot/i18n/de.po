@@ -527,6 +527,7 @@ msgid "LATE"
 msgstr "SPÄT"
 
 #: engine_download.gd
+#: screens/library.gd
 #: screens/settings_screen.gd
 msgid "Looking for the song analyser…"
 msgstr "Suche nach der Song-Analyse…"
