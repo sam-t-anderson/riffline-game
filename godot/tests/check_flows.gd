@@ -19,6 +19,8 @@ const FLOOR := 43
 var main: Node
 var passed := 0
 var failed := 0
+var _last := ["the start", 0]  ## the check before, and when that was (_watch)
+var _over := false
 
 
 func _initialize() -> void:
@@ -26,15 +28,28 @@ func _initialize() -> void:
 
 
 func check(ok: bool, what: String) -> void:
+	_last = [what, Time.get_ticks_msec()]
 	passed += int(ok)
 	failed += int(not ok)
 	if not ok:
 		print("FAIL: ", what)
 
 
+func _watch() -> void:
+	## On a thread of its own: a run that's stuck says where, instead of standing still until somebody stops it.
+	while not _over:
+		OS.delay_msec(250)
+		if Time.get_ticks_msec() - int(_last[1]) > 120000:
+			printerr("FAIL: stuck for two minutes after \"%s\"" % _last[0])
+			OS.kill(OS.get_process_id())
+
+
 func _run() -> void:
 	OS.set_environment("PYTHON_MANAGER_AUTOMATIC_INSTALL", "")
 	Songs.library_override = "user://flow-check-%d" % OS.get_process_id()  # nothing of the player's own
+	_last[1] = Time.get_ticks_msec()
+	var watcher := Thread.new()
+	watcher.start(_watch)
 	var folder := Songs.library_override.path_join("mine")
 	DirAccess.make_dir_recursive_absolute(folder)
 	var chart: Dictionary = Songs.load_song("res://songs/demo", "builtin")["chart"].duplicate(true)
@@ -95,6 +110,8 @@ func _run() -> void:
 	await process_frame
 	for name in ["mine/chart.original.json", "mine/chart.json", "mine/chart.json.bak", "mine", "song-index.json", ".removed", ""]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(Songs.library_override.path_join(name)))
+	_over = true
+	watcher.wait_to_finish()
 	print("flows: %d passed, %d failed" % [passed, failed])
 	quit(0 if failed == 0 else 1)
 
