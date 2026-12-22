@@ -74,6 +74,7 @@ func _run() -> void:
 	for canvas in SIZES:
 		if only != "" and only != "%dx%d" % [canvas.x, canvas.y]:
 			continue
+		here = ""  # (the last screen of the size before is drawn once more, at this one)
 		root.content_scale_size = canvas
 		await _frames(2)
 		await _every_screen("%dx%d" % [canvas.x, canvas.y])
@@ -122,7 +123,7 @@ func _frames(n: int) -> void:
 func _look(where: String) -> void:
 	## Let the screen settle, then examine it (the top window, if one is open).
 	here = where
-	await _frames(4)
+	await _frames(6)  # (what's chosen is looked after every fourth frame: main._keep_focus)
 	opened += 1
 	var top: Control = main.current
 	var shade: Control = main.current.get("_overlay") if main.current.get("_overlay") is Control else null

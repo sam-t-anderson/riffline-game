@@ -93,7 +93,7 @@ func _run() -> void:
 	await _delay_put_right()
 	main.queue_free()
 	await process_frame
-	for name in ["mine/chart.original.json", "mine/chart.json", "mine/chart.json.bak", "mine", "song-index.json", ""]:
+	for name in ["mine/chart.original.json", "mine/chart.json", "mine/chart.json.bak", "mine", "song-index.json", ".removed", ""]:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(Songs.library_override.path_join(name)))
 	print("flows: %d passed, %d failed" % [passed, failed])
 	quit(0 if failed == 0 else 1)
