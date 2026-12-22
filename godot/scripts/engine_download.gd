@@ -1,33 +1,40 @@
 ## The song analyser as a download, for a game that came without it: the build for this computer, or for one with an
 ## NVIDIA graphics card the build that separates songs on it (a song analysed in about two thirds of the time: 90 s rather
 ## than 120 for a four-minute song on an RTX 5080; the rest of the analysis runs on the processor either way). Fetched in
-## pieces, so a dropped
-## connection goes on from the last whole piece; checked against its SHA-256; unpacked into the computer's own app data,
-## where the importer finds it (importer.gd bundled_engine_paths). Where the builds are is SOURCE: a folder (a release
-## on the web) with manifest.json in it:
-##   {"version": "0.1.0", "builds": [{"platform": "windows-x64", "gpu": "", "file": "...zip", "size": 123, "sha256": "..."},
-##                                  {"platform": "windows-x64", "gpu": "nvidia", ...}]}
+## pieces, so a dropped connection goes on from the last whole piece; checked against its SHA-256; unpacked into the
+## computer's own app data, where the importer finds it (importer.gd bundled_engine_paths). Where the builds are is
+## SOURCE: a folder (a release on the web) with manifest.json in it (scripts/package_engine.py makes it):
+##   {"version": "0.1.0", "builds": [{"platform": "windows-x64", "gpu": "", "file": "...zip", "size": 1, "unpacked": 2, "sha256": "..."},
+##     {"platform": "windows-x64", "gpu": "nvidia", ..., "terms": {"file": "nvidia-terms.txt", "size": 1, "sha256": "..."},
+##      "also": [{"name": "nvidia-cublas 13.4.1.3", "url": "https://files.pythonhosted.org/...whl", "size": 1, "sha256": "..."}, ...]}]}
+## NVIDIA's libraries aren't in the build: they're NVIDIA's to give out, on its terms. The game shows those (terms_ready),
+## and once the player has accepted them fetches the packages NVIDIA publishes on pypi.org and puts their libraries in place.
 extends Node
 
 const Words := preload("res://scripts/words.gd")
 
 signal changed  ## the list of builds came, or a download moved on, ended or failed: see `state` and `said`
+signal terms_ready(build: Dictionary, text: String)  ## to be accepted (accept()) before `build` is fetched
 
-const SOURCE := ""  ## where the analyser's builds are; empty: none to offer yet (the game then says how to set it up)
+const SOURCE := "https://github.com/sam-t-anderson/riffline-game/releases/download/analyser-0.1.0"  ## where the analyser's builds are ("": none to offer)
 const PIECE := 32 * 1024 * 1024  ## bytes asked for at a time
 const TRIES := 4  ## times a piece is asked for before giving up
+const NOTE := "download.json"  ## in the analyser's folder: which download it is
 
-var source := SOURCE  ## (tests set their own)
-var piece := PIECE  ## (and smaller pieces)
+static var source := SOURCE  ## (tests set their own)
+static var also_from := ["https://files.pythonhosted.org/"]  ## where other people's packages may come from: pypi.org's files
+var piece := PIECE  ## (tests: smaller pieces)
+var terms_accepted := ""  ## the SHA-256 of the terms the player has accepted (settings "nvidia_terms")
 var builds: Array = []  ## those for this computer, from the manifest; the one for its graphics card first
-var state := ""  ## "", "listing", "fetching", "checking", "unpacking", "done", "failed"
+var state := ""  ## "", "listing", "terms", "fetching", "checking", "done", "failed"
 var said := ""  ## the latest thing to tell the player
 var got := 0  ## bytes so far, of...
 var total := 0
 var _build := {}
 var _http: HTTPRequest
-var _part := ""
+var _files: Array = []  ## what `_build` is made of: {url, part (where it's kept meanwhile), size, sha256, have}
 var _tries := 0
+var _round := 0  ## (a piece waiting to be asked for again belongs to this start, not one before)
 var _task := -1
 var _result := ""  ## what the thread found ("" when it went well)
 
@@ -73,11 +80,54 @@ static func choose(manifest: Variant, here: String, card: String) -> Array:
 			continue
 		if str(b.get("gpu", "")) != "" and str(b.get("gpu", "")) != card:
 			continue
-		if "/" in str(b["file"]) or "\\" in str(b["file"]) or ".." in str(b["file"]):
+		if not _plain(str(b["file"])) or (b.has("terms") and not _entry_fits(b["terms"], "file")) or not _also_fits(b):
 			continue
 		out.append(b)
 	out.sort_custom(func(a, b): return str(a.get("gpu", "")) > str(b.get("gpu", "")))
 	return out
+
+
+static func _plain(file: String) -> bool:
+	return file != "" and not ("/" in file or "\\" in file or ".." in file or ":" in file)
+
+
+static func _entry_fits(e: Variant, where: String) -> bool:
+	return typeof(e) == TYPE_DICTIONARY and e.has_all([where, "size", "sha256"]) and (where != "file" or _plain(str(e["file"])))
+
+
+static func _also_fits(b: Dictionary) -> bool:
+	## Other people's packages: only from pypi.org's files, and only with terms to accept first.
+	if not b.has("also"):
+		return true
+	if typeof(b["also"]) != TYPE_ARRAY or not b.has("terms"):
+		return false
+	for e in b["also"]:
+		if not _entry_fits(e, "url") or not also_from.any(func(from): return str(e["url"]).begins_with(from)) \
+				or not _plain(str(e["url"]).get_file()):
+			return false
+	return true
+
+
+static func size_of(build: Dictionary) -> int:
+	## Bytes to fetch in all.
+	var bytes := int(build["size"])
+	for e in build.get("also", []):
+		bytes += int(e["size"])
+	return bytes
+
+
+static func installed() -> Dictionary:
+	## Which download is in place: {file, gpu, sha256, source}; {} for none.
+	var note: Variant = JSON.parse_string(FileAccess.get_file_as_string(install_dir().path_join(NOTE))) \
+		if FileAccess.file_exists(install_dir().path_join(NOTE)) else null
+	return note if typeof(note) == TYPE_DICTIONARY else {}
+
+
+static func preferred() -> bool:
+	## Whether the one downloaded goes before one that came with the game: it's for the graphics card, and of the release
+	## this game goes with (a newer game's own analyser goes before an older download).
+	var note := installed()
+	return str(note.get("gpu", "")) != "" and str(note.get("source", "")) == source
 
 
 func _ready() -> void:
@@ -92,9 +142,13 @@ func offered() -> bool:
 	return source != "" and platform() != ""
 
 
+func busy() -> bool:
+	return state in ["listing", "terms", "fetching", "checking"]
+
+
 func list() -> void:
 	## Asks what there is (builds, changed).
-	if not offered() or state in ["listing", "fetching", "checking", "unpacking"]:
+	if not offered() or busy():
 		return
 	_build = {}
 	_tell("listing", tr("Looking for the song analyser…"))
@@ -103,68 +157,123 @@ func list() -> void:
 
 
 func start(build: Dictionary) -> void:
-	## Fetches, checks and unpacks `build` (one of `builds`); goes on from where an earlier try stopped.
-	if state in ["fetching", "checking", "unpacking"]:
+	## Fetches, checks and unpacks `build` (one of `builds`); goes on from where an earlier try stopped. One with terms
+	## the player hasn't accepted yet: only those are fetched, for terms_ready.
+	if busy():
 		return
 	_build = build
-	total = int(build["size"])
-	DirAccess.make_dir_recursive_absolute(install_dir().get_base_dir())
-	_part = install_dir().get_base_dir().path_join(str(build["file"]) + ".part")
-	var note := _part + ".sha256"
-	if FileAccess.get_file_as_string(note) != str(build["sha256"]):  # an earlier try at another build: start again
-		DirAccess.remove_absolute(_part)
-		var f := FileAccess.open(note, FileAccess.WRITE)
-		if f:
-			f.store_string(str(build["sha256"]))
-	got = FileAccess.get_size(_part) if FileAccess.file_exists(_part) else 0
 	_tries = 0
+	if build.has("terms") and terms_accepted != str(build["terms"]["sha256"]):
+		_tell("terms", tr("Getting NVIDIA's terms…"))
+		if _http.request(source.path_join(str(build["terms"]["file"]))) != OK:
+			_tell("failed", tr("Couldn't reach the download."))
+		return
+	var folder := install_dir().get_base_dir()
+	DirAccess.make_dir_recursive_absolute(folder)
+	_files = [_file(source.path_join(str(build["file"])), build, folder)]
+	for e in build.get("also", []):
+		_files.append(_file(str(e["url"]), e, folder))
+	total = size_of(build)
+	got = 0
+	for f in _files:
+		got += f["have"]
+	var dir := DirAccess.open(folder)
+	var room := dir.get_space_left() if dir else 0
+	var need := total - got + int(build.get("unpacked", 0))
+	if room > 0 and room < need:  # (it can't be told everywhere)
+		_tell("failed", tr("There isn't enough room on the disk: this needs %s.") % String.humanize_size(need))
+		return
+	_round += 1
 	_tell("fetching", "")
 	_next_piece()
+
+
+func accept(build: Dictionary) -> void:
+	## The player accepted the build's terms: fetch it.
+	terms_accepted = str(build["terms"]["sha256"])
+	start(build)
 
 
 func cancel() -> void:
 	## Stops (what's fetched so far is kept for next time).
 	if state == "fetching":
 		_http.cancel_request()
+		_round += 1
 		_tell("", tr("Stopped. It goes on from there next time."))
 
 
+static func _file(url: String, e: Dictionary, folder: String) -> Dictionary:
+	## One file to fetch, with how much of it an earlier try left.
+	var part := folder.path_join(url.get_file() + ".part")
+	var note := part + ".sha256"
+	var have := FileAccess.get_size(part) if FileAccess.file_exists(part) else 0
+	if have > int(e["size"]) or not FileAccess.file_exists(note) or FileAccess.get_file_as_string(note) != str(e["sha256"]):
+		DirAccess.remove_absolute(part)  # an earlier try at another build: start again
+		have = 0
+		var f := FileAccess.open(note, FileAccess.WRITE)
+		if f:
+			f.store_string(str(e["sha256"]))
+	return {"url": url, "part": part, "size": int(e["size"]), "sha256": str(e["sha256"]).to_lower(), "have": have}
+
+
+func _under_way() -> Dictionary:
+	## The first file not all here yet; {} when they all are.
+	for f in _files:
+		if f["have"] < f["size"]:
+			return f
+	return {}
+
+
 func _next_piece() -> void:
-	if got >= total:
+	var f := _under_way()
+	if f.is_empty():
 		_check()
 		return
-	var to := mini(got + piece, total) - 1
-	var headers := PackedStringArray(["Range: bytes=%d-%d" % [got, to]])
-	if _http.request(source.path_join(str(_build["file"])), headers) != OK:
+	var to := mini(f["have"] + piece, f["size"]) - 1
+	if _http.request(f["url"], PackedStringArray(["Range: bytes=%d-%d" % [f["have"], to]])) != OK:
 		_tell("failed", tr("Couldn't reach the download."))
 
 
 func _on_response(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
+	var came := result == HTTPRequest.RESULT_SUCCESS
 	if state == "listing":
-		if result != HTTPRequest.RESULT_SUCCESS or code != 200:
+		if not came or code != 200:
 			_tell("failed", tr("Couldn't reach the download."))
 			return
 		builds = choose(JSON.parse_string(body.get_string_from_utf8()), platform(), graphics_card())
 		_tell("", tr("There's no song analyser to download for this computer yet.") if builds.is_empty() else "")
 		return
+	if state == "terms":
+		if not came or code != 200 or _sha256(body) != str(_build["terms"]["sha256"]).to_lower():
+			_tell("failed", tr("Couldn't reach the download."))
+			return
+		_tell("", "")
+		terms_ready.emit(_build, body.get_string_from_utf8())
+		return
 	if state != "fetching":
 		return
-	var whole := code == 200 and got == 0 and body.size() == total  # (a server that sends it all at once)
-	if result != HTTPRequest.RESULT_SUCCESS or not (code == 206 or whole) or body.is_empty():
+	var f := _under_way()
+	var whole: bool = code == 200 and f["have"] == 0 and body.size() == f["size"]  # (a server that sends it all at once)
+	if not came or not (code == 206 or whole) or body.is_empty() or f["have"] + body.size() > f["size"]:
 		_tries += 1
 		if _tries < TRIES:
-			get_tree().create_timer(2.0 * _tries).timeout.connect(_next_piece)
+			var of := _round
+			get_tree().create_timer(2.0 * _tries).timeout.connect(func():
+				if state == "fetching" and of == _round:  # (not stopped meanwhile)
+					_next_piece())
 			return
 		_tell("failed", tr("The download stopped. It goes on from there next time."))
 		return
 	_tries = 0
-	var f := FileAccess.open(_part, FileAccess.READ_WRITE if FileAccess.file_exists(_part) else FileAccess.WRITE)
-	if f == null:
+	var out := FileAccess.open(f["part"], FileAccess.READ_WRITE if FileAccess.file_exists(f["part"]) else FileAccess.WRITE)
+	if out:
+		out.seek_end()
+		out.store_buffer(body)
+	if out == null or out.get_error() != OK:
 		_tell("failed", tr("Couldn't save the download: is the disk full?"))
 		return
-	f.seek_end()
-	f.store_buffer(body)
-	f.close()
+	out.close()
+	f["have"] += body.size()
 	got += body.size()
 	changed.emit()
 	_next_piece()
@@ -173,10 +282,10 @@ func _on_response(result: int, code: int, _headers: PackedStringArray, body: Pac
 func _check() -> void:
 	## On a thread: the SHA-256 of what came, then unpacking it (a few seconds each for a gigabyte).
 	_tell("checking", tr("Checking the download…"))
-	var part := _part
-	var want := str(_build["sha256"]).to_lower()
+	var files := _files.duplicate(true)
 	var to := install_dir()
-	_task = WorkerThreadPool.add_task(func(): _result = _verify_and_unpack(part, want, to))
+	var note := {"file": _build["file"], "gpu": str(_build.get("gpu", "")), "sha256": str(_build["sha256"]), "source": source}
+	_task = WorkerThreadPool.add_task(func(): _result = _verify_and_unpack(files, note, to))
 
 
 func _process(_delta: float) -> void:
@@ -185,48 +294,45 @@ func _process(_delta: float) -> void:
 	WorkerThreadPool.wait_for_task_completion(_task)
 	_task = -1
 	if _result == "":
-		DirAccess.remove_absolute(_part)
-		DirAccess.remove_absolute(_part + ".sha256")
+		for f in _files:
+			DirAccess.remove_absolute(f["part"])
+			DirAccess.remove_absolute(f["part"] + ".sha256")
 		_tell("done", tr("The song analyser is ready."))
 	else:
 		_tell("failed", _result)
 
 
-static func _verify_and_unpack(part: String, want: String, to: String) -> String:
+static func _sha256(bytes: PackedByteArray) -> String:
 	var hash := HashingContext.new()
 	hash.start(HashingContext.HASH_SHA256)
-	var f := FileAccess.open(part, FileAccess.READ)
-	if f == null:
-		return Words.t("Couldn't read the download.")
-	while not f.eof_reached():
-		hash.update(f.get_buffer(8 * 1024 * 1024))
-	f.close()
-	if hash.finish().hex_encode() != want:
-		DirAccess.remove_absolute(part)  # (not what was meant to come: it's fetched again from the start)
-		return Words.t("The download wasn't right, so it was thrown away. Try again.")
-	var zip := ZIPReader.new()
-	if zip.open(part) != OK:
-		return Words.t("Couldn't read the download.")
+	hash.update(bytes)
+	return hash.finish().hex_encode()
+
+
+static func _verify_and_unpack(files: Array, note: Dictionary, to: String) -> String:
+	for file in files:
+		var hash := HashingContext.new()
+		hash.start(HashingContext.HASH_SHA256)
+		var f := FileAccess.open(file["part"], FileAccess.READ)
+		if f == null:
+			return Words.t("Couldn't read the download.")
+		while not f.eof_reached():
+			hash.update(f.get_buffer(8 * 1024 * 1024))
+		f.close()
+		if hash.finish().hex_encode() != file["sha256"]:
+			DirAccess.remove_absolute(file["part"])  # (not what was meant to come: it's fetched again from the start)
+			return Words.t("The download wasn't right, so it was thrown away. Try again.")
 	var fresh := to + ".new"
 	_remove_tree(fresh)
-	for name in zip.get_files():
-		if name.begins_with("/") or ".." in name.split("/") or ":" in name:  # (nothing may land outside the folder)
-			zip.close()
+	for i in files.size():
+		var wrong := _unpack(files[i]["part"], fresh, i > 0)
+		if wrong != "":
 			_remove_tree(fresh)
-			return Words.t("The download wasn't right, so it was thrown away. Try again.")
-		var path := fresh.path_join(name)
-		if name.ends_with("/"):
-			DirAccess.make_dir_recursive_absolute(path)
-			continue
-		DirAccess.make_dir_recursive_absolute(path.get_base_dir())
-		var out := FileAccess.open(path, FileAccess.WRITE)
-		if out == null:
-			zip.close()
-			_remove_tree(fresh)
-			return Words.t("Couldn't save the download: is the disk full?")
-		out.store_buffer(zip.read_file(name))
-		out.close()
-	zip.close()
+			return wrong
+	var n := FileAccess.open(fresh.path_join(NOTE), FileAccess.WRITE)
+	if n:
+		n.store_string(JSON.stringify(note))
+		n.close()
 	if DirAccess.dir_exists_absolute(to):  # the one before goes once the new one is in place
 		if DirAccess.rename_absolute(to, to + ".old") != OK:
 			_remove_tree(fresh)
@@ -236,6 +342,46 @@ static func _verify_and_unpack(part: String, want: String, to: String) -> String
 		_remove_tree(fresh)
 		return Words.t("Couldn't save the download: is the disk full?")
 	_remove_tree(to + ".old")
+	return ""
+
+
+static func _unpack(part: String, fresh: String, package: bool) -> String:
+	## A zip into `fresh`: all of it, or (a Python package of NVIDIA's) only where_it_goes(). Returns what went wrong.
+	var zip := ZIPReader.new()
+	if zip.open(part) != OK:
+		return Words.t("Couldn't read the download.")
+	for name in zip.get_files():
+		if name.begins_with("/") or ".." in name.split("/") or ":" in name or "\\" in name:  # (nothing may land outside the folder)
+			zip.close()
+			return Words.t("The download wasn't right, so it was thrown away. Try again.")
+		var to := where_it_goes(name) if package else name
+		if to == "":
+			continue
+		var path := fresh.path_join(to)
+		if name.ends_with("/"):
+			DirAccess.make_dir_recursive_absolute(path)
+			continue
+		DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+		var out := FileAccess.open(path, FileAccess.WRITE)
+		if out:
+			out.store_buffer(zip.read_file(name))
+		if out == null or out.get_error() != OK:
+			zip.close()
+			return Words.t("Couldn't save the download: is the disk full?")
+		out.close()
+	zip.close()
+	return ""
+
+
+static func where_it_goes(name: String) -> String:
+	## A file of one of NVIDIA's Python packages, in the analyser's folder: its libraries where the analyser looks for them
+	## (engine_main.py), its licence beside them; "" for the rest (headers, Python files).
+	if name.begins_with("nvidia/") and (name.ends_with(".dll") or name.get_file().contains(".so")):
+		return "_internal/" + name
+	if "licen" in name.get_file().to_lower() and name.get_extension().to_lower() in ["", "txt", "md"]:
+		if ".dist-info/" in name:
+			return "_internal/nvidia/licences/" + name.get_slice(".dist-info/", 0) + "/" + name.get_file()
+		return "_internal/" + name if name.begins_with("nvidia/") else ""
 	return ""
 
 

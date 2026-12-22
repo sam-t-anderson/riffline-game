@@ -2373,6 +2373,27 @@ func test_safe_files() -> void:
 		and Fetch.choose(manifest_here, "windows-x64", "").map(func(b): return b["file"]) == ["a.zip"]
 		and Fetch.choose(manifest_here, "macos", "").is_empty() and Fetch.choose("not a manifest", "windows-x64", "").is_empty(),
 		"the analyser's download: this computer's builds, the graphics card's first, nothing that could land elsewhere")
+	var gpu_build := func(changes: Dictionary) -> Dictionary:
+		var b := {"platform": "windows-x64", "gpu": "nvidia", "file": "g.zip", "size": 100, "sha256": "aa",
+			"terms": {"file": "nvidia-terms.txt", "size": 5, "sha256": "tt"},
+			"also": [{"name": "nvidia-x 1.0", "url": "https://files.pythonhosted.org/packages/ab/x-1.0-win_amd64.whl", "size": 40, "sha256": "bb"},
+				{"name": "nvidia-y 1.0", "url": "https://files.pythonhosted.org/packages/cd/y-1.0-win_amd64.whl", "size": 7, "sha256": "cc"}]}
+		b.merge(changes, true)
+		return b
+	var offers := func(b: Dictionary) -> bool: return Fetch.choose({"builds": [b]}, "windows-x64", "nvidia").size() == 1
+	var elsewhere: Dictionary = gpu_build.call({})
+	elsewhere["also"][1]["url"] = "https://example.com/y-1.0-win_amd64.whl"
+	var no_terms: Dictionary = gpu_build.call({})
+	no_terms.erase("terms")
+	check(offers.call(gpu_build.call({})) and Fetch.size_of(gpu_build.call({})) == 147 and not offers.call(elsewhere) and not offers.call(no_terms)
+		and not offers.call(gpu_build.call({"terms": {"file": "../t.txt", "size": 5, "sha256": "tt"}})) and not offers.call(gpu_build.call({"also": "x"})),
+		"NVIDIA's packages: only from pypi.org's files, and never without its terms")
+	check(Fetch.where_it_goes("nvidia/cu13/bin/x86_64/cublas64_13.dll") == "_internal/nvidia/cu13/bin/x86_64/cublas64_13.dll"
+		and Fetch.where_it_goes("nvidia/cu13/lib/libcublas.so.13") == "_internal/nvidia/cu13/lib/libcublas.so.13"
+		and Fetch.where_it_goes("nvidia_cublas-13.4.1.3.dist-info/licenses/License.txt") == "_internal/nvidia/licences/nvidia_cublas-13.4.1.3/License.txt"
+		and Fetch.where_it_goes("nvidia/cusparselt/LICENSE.txt") == "_internal/nvidia/cusparselt/LICENSE.txt"
+		and Fetch.where_it_goes("nvidia/cu13/include/cublas.h") == "" and Fetch.where_it_goes("nvidia_cublas-13.4.1.3.dist-info/RECORD") == ""
+		and Fetch.where_it_goes("evil.dll") == "", "...their libraries and licences are put in place, the rest left")
 
 	# The window opens where it was, if that's still on a screen.
 	var Main := load("res://scripts/main.gd")

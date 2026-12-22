@@ -29,7 +29,7 @@
       drag-and-drop import queue with progress, song search, one-time how-to cards
 - [x] The analyser as an in-game download, and a build for NVIDIA graphics cards offered where there's one
       (`scripts/package_engine.py`, `engine_download.gd`); needs a public place to download from
-- [ ] A public release to download the analyser from (the address in `EngineDownload.SOURCE`)
+- [x] A public release to download the analyser from; NVIDIA's libraries fetched from pypi.org once the player accepts its terms
 - [x] Measurement tool (`riffline evaluate`) over eight openly licensed datasets;
       results in docs/EVALUATION.md
 - [x] Neural beats (Beat This!), chords (lv-chordia) and piano (Transkun); pyin

@@ -216,7 +216,10 @@ Importing runs the analysis engine, which the game finds by itself:
    `"C:/Python313/python.exe" -m riffline`, or
 4. one downloaded in the game: a game that came without the analyser offers it under **Settings > Song analyser**,
    and a computer with an NVIDIA graphics card (RTX, or GTX 16) is offered the build that separates songs on the
-   card (about a third faster: a four-minute song in 90 s rather than 120 on an RTX 5080). The download goes on after a dropped connection and is checked before it's used.
+   card (about a third faster: a four-minute song in 90 s rather than 120 on an RTX 5080). That one needs NVIDIA's own
+   libraries: the game shows NVIDIA's terms, and only if you accept them fetches those from NVIDIA's pages on pypi.org.
+   The download goes on after a dropped connection and is checked before it's used. The game asks the web for this only
+   when you open Settings and a download could be of use.
 
 For the best charts, also install the optional models (see *Better analysis*
 below). On phones and tablets, add song folders made on a computer instead.

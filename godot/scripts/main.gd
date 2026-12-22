@@ -131,6 +131,10 @@ func _ready() -> void:
 	live_audio = LiveAudioScript.new()
 	add_child(live_audio)
 	engine_download = EngineDownloadScript.new()
+	engine_download.terms_accepted = settings.data["nvidia_terms"]
+	engine_download.changed.connect(func():
+		if engine_download.state == "done":
+			importer.check_engine())
 	add_child(engine_download)
 	importer = ImporterScript.new()
 	importer.custom_command = settings.data["engine_command"]
