@@ -1,0 +1,161 @@
+# Builds the whole game for Linux (Steam Deck included): the full song analyser, the game with it inside, packed as
+# players get it, then tried on several Linux systems. When what goes into a build changes on main, and by hand:
+# Actions > Linux game > Run workflow. The finished game stays attached to the run for a few days.
+name: Linux game
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/build_engine.py"
+      - "scripts/check_linux_build.py"
+      - "scripts/fetch_models.py"
+      - "scripts/full-build.txt"
+      - "scripts/package_game.py"
+      - "scripts/try_linux.sh"
+      - "godot/export_presets.cfg"
+      - ".github/workflows/linux.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: linux-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  engine:
+    name: Full song analyser
+    runs-on: ubuntu-latest
+    # An old system on purpose: what's built here runs on newer ones, not the other way round (check_linux_build.py).
+    container: quay.io/pypa/manylinux_2_28_x86_64
+    timeout-minutes: 60
+    env:
+      HF_HOME: /models/hf
+      TORCH_HOME: /models/torch
+      PYTHONPATH: src
+    steps:
+      - uses: actions/checkout@v7
+      - name: What it's built with
+        run: |
+          yum install -y -q alsa-lib-devel xz > /dev/null
+          uv venv -q --managed-python --python 3.14 /full  # (the container's own can't be packaged: it has no shared library)
+          uv pip install -q --python /full --no-deps -r scripts/full-build.txt --extra-index-url https://download.pytorch.org/whl/cpu --index-strategy unsafe-best-match
+          echo "/full/bin" >> "$GITHUB_PATH"
+      - uses: actions/cache@v4
+        with:
+          path: /models
+          key: models-${{ hashFiles('scripts/fetch_models.py') }}
+      - run: python scripts/fetch_models.py
+      - name: Fetch an LGPL ffmpeg
+        run: |
+          curl -fsSL -o ffmpeg.tar.xz https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n9.1-latest-linux64-lgpl-shared-9.1.tar.xz
+          mkdir /ffmpeg && tar -xf ffmpeg.tar.xz -C /ffmpeg --strip-components=1
+      - name: Build the analyser, and try it
+        run: python scripts/build_engine.py --full --ffmpeg /ffmpeg/bin/ffmpeg
+      - run: python scripts/check_linux_build.py dist/riffline-engine
+      - run: tar -C dist -cf - riffline-engine | gzip -1 > riffline-engine.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: riffline-engine-full-linux
+          path: riffline-engine.tar.gz
+          compression-level: 0
+          retention-days: 1
+
+  game:
+    name: The game with it inside
+    needs: engine
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v4
+        with:
+          name: riffline-engine-full-linux
+      - run: mkdir dist && tar -xzf riffline-engine.tar.gz -C dist && rm riffline-engine.tar.gz
+      - uses: actions/cache@v4
+        id: template
+        with:
+          path: ~/.local/share/godot/export_templates/4.8.stable
+          key: godot-4.8-linux-template
+      - name: Download Godot 4.8 and its template for Linux
+        run: |
+          at=https://github.com/godotengine/godot/releases/download/4.8-stable
+          curl -fsSL -o godot.zip $at/Godot_v4.8-stable_linux.x86_64.zip
+          unzip -q godot.zip && mv Godot_v4.8-stable_linux.x86_64 godot-bin
+          if [ "${{ steps.template.outputs.cache-hit }}" != true ]; then
+            curl -fsSL -o templates.tpz $at/Godot_v4.8-stable_export_templates.tpz
+            mkdir -p ~/.local/share/godot/export_templates/4.8.stable
+            unzip -q -j templates.tpz templates/linux_release.x86_64 templates/version.txt -d ~/.local/share/godot/export_templates/4.8.stable
+            rm templates.tpz
+          fi
+      - run: ./godot-bin --headless --path godot --import
+      - name: Put the game together; it checks itself
+        run: python3 scripts/package_game.py --godot "$PWD/godot-bin" --zip
+      - run: python3 scripts/check_linux_build.py build/linux
+      - name: Walk through the finished game, and damaged files
+        run: |
+          mkdir -p t && sed "s#ProjectSettings.globalize_path(\"res://\")#\"$PWD/godot\"#g" godot/tests/check_flows.gd > t/check_flows.gd
+          cp godot/tests/check_damage.gd t/
+          (XDG_DATA_HOME=$(mktemp -d) ./godot-bin --headless --audio-driver Dummy --main-pack build/linux/Riffline.pck --script "$PWD/t/check_damage.gd" -- --charts=120 --starts=15 > damage.txt 2>&1) &
+          XDG_DATA_HOME=$(mktemp -d) ./godot-bin --headless --audio-driver Dummy --main-pack build/linux/Riffline.pck --script "$PWD/t/check_flows.gd" > flows.txt 2>&1 || { tail -60 flows.txt; exit 1; }
+          wait; grep "^flows:" flows.txt
+          grep "^damage:" damage.txt || { tail -60 damage.txt; exit 1; }  # (it says so at its end: no such line, and it crashed)
+          if grep "SCRIPT ERROR" damage.txt; then exit 1; fi
+      - name: Open it in a window, without sound and with, and let it hear a microphone
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends xvfb xauth libgl1-mesa-dri libglx-mesa0 libegl1 libxcursor1 libxi6 libxinerama1 libxrandr2 libxkbcommon0 pulseaudio pulseaudio-utils > apt.txt 2>&1 || { tail -20 apt.txt; exit 1; }
+          export LIBGL_ALWAYS_SOFTWARE=1 XDG_DATA_HOME=$(mktemp -d)
+          pulseaudio --start --exit-idle-time=-1 && sleep 1
+          pactl load-module module-null-sink sink_name=out && pactl set-default-sink out
+          pactl load-module module-null-sink sink_name=mic && pactl set-default-source mic.monitor  # what's played there comes in
+          for driver in Dummy PulseAudio; do
+            timeout 120 xvfb-run -a -s "-screen 0 1280x800x24" build/linux/Riffline.x86_64 --audio-driver $driver --rendering-driver opengl3 -- "--screenshots=$PWD/pictures/$driver" > window.txt 2>&1 || { tail -40 window.txt; exit 1; }
+            echo "$driver: $(ls pictures/$driver | wc -l) pictures"
+            if grep -A3 "ERROR" window.txt; then exit 1; fi
+          done
+          python3 - <<'TONE'
+          import math, struct, wave
+          tone = [sum(math.sin(2 * math.pi * 196 * k * i / 48000) / k for k in (1, 2, 3)) for i in range(48000 * 30)]
+          with wave.open("tone.wav", "wb") as w:
+              w.setparams((1, 2, 48000, 0, "NONE", ""))
+              w.writeframes(b"".join(struct.pack("<h", int(9000 * x)) for x in tone))
+          TONE
+          (paplay --device=mic tone.wav &); sleep 1; cp godot/tests/check_microphone.gd t/
+          ./godot-bin --headless --audio-driver PulseAudio --main-pack build/linux/Riffline.pck --script "$PWD/t/check_microphone.gd" -- --tone=196
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Riffline-linux-pictures
+          path: pictures/
+          if-no-files-found: ignore
+          retention-days: 5
+      - run: dist/riffline-engine/ffmpeg/bin/ffmpeg -loglevel error -i godot/songs/demo/mix.ogg -c:a aac -metadata title=Tagged song.m4a
+      - run: mv build/Riffline-*-linux-x64.tar.gz . && ls -la Riffline-*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Riffline-linux
+          path: |
+            Riffline-*-linux-x64.tar.gz
+            song.m4a
+          compression-level: 0
+          retention-days: 5
+
+  elsewhere:
+    name: On ${{ matrix.system }}
+    needs: game
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        # Arch is what SteamOS (Steam Deck) is made from.
+        system: ["archlinux:latest", "debian:12", "ubuntu:22.04", "fedora:latest"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v4
+        with:
+          name: Riffline-linux
+      - run: docker run --rm -v "$PWD:/here:ro" "${{ matrix.system }}" bash /here/scripts/try_linux.sh /here/$(ls Riffline-*-linux-x64.tar.gz) /here/song.m4a

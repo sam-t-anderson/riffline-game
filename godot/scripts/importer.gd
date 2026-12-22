@@ -81,6 +81,11 @@ func check_engine() -> void:
 	_probe.start(func(): _probed.call_deferred(_find_engine()))
 
 
+func searching() -> bool:
+	## Whether the engine is still being looked for: at the start that takes a few seconds, and songs added meanwhile wait.
+	return _probe != null
+
+
 func _probed(found: Array) -> void:
 	if _probe == null:  # the game is closing
 		return

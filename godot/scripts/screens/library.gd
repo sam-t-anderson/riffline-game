@@ -381,6 +381,8 @@ func on_song_imported(song_id: String) -> void:
 func _update_engine_status(info: Dictionary) -> void:
 	if not main.importer.supported():
 		_engine.text = tr("On this device, add songs made by Riffline on a computer: there, Copy songs to a folder… (a cloud folder works); here, Add songs from a folder…, or Get songs from a computer… over Wi-Fi.")
+	elif info.is_empty() and main.importer.searching():
+		_engine.text = tr("Looking for the song analyser…")
 	elif info.is_empty():
 		_engine.text = tr("To import audio, set up Riffline's song analyser (README: \"Importing songs\"), or set its command in Settings.")
 	else:

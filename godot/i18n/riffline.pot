@@ -486,6 +486,7 @@ msgid "LATE"
 msgstr ""
 
 #: engine_download.gd
+#: screens/library.gd
 #: screens/settings_screen.gd
 msgid "Looking for the song analyser…"
 msgstr ""

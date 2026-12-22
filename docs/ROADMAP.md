@@ -93,12 +93,15 @@
 ## 0.3: shipping
 - [x] `riffline-engine`: the analyser as a standalone program (base and full
       builds), found by the Godot game beside its executable; CI builds it for
-      Windows, macOS and Linux. Tested end to end on Windows
+      Windows, macOS and Linux. Tested end to end on Windows and Linux
 - [x] Windows build: game, analyser and ffmpeg in one folder or zip; the finished game checks itself
 - [x] A trained model that breaks no longer stops an import: that part is done the built-in way
-- [ ] The same on macOS and Linux; sign and notarize on macOS; sign on Windows
+- [x] Linux build, Steam Deck included: made on GitHub's machines, tried there on Arch, Debian, Ubuntu and Fedora.
+      Still to try: a real Steam Deck, and MIDI and an audio interface on a real Linux computer
+- [ ] The same on macOS; sign and notarize there; sign on Windows
 - [x] Offer the full analyser (Demucs + basic-pitch) as an optional download (see above)
-- [ ] Bundle ffmpeg; first-run checks for audio/MIDI permissions (macOS)
+- [x] Bundle ffmpeg (Windows and Linux)
+- [ ] First-run checks for audio/MIDI permissions (macOS)
 - [x] Achievements (21), shown in the game and set on Steam when GodotSteam is present
 - [x] Visual design: a stage look throughout (Barlow type, slanted glowing buttons, an animated
       backdrop with spotlight beams, lit highways and glossy notes, a new title screen, grades on

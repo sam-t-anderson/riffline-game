@@ -924,6 +924,15 @@ func _left_over() -> void:
 	check(not FileAccess.file_exists(importer.waiting_file) and not importer.busy, "or not, and then it isn't asked again")
 	importer.remembers = false
 	importer.engine = []
+	importer._probe = Thread.new()  # as in the first seconds, while the analyser is being looked for
+	importer._probe.start(func(): return ["", {}])
+	main.show_library("")
+	main.import_files(["C:/early.mp3"])
+	check(main.current._engine.text == tr("Looking for the song analyser…") and importer.queued() == 1
+		and main._toast_label.text.begins_with("Importing 1 song"), "a song added before the analyser is found waits for it")
+	importer._queue.clear()
+	importer._probed([[], {}])
+	check(main.current._engine.text.begins_with("To import audio, set up"), "...and only once there's none does the game say so")
 	for s in Songs.list_songs():
 		if s["id"].begins_with("first-") or s["id"].begins_with("second-"):
 			importer._remove_dir(s["folder"])

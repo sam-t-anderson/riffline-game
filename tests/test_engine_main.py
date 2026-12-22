@@ -33,15 +33,19 @@ def test_frozen_setup_uses_files_beside_the_program(tmp_path, monkeypatch):
     assert os.environ["HF_HUB_OFFLINE"] == "1"
 
 
-def test_an_ffmpeg_ships_with_what_it_needs(tmp_path, monkeypatch):
-    """ffprobe and the libraries of a "shared" build, in a folder the analyser looks in."""
+def script(name):
     import importlib.util
     from pathlib import Path
 
-    spec = importlib.util.spec_from_file_location(
-        "build_engine", Path(__file__).resolve().parent.parent / "scripts" / "build_engine.py")
-    build_engine = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(build_engine)
+    spec = importlib.util.spec_from_file_location(name, Path(__file__).resolve().parent.parent / "scripts" / f"{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_an_ffmpeg_ships_with_what_it_needs(tmp_path, monkeypatch):
+    """ffprobe and the libraries of a "shared" build, in a folder the analyser looks in."""
+    build_engine = script("build_engine")
     source = tmp_path / "ffmpeg-n9-shared"
     (source / "bin").mkdir(parents=True)
     for name in ("ffmpeg.exe", "ffprobe.exe", "ffplay.exe", "avcodec-63.dll", "swscale-10.dll"):
@@ -56,6 +60,39 @@ def test_an_ffmpeg_ships_with_what_it_needs(tmp_path, monkeypatch):
     assert os.environ["RIFFLINE_FFMPEG"] == str(app / "ffmpeg" / "ffmpeg.exe")
     from riffline.engine.decode import find_ffprobe
     assert find_ffprobe() == str(app / "ffmpeg" / "ffprobe.exe")
+
+
+def test_a_linux_ffmpeg_keeps_its_libraries_where_it_looks_for_them(tmp_path, monkeypatch):
+    """In ../lib, each once, by the name programs ask for (libavcodec.so.63)."""
+    build_engine = script("build_engine")
+    source = tmp_path / "ffmpeg-n9-shared"
+    for name in ("bin/ffmpeg", "bin/ffprobe", "bin/ffplay", "lib/libavcodec.so", "lib/libavcodec.so.63", "lib/libavcodec.so.63.24.100",
+                 "lib/libavutil.so.61", "lib/libavutil.so.61.19.100", "LICENSE.txt"):
+        (source / name).parent.mkdir(parents=True, exist_ok=True)
+        (source / name).write_bytes(b"x")
+    app = tmp_path / "app"
+    build_engine.ship_ffmpeg(source / "bin" / "ffmpeg", app)
+    shipped = sorted(p.relative_to(app / "ffmpeg").as_posix() for p in (app / "ffmpeg").rglob("*") if p.is_file())
+    assert shipped == ["LICENSE.txt", "bin/ffmpeg", "bin/ffprobe", "lib/libavcodec.so.63", "lib/libavutil.so.61"]
+    assert build_engine.shipped_ffmpeg(app) == app / "ffmpeg" / "bin" / "ffmpeg"
+    isolated_env(monkeypatch)
+    engine_main.configure_frozen(app, tmp_path / "cache")
+    assert os.environ["RIFFLINE_FFMPEG"] == str(app / "ffmpeg" / "bin" / "ffmpeg")
+    from riffline.engine.decode import find_ffprobe
+    assert find_ffprobe() == str(app / "ffmpeg" / "bin" / "ffprobe")
+
+
+def test_models_must_be_the_tested_ones(tmp_path):
+    import hashlib
+
+    fetch_models = script("fetch_models")
+    (tmp_path / "snapshots").mkdir()
+    (tmp_path / "snapshots" / "a.bin").write_bytes(b"weights")
+    good = {"a.bin": hashlib.sha256(b"weights").hexdigest()}
+    assert fetch_models.check([tmp_path], good) == []
+    assert "missing" in fetch_models.check([tmp_path], good | {"b.bin": "00"})[0]
+    (tmp_path / "snapshots" / "a.bin").write_bytes(b"other weights")
+    assert "tested" in fetch_models.check([tmp_path], good)[0]
 
 
 def test_frozen_setup_without_bundled_models_caches_downloads(tmp_path, monkeypatch):

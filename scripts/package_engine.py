@@ -29,7 +29,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 THEIRS = "_internal/nvidia/"  # NVIDIA's libraries in a build for its cards (build_engine.py)
-STRAY = re.compile(r"^(cudnn|cublas|cudart|cufft|cupti|curand|cusolver|cusparse|nvjitlink|nvrtc|nvtoolsext|nvperf)", re.I)
+STRAY = re.compile(r"^(?:lib)?(cudnn|cublas|cudart|cufft|cupti|curand|cusolver|cusparse|nvjitlink|nvrtc|nvtoolsext|nvperf)", re.I)
 LARGEST = 2 * 1024**3  # a file in a GitHub release must be under 2 GiB
 
 
@@ -93,7 +93,7 @@ def package(engine: Path, out: Path, gpu: str = "", version: str = "", look_up=o
         raise SystemExit(f"no {exe.name} in {engine}: build it first (scripts/build_engine.py)")
     files = sorted(p for p in engine.rglob("*") if p.is_file())
     ours = [f for f in files if not f.relative_to(engine).as_posix().startswith(THEIRS)]
-    strays = [f.relative_to(engine).as_posix() for f in ours if f.suffix.lower() in (".dll", ".so") and STRAY.match(f.name)]
+    strays = [f.relative_to(engine).as_posix() for f in ours if re.search(r"\.(dll|so)(\.[\d.]+)?$", f.name, re.I) and STRAY.match(f.name)]
     if strays:
         raise SystemExit(f"NVIDIA's, and not to be published: {', '.join(strays)} (build_engine.py drop_strays)")
     if len(ours) < len(files) and not gpu:

@@ -527,6 +527,7 @@ msgid "LATE"
 msgstr "TARD"
 
 #: engine_download.gd
+#: screens/library.gd
 #: screens/settings_screen.gd
 msgid "Looking for the song analyser…"
 msgstr "Recherche de l'analyseur de morceaux…"
