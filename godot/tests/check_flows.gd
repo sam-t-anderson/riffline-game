@@ -1578,6 +1578,8 @@ func _analyser_download() -> void:
 			var text := ""
 			for wait in 200:
 				peer.poll()
+				if peer.get_status() != StreamPeerTCP.STATUS_CONNECTED:  # (a download that was stopped)
+					break
 				if peer.get_available_bytes() > 0:
 					text += peer.get_utf8_string(peer.get_available_bytes())
 				if "\r\n\r\n" in text:
