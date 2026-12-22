@@ -369,6 +369,7 @@ func test_importer() -> void:
 	for ending in Importer.NOTE_EXTENSIONS:
 		check("\".%s\"" % ending in source, "the analyser reads .%s too" % ending)
 	_test_notes_dialog()
+	_test_hidden_files()
 	var demo := Songs.load_song("res://songs/demo", "builtin")
 	var summary := Importer.summarize(demo)
 	check(demo["chart"]["key"]["name"] in summary and "BPM" in summary, "import summary names key and tempo: " + summary)
@@ -387,6 +388,19 @@ func test_natural_harmonic() -> void:
 		"a natural harmonic: where to touch, what sounds and how (%s)" % t["detail"])
 	t = Targets.build(song, "guitar", 4, Vector2i(-1, -1), "e-standard")["targets"][0]
 	check(t["parts"][0]["midi"] == 62 and t["parts"][0]["fret"] == 3 and not t.has("tech"), "in another tuning it's fretted (%s)" % t["detail"])
+
+
+func _test_hidden_files() -> void:
+	## Files with a dot in front (a Mac's .DS_Store, the mark in a half-made copy) are hidden everywhere but on Windows:
+	## a folder the game removes goes with them in it.
+	var folder := ProjectSettings.globalize_path("user://hidden-files-test")
+	DirAccess.make_dir_recursive_absolute(folder.path_join(".more"))
+	for name in [".DS_Store", ".more/.riffline-copy", "chart.json"]:
+		var f := FileAccess.open(folder.path_join(name), FileAccess.WRITE)
+		f.store_string("x")
+		f.close()
+	Songs.remove_tree(folder)
+	check(not DirAccess.dir_exists_absolute(folder), "a folder is removed with its hidden files")
 
 
 func _test_notes_dialog() -> void:

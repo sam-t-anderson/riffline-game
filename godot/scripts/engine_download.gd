@@ -243,6 +243,7 @@ static func _remove_tree(path: String) -> void:
 	var dir := DirAccess.open(path)
 	if dir == null:
 		return
+	dir.include_hidden = true  # (a name with a dot in front is hidden everywhere but on Windows)
 	for f in dir.get_files():
 		DirAccess.remove_absolute(path.path_join(f))
 	for sub in dir.get_directories():
