@@ -1639,6 +1639,24 @@ func _analyser_download() -> void:
 	await serving.call(func(): return fetch.state in ["done", "failed"], 30.0)
 	check(fetch.state == "failed" and "wasn't right" in fetch.said and exe_there, "a download that isn't what was meant is thrown away, the one there kept (%s: %s)" % [fetch.state, fetch.said])
 	server.stop()
+	# A server that goes quiet (Wi-Fi out of reach): Stop works at once, and it gives up by itself. Neither holds up the game.
+	var quiet := TCPServer.new()
+	quiet.listen(port + 1, "127.0.0.1")
+	fetch.source = "http://127.0.0.1:%d" % (port + 1)
+	fetch.state = ""
+	fetch.start(fetch.builds[0])
+	await _wait(0.5)
+	var since := Time.get_ticks_msec()
+	fetch.cancel()
+	var took := Time.get_ticks_msec() - since
+	check(fetch.state == "" and took < 500, "a download from a server gone quiet stops at once (%d ms)" % took)
+	var patience: float = fetch._http.timeout
+	fetch._http.timeout = 0.3
+	fetch.list()
+	await _until(func(): return fetch.state != "listing")
+	check(fetch.state == "failed", "...and is given up when nothing comes (%s)" % fetch.state)
+	fetch._http.timeout = patience
+	quiet.stop()
 	fetch.source = was[0]
 	fetch.piece = was[1]
 	fetch.install_override = was[2]

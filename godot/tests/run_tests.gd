@@ -371,6 +371,7 @@ func test_importer() -> void:
 	_test_notes_dialog()
 	_test_hidden_files()
 	_test_microphone_clock()
+	_test_web_addresses()
 	var demo := Songs.load_song("res://songs/demo", "builtin")
 	var summary := Importer.summarize(demo)
 	check(demo["chart"]["key"]["name"] in summary and "BPM" in summary, "import summary names key and tempo: " + summary)
@@ -402,6 +403,16 @@ func _test_hidden_files() -> void:
 		f.close()
 	Songs.remove_tree(folder)
 	check(not DirAccess.dir_exists_absolute(folder), "a folder is removed with its hidden files")
+func _test_web_addresses() -> void:
+	var Fetcher := load("res://scripts/fetcher.gd")
+	check(Fetcher.parts("https://example.org/a/b.zip?c=d#e") == ["https", "example.org", -1, "/a/b.zip?c=d"]
+		and Fetcher.parts("http://127.0.0.1:8080") == ["http", "127.0.0.1", 8080, "/"] and Fetcher.parts("file:///etc/x").is_empty(),
+		"a web address taken apart; anything else isn't one")
+	check(Fetcher.next_place("https://a.org/x", "https://b.org/y") == "https://b.org/y" and Fetcher.next_place("http://a.org:81/x", "/y") == "http://a.org:81/y"
+		and Fetcher.next_place("https://a.org/x", "http://b.org/y") == "" and Fetcher.next_place("https://a.org/x", "") == "",
+		"a redirect is followed, but not from a safe connection to one that isn't")
+
+
 func _test_microphone_clock() -> void:
 	## When a sample was heard, from a sound card whose clock is 1 % slow and that hands over 93 ms at a time (as the
 	## silent driver does on a busy computer): it stays close, however long the song.
