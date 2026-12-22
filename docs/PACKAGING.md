@@ -29,6 +29,29 @@ files itself, so theirs say `importer="keep"`.
 **Not signed.** Windows SmartScreen warns about programs from publishers it doesn't know ("More info",
 then "Run anyway"). A code-signing certificate, or selling through Steam, avoids that.
 
+## A Linux build (Steam Deck included)
+
+GitHub makes it: Actions > **Linux game** > Run workflow (`.github/workflows/linux.yml`; it also runs by itself when
+what goes into a build changes on `main`). The finished `Riffline-<version>-linux-x64.tar.gz` stays attached to the run
+for five days. The steps are the ones above; what's different on Linux:
+
+* **It's built on an old system, to run on newer ones.** A program needs the glibc it was linked against or a newer
+  one, so the analyser is built in the `manylinux_2_28` container with `uv`'s Python, which asks for even less.
+  `scripts/check_linux_build.py` reads every program and library in the build and fails if one needs a glibc newer than
+  2.34, or a library that is neither in the build nor on every Linux. (Godot 4.8's own program asks for 2.34, from 2021:
+  Ubuntu 22.04 and Debian 12 have it, Debian 11 hasn't. The analyser needs only 2.28.)
+* **A `.tar.gz`, not a zip:** it keeps what may be run, and links between libraries.
+* **ffmpeg's libraries are in `ffmpeg/lib`, its programs in `ffmpeg/bin`:** a shared build looks for them in `../lib`.
+* **The exact packages** are in `scripts/full-build.txt`, and `scripts/fetch_models.py` gets the trained models and checks
+  that they're the ones the analyser was tested with.
+* **It's tried on other systems too:** `scripts/try_linux.sh` unpacks it on Arch (what SteamOS is made from), Debian,
+  Ubuntu and Fedora, none with Python or ffmpeg, and has it check itself there, importing a song included.
+* **It's opened in a window too** (drawn by the processor), without sound and with a sound server, and has to hear a tone
+  that's played into its microphone (`godot/tests/check_microphone.gd`). The pictures it takes are attached to the run.
+  GitHub's machines have no MIDI, so that needs a real computer.
+
+On a Steam Deck: unpack it in Desktop Mode, right-click `Riffline.x86_64`, **Add to Steam**.
+
 The version is in `src/riffline/__init__.py`, `pyproject.toml`, `godot/project.godot` and
 `godot/export_presets.cfg`; a test checks that they agree.
 
@@ -111,8 +134,8 @@ oblige you to offer its source code. A "shared" build is best. `build_engine.py`
 ffprobe, the libraries they share and the licence from it, half the size of two static programs, and
 the LGPL asks that its libraries can be swapped.
 
-**Verified on Windows 11 (December 2026):** both builds, made and checked as above. Not yet built or
-run on macOS or Linux.
+**Verified (December 2026):** both builds on Windows 11, made and checked as above, and the full one on Linux (see *A
+Linux build*). Not yet built or run on macOS.
 
 **macOS signing:** the analyser contains its own executables and libraries;
 sign every one of them (`codesign --deep` is not enough for notarization: sign

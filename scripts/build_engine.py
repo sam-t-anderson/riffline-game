@@ -95,9 +95,10 @@ def pyinstaller_args(full: bool, work: Path, dist: Path) -> list[str]:
 def drop_strays(out: Path) -> None:
     """Without the two NVIDIA files other packages bring along: nothing here uses them (CTranslate2 runs on the
     processor; PyTorch finds cuDNN in NVIDIA's own package), and what's published holds nothing of NVIDIA's
-    (scripts/package_engine.py)."""
-    for stray in ("ctranslate2/cudnn64_9.dll", "torch/lib/nvToolsExt64_1.dll"):
-        (out / "_internal" / stray).unlink(missing_ok=True)
+    (scripts/package_engine.py). Nor numba's part for Intel's TBB, a library that isn't here: numba does without."""
+    for stray in ("ctranslate2/cudnn64_9.dll", "torch/lib/nvToolsExt64_1.dll", "numba/np/ufunc/tbbpool.*"):
+        for path in (out / "_internal").glob(stray):
+            path.unlink()
 
 
 def copy_models(out: Path) -> None:
@@ -114,7 +115,8 @@ def copy_models(out: Path) -> None:
     target = out / "models" / "hf" / "hub"
     target.mkdir(parents=True, exist_ok=True)
     for folder in found:
-        shutil.copytree(folder, target / folder.name, dirs_exist_ok=True, symlinks=False)
+        # (where links work, "snapshots" has links to the files in "blobs": one real copy is enough)
+        shutil.copytree(folder, target / folder.name, dirs_exist_ok=True, symlinks=False, ignore=shutil.ignore_patterns("blobs"))
     print("bundled models:", ", ".join(p.name for p in found))
     # Beat This! downloads its checkpoint into torch's hub cache on first use.
     import torch
@@ -131,17 +133,24 @@ def copy_models(out: Path) -> None:
 
 def ship_ffmpeg(ffmpeg: Path, out: Path) -> list[str]:
     """Copy an ffmpeg into out/ffmpeg/ with what it needs: ffprobe (reads titles, artists and
-    lyrics) and, for a "shared" build, its libraries. Returns the names."""
+    lyrics) and, for a "shared" build, its libraries. Returns the names. On Linux a shared build
+    looks for those in ../lib, so there it's ffmpeg/bin/ and ffmpeg/lib/."""
     target = out / "ffmpeg"
     shutil.rmtree(target, ignore_errors=True)
     target.mkdir(parents=True)
-    wanted = [ffmpeg, ffmpeg.with_name(ffmpeg.name.replace("ffmpeg", "ffprobe"))]
+    programs = [ffmpeg, ffmpeg.with_name(ffmpeg.name.replace("ffmpeg", "ffprobe"))]
+    beside, in_lib = [], []
     for library in ("avcodec", "avdevice", "avfilter", "avformat", "avutil", "postproc", "swresample", "swscale"):
-        wanted += sorted(ffmpeg.parent.glob(f"{library}-*.dll"))                    # Windows: beside it
-        wanted += sorted((ffmpeg.parent.parent / "lib").glob(f"lib{library}.so.*"))  # Linux: ../lib
-    found = [p for p in wanted if p.exists()]
-    for path in found:
-        shutil.copy2(path, target / path.name)
+        beside += sorted(ffmpeg.parent.glob(f"{library}-*.dll"))
+        # Each is there as libx.so.63.24.100 and by shorter names that link to it. Programs ask for libx.so.63.
+        in_lib += sorted(p for p in (ffmpeg.parent.parent / "lib").glob(f"lib{library}.so.*") if p.name.count(".") == 2)
+    found = []
+    for paths, folder in ((programs + beside, target / "bin" if in_lib else target), (in_lib, target / "lib")):
+        for path in paths:
+            if path.exists():
+                folder.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(path, folder / path.name)
+                found.append(path)
     for licence in (ffmpeg.parent / "LICENSE.txt", ffmpeg.parent.parent / "LICENSE.txt"):
         if licence.exists():
             shutil.copy2(licence, target / "LICENSE.txt")
@@ -160,7 +169,8 @@ def clean_env() -> dict[str, str]:
 
 
 def shipped_ffmpeg(out: Path) -> Path | None:
-    return next((p for p in (out / "ffmpeg").glob("ffmpeg*") if p.stem == "ffmpeg"), None)
+    places = (out / "ffmpeg", out / "ffmpeg" / "bin")
+    return next((p for place in places for p in place.glob("ffmpeg*") if p.stem == "ffmpeg" and p.is_file()), None)
 
 
 def make_m4a(ffmpeg: Path, target: Path) -> Path:

@@ -6,7 +6,7 @@
 Needs Godot 4.8 with its export templates installed (Editor > Manage Export
 Templates). Afterwards the finished game tries itself out (godot/scripts/self_check.gd) without this
 computer's Python, ffmpeg or settings: its sounds, fonts and licences, and one song imported, played
-and saved. --zip then packs it into Riffline-<version>-<os>.zip. The result, in build/<os>/, runs on a machine with no Python:
+and saved. --zip then packs it into Riffline-<version>-<os>.zip (.tar.gz on Linux). The result, in build/<os>/, runs on a machine with no Python:
 
     Windows   build/windows/Riffline.exe + riffline-engine/
     Linux     build/linux/Riffline.x86_64 + riffline-engine/
@@ -25,6 +25,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import zipfile
 from pathlib import Path
@@ -108,6 +109,15 @@ FIRST_TIME = """
 The first time, Windows may say it protected your PC, because this copy isn't signed by a publisher
 it knows. If you trust where you got it, choose More info and then Run anyway.
 """
+FIRST_TIME_LINUX = """
+It needs a Linux from 2022 or later (Ubuntu 22.04, Debian 12, Fedora 35, or newer ones).
+
+If nothing happens when you open it, allow it to run: right-click it, Properties, Permissions,
+"Is executable" (or, in a terminal in this folder: chmod +x {program}).
+
+On a Steam Deck: in Desktop Mode, right-click {program} and choose Add to Steam. It's then in
+your library in Gaming Mode too.
+"""
 
 
 def version() -> str:
@@ -116,7 +126,8 @@ def version() -> str:
 
 
 def add_read_me(target: Path, platform: str) -> None:
-    text = READ_ME.format(version=version(), program=target.name, first_time=FIRST_TIME if platform == "win32" else "",
+    first_time = FIRST_TIME if platform == "win32" else FIRST_TIME_LINUX.format(program=target.name)
+    text = READ_ME.format(version=version(), program=target.name, first_time=first_time,
                           kept=r"%APPDATA%\Riffline" if platform == "win32" else "~/.local/share/Riffline")
     (target.parent / "READ ME.txt").write_text(text, encoding="utf-8", newline="\r\n" if platform == "win32" else "\n")
     shutil.copy2(ROOT / "LICENSE", target.parent / "LICENSE.txt")
@@ -145,12 +156,26 @@ def self_check(target: Path) -> bool:
 
 
 def pack(target: Path, folder: str) -> Path:
-    """Everything in one zip, inside a folder called Riffline."""
-    out = target.parent.parent / f"Riffline-{version()}-{folder}-x64.zip"
+    """Everything in one zip, inside a folder called Riffline. On Linux a .tar.gz: a zip would lose what may be run
+    (some programs that unpack them don't say), and hold every library that's there under two names twice."""
+    name = f"Riffline-{version()}-{folder}-x64"
+    if folder == "linux":
+        out = target.parent.parent / f"{name}.tar.gz"
+        with tarfile.open(out, "w:gz", compresslevel=6) as t:
+            t.add(target.parent, "Riffline", filter=nobodys)
+        return out
+    out = target.parent.parent / f"{name}.zip"
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as z:
         for path in sorted(p for p in target.parent.rglob("*") if p.is_file()):
             z.write(path, Path("Riffline") / path.relative_to(target.parent))
     return out
+
+
+def nobodys(entry: tarfile.TarInfo) -> tarfile.TarInfo:
+    """Without the name and number of who built it."""
+    entry.uid = entry.gid = 0
+    entry.uname = entry.gname = ""
+    return entry
 
 
 def main() -> int:

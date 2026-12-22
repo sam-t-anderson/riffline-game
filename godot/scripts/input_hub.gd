@@ -35,19 +35,17 @@ var _plugin: Object
 const REFRESH_EVERY := 3.0
 const QUIET := 1.5
 var _known: PackedStringArray = PackedStringArray()
+var _open := false
 var _last_note_usec := 0
 var _since_refresh := 0.0
 
 
 func _ready() -> void:
 	if DisplayServer.get_name() == "headless":
-		# Tests and the test-play bot (which sends its notes directly). Opening MIDI on a machine
-		# with no sound system (CI's Linux runners) crashes Godot's ALSA driver.
-		return
+		return  # tests and the test-play bot (which sends its notes directly)
 	if OS.get_name() in ["Windows", "macOS", "Linux", "FreeBSD", "Web"]:
-		OS.open_midi_inputs()
 		native_midi = true
-		_known = OS.get_connected_midi_inputs()
+		refresh_devices()
 	elif Engine.has_singleton("RifflineMidi"):
 		# Only where Godot has no MIDI of its own, so notes never arrive twice.
 		attach_plugin(Engine.get_singleton("RifflineMidi"))
@@ -117,9 +115,21 @@ func _process(delta: float) -> void:
 	refresh_devices()
 
 
+static func safe_to_open() -> bool:
+	## Linux: Godot's MIDI crashes when it was started without sound (--audio-driver Dummy never loads ALSA, which it needs),
+	## and where the system has no MIDI every try would only write errors to the terminal.
+	if OS.get_name() != "Linux":
+		return true
+	return AudioServer.get_driver_name() != "Dummy" and DirAccess.dir_exists_absolute("/dev/snd") and "seq" in DirAccess.get_files_at("/dev/snd")
+
+
 func refresh_devices() -> void:
-	OS.close_midi_inputs()
+	if not safe_to_open():
+		return
+	if _open:
+		OS.close_midi_inputs()
 	OS.open_midi_inputs()
+	_open = true
 	var now := OS.get_connected_midi_inputs()
 	if now != _known:
 		_known = now

@@ -2433,6 +2433,23 @@ func test_safe_files() -> void:
 		and Fetch.where_it_goes("nvidia/cusparselt/LICENSE.txt") == "_internal/nvidia/cusparselt/LICENSE.txt"
 		and Fetch.where_it_goes("nvidia/cu13/include/cublas.h") == "" and Fetch.where_it_goes("nvidia_cublas-13.4.1.3.dist-info/RECORD") == ""
 		and Fetch.where_it_goes("evil.dll") == "", "...their libraries and licences are put in place, the rest left")
+	var fetched := OS.get_user_data_dir().path_join("unpack-check-%d" % OS.get_process_id())
+	DirAccess.make_dir_recursive_absolute(fetched)
+	var packer := ZIPPacker.new()
+	packer.open(fetched.path_join("a.zip"))
+	for name in ["riffline-engine", "ffmpeg/bin/ffmpeg", "models/weights.bin"]:
+		packer.start_file(name)
+		packer.write_file(name.to_utf8_buffer())
+		packer.close_file()
+	packer.close()
+	var went: String = Fetch._unpack(fetched.path_join("a.zip"), fetched.path_join("new"), false)
+	var may_run := func(name: String) -> bool:
+		return FileAccess.get_unix_permissions(fetched.path_join("new").path_join(name)) & FileAccess.UNIX_EXECUTE_OWNER != 0
+	check(went == "" and FileAccess.get_file_as_string(fetched.path_join("new/ffmpeg/bin/ffmpeg")) == "ffmpeg/bin/ffmpeg", "a download is unpacked")
+	if OS.get_name() != "Windows":
+		check(may_run.call("riffline-engine") and may_run.call("ffmpeg/bin/ffmpeg") and not may_run.call("models/weights.bin"),
+			"...and its programs may be run (Linux and macOS ask)")
+	Fetch._remove_tree(fetched)
 
 	# The window opens where it was, if that's still on a screen.
 	var Main := load("res://scripts/main.gd")

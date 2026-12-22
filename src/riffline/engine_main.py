@@ -5,7 +5,8 @@ Built into a standalone program by scripts/build_engine.py, so players need no
 Python. When frozen it also looks beside itself for:
 
     ffmpeg/          ffmpeg and ffprobe with their libraries (or just ffmpeg(.exe) itself):
-                     decodes AAC, ALAC, DSD, WMA and other formats, and reads titles and artists
+                     decodes AAC, ALAC, DSD, WMA and other formats, and reads titles and artists.
+                     On Linux the programs are in ffmpeg/bin, their libraries in ffmpeg/lib
     models/hf/       Demucs weights (the "full" build), used offline
 """
 
@@ -32,7 +33,7 @@ def cache_dir() -> Path:
 
 def configure_frozen(here: Path, cache: Path) -> None:
     """Point ffmpeg and the model caches at the right places. (Compiled code: engine/compiled.py.)"""
-    for place in (here / "ffmpeg", here):
+    for place in (here / "ffmpeg", here / "ffmpeg" / "bin", here):
         for name in ("ffmpeg.exe", "ffmpeg"):
             if (place / name).is_file():
                 os.environ.setdefault("RIFFLINE_FFMPEG", str(place / name))

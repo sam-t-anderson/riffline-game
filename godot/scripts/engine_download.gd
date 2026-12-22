@@ -20,6 +20,7 @@ signal terms_ready(build: Dictionary, text: String)  ## to be accepted (accept()
 const SOURCE := "https://github.com/sam-t-anderson/riffline-game/releases/download/analyser-0.1.0"  ## where the analyser's builds are ("": none to offer)
 const PIECE := 32 * 1024 * 1024  ## bytes asked for at a time
 const TRIES := 4  ## times a piece is asked for before giving up
+const PROGRAMS := ["riffline-engine", "ffmpeg", "ffprobe"]  ## in the download, on Linux and macOS
 const NOTE := "download.json"  ## in the analyser's folder: which download it is
 
 static var source := SOURCE  ## (tests set their own)
@@ -368,6 +369,8 @@ static func _unpack(part: String, fresh: String, package: bool) -> String:
 			zip.close()
 			return Words.t("Couldn't save the download: is the disk full?")
 		out.close()
+		if name.get_file() in PROGRAMS and OS.get_name() != "Windows":  # (a zip read here doesn't say what may be run)
+			FileAccess.set_unix_permissions(path, 0x1ed)  # rwxr-xr-x
 	zip.close()
 	return ""
 

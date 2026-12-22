@@ -184,7 +184,9 @@ Screenshots from the Godot game, playing its own demo song.
 
 * **`godot/`: the Godot game** (Godot 4.8), the version heading for Steam,
   the App Store and Google Play. Open `godot/project.godot` in Godot and press
-  Play. Phones and tablets: see [docs/MOBILE.md](docs/MOBILE.md).
+  Play. Builds with everything in them, for Windows and for Linux (Steam Deck
+  included): see [docs/PACKAGING.md](docs/PACKAGING.md). Phones and tablets: see
+  [docs/MOBILE.md](docs/MOBILE.md).
 * **`src/riffline/game/`: the Python game** (pygame-ce), the original desktop
   prototype. Both games have the same instruments, views, practice tools,
   tutorials and "Learn this song" walkthroughs (tests on both sides check that

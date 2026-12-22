@@ -79,3 +79,7 @@ def test_nothing_of_nvidias_slips_into_a_download(tmp_path):
     (engine / "_internal" / "ctranslate2" / "cudnn64_9.dll").write_bytes(b"NVIDIA's")
     with pytest.raises(SystemExit, match="cudnn64_9"):
         package_engine.package(engine, tmp_path / "downloads", version="9.9")
+    (engine / "_internal" / "ctranslate2" / "cudnn64_9.dll").unlink()
+    (engine / "_internal" / "ctranslate2" / "libcudnn-2ef5ed5c.so.9.1.0").write_bytes(b"NVIDIA's, on Linux")
+    with pytest.raises(SystemExit, match="libcudnn"):
+        package_engine.package(engine, tmp_path / "downloads", version="9.9")

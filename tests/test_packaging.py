@@ -2,6 +2,7 @@
 import importlib.util
 import re
 import sys
+import tarfile
 import time
 from pathlib import Path
 
@@ -31,14 +32,81 @@ def test_the_demos_sounds_are_exported_as_they_are():
         assert 'importer="keep"' in sound.with_name(sound.name + ".import").read_text(encoding="utf-8"), sound
 
 
-def test_a_stuck_export_is_stopped():
+def script(name):
     sys.path.insert(0, str(ROOT / "scripts"))
-    spec = importlib.util.spec_from_file_location("package_game", ROOT / "scripts" / "package_game.py")
-    package_game = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(package_game)
+    spec = importlib.util.spec_from_file_location(name, ROOT / "scripts" / f"{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_the_full_analysers_packages_are_all_listed():
+    """scripts/full-build.txt has everything pyproject.toml asks the full analyser to have, at one version each."""
+    collect = script("collect_licences")
+    lines = [l for l in (ROOT / "scripts" / "full-build.txt").read_text(encoding="utf-8").splitlines() if l and not l.startswith("#")]
+    listed = {collect.canonical(l.split("==")[0]) for l in lines}
+    assert all("==" in l for l in lines)
+    wanted = {collect.canonical(re.split(r"[^\w.-]", r, maxsplit=1)[0]) for r in collect.roots(True)}
+    assert wanted <= listed, wanted - listed
+    assert "av" not in listed  # (GPL libraries)
+
+
+def test_the_linux_game_is_packed_as_it_is(tmp_path):
+    """Its programs may be run once unpacked, a link stays a link, and who built it isn't in it."""
+    package_game = script("package_game")
+    build = tmp_path / "linux"
+    (build / "riffline-engine").mkdir(parents=True)
+    (build / "Riffline.x86_64").write_bytes(b"game")
+    (build / "Riffline.x86_64").chmod(0o755)
+    (build / "riffline-engine" / "weights.bin").write_bytes(b"x" * 1000)
+    package_game.add_read_me(build / "Riffline.x86_64", "linux")
+    text = (build / "READ ME.txt").read_text(encoding="utf-8")
+    assert "Steam Deck" in text and "chmod +x Riffline.x86_64" in text and "Windows" not in text and "{" not in text
+    if sys.platform != "win32":
+        (build / "riffline-engine" / "same.bin").symlink_to("weights.bin")
+    packed = package_game.pack(build / "Riffline.x86_64", "linux")
+    assert packed.name == f"Riffline-{riffline.__version__}-linux-x64.tar.gz"
+    with tarfile.open(packed) as t:
+        entries = {e.name: e for e in t.getmembers()}
+    assert "Riffline/riffline-engine/weights.bin" in entries and all(e.uname == "" and e.uid == 0 for e in entries.values())
+    if sys.platform != "win32":
+        assert entries["Riffline/Riffline.x86_64"].mode & 0o111 and entries["Riffline/riffline-engine/same.bin"].issym()
+
+
+def test_a_stuck_export_is_stopped():
+    package_game = script("package_game")
     started = time.time()
     assert package_game.run_for([sys.executable, "-c", "import time; time.sleep(60)"], 1.0) is False
     assert time.time() - started < 15
     assert package_game.run_for([sys.executable, "-c", "pass"], 30.0) is True
     with pytest.raises(SystemExit):
         package_game.run_for([sys.executable, "-c", "raise SystemExit(3)"], 30.0)
+
+
+def test_what_a_linux_library_needs():
+    check = script("check_linux_build")
+    said = """
+Dynamic Section:
+  NEEDED               libasound.so.2
+  NEEDED               libc.so.6
+  SONAME               libx.so.1
+
+Version References:
+  required from libc.so.6:
+    0x069691b4 0x00 03 GLIBC_2.34
+    0x09691a75 0x00 02 GLIBC_2.2.5
+  required from libstdc++.so.6:
+    0x056bafd3 0x00 04 CXXABI_1.3
+"""
+    assert check.read_elf(said) == {"glibc": "2.34", "needs": ["libasound.so.2", "libc.so.6"]}
+    assert check.read_elf("nothing")["glibc"] == "" and check.number("2.4") < check.number("2.28")
+    assert check.EVERYWHERE.match("libstdc++.so.6") and not check.EVERYWHERE.match("libcrypto.so.3")
+
+
+def test_what_the_build_leaves_out(tmp_path):
+    ufunc = tmp_path / "_internal" / "numba" / "np" / "ufunc"
+    ufunc.mkdir(parents=True)
+    for name in ("tbbpool.cpython-314-x86_64-linux-gnu.so", "workqueue.cpython-314-x86_64-linux-gnu.so"):
+        (ufunc / name).write_bytes(b"")
+    script("build_engine").drop_strays(tmp_path)
+    assert [p.name.split(".")[0] for p in ufunc.iterdir()] == ["workqueue"]
