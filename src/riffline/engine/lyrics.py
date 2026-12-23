@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import difflib
 import re
+import sys
 import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -27,6 +28,7 @@ LINE_TIME = re.compile(r"\[(\d+):(\d+(?:\.\d+)?)\]")
 WORD_TIME = re.compile(r"<(\d+):(\d+(?:\.\d+)?)>")
 META = re.compile(r"^\[(ar|ti|al|au|by|length|re|ve|offset|#):?([^\]]*)\]\s*$", re.I)
 HEARD = "heard in the vocals"  # where lyrics came from, when nobody gave any
+BY_CHANCE = 1.5  # this many times the words that match by chance have to match, or what was heard says nothing
 PHRASE_GAP = 0.6  # seconds of silence between sung notes that ends a phrase
 
 
@@ -220,6 +222,13 @@ def _pairs(written: list[str], heard: list[str]) -> list[tuple[int, int]]:
     return out[::-1]
 
 
+def _surely(written: list[str], heard: list[tuple[float, str]]) -> list[tuple[int, float]]:
+    """(which written word, when it was heard), leaving out pairs on their own: with none near them both in the text
+    and in time, they're chance."""
+    at = [(i, heard[j][0]) for i, j in _pairs(written, [w for _, w in heard])]
+    return [(i, t) for i, t in at if any(k != i and abs(k - i) <= 5 and abs(u - t) <= 1.0 + 1.5 * abs(k - i) for k, u in at)]
+
+
 def matched(lines: list[Line], heard: list[tuple[float, str]], notes: list[dict], duration: float, count) -> list[dict] | None:
     """The words of plain lyrics at the times they were heard, [(time, word), ...]; the ones that weren't heard as
     written go between those, over the notes there. None when too little of the text was heard to go by."""
@@ -227,11 +236,11 @@ def matched(lines: list[Line], heard: list[tuple[float, str]], notes: list[dict]
     heard = [(t, _plain(w)) for t, w in heard if _plain(w)]
     if len(flat) < 2 or len(heard) < 2:
         return None
-    pairs = _pairs([_plain(w) for w, _ in flat], [w for _, w in heard])
-    at = [(i, heard[j][0]) for i, j in pairs]
-    # A pair on its own, with none near it both in the text and in time, is chance.
-    at = [(i, t) for i, t in at if any(k != i and abs(k - i) <= 5 and abs(u - t) <= 1.0 + 1.5 * abs(k - i) for k, u in at)]
-    if len(at) < max(2, 0.15 * len(flat)):
+    written = [_plain(w) for w, _ in flat]
+    at = _surely(written, heard)
+    # The same words heard in the opposite order can only match by chance: that many pairs say nothing.
+    by_chance = len(_surely(written, [(t, w) for (t, _), (_, w) in zip(heard, reversed(heard))]))
+    if len(at) < max(2, 0.15 * len(flat), BY_CHANCE * by_chance):
         return None
     out: list[dict] = []
 
@@ -375,8 +384,9 @@ def heard_in(folder: Path, track: dict) -> list[list]:
         return []
     try:
         from .decode import load_audio
-        return words_heard(transcribe(load_audio(stem, 16000), 16000))
-    except Exception:  # (they can still be spread over the notes)
+        return words_heard(transcribe(load_audio(stem, 16000).mean(axis=0), 16000))
+    except Exception as problem:  # whatever it is, they can still be spread over the notes
+        print(f"warning: the vocals couldn't be listened to: {type(problem).__name__}: {problem}", file=sys.stderr)
         return []
 
 

@@ -139,6 +139,38 @@ def test_lyrics_of_another_song_are_not_forced_onto_what_was_heard():
     assert lyrics.align(lyrics.parse(other), notes, 70.0, sung) == lyrics.align(lyrics.parse(other), notes, 70.0)
 
 
+def test_words_that_match_by_chance_are_nothing_to_go_by():
+    sung, text = _verse()
+    notes = [{"t": t, "d": 0.4, "midi": 60} for t, _ in sung]
+    muddled = [(t, w) for (t, _), (_, w) in zip(sung, sung[::-1])]  # the right words, none where it's sung
+    assert lyrics.align(lyrics.parse(text), notes, 70.0, muddled) == lyrics.align(lyrics.parse(text), notes, 70.0)
+
+
+def test_new_lyrics_listen_to_the_songs_vocals(tmp_path, monkeypatch):
+    """The stem is stereo and the model takes one channel."""
+    import soundfile as sf
+
+    sung, text = _verse()
+    (tmp_path / "stems").mkdir()
+    sf.write(tmp_path / "stems" / "vocals.wav", np.zeros((44100, 2), dtype=np.float32), 44100)
+    (tmp_path / "chart.json").write_text(json.dumps({"song": {"durationSec": 70.0}, "tracks": {"vocals": {
+        "instrument": "vocals", "notes": [{"t": t, "d": 0.4, "midi": 60} for t, _ in sung], "lyrics": [], "lyricsSource": "provided"}}}), encoding="utf-8")
+    asked = []
+
+    def listen(vocals, sr):
+        asked.append((vocals.shape, sr))
+        return [lyrics.Line(" ".join(w for _, w in sung), sung[0][0], [t for t, _ in sung], [w for _, w in sung])]
+
+    monkeypatch.setattr(lyrics, "transcriber_available", lambda: True)
+    monkeypatch.setattr(lyrics, "transcribe", listen)
+    lyrics.attach(tmp_path, text)
+    assert asked == [((16000,), 16000)]
+    track = json.loads((tmp_path / "chart.json").read_text(encoding="utf-8"))["tracks"]["vocals"]
+    assert [w["t"] for w in track["lyrics"]] == pytest.approx([t for t, _ in sung], abs=0.02) and len(track["heard"]) == len(sung)
+    lyrics.attach(tmp_path, text)  # what was heard is kept: nobody has to listen again
+    assert len(asked) == 1
+
+
 def test_correcting_heard_lyrics_keeps_their_times(tmp_path):
     import json
 

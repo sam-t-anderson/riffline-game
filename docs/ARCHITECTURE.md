@@ -529,6 +529,14 @@ In the game `harmony.gd` makes up a voice for songs without one: for every note 
 chosen, all together, by the cheapest way through (thirds are free; notes outside the key or the chord cost,
 and so does moving more than the tune does). `guide_tone.gd` sings a part as one track along the song.
 
+### Lyrics without times
+`lyrics.py` matches plain text with the words the speech model hears in the vocals and takes their times. Both are in
+order, so it's the best way through: longer words count for more, a word heard nearly right for less, and words heard one
+after the other as they're written for more again. A match with no other near it is chance and left out. If the rest
+isn't one and a half times what the same words give in the opposite order, the text isn't what was heard. The words in
+between go on as many unmatched words if that's what was heard there, else over the notes; without the model, all of
+them go over the notes. What was heard stays in the chart (`heard`), so correcting a word keeps the timing.
+
 ### Words in any alphabet
 `text.py` is for what comes from other programs. A lyrics file that isn't UTF-8 is read in the old code page that makes
 the most sense of it (Japanese by its hiragana, Korean and Chinese by their everyday characters, the rest by which

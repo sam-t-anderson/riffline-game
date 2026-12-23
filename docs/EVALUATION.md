@@ -189,6 +189,21 @@ allows. Tried, and not kept:
   → 5.7. Rap hardly pauses, so its "phrases" are long (13 in a song of 518 notes and syllables), and lines put to the
   wrong one are further out than spreading evenly. Lyrics with times (.lrc) don't have this problem.
 
+**Plain lyrics matched with the words the model hears** (`lyrics.matched`) came after this, so the two rows above about
+lyrics as text are from before it; it hasn't been measured on those songs. What has been measured is two verses written
+for it, read by the voices that come with Windows (which say when each word begins) at about four words a second with a
+break of 7 s in the middle, mixed over the demo song and separated again:
+
+| words placed | within 0.15 s | 0.3 s | 1 s | furthest |
+|---|---|---|---|---|
+| spread evenly (as before) | 29 to 40% | 45 to 64% | 96 to 98% | 7.9 s |
+| matched | 97 to 98% | 99 to 100% | 100% | 0.4 s |
+
+That's as easy as it gets: a computer speaks clearly and evenly, and the model heard every word but one of each verse. With words
+swapped for others, dropped or made up at random, matching still puts 95 to 97% within 0.3 s with 40% of them wrong,
+86 to 87% with 60% and 54 to 61% with 80%, where evenly spread is as good. Matches have to be one and a half times as many as the
+same words give in the opposite order, which is what chance gives; under that the words are spread evenly.
+
 ### Notes from a file (December 2026)
 
 How close `align.py` puts written notes to where they're played. The scores were exported from the game (notes
