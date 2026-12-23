@@ -728,7 +728,7 @@ func _tuning_choice(song: Dictionary, play_as: String) -> void:
 			label += tr(" (%d notes moved an octave)") % int(alt["octaveShifted"])
 		options.append([alt["id"], label, true])
 	if not own.is_empty():
-		options.append(["own", tr("Your %s") % own["name"], true])
+		options.append(["own", tr("Your %s") % (tr(own["label"]) + own["name"].trim_prefix(own["label"])), true])
 	_details.add_child(UI.label(tr("Tuning"), 14, D.MUTED))
 	_details.add_child(UI.segmented(options, main.settings.tuning_for(song["id"], play_as), func(v):
 		if v == track["tuning"]["id"] and own.is_empty():

@@ -367,18 +367,30 @@ static func segmented(options: Array, current, on_change: Callable) -> HBoxConta
 
 
 static func _fit_words(row: HBoxContainer) -> void:
-	## One size for the whole row, small enough for its longest word (some languages need it).
+	## One size for the whole row, small enough for its longest word (some languages need it), and slimmer edges
+	## where the words would be hard to read otherwise.
 	var usual := 16 if compact() else 18
-	var fits := usual
 	var count := row.get_child_count()
-	for b in row.get_children():  # (they share the row equally, and haven't been told their size yet)
-		var style: StyleBox = b.get_theme_stylebox("normal")
-		var room: float = (row.size.x - row.get_theme_constant("separation") * (count - 1)) / count - style.get_margin(SIDE_LEFT) - style.get_margin(SIDE_RIGHT)
-		var wide: float = b.get_theme_font("font").get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, usual).x
-		if wide > room and wide > 0.0:
-			fits = mini(fits, int(usual * room / wide))
-	for b in row.get_children():
-		b.add_theme_font_size_override("font_size", maxi(12, fits))
+	var share := (row.size.x - row.get_theme_constant("separation") * (count - 1)) / count  # (they haven't been told their size yet)
+	for slim in [false, true]:
+		var fits := usual
+		for b in row.get_children():
+			for state in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
+				b.remove_theme_stylebox_override(state)
+				if slim:
+					var style: StyleBox = b.get_theme_stylebox(state).duplicate()
+					style.content_margin_left = 4
+					style.content_margin_right = 4
+					b.add_theme_stylebox_override(state, style)
+			var edge: StyleBox = b.get_theme_stylebox("normal")
+			var room := share - edge.get_margin(SIDE_LEFT) - edge.get_margin(SIDE_RIGHT)
+			var wide: float = b.get_theme_font("font").get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, usual).x
+			if wide > room and wide > 0.0:
+				fits = mini(fits, int(usual * room / wide))
+		for b in row.get_children():
+			b.add_theme_font_size_override("font_size", maxi(12, fits))
+		if fits >= 12:
+			return
 
 
 static var _chosen_knob: ImageTexture

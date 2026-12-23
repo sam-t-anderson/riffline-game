@@ -11,6 +11,7 @@ const Instruments := preload("res://scripts/instruments.gd")
 const Hands := preload("res://scripts/hands.gd")
 const Songs := preload("res://scripts/songs.gd")
 const Lyrics := preload("res://scripts/lyrics.gd")
+const Words := preload("res://scripts/words.gd")
 
 const DIV := 4  ## divisions per quarter note: a sixteenth-note grid
 const PARTS := ["vocals", "guitar", "bass", "keys", "drums"]
@@ -36,7 +37,7 @@ static func save(chart: Dictionary, path: String, include_lyrics := false) -> St
 	## Writes the file; returns "" or what went wrong.
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f == null:
-		return "Couldn't write %s (%s)." % [path.get_file(), error_string(FileAccess.get_open_error())]
+		return Words.t("Couldn't write %s (%s).") % [path.get_file(), error_string(FileAccess.get_open_error())]
 	f.store_string(build(chart, include_lyrics))
 	f.close()
 	return ""

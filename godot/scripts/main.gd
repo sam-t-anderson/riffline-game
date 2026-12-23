@@ -1,5 +1,6 @@
 ## Riffline: owns the shared services (settings, audio, input) and switches screens.
-## Run with `-- --screenshots=DIR` to render every screen to PNG and quit.
+## Run with `-- --screenshots=DIR` to render every screen to PNG and quit (with --in-language=ja in that language, also
+## one that's still a draft).
 extends Control
 
 const SongFolders := preload("res://scripts/song_folders.gd")
@@ -104,6 +105,9 @@ func _ready() -> void:
 			pretend_view = Vector2(float(wh[0]), float(wh[1]))
 		elif arg.begins_with("--notch="):
 			pretend_notch = float(arg.split("=", true, 1)[1])
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--in-language=") and not screenshot_dir.is_empty():
+			settings.data["language"] = arg.split("=", true, 1)[1]
 	if pretend_view != Vector2.ZERO:
 		get_window().size = Vector2i(pretend_view)
 	scores = Scores.new()

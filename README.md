@@ -119,9 +119,9 @@ you play along on the real thing.
   stick), each with its sound; "Add songs from a folder…" brings them all in on another computer, or a phone
   that reads the same cloud folder. Songs that are there already aren't copied twice, and a copy cut off half
   way never shows up as a song.
-* **Other languages:** every text in the game can be translated. Spanish, French, German and Brazilian
-  Portuguese are there as first drafts, and [anyone can improve them or add another](docs/TRANSLATING.md)
-  without building anything.
+* **Other languages:** every text in the game can be translated. Spanish, French, German, Brazilian
+  Portuguese, Russian and Japanese are there as first drafts, and
+  [anyone can improve them or add another](docs/TRANSLATING.md) without building anything.
 * **Screen readers:** menus, settings, song lists and results can be used with a screen reader (NVDA,
   Narrator): every button and setting has a name, the charts and the tuner say what they show, and messages
   are read out as they come up. "Reduce motion" and "High contrast" come on by themselves when Windows asks
