@@ -33,7 +33,7 @@ const SILENT := ["backdrop.gd"]
 const NAMES := ["A score with a fairly long name of its own.musicxml", "The right hand of the grand piano", "The left hand of the grand piano", "Kit",
 	"The Unreasonably Long Title of a Song That Goes On (Live at the Old Theatre, 2019 Remaster)",
 	"Somebody & the Very Long Band Name Orchestra", "First Light (demo)", "Another song", "A setlist with a fairly long name", "A setlist", "Riffline",
-	"RIFFLINE", "Drop D", "E Standard", "E standard", "B standard", "Alesis", "Nitro Max", "Launchpad", "Godot", "Default", "English", "Español", "Français", "Deutsch", "Português", "Language", "Tryout",
+	"RIFFLINE", "Drop D", "E Standard", "E standard", "B standard", "Alesis", "Nitro Max", "Launchpad", "Godot", "Default", "English", "Español", "Français", "Deutsch", "Português", "Русский", "日本語", "Language", "Tryout",
 	"standard", "Backspace", "README", "Wi-Fi", "MIDI", "Mine",
 	"maj", "min", "sus", "dim", "aug", "add"]  # (kinds of chord)
 
@@ -141,8 +141,9 @@ func _look(where: String) -> void:
 		_without_mouse(window, window, where)
 	for box in main.current.get_children():  # a window over it
 		if box is AcceptDialog and box.visible:
-			if box.size.x > main.get_viewport_rect().size.x or box.size.y > main.get_viewport_rect().size.y:
-				_report("the window \"%s\" is bigger than the screen" % box.title, where)
+			var with_title: float = box.size.y + box.get_theme_constant("title_height")
+			if box.size.x > main.get_viewport_rect().size.x or with_title > main.get_viewport_rect().size.y:
+				_report("the window \"%s\" is bigger than the screen (%d x %d)" % [box.title, box.size.x, with_title], where)
 			for c in box.get_children(true):
 				if c is Control:
 					_examine(c, where, Rect2(Vector2.ZERO, box.size), false)
@@ -434,8 +435,8 @@ func _spoken(c: Control) -> String:
 		words = c.get_parsed_text()
 	elif c is LineEdit or c is TextEdit:
 		words = c.placeholder_text
-	# A word, not a sign: "▶ / ❚❚" and "II" (pause) say nothing useful.
-	var word := RegEx.create_from_string("[\\p{L}\\p{N}]{2,}|^\\s*\\d\\s*$").search(words)
+	# A word, not a sign: "▶ / ❚❚" and "II" (pause) say nothing useful. (One Chinese character is a word.)
+	var word := RegEx.create_from_string("[\\p{L}\\p{N}]{2,}|\\p{Han}|^\\s*\\d\\s*$").search(words)
 	return words if word and words.strip_edges() != "II" else ""
 
 
@@ -465,6 +466,12 @@ func _examine(c: Control, where: String, window: Rect2, scrolled: bool) -> void:
 			_report("%s runs off the side" % _name_of(c), where)
 		elif not scrolled and (box.position.y < window.position.y - 2.0 or box.end.y > window.end.y + 2.0):
 			_report("%s runs off the top or bottom" % _name_of(c), where)
+	if c is Label and c.text != "":
+		var on := c.get_parent()
+		while on is Container:
+			on = on.get_parent()
+		if on is Button and not on.get_global_rect().grow(2.0).encloses(box):
+			_report("%s spills out of its button" % _name_of(c), where)
 	if c is Button and c.text != "":
 		var font: Font = c.get_theme_font("font")
 		var wide := font.get_string_size(c.text, HORIZONTAL_ALIGNMENT_LEFT, -1, c.get_theme_font_size("font_size")).x

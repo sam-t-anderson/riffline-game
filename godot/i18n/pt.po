@@ -1697,6 +1697,7 @@ msgid "Progress"
 msgstr "Progresso"
 
 #: midi_export.gd
+#: musicxml_export.gd
 #: take_file.gd
 #, c-format
 msgid "Couldn't write %s (%s)."
@@ -1921,7 +1922,7 @@ msgstr "Banda: %s"
 
 #: screens/band.gd
 msgid "Each player picks an instrument and where it comes in. Everyone hears the song; your parts are turned down in it."
-msgstr "Cada jogador escolhe um instrumento e onde ele entra. Todos ouvem a música; as partes de vocês ficam mais baixas nela."
+msgstr "Cada jogador escolhe um instrumento e a entrada dele. Todos ouvem a música; as partes de vocês ficam mais baixas nela."
 
 #: screens/band.gd
 #, c-format

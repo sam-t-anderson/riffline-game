@@ -248,7 +248,7 @@ static func build(song: Dictionary, play_as: String, difficulty: int, keyboard :
 				var longest := 0.0
 				for n in group:
 					longest = maxf(longest, n["d"])
-				out.append(_target(first["t"], longest, "chord", parts, chord_name, "%s chord" % chord_name))
+				out.append(_target(first["t"], longest, "chord", parts, chord_name, Words.t("%s chord") % chord_name))
 	var strums := Songs.strummed(track, difficulty)
 	if not strums.is_empty():
 		var beats: Array = song["chart"]["tempo"]["beats"]

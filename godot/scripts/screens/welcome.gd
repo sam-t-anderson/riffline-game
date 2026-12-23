@@ -123,7 +123,9 @@ func _step_instrument() -> void:
 		var about := UI.label(tr(tile[2]), 15 if UI.compact() else 17, D.MUTED, false, true)
 		about.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		words.add_child(about)
-		b.add_child(UI.margin(words, 16))
+		b.add_child(UI.margin(words, 12 if UI.compact() else 16))
+		words.minimum_size_changed.connect(func():  # (a button doesn't grow with what's on it by itself)
+			b.custom_minimum_size.y = maxf(96.0 if UI.compact() else 130.0, words.get_combined_minimum_size().y + 24.0))
 		b.get_child(0).mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var look := UI.card_style(tile[0] == main.settings.data["play_as"])
 		for state in look:

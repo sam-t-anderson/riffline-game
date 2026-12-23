@@ -1,0 +1,5795 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Riffline\n"
+"Language: ru\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
+"X-Status: draft\n"
+
+#: achievements.gd
+msgid "First song"
+msgstr "Первая песня"
+
+#: achievements.gd
+msgid "Play a song to the end."
+msgstr "Сыграй песню до конца."
+
+#: achievements.gd
+#: stage_fx.gd
+msgid "Full combo"
+msgstr "Полное комбо"
+
+#: achievements.gd
+msgid "Finish a song without missing a note."
+msgstr "Закончи песню, не пропустив ни одной ноты."
+
+#: achievements.gd
+msgid "Flawless"
+msgstr "Безупречно"
+
+#: achievements.gd
+msgid "Every note of a song Perfect."
+msgstr "Все ноты песни — «Идеально»."
+
+#: achievements.gd
+#: instruments.gd
+msgid "Expert"
+msgstr "Эксперт"
+
+#: achievements.gd
+#, c-format
+msgid "Finish a song on Expert with 80 % or more."
+msgstr "Закончи песню на уровне «Эксперт» с результатом от 80%."
+
+#: achievements.gd
+msgid "In the pocket"
+msgstr "В груве"
+
+#: achievements.gd
+msgid "100 notes in a row."
+msgstr "100 нот подряд."
+
+#: achievements.gd
+msgid "Locked in"
+msgstr "В потоке"
+
+#: achievements.gd
+msgid "500 notes in a row."
+msgstr "500 нот подряд."
+
+#: achievements.gd
+msgid "Comeback"
+msgstr "Камбэк"
+
+#: achievements.gd
+msgid "Finish a song after the fail meter dropped to its last tenth."
+msgstr "Закончи песню после того, как шкала упала до последней десятой."
+
+#: achievements.gd
+msgid "Multi-instrumentalist"
+msgstr "Мультиинструменталист"
+
+#: achievements.gd
+msgid "Finish a song on guitar, bass, keys, drums, pads and vocals."
+msgstr "Закончи по песне на гитаре, басу, клавишах, ударных и пэдах и ещё одну спой."
+
+#: achievements.gd
+msgid "The band"
+msgstr "Группа"
+
+#: achievements.gd
+msgid "Finish a song in band mode."
+msgstr "Закончи песню в режиме группы."
+
+#: achievements.gd
+msgid "Finger keys"
+msgstr "Клавиши на пэдах"
+
+#: achievements.gd
+msgid "Play a keys part on the pads."
+msgstr "Сыграй партию клавиш на пэдах."
+
+#: achievements.gd
+msgid "Extended range"
+msgstr "Расширенный диапазон"
+
+#: achievements.gd
+msgid "Play a song on your own 7- or 8-string, ukulele or 5- or 6-string bass."
+msgstr "Сыграй песню на своей 7- или 8-струнной гитаре, укулеле либо 5- или 6-струнном басу."
+
+#: achievements.gd
+msgid "Lesson one"
+msgstr "Урок первый"
+
+#: achievements.gd
+msgid "Finish a lesson."
+msgstr "Пройди урок."
+
+#: achievements.gd
+msgid "Graduate"
+msgstr "Выпускник"
+
+#: achievements.gd
+msgid "Finish every lesson for one instrument."
+msgstr "Пройди все уроки для одного инструмента."
+
+#: achievements.gd
+msgid "Learned it"
+msgstr "Выучено"
+
+#: achievements.gd
+msgid "Finish a \"Learn this song\" walkthrough."
+msgstr "Пройди «Разучить песню» до конца."
+
+#: achievements.gd
+msgid "Up to speed"
+msgstr "В темпе"
+
+#: achievements.gd
+msgid "Take a section from slow to full speed with the speed trainer."
+msgstr "Разгони фрагмент от медленного до полного темпа с тренажёром скорости."
+
+#: achievements.gd
+msgid "My music"
+msgstr "Моя музыка"
+
+#: achievements.gd
+msgid "Import a song of your own."
+msgstr "Импортируй свою песню."
+
+#: achievements.gd
+msgid "Collection"
+msgstr "Коллекция"
+
+#: achievements.gd
+msgid "Have ten songs in your library."
+msgstr "Собери в библиотеке десять песен."
+
+#: achievements.gd
+msgid "Dialled in"
+msgstr "Точная настройка"
+
+#: achievements.gd
+msgid "Run Tune for an instrument."
+msgstr "Сделай «Замер» для инструмента."
+
+#: achievements.gd
+msgid "On paper"
+msgstr "На бумаге"
+
+#: achievements.gd
+msgid "Export a song as MIDI or sheet music."
+msgstr "Экспортируй песню в MIDI или в ноты."
+
+#: achievements.gd
+msgid "On tape"
+msgstr "На плёнке"
+
+#: achievements.gd
+msgid "Save one of your performances as a file."
+msgstr "Сохрани своё выступление в файл."
+
+#: achievements.gd
+msgid "Habit"
+msgstr "Привычка"
+
+#: achievements.gd
+msgid "Practise seven days in a row."
+msgstr "Занимайся семь дней подряд."
+
+#: achievements.gd
+msgid "Ten hours"
+msgstr "Десять часов"
+
+#: achievements.gd
+msgid "Practise for ten hours in all."
+msgstr "Набери десять часов занятий."
+
+#: backup.gd
+#, c-format
+msgid "Couldn't write %s."
+msgstr "Не удалось записать %s."
+
+#: bar_strip.gd
+#: screens/play/results.gd
+msgid "Bar by bar"
+msgstr "Такт за тактом"
+
+#: bar_strip.gd
+msgid "nothing to play"
+msgstr "играть нечего"
+
+#: bar_strip.gd
+msgid "not played yet"
+msgstr "ещё не сыграно"
+
+#: bar_strip.gd
+#, c-format
+msgid "%d of %d notes"
+msgstr "ноты: %d из %d"
+
+#: bar_strip.gd
+#, c-format
+msgid "Bar %d  ·  %s  ·  %s"
+msgstr "Такт %d  ·  %s  ·  %s"
+
+#: calibration.gd
+#, c-format
+msgid "Row %d, pad %d"
+msgstr "Ряд %d, пэд %d"
+
+#: calibration.gd
+msgid "a low note"
+msgstr "низкая нота"
+
+#: calibration.gd
+msgid "a middle note"
+msgstr "средняя нота"
+
+#: calibration.gd
+msgid "a high note"
+msgstr "высокая нота"
+
+#: calibration.gd
+#, c-format
+msgid "Sing \"ta\": %s"
+msgstr "Спой «та»: %s"
+
+#: calibration.gd
+#, c-format
+msgid "%s string (open)"
+msgstr "Струна %s (открытая)"
+
+#: chord_shapes.gd
+#, c-format
+msgid "Capo %d"
+msgstr "Каподастр %d"
+
+#: covers.gd
+msgid "Couldn't read that picture."
+msgstr "Не удалось прочитать эту картинку."
+
+#: covers.gd
+msgid "Couldn't save the cover."
+msgstr "Не удалось сохранить обложку."
+
+#: credits.gd
+msgid "the language it's written in"
+msgstr "язык, на котором он написан"
+
+#: credits.gd
+msgid "the maths"
+msgstr "математика"
+
+#: credits.gd
+msgid "listening to music"
+msgstr "анализ музыки"
+
+#: credits.gd
+msgid "doing it quickly"
+msgstr "ускорение вычислений"
+
+#: credits.gd
+msgid "finding patterns"
+msgstr "поиск закономерностей"
+
+#: credits.gd
+msgid "reading and writing sound"
+msgstr "чтение и запись звука"
+
+#: credits.gd
+msgid "changing sample rates"
+msgstr "смена частоты дискретизации"
+
+#: credits.gd
+msgid "reading every other audio format"
+msgstr "чтение всех остальных аудиоформатов"
+
+#: credits.gd
+msgid "MIDI, for pad lights"
+msgstr "MIDI для подсветки пэдов"
+
+#: credits.gd
+msgid "separating the instruments"
+msgstr "разделение инструментов"
+
+#: credits.gd
+msgid "guitar notes"
+msgstr "ноты гитары"
+
+#: credits.gd
+msgid "beats and bars"
+msgstr "доли и такты"
+
+#: credits.gd
+msgid "chords"
+msgstr "аккорды"
+
+#: credits.gd
+msgid "piano notes"
+msgstr "ноты фортепиано"
+
+#: credits.gd
+msgid "hearing lyrics"
+msgstr "распознавание текста песен"
+
+#: credits.gd
+msgid "running them"
+msgstr "запуск этих моделей"
+
+#: credits.gd
+msgid "Fonts"
+msgstr "Шрифты"
+
+#: credits.gd
+msgid "The game's ear for guitars"
+msgstr "Как игра слышит гитару"
+
+#: credits.gd
+#: screens/settings_screen.gd
+msgid "Song analyser"
+msgstr "Анализатор песен"
+
+#: credits.gd
+#, c-format
+msgid ""
+"Licence: %s\n"
+"\n"
+"%s"
+msgstr ""
+"Лицензия: %s\n"
+"\n"
+"%s"
+
+#: credits.gd
+msgid "Drum detector"
+msgstr "Распознавание ударных"
+
+#: credits.gd
+msgid "Phones and Mac"
+msgstr "Телефоны и Mac"
+
+#: credits.gd
+#, c-format
+msgid "Version %s. "
+msgstr "Версия %s. "
+
+#: credits.gd
+msgid ""
+"A rhythm game for real instruments, made by the Riffline contributors.\n"
+"\n"
+"The demo song, the sounds and the pictures in the game were made for it. Songs you import are your own files and stay on your devices.\n"
+"\n"
+"Roland, GO:KEYS, Alesis, Nitro Max, Novation, Launchpad, MuseScore, Guitar Pro, Sibelius, Dorico and Steam are trademarks of their owners, who have nothing to do with Riffline.\n"
+"\n"
+msgstr ""
+"Ритм-игра для настоящих инструментов, созданная участниками проекта Riffline.\n"
+"\n"
+"Демо-песня, звуки и картинки сделаны специально для игры. Импортированные песни — это твои собственные файлы, они остаются на твоих устройствах.\n"
+"\n"
+"Roland, GO:KEYS, Alesis, Nitro Max, Novation, Launchpad, MuseScore, Guitar Pro, Sibelius, Dorico и Steam — товарные знаки их владельцев, которые никак не связаны с Riffline.\n"
+"\n"
+
+#: credits.gd
+msgid ""
+"Barlow and Barlow Condensed.\n"
+"\n"
+msgstr ""
+"Barlow и Barlow Condensed.\n"
+"\n"
+
+#: credits.gd
+msgid ""
+"For other alphabets (Greek, Cyrillic, Arabic, Hebrew, Devanagari, Thai, Japanese, Korean and Chinese): Noto Sans.\n"
+"\n"
+msgstr ""
+"Для других письменностей (греческой, кириллицы, арабской, еврейской, деванагари, тайской, японской, корейской и китайской): Noto Sans.\n"
+"\n"
+
+#: credits.gd
+msgid ""
+"This game is made with the Godot Engine (godotengine.org).\n"
+"\n"
+msgstr ""
+"Эта игра сделана на движке Godot Engine (godotengine.org).\n"
+"\n"
+
+#: credits.gd
+msgid ""
+"\n"
+"\n"
+"The pages after this one are the parts Godot is built from."
+msgstr ""
+"\n"
+"\n"
+"На следующих страницах — компоненты, из которых состоит Godot."
+
+#: credits.gd
+#, c-format
+msgid ""
+"Licence: %s\n"
+"\n"
+msgstr ""
+"Лицензия: %s\n"
+"\n"
+
+#: credits.gd
+msgid ""
+"The part that listens to your songs and works out what each instrument plays.\n"
+"\n"
+msgstr ""
+"Часть программы, которая слушает твои песни и определяет, что играет каждый инструмент.\n"
+"\n"
+
+#: credits.gd
+msgid "The pages after this one are the packages in it, with their licences."
+msgstr "На следующих страницах — пакеты, которые в него входят, и их лицензии."
+
+#: credits.gd
+msgid ""
+"It isn't part of this copy of the game. It's made with:\n"
+"\n"
+msgstr ""
+"В эту копию игры он не входит. Он сделан на основе:\n"
+"\n"
+
+#: credits.gd
+msgid ""
+"\n"
+"The full version also has:\n"
+"\n"
+msgstr ""
+"\n"
+"В полной версии есть ещё:\n"
+"\n"
+
+#: credits.gd
+msgid ""
+"What tells the game whether you played the right note on a guitar or bass learned from two collections of recordings, both shared under the Creative Commons Attribution 4.0 licence (creativecommons.org/licenses/by/4.0):\n"
+"\n"
+"GuitarSet, by Qingyang Xi, Rachel M. Bittner, Johan Pauwels, Xuzhou Ye and Juan P. Bello\n"
+"Guitar-TECHS, by Hegel Pedroza, Termeh Taheri, Wallace Abreu, Ryan Corey and Iran R. Roman\n"
+"\n"
+"The recordings themselves aren't in the game."
+msgstr ""
+"То, что подсказывает игре, верно ли сыграна нота на гитаре или басу, обучено на двух коллекциях записей. Обе распространяются по лицензии Creative Commons Attribution 4.0 (creativecommons.org/licenses/by/4.0):\n"
+"\n"
+"GuitarSet, авторы: Qingyang Xi, Rachel M. Bittner, Johan Pauwels, Xuzhou Ye и Juan P. Bello\n"
+"Guitar-TECHS, авторы: Hegel Pedroza, Termeh Taheri, Wallace Abreu, Ryan Corey и Iran R. Roman\n"
+"\n"
+"Самих записей в игре нет."
+
+#: credits.gd
+msgid ""
+"The analyser's own drum detector learned from two collections of recordings, both shared under the Creative Commons Attribution 4.0 licence (creativecommons.org/licenses/by/4.0):\n"
+"\n"
+"Groove MIDI Dataset, by Jon Gillick and others at Google Magenta\n"
+"StemGMD single hits, by Alessandro Ilario Mezza and others\n"
+"\n"
+"The recordings themselves aren't in the game."
+msgstr ""
+"Собственное распознавание ударных в анализаторе обучено на двух коллекциях записей. Обе распространяются по лицензии Creative Commons Attribution 4.0 (creativecommons.org/licenses/by/4.0):\n"
+"\n"
+"Groove MIDI Dataset, авторы: Jon Gillick и другие, Google Magenta\n"
+"StemGMD single hits, авторы: Alessandro Ilario Mezza и другие\n"
+"\n"
+"Самих записей в игре нет."
+
+#: credits.gd
+msgid "The Android version adds the Kotlin standard library and the AndroidX libraries (Apache 2.0). The iPhone, iPad and Mac versions add godot-cpp (MIT)."
+msgstr "В версии для Android есть также стандартная библиотека Kotlin и библиотеки AndroidX (Apache 2.0). В версиях для iPhone, iPad и Mac — godot-cpp (MIT)."
+
+#: daily.gd
+msgid "Warm up with your next lesson"
+msgstr "Разогрейся на следующем уроке"
+
+#: daily.gd
+msgid "These went wrong last time: slowly at first"
+msgstr "В прошлый раз здесь не вышло: начни медленно"
+
+#: daily.gd
+#, c-format
+msgid "%d%% last time: grade %s is %d%%"
+msgstr "%d%% в прошлый раз: оценка %s — от %d%%"
+
+#: daily.gd
+msgid "One you haven't played yet"
+msgstr "Новая для тебя песня"
+
+#: daily.gd
+msgid "It's been a while"
+msgstr "Давно не звучала"
+
+#: draw.gd
+msgid "Perfect"
+msgstr "Идеал"
+
+#: draw.gd
+msgid "Great"
+msgstr "Отлично"
+
+#: draw.gd
+msgid "Good"
+msgstr "Хорошо"
+
+#: draw.gd
+msgid "Miss"
+msgstr "Мимо"
+
+#: draw.gd
+msgid "EARLY"
+msgstr "РАНО"
+
+#: draw.gd
+msgid "LATE"
+msgstr "ПОЗДНО"
+
+#: engine_download.gd
+#: screens/library.gd
+#: screens/settings_screen.gd
+msgid "Looking for the song analyser…"
+msgstr "Ищу анализатор песен…"
+
+#: engine_download.gd
+msgid "Couldn't reach the download."
+msgstr "Сервер загрузки недоступен."
+
+#: engine_download.gd
+msgid "Getting NVIDIA's terms…"
+msgstr "Получаю условия NVIDIA…"
+
+#: engine_download.gd
+#, c-format
+msgid "There isn't enough room on the disk: this needs %s."
+msgstr "На диске не хватает места: нужно %s."
+
+#: engine_download.gd
+msgid "Stopped. It goes on from there next time."
+msgstr "Остановлено. В следующий раз продолжится отсюда."
+
+#: engine_download.gd
+msgid "There's no song analyser to download for this computer yet."
+msgstr "Для этого компьютера анализатора песен пока нет."
+
+#: engine_download.gd
+msgid "The download stopped. It goes on from there next time."
+msgstr "Загрузка прервалась. В следующий раз продолжится отсюда."
+
+#: engine_download.gd
+msgid "Couldn't save the download: is the disk full?"
+msgstr "Не удалось сохранить загрузку: может, диск заполнен?"
+
+#: engine_download.gd
+msgid "Checking the download…"
+msgstr "Проверяю загрузку…"
+
+#: engine_download.gd
+msgid "The song analyser is ready."
+msgstr "Анализатор песен готов."
+
+#: engine_download.gd
+msgid "Couldn't read the download."
+msgstr "Не удалось прочитать загруженный файл."
+
+#: engine_download.gd
+msgid "The download wasn't right, so it was thrown away. Try again."
+msgstr "Файл загрузился с ошибкой и был удалён. Попробуй ещё раз."
+
+#: engine_download.gd
+msgid "The song analyser that's there is in use. Close what uses it and try again."
+msgstr "Установленный анализатор песен сейчас занят. Закрой то, что его использует, и попробуй ещё раз."
+
+#: fail_meter.gd
+#: screens/settings_screen.gd
+msgid "Forgiving"
+msgstr "Мягко"
+
+#: fail_meter.gd
+#: screens/settings_screen.gd
+msgid "Normal"
+msgstr "Обычно"
+
+#: fail_meter.gd
+#: screens/settings_screen.gd
+msgid "Strict"
+msgstr "Строго"
+
+#: grade_badge.gd
+#, c-format
+msgid "Grade %s, full combo"
+msgstr "Оценка %s, полное комбо"
+
+#: grade_badge.gd
+#, c-format
+msgid "Grade %s"
+msgstr "Оценка %s"
+
+#: grade_badge.gd
+msgid "FULL COMBO"
+msgstr "ПОЛНОЕ КОМБО"
+
+#: hands_free.gd
+#: instruments.gd
+msgid "Crash"
+msgstr "Крэш"
+
+#: hands_free.gd
+#: instruments.gd
+msgid "Ride"
+msgstr "Райд"
+
+#: hands_free.gd
+msgid "Floor tom"
+msgstr "Флор-том"
+
+#: hands_free.gd
+msgid "Highest key"
+msgstr "Верхняя клавиша"
+
+#: hands_free.gd
+msgid "Lowest key"
+msgstr "Нижняя клавиша"
+
+#: hands_free.gd
+msgid "Top right pad"
+msgstr "Правый верхний пэд"
+
+#: hands_free.gd
+msgid "Top left pad"
+msgstr "Левый верхний пэд"
+
+#: hands_free.gd
+msgid "Bottom right pad"
+msgstr "Правый нижний пэд"
+
+#: hands_free.gd
+msgid "Lowest string, open"
+msgstr "Открытая толстая струна"
+
+#: hands_free.gd
+msgid "Highest string, open"
+msgstr "Открытая тонкая струна"
+
+#: hands_free.gd
+#, c-format
+msgid "%s twice: %s"
+msgstr "%s дважды: %s"
+
+#: harmony.gd
+msgid "The tune"
+msgstr "Мелодия"
+
+#: harmony.gd
+msgid "The harmony"
+msgstr "Второй голос"
+
+#: harmony.gd
+msgid "A third above"
+msgstr "Терция выше"
+
+#: harmony.gd
+msgid "A third below"
+msgstr "Терция ниже"
+
+#: history_chart.gd
+#, c-format
+msgid "Accuracy of each run, oldest first: %s"
+msgstr "Точность прохождений, от старых к новым: %s"
+
+#: history_chart.gd
+msgid "Your progress shows here after a couple of plays"
+msgstr "Твой прогресс появится здесь после пары прохождений"
+
+#: importer.gd
+#: song_folders.gd
+#: song_media.gd
+#: take_file.gd
+msgid "There isn't enough room on the disk."
+msgstr "На диске не хватает места."
+
+#: importer.gd
+msgid "There isn't enough room on the disk. An import needs 400 MB."
+msgstr "На диске не хватает места. Для импорта нужно 400 МБ."
+
+#: importer.gd
+msgid "Starting the analysis engine"
+msgstr "Запуск анализатора"
+
+#: importer.gd
+msgid "Could not start the analysis engine"
+msgstr "Не удалось запустить анализатор"
+
+#: importer.gd
+msgid "The analysis failed"
+msgstr "Анализ не удался"
+
+#: importer.gd
+#: screens/library.gd
+#, c-format
+msgid "%d BPM"
+msgstr "%d BPM"
+
+#: instruments.gd
+#: screens/welcome.gd
+msgid "Guitar"
+msgstr "Гитара"
+
+#: instruments.gd
+#: screens/welcome.gd
+msgid "Bass"
+msgstr "Бас"
+
+#: instruments.gd
+#: screens/welcome.gd
+msgid "Keys"
+msgstr "Клавиши"
+
+#: instruments.gd
+#: screens/settings_screen.gd
+#: screens/welcome.gd
+msgid "Drums"
+msgstr "Ударные"
+
+#: instruments.gd
+#: screens/welcome.gd
+msgid "Pads"
+msgstr "Пэды"
+
+#: instruments.gd
+#: screens/welcome.gd
+msgid "Vocals"
+msgstr "Вокал"
+
+#: instruments.gd
+msgid "key"
+msgstr "клавишам"
+
+#: instruments.gd
+msgid "drum"
+msgstr "барабанам"
+
+#: instruments.gd
+msgid "pad"
+msgstr "пэдам"
+
+#: instruments.gd
+msgid "string"
+msgstr "струнам"
+
+#: instruments.gd
+msgid "note"
+msgstr "нотам"
+
+#: instruments.gd
+msgid "Easy"
+msgstr "Лёгкий"
+
+#: instruments.gd
+msgid "Medium"
+msgstr "Средний"
+
+#: instruments.gd
+msgid "Hard"
+msgstr "Сложный"
+
+#: instruments.gd
+msgid "6-string"
+msgstr "6 струн"
+
+#: instruments.gd
+msgid "7-string"
+msgstr "7 струн"
+
+#: instruments.gd
+msgid "8-string"
+msgstr "8 струн"
+
+#: instruments.gd
+msgid "Ukulele"
+msgstr "Укулеле"
+
+#: instruments.gd
+msgid "4-string"
+msgstr "4 струны"
+
+#: instruments.gd
+msgid "5-string"
+msgstr "5 струн"
+
+#: instruments.gd
+msgid "Hi-hat"
+msgstr "Хай-хэт"
+
+#: instruments.gd
+msgid "Snare"
+msgstr "Малый"
+
+#: instruments.gd
+msgid "Tom 1"
+msgstr "Том 1"
+
+#: instruments.gd
+#: playfield.gd
+msgid "Kick"
+msgstr "Бочка"
+
+#: instruments.gd
+msgid "Tom 2"
+msgstr "Том 2"
+
+#: instruments.gd
+msgid "Floor"
+msgstr "Флор"
+
+#: instruments.gd
+msgid "Alesis Nitro Max"
+msgstr "Alesis Nitro Max"
+
+#: instruments.gd
+msgid "Acoustic 5-piece"
+msgstr "Акустика, 5 барабанов"
+
+#: instruments.gd
+msgid "Compact e-kit"
+msgstr "Малая электронная"
+
+#: lessons.gd
+msgid "Play each open string and turn its tuning peg until the needle sits in the middle. Low notes take a moment to read, so let each string ring."
+msgstr "Сыграй каждую открытую струну и крути её колок, пока стрелка не встанет посередине. Низкие ноты распознаются не сразу, поэтому дай каждой струне прозвучать."
+
+#: lessons.gd
+msgid "Slowly, at your pace"
+msgstr "Медленно, в своём темпе"
+
+#: lessons.gd
+msgid "Now in time"
+msgstr "Теперь в ритме"
+
+#: lessons.gd
+msgid "Tune your guitar"
+msgstr "Настрой гитару"
+
+#: lessons.gd
+msgid "Get every string in tune before you play."
+msgstr "Настрой все струны, прежде чем играть."
+
+#: lessons.gd
+msgid "Tune up"
+msgstr "Настройка"
+
+#: lessons.gd
+msgid "Open strings"
+msgstr "Открытые струны"
+
+#: lessons.gd
+msgid "Pick each string without fretting, from the thickest to the thinnest."
+msgstr "Сыграй каждую струну, не зажимая ладов, от самой толстой к самой тонкой."
+
+#: lessons.gd
+msgid "Each lane is one string. Pick the string whose name is on the note."
+msgstr "Каждая полоса — это струна. Играй ту струну, название которой стоит на ноте."
+
+#: lessons.gd
+msgid "Same again, this time with the click. Pick on every beat."
+msgstr "То же самое, но под метроном. Удар на каждую долю."
+
+#: lessons.gd
+msgid "First frets"
+msgstr "Первые лады"
+
+#: lessons.gd
+msgid "One finger per fret: index on 1, middle on 2, ring on 3, pinky on 4."
+msgstr "По пальцу на лад: указательный на 1-м, средний на 2-м, безымянный на 3-м, мизинец на 4-м."
+
+#: lessons.gd
+msgid "Press just behind the fret wire. Switch to Diagram view (F2) to see the neck."
+msgstr "Прижимай струну у самого порожка лада. Включи схему (F2), чтобы видеть гриф."
+
+#: lessons.gd
+msgid "Keep one finger per fret and play with the click."
+msgstr "Держи по пальцу на лад и играй под метроном."
+
+#: lessons.gd
+msgid "Power chords"
+msgstr "Пауэр-аккорды"
+
+#: lessons.gd
+msgid "Two-note chords that rock music is built on."
+msgstr "Аккорды из двух нот, на которых держится рок."
+
+#: lessons.gd
+msgid "Fret the two notes shown and strum only those strings."
+msgstr "Зажми две показанные ноты и бей только по этим струнам."
+
+#: lessons.gd
+msgid "Change shapes in time: two beats each."
+msgstr "Меняй формы в ритме: по две доли на каждую."
+
+#: lessons.gd
+msgid "First chords: Em and G"
+msgstr "Первые аккорды: Em и G"
+
+#: lessons.gd
+msgid "Two open chords that sound great together."
+msgstr "Два открытых аккорда, которые отлично звучат вместе."
+
+#: lessons.gd
+msgid "Em and G"
+msgstr "Em и G"
+
+#: lessons.gd
+msgid "Diagram view shows exactly where each finger goes. Strum all six strings."
+msgstr "Схема точно показывает, куда поставить каждый палец. Бей по всем шести струнам."
+
+#: lessons.gd
+msgid "Strum once per bar, then change chord on the click."
+msgstr "Один удар на такт, а затем смена аккорда по щелчку."
+
+#: lessons.gd
+msgid "Four chords: G D Em C"
+msgstr "Четыре аккорда: G D Em C"
+
+#: lessons.gd
+msgid "The progression behind countless songs."
+msgstr "На этой последовательности держатся сотни песен."
+
+#: lessons.gd
+msgid "G D Em C"
+msgstr "G D Em C"
+
+#: lessons.gd
+msgid "Skip the strings marked as not played in the diagram."
+msgstr "Не задевай струны, которые на схеме отмечены как незвучащие."
+
+#: lessons.gd
+msgid "Up to full speed: one strum per bar."
+msgstr "Разгоняемся до полного темпа: один удар на такт."
+
+#: lessons.gd
+msgid "Strumming: down and up"
+msgstr "Бой: вниз и вверх"
+
+#: lessons.gd
+msgid "A strumming pattern over G D Em C: down, down-up, up-down-up, a bar each."
+msgstr "Рисунок боя на G D Em C: вниз, вниз-вверх, вверх-вниз-вверх, по такту на аккорд."
+
+#: lessons.gd
+msgid "Strumming"
+msgstr "Бой"
+
+#: lessons.gd
+msgid "Keep your hand moving down and up with the beat; strum on the gems."
+msgstr "Рука всё время ходит вниз и вверх по долям; ударяй там, где стоят ноты."
+
+#: lessons.gd
+msgid "The pattern in time, one bar per chord."
+msgstr "Тот же рисунок в ритме, по такту на аккорд."
+
+#: lessons.gd
+msgid "Playing with a capo"
+msgstr "Игра с каподастром"
+
+#: lessons.gd
+msgid "The four chords you know, two frets higher. A capo lets you play in a new key with the same shapes."
+msgstr "Знакомые четыре аккорда, но на два лада выше. С каподастром можно играть в новой тональности теми же формами."
+
+#: lessons.gd
+msgid "Capo 2"
+msgstr "Каподастр 2"
+
+#: lessons.gd
+msgid "Put the capo on"
+msgstr "Поставь каподастр"
+
+#: lessons.gd
+msgid "Clamp it just behind the second fret wire, square across all six strings. The shapes stay G, D, Em and C, but they now sound as A, E, F#m and D."
+msgstr "Закрепи его у самого порожка второго лада, ровно поперёк всех шести струн. Формы остаются G, D, Em и C, но звучат теперь как A, E, F#m и D."
+
+#: lessons.gd
+msgid "Check your tuning"
+msgstr "Проверь строй"
+
+#: lessons.gd
+msgid "A capo pulls the strings a little sharp. Play each one with the capo on, and nudge any that are off."
+msgstr "Каподастр слегка завышает строй. Сыграй каждую струну с каподастром и подстрой те, что уплыли."
+
+#: lessons.gd
+msgid "Count frets from the capo, not from the nut."
+msgstr "Отсчитывай лады от каподастра, а не от верхнего порожка."
+
+#: lessons.gd
+msgid "One strum per beat, up to full speed."
+msgstr "Один удар на долю, вплоть до полного темпа."
+
+#: lessons.gd
+msgid "Hammer-ons and pull-offs"
+msgstr "Хаммер-он и пулл-офф"
+
+#: lessons.gd
+msgid "Three notes from a single pick: let your fretting hand do the rest."
+msgstr "Три ноты с одного удара медиатором: остальное сделает рука на грифе."
+
+#: lessons.gd
+msgid "Pick the open string. For h, bring a finger down hard on the fret. For p, pull it off sideways so the open string rings."
+msgstr "Сыграй открытую струну. На h резко опусти палец на лад. На p сдёрни его вбок, чтобы зазвучала открытая струна."
+
+#: lessons.gd
+msgid "Keep the three notes even, and as loud as each other."
+msgstr "Все три ноты должны быть ровными и одинаковыми по громкости."
+
+#: lessons.gd
+msgid "Tune your bass"
+msgstr "Настрой бас"
+
+#: lessons.gd
+msgid "Pluck each string, thickest first."
+msgstr "Сыграй каждую струну, начиная с самой толстой."
+
+#: lessons.gd
+msgid "Each lane is one string. Alternate your index and middle fingers."
+msgstr "Каждая полоса — это струна. Чередуй указательный и средний пальцы."
+
+#: lessons.gd
+msgid "Now with the click, one note per beat."
+msgstr "Теперь под метроном, по ноте на долю."
+
+#: lessons.gd
+msgid "Root notes: E A B"
+msgstr "Тоники: E A B"
+
+#: lessons.gd
+msgid "Bass players hold the band together with roots."
+msgstr "Басист скрепляет всю группу тониками."
+
+#: lessons.gd
+msgid "Root notes"
+msgstr "Тоники"
+
+#: lessons.gd
+msgid "Four notes on each root. B is the A string, fret 2."
+msgstr "Четыре ноты на каждой тонике. B — это струна A, 2-й лад."
+
+#: lessons.gd
+msgid "Lock in with the click."
+msgstr "Попадай точно в метроном."
+
+#: lessons.gd
+msgid "Eighth-note groove"
+msgstr "Грув восьмыми"
+
+#: lessons.gd
+msgid "Two notes per beat, steady as a clock."
+msgstr "Две ноты на долю, ровно как часы."
+
+#: lessons.gd
+msgid "Two notes per click. Keep them even."
+msgstr "Две ноты на щелчок. Держи их ровными."
+
+#: lessons.gd
+msgid "Up to speed, nice and steady."
+msgstr "Выходим на полный темп, спокойно и ровно."
+
+#: lessons.gd
+msgid "Roots and fifths"
+msgstr "Тоники и квинты"
+
+#: lessons.gd
+msgid "Root, then the fifth: one string up, two frets along. Half of all bass lines start here."
+msgstr "Тоника, потом квинта: на струну выше и на два лада дальше. С этого начинается половина всех басовых партий."
+
+#: lessons.gd
+msgid "Root, fifth, root, fifth. The fifth is always the same shape."
+msgstr "Тоника, квинта, тоника, квинта. Квинта всегда берётся одной и той же формой."
+
+#: lessons.gd
+msgid "Bounce between them with the click."
+msgstr "Чередуй их под метроном."
+
+#: lessons.gd
+msgid "Find middle C"
+msgstr "Найди «до» первой октавы"
+
+#: lessons.gd
+msgid "Middle C is the white key just left of the two black keys, near the middle."
+msgstr "«До» первой октавы — белая клавиша сразу слева от пары чёрных, примерно посередине клавиатуры."
+
+#: lessons.gd
+msgid "Middle C"
+msgstr "Нота «до»"
+
+#: lessons.gd
+msgid "Thumb on C, then D and E with your next fingers."
+msgstr "Большой палец на C, затем D и E следующими пальцами."
+
+#: lessons.gd
+msgid "Same notes with the click."
+msgstr "Те же ноты под метроном."
+
+#: lessons.gd
+msgid "C major scale"
+msgstr "Гамма до мажор"
+
+#: lessons.gd
+msgid "All the white keys from C to C. Tuck your thumb under after E."
+msgstr "Все белые клавиши от C до C. После E подложи большой палец."
+
+#: lessons.gd
+msgid "Fingers 1-2-3, thumb under to F, then 1-2-3-4-5."
+msgstr "Пальцы 1-2-3, большой подкладываем на F, дальше 1-2-3-4-5."
+
+#: lessons.gd
+msgid "Smooth and even."
+msgstr "Плавно и ровно."
+
+#: lessons.gd
+msgid "Chords: C, F and G"
+msgstr "Аккорды: C, F и G"
+
+#: lessons.gd
+msgid "Three-note chords for your right hand. Harder difficulties add a bass note."
+msgstr "Аккорды из трёх нот для правой руки. На уровнях посложнее добавляется басовая нота."
+
+#: lessons.gd
+msgid "Press all three keys together."
+msgstr "Нажми все три клавиши вместе."
+
+#: lessons.gd
+msgid "Change chords on the first beat of each bar."
+msgstr "Меняй аккорд на первую долю каждого такта."
+
+#: lessons.gd
+msgid "Reading rhythms"
+msgstr "Читаем ритм"
+
+#: lessons.gd
+msgid "Quarter notes, eighth notes and rests. Count \"1 and 2 and\" out loud as you play."
+msgstr "Четверти, восьмые и паузы. Во время игры считай вслух: «раз и два и»."
+
+#: lessons.gd
+msgid "Rhythms"
+msgstr "Ритмы"
+
+#: lessons.gd
+msgid "The song waits for each note; feel where it falls in the count."
+msgstr "Песня ждёт каждую ноту; почувствуй, на какой счёт она попадает."
+
+#: lessons.gd
+msgid "Now in time: rests are as important as notes."
+msgstr "Теперь в ритме: паузы так же важны, как и ноты."
+
+#: lessons.gd
+msgid "Find your pads"
+msgstr "Найди свои пэды"
+
+#: lessons.gd
+msgid "Kick, snare and hi-hat live on the bottom-left pads of the Launchpad Drum layout."
+msgstr "Бочка, малый и хай-хэт — на нижних левых пэдах в раскладке Drum на Launchpad."
+
+#: lessons.gd
+msgid "Hit the pad that lights up."
+msgstr "Ударь по пэду, который загорится."
+
+#: lessons.gd
+msgid "With the click this time."
+msgstr "На этот раз под метроном."
+
+#: lessons.gd
+msgid "Kick and snare"
+msgstr "Бочка и малый"
+
+#: lessons.gd
+msgid "The backbone of rock: kick on 1 and 3, snare on 2 and 4."
+msgstr "Основа рока: бочка на 1 и 3, малый на 2 и 4."
+
+#: lessons.gd
+msgid "Each drum has its own track. Kick notes ride the middle track to the pedal."
+msgstr "У каждого барабана своя дорожка. Ноты бочки едут к педали по средней."
+
+#: lessons.gd
+msgid "Hi-hat eighths"
+msgstr "Хай-хэт восьмыми"
+
+#: lessons.gd
+msgid "Two even hi-hat hits per beat."
+msgstr "Два ровных удара по хай-хэту на долю."
+
+#: lessons.gd
+msgid "Steady, even strokes."
+msgstr "Спокойные, ровные удары."
+
+#: lessons.gd
+msgid "Keep it even at full speed."
+msgstr "На полном темпе держи так же ровно."
+
+#: lessons.gd
+msgid "Your first rock beat"
+msgstr "Твой первый рок-бит"
+
+#: lessons.gd
+msgid "Hi-hat eighths over kick and snare, with a crash to start."
+msgstr "Хай-хэт восьмыми поверх бочки и малого, а в начале — крэш."
+
+#: lessons.gd
+msgid "Rock beat"
+msgstr "Рок-бит"
+
+#: lessons.gd
+msgid "Put the hands and feet together slowly."
+msgstr "Медленно соедини руки и ноги."
+
+#: lessons.gd
+msgid "Groove it up to speed."
+msgstr "Разгони грув до полного темпа."
+
+#: lessons.gd
+msgid "Reading rhythms: 4, 8, 16"
+msgstr "Читаем ритм: 4, 8, 16"
+
+#: lessons.gd
+msgid "One bar each of quarter notes, eighth notes and sixteenth notes on the snare."
+msgstr "По одному такту четвертей, восьмых и шестнадцатых на малом."
+
+#: lessons.gd
+msgid "Alternate hands: right, left, right, left."
+msgstr "Чередуй руки: правая, левая, правая, левая."
+
+#: lessons.gd
+msgid "Keep the hands even at speed."
+msgstr "Пусть и на скорости руки играют ровно."
+
+#: lessons.gd
+msgid "Your first fill"
+msgstr "Твоя первая сбивка"
+
+#: lessons.gd
+msgid "Three bars of beat, then a fill down the toms and a crash on the one."
+msgstr "Три такта бита, затем сбивка вниз по томам и крэш на «раз»."
+
+#: lessons.gd
+msgid "First fill"
+msgstr "Первая сбивка"
+
+#: lessons.gd
+msgid "Play the fill slowly; the crash lands with the kick."
+msgstr "Сыграй сбивку медленно; крэш звучит вместе с бочкой."
+
+#: lessons.gd
+msgid "Beat, fill, crash, in time."
+msgstr "Бит, сбивка, крэш — всё в ритме."
+
+#: lessons.gd
+msgid "Open hi-hats"
+msgstr "Открытый хай-хэт"
+
+#: lessons.gd
+msgid "A rock beat with the hi-hat open on the last eighth of every bar. Open notes are drawn as rings."
+msgstr "Рок-бит с открытым хай-хэтом на последней восьмой каждого такта. Открытые ноты нарисованы кольцами."
+
+#: lessons.gd
+msgid "Lift your foot off the hi-hat pedal for each ring, and press it down again for the next note. No pedal? Any hi-hat hit counts."
+msgstr "На каждом кольце отпускай педаль хай-хэта, а к следующей ноте снова нажимай. Нет педали? Засчитывается любой удар по хай-хэту."
+
+#: lessons.gd
+msgid "For each ring, play the open hi-hat: on a Launchpad, the pad right above the closed one."
+msgstr "На каждом кольце играй открытый хай-хэт: на Launchpad это пэд прямо над закрытым."
+
+#: lessons.gd
+msgid "Let it ring, then cut it off on the one."
+msgstr "Дай ему прозвучать и закрой на «раз»."
+
+#: lessons.gd
+msgid "Match a note"
+msgstr "Попади в ноту"
+
+#: lessons.gd
+msgid "Sing one steady \"ah\" and watch your dot settle on the bar. Any octave counts: sing where it's comfortable."
+msgstr "Тяни ровное «а» и следи, как твоя точка ложится на полоску. Подходит любая октава: пой там, где удобно."
+
+#: lessons.gd
+msgid "The song waits until you find each note."
+msgstr "Песня ждёт, пока ты найдёшь каждую ноту."
+
+#: lessons.gd
+msgid "Now hold each one for its whole bar."
+msgstr "Теперь держи каждую до конца её полоски."
+
+#: lessons.gd
+msgid "Up and down the scale"
+msgstr "Вверх и вниз по гамме"
+
+#: lessons.gd
+msgid "Do, re, mi... up to the high do and back down, one step at a time."
+msgstr "До, ре, ми... вверх до верхнего «до» и обратно, шаг за шагом."
+
+#: lessons.gd
+msgid "Do re mi"
+msgstr "До ре ми"
+
+#: lessons.gd
+msgid "Find each step; the song waits for you."
+msgstr "Найди каждую ступень; песня тебя подождёт."
+
+#: lessons.gd
+msgid "Now in time with the click."
+msgstr "Теперь в ритме, под метроном."
+
+#: lessons.gd
+msgid "Hold it steady"
+msgstr "Держи ровно"
+
+#: lessons.gd
+msgid "Long notes: keep the dot on the bar all the way to its end. Breathe between notes, not during them."
+msgstr "Длинные ноты: веди точку по полоске до самого конца. Дыши между нотами, а не во время них."
+
+#: lessons.gd
+msgid "Find the note, then hold it."
+msgstr "Найди ноту и держи её."
+
+#: lessons.gd
+msgid "Hold each note for its whole length."
+msgstr "Держи каждую ноту всю её длину."
+
+#: lessons.gd
+msgid "Leaps"
+msgstr "Скачки"
+
+#: lessons.gd
+msgid "Jumps between notes: up a fifth, a third, a whole octave. Hear the next note in your head before you sing it."
+msgstr "Скачки между нотами: вверх на квинту, на терцию, на целую октаву. Услышь следующую ноту внутри, прежде чем её спеть."
+
+#: lessons.gd
+msgid "Take each jump at your own pace."
+msgstr "Делай каждый скачок в своём темпе."
+
+#: lessons.gd
+msgid "Now the jumps in time."
+msgstr "Теперь скачки в ритме."
+
+#: lessons.gd
+msgid "A little tune"
+msgstr "Маленькая мелодия"
+
+#: lessons.gd
+msgid "A short melody with words: follow the bars and the lyrics underneath."
+msgstr "Короткая мелодия со словами: следи за полосками и текстом под ними."
+
+#: lessons.gd
+msgid "Line by line; the song waits for each note."
+msgstr "Строчка за строчкой; песня ждёт каждую ноту."
+
+#: lessons.gd
+msgid "Now the whole tune in time."
+msgstr "Теперь вся мелодия в ритме."
+
+#: lessons.gd
+msgid "Say it in time"
+msgstr "Читай в ритме"
+
+#: lessons.gd
+msgid "Rap is rhythm: count out loud, first on the beat, then twice as fast. Rapped words are drawn as tall blocks."
+msgstr "Рэп — это ритм: считай вслух, сначала по долям, потом вдвое быстрее. Слова рэпа нарисованы высокими блоками."
+
+#: lessons.gd
+msgid "Say each word as its block reaches the line. Any pitch will do."
+msgstr "Произноси каждое слово, когда его блок доходит до линии. Высота голоса не важна."
+
+#: lessons.gd
+msgid "Now in time. Start each word sharply, right on its block."
+msgstr "Теперь в ритме. Начинай каждое слово чётко, точно на его блоке."
+
+#: lessons.gd
+msgid "Sing in harmony"
+msgstr "Пение на два голоса"
+
+#: lessons.gd
+msgid "Harmony is a second tune that fits the first. Here you sing a third above: learn your part, then hold it against the other one."
+msgstr "Второй голос — это ещё одна мелодия, которая подходит к первой. Здесь ты поёшь терцией выше: выучи свою партию, а потом удержи её рядом с другой."
+
+#: lessons.gd
+msgid "Learn your part"
+msgstr "Выучи свою партию"
+
+#: lessons.gd
+msgid "The tone sings your part, and the song waits for you. The thin line below is the tune."
+msgstr "Тон-подсказка поёт твою партию, а песня тебя ждёт. Тонкая линия ниже — это мелодия."
+
+#: lessons.gd
+msgid "With the tune"
+msgstr "Вместе с мелодией"
+
+#: lessons.gd
+msgid "Now the tone sings both. Listen for how your notes sit on top."
+msgstr "Теперь подсказка поёт обе партии. Послушай, как твои ноты ложатся сверху."
+
+#: lessons.gd
+msgid "On your own"
+msgstr "Самостоятельно"
+
+#: lessons.gd
+msgid "The tone sings only the tune. Hold your own line. If you slide onto the tune, find your first note again."
+msgstr "Подсказка поёт только мелодию. Держи свою линию. Если съезжаешь на мелодию, снова найди свою первую ноту."
+
+#: lessons.gd
+#, c-format
+msgid "This song is in %s at about %d BPM."
+msgstr "Тональность песни — %s, темп — около %d BPM."
+
+#: lessons.gd
+#, c-format
+msgid "It uses these chords: %s."
+msgstr "Аккорды в ней: %s."
+
+#: lessons.gd
+msgid "About this song"
+msgstr "Об этой песне"
+
+#: lessons.gd
+#, c-format
+msgid "The recording is tuned to A = %s Hz."
+msgstr "Запись настроена по A = %s Гц."
+
+#: lessons.gd
+#, c-format
+msgid "Tune to %s (%s)."
+msgstr "Нужный строй: %s (%s)."
+
+#: lessons.gd
+#, c-format
+msgid "%s: slowly"
+msgstr "%s: медленно"
+
+#: lessons.gd
+msgid "Take it at your own pace: the song waits for each note."
+msgstr "Играй в своём темпе: песня ждёт каждую ноту."
+
+#: lessons.gd
+#, c-format
+msgid "%s: up to speed"
+msgstr "%s: в темпе"
+
+#: lessons.gd
+#, c-format
+msgid "Each clean pass (90 %) speeds the song up 5 % until it's at full speed."
+msgstr "Каждый чистый проход (90%) ускоряет песню на 5%, пока не будет полный темп."
+
+#: lessons.gd
+msgid "Now join the two sections together."
+msgstr "Теперь соедини оба фрагмента."
+
+#: lessons.gd
+msgid "The whole song"
+msgstr "Вся песня"
+
+#: lessons.gd
+msgid "Play it from start to finish."
+msgstr "Сыграй её от начала до конца."
+
+#: lessons.gd
+#, c-format
+msgid "Learn: %s"
+msgstr "Разучить: %s"
+
+#: lessons.gd
+msgid "A guided walkthrough of this song."
+msgstr "Пошаговый разбор этой песни."
+
+#: main.gd
+msgid "Those notes don't fit this recording. Is it the same song, and the same version of it?"
+msgstr "Эти ноты не подходят к этой записи. Это точно та же песня и та же её версия?"
+
+#: main.gd
+#: screens/library.gd
+#, c-format
+msgid "Couldn't use those notes: %s"
+msgstr "Не удалось использовать эти ноты: %s"
+
+#: main.gd
+msgid "Your audio input was disconnected."
+msgstr "Аудиовход отключился."
+
+#: main.gd
+msgid "Your audio input is back."
+msgstr "Аудиовход снова на связи."
+
+#: main.gd
+#: screens/achievements.gd
+#: screens/band.gd
+#: screens/credits_screen.gd
+#: screens/daily_screen.gd
+#: screens/kit_editor.gd
+#: screens/lessons.gd
+#: screens/library.gd
+#: screens/play/lesson_guide.gd
+#: screens/progress_screen.gd
+#: screens/setlists_screen.gd
+#: screens/settings_screen.gd
+#: screens/welcome.gd
+msgid "Back"
+msgstr "Назад"
+
+#: main.gd
+#: screens/calibrate.gd
+#: screens/editor.gd
+#: screens/library.gd
+#: screens/notes_dialog.gd
+#: screens/play/saving.gd
+#: screens/progress_screen.gd
+#: screens/setlists_screen.gd
+msgid "Cancel"
+msgstr "Отмена"
+
+#: main.gd
+#: screens/play/pause_menu.gd
+msgid "Quit to songs"
+msgstr "Выйти к песням"
+
+#: main.gd
+#: screens/band.gd
+#: screens/play/lesson_guide.gd
+#: screens/play/results.gd
+msgid "Back to songs"
+msgstr "К песням"
+
+#: main.gd
+#, c-format
+msgid "Achievement unlocked: %s"
+msgstr "Достижение получено: %s"
+
+#: main.gd
+msgid "That song isn't in your library any more, so this step is skipped."
+msgstr "Этой песни больше нет в твоей библиотеке, поэтому шаг пропущен."
+
+#: main.gd
+msgid "Importing audio works on computers. On this device, add song folders made on a computer."
+msgstr "Импорт аудио работает на компьютерах. На этом устройстве добавляй папки с песнями, подготовленные на компьютере."
+
+#: main.gd
+msgid "Riffline can't import those. It takes audio, MIDI files, Guitar Pro tabs and MusicXML scores."
+msgstr "Riffline не умеет такое импортировать. Подходят аудио, MIDI-файлы, табы Guitar Pro и партитуры MusicXML."
+
+#: main.gd
+msgid "Riffline's song analyser isn't set up on this computer yet. See \"Importing songs\" in the README, or set its command in Settings."
+msgstr "Анализатор песен Riffline на этом компьютере ещё не настроен. Смотри «Importing songs» в README или укажи его команду в настройках."
+
+#: main.gd
+#: screens/library.gd
+#, c-format
+msgid "Importing %d song. Keep playing while it works."
+msgid_plural "Importing %d songs. Keep playing while it works."
+msgstr[0] "Импортируется %d песня. Можно играть дальше."
+msgstr[1] "Импортируются %d песни. Можно играть дальше."
+msgstr[2] "Импортируется %d песен. Можно играть дальше."
+
+#: main.gd
+#, c-format
+msgid ""
+"Importing %s%s\n"
+"%s"
+msgstr ""
+"Импорт: %s%s\n"
+"%s"
+
+#: main.gd
+#, c-format
+msgid ""
+"Notes from %s%s\n"
+"%s"
+msgstr ""
+"Ноты из %s%s\n"
+"%s"
+
+#: main.gd
+#, c-format
+msgid "   (+%d waiting)"
+msgstr "   (+%d в очереди)"
+
+#: main.gd
+#, c-format
+msgid "Copying %s"
+msgstr "Копирую %s"
+
+#: main.gd
+#, c-format
+msgid "Added %s:  %s"
+msgstr "Добавлено: %s  ·  %s"
+
+#: main.gd
+#, c-format
+msgid "and %d more"
+msgstr "и ещё %d"
+
+#: main.gd
+#, c-format
+msgid ""
+"The game was closed before these songs were ready:\n"
+"\n"
+"%s\n"
+"\n"
+"Import them now?"
+msgstr ""
+"Игра закрылась раньше, чем эти песни были готовы:\n"
+"\n"
+"%s\n"
+"\n"
+"Импортировать их сейчас?"
+
+#: main.gd
+msgid "Import"
+msgstr "Импорт"
+
+#: main.gd
+msgid "Not now"
+msgstr "Не сейчас"
+
+#: main.gd
+#, c-format
+msgid "Couldn't import %s: %s"
+msgstr "Не удалось импортировать %s: %s"
+
+#: main.gd
+msgid "Playing into a microphone? Use headphones: the game's notes are hard to tell from yours."
+msgstr "Играешь в микрофон? Надень наушники: ноты игры трудно отличить от твоих."
+
+#: main.gd
+msgid "Playing into a microphone? Headphones keep the cues out of it."
+msgstr "Играешь в микрофон? В наушниках подсказки в него не попадут."
+
+#: main.gd
+msgid "Couldn't save everything. Is the disk full?"
+msgstr "Не удалось всё сохранить. Может, диск заполнен?"
+
+#: main.gd
+msgid "OK"
+msgstr "ОК"
+
+#: main.gd
+#, c-format
+msgid "\"%s\" was damaged. The analyser's version is back, without the fixes made to it."
+msgstr "«%s»: файл был повреждён. Вернулась версия анализатора, без внесённых правок."
+
+#: main.gd
+#, c-format
+msgid "\"%s\" was damaged. Its chart is back as it was saved the time before."
+msgstr "«%s»: файл был повреждён. Вернулись ноты из предыдущего сохранения."
+
+#: main.gd
+#, c-format
+msgid "\"%s\" can't be opened any more: its chart is damaged. Please import it again."
+msgstr "«%s» больше не открывается: ноты повреждены. Импортируй песню заново."
+
+#: main.gd
+msgid "Your scores"
+msgstr "Твои результаты"
+
+#: main.gd
+msgid "Your settings"
+msgstr "Твои настройки"
+
+#: main.gd
+msgid "Your achievements"
+msgstr "Твои достижения"
+
+#: main.gd
+msgid "Your setlists"
+msgstr "Твои сет-листы"
+
+#: main.gd
+#, c-format
+msgid "%s: the file was damaged. The copy from just before is back, so at most the latest change is missing."
+msgstr "%s: файл был повреждён. Вернулась самая свежая копия, так что пропасть могло разве что последнее изменение."
+
+#: main.gd
+#, c-format
+msgid "%s: the file is damaged and can't be read. It's kept as %s, and a new one is begun."
+msgstr "%s: файл повреждён и не читается. Он сохранён как %s, а вместо него начат новый."
+
+#: main.gd
+#: screens/editor.gd
+msgid "Undo"
+msgstr "Отменить"
+
+#: main.gd
+#: screens/get_songs.gd
+#: screens/menu.gd
+#: screens/progress_screen.gd
+msgid "Progress"
+msgstr "Прогресс"
+
+#: midi_export.gd
+#: musicxml_export.gd
+#: take_file.gd
+#, c-format
+msgid "Couldn't write %s (%s)."
+msgstr "Не удалось записать %s (%s)."
+
+#: playfield.gd
+#: targets.gd
+#, c-format
+msgid "%s string"
+msgstr "Струна %s"
+
+#: playfield.gd
+msgid "Waiting for you: play the highlighted note"
+msgstr "Песня ждёт: сыграй подсвеченную ноту"
+
+#: playfield.gd
+msgid "together"
+msgstr "вместе"
+
+#: playfield.gd
+msgid "hit"
+msgstr "удар"
+
+#: playfield.gd
+#: targets.gd
+#, c-format
+msgid "%s chord"
+msgstr "Аккорд %s"
+
+#: playfield.gd
+msgid "Kick = the bar across the lanes"
+msgstr "Бочка = линия поперёк полос"
+
+#: playfield.gd
+msgid "No more notes"
+msgstr "Нот больше нет"
+
+#: playfield.gd
+msgid "NEXT"
+msgstr "ДАЛЕЕ"
+
+#: playfield.gd
+#, c-format
+msgid "CAPO %d"
+msgstr "КАПО %d"
+
+#: playfield.gd
+msgid "Waiting for you: hit the glowing drum"
+msgstr "Песня ждёт: ударь по горящему барабану"
+
+#: playfield.gd
+msgid "No lyrics for this song yet: add them in the song list (Lyrics…)"
+msgstr "У этой песни пока нет текста: добавь его в списке песен («Текст…»)"
+
+#: playfield.gd
+#, c-format
+msgid "THEN   %s"
+msgstr "ПОТОМ   %s"
+
+#: playfield.gd
+#: screens/calibrate.gd
+#: screens/play/results.gd
+#, c-format
+msgid "Next: %s"
+msgstr "Далее: %s"
+
+#: playfield.gd
+msgid "Waiting for you: press the lit pads"
+msgstr "Песня ждёт: нажми горящие пэды"
+
+#: playfield.gd
+msgid "LEVEL"
+msgstr "ВРОВЕНЬ"
+
+#: playfield.gd
+msgid "VS YOUR BEST"
+msgstr "ПРОТИВ РЕКОРДА"
+
+#: playfield.gd
+#, c-format
+msgid "STREAK %d"
+msgstr "СЕРИЯ %d"
+
+#: playfield.gd
+#, c-format
+msgid "STREAK %d   ·   BEST %d"
+msgstr "СЕРИЯ %d   ·   ЛУЧШАЯ %d"
+
+#: playfield.gd
+#, c-format
+msgid "   ·   SPEED %d%%"
+msgstr "   ·   СКОРОСТЬ %d%%"
+
+#: playfield.gd
+msgid "LOW"
+msgstr "МАЛО"
+
+#: practice_calendar.gd
+#: screens/calibrate.gd
+#, c-format
+msgid "%d min"
+msgstr "%d мин"
+
+#: practice_calendar.gd
+msgid "no practice"
+msgstr "без занятий"
+
+#: practice_calendar.gd
+#, c-format
+msgid "Practised on %d day of the last %d weeks"
+msgid_plural "Practised on %d days of the last %d weeks"
+msgstr[0] "Занятия: %d день за последние %d нед."
+msgstr[1] "Занятия: %d дня за последние %d нед."
+msgstr[2] "Занятия: %d дней за последние %d нед."
+
+#: practice_calendar.gd
+msgid "JAN"
+msgstr "ЯНВ"
+
+#: practice_calendar.gd
+msgid "FEB"
+msgstr "ФЕВ"
+
+#: practice_calendar.gd
+msgid "MAR"
+msgstr "МАР"
+
+#: practice_calendar.gd
+msgid "APR"
+msgstr "АПР"
+
+#: practice_calendar.gd
+msgid "MAY"
+msgstr "МАЙ"
+
+#: practice_calendar.gd
+msgid "JUN"
+msgstr "ИЮН"
+
+#: practice_calendar.gd
+msgid "JUL"
+msgstr "ИЮЛ"
+
+#: practice_calendar.gd
+msgid "AUG"
+msgstr "АВГ"
+
+#: practice_calendar.gd
+msgid "SEP"
+msgstr "СЕН"
+
+#: practice_calendar.gd
+msgid "OCT"
+msgstr "ОКТ"
+
+#: practice_calendar.gd
+msgid "NOV"
+msgstr "НОЯ"
+
+#: practice_calendar.gd
+msgid "DEC"
+msgstr "ДЕК"
+
+#: practice_calendar.gd
+msgid "MON"
+msgstr "ПН"
+
+#: practice_calendar.gd
+msgid "WED"
+msgstr "СР"
+
+#: practice_calendar.gd
+msgid "FRI"
+msgstr "ПТ"
+
+#: practice_calendar.gd
+msgid "SUN"
+msgstr "ВС"
+
+#: rating_dots.gd
+#, c-format
+msgid "How hard: %d of 5"
+msgstr "Сложность: %d из 5"
+
+#: screens/achievements.gd
+#, c-format
+msgid "Achievements  ·  %d of %d"
+msgstr "Достижения  ·  %d из %d"
+
+#: screens/achievements.gd
+#, c-format
+msgid "Earned %s"
+msgstr "Получено %s"
+
+#: screens/band.gd
+msgid "Any MIDI instrument"
+msgstr "Любой MIDI-инструмент"
+
+#: screens/band.gd
+msgid "MIDI drum channel (10): e-kits"
+msgstr "MIDI-канал 10: электронные барабаны"
+
+#: screens/band.gd
+msgid "MIDI channels except 10: keyboards"
+msgstr "MIDI-каналы кроме 10: клавиши"
+
+#: screens/band.gd
+msgid "Audio input 1 (guitar, bass, mic)"
+msgstr "Аудиовход 1 (гитара, бас, микрофон)"
+
+#: screens/band.gd
+msgid "Audio input 2"
+msgstr "Аудиовход 2"
+
+#: screens/band.gd
+msgid "Computer keyboard"
+msgstr "Клавиатура компьютера"
+
+#: screens/band.gd
+#, c-format
+msgid "Band: %s"
+msgstr "Группа: %s"
+
+#: screens/band.gd
+msgid "Each player picks an instrument and where it comes in. Everyone hears the song; your parts are turned down in it."
+msgstr "Каждый игрок выбирает инструмент и вход, к которому он подключён. Все слышат песню, а ваши партии в ней приглушены."
+
+#: screens/band.gd
+#, c-format
+msgid "Player %d"
+msgstr "Игрок %d"
+
+#: screens/band.gd
+#, c-format
+msgid "Sings: %s"
+msgstr "Вокал: %s"
+
+#: screens/band.gd
+#: screens/library.gd
+#: screens/setlists_screen.gd
+msgid "Remove"
+msgstr "Убрать"
+
+#: screens/band.gd
+msgid "Add a player"
+msgstr "Добавить игрока"
+
+#: screens/band.gd
+#: screens/calibrate.gd
+#: screens/daily_screen.gd
+msgid "Start"
+msgstr "Начать"
+
+#: screens/band.gd
+#: screens/editor.gd
+#: screens/play.gd
+#, c-format
+msgid "Highway: %s"
+msgstr "Дорожка: %s"
+
+#: screens/band.gd
+#, c-format
+msgid "Player %d  ·  %s"
+msgstr "Игрок %d  ·  %s"
+
+#: screens/band.gd
+#: screens/play/pause_menu.gd
+msgid "Paused"
+msgstr "Пауза"
+
+#: screens/band.gd
+#: screens/play/pause_menu.gd
+msgid "Resume"
+msgstr "Продолжить"
+
+#: screens/band.gd
+#: screens/play/pause_menu.gd
+msgid "Restart"
+msgstr "Заново"
+
+#: screens/band.gd
+#, c-format
+msgid "Band score  %s"
+msgstr "Счёт группы  %s"
+
+#: screens/band.gd
+#: screens/play/results.gd
+msgid "Play again"
+msgstr "Играть снова"
+
+#: screens/band.gd
+#: screens/library.gd
+#: screens/play/results.gd
+#: screens/setlist_results.gd
+msgid "Songs"
+msgstr "Песни"
+
+#: screens/band.gd
+#: screens/play/results.gd
+#: screens/setlist_results.gd
+#, c-format
+msgid "Score %s"
+msgstr "Счёт %s"
+
+#: screens/band.gd
+#: screens/play/results.gd
+#, c-format
+msgid "Best streak %d"
+msgstr "Лучшая серия %d"
+
+#: screens/band.gd
+msgid "★ Top of the band"
+msgstr "★ Лидер группы"
+
+#: screens/calibrate.gd
+#, c-format
+msgid "Tune input delay: %s"
+msgstr "Замер задержки: %s"
+
+#: screens/calibrate.gd
+#, c-format
+msgid "Skipping %s: it wasn't heard enough"
+msgstr "%s: пропускаем, слышно было слишком мало"
+
+#: screens/calibrate.gd
+#, c-format
+msgid "%s again: %d of %d readings so far"
+msgstr "%s ещё раз: замеров пока %d из %d"
+
+#: screens/calibrate.gd
+#, c-format
+msgid "%+d ms"
+msgstr "%+d мс"
+
+#: screens/calibrate.gd
+#, c-format
+msgid "That was %s: play %s"
+msgstr "Было: %s. Нужно: %s"
+
+#: screens/calibrate.gd
+msgid "something else"
+msgstr "что-то другое"
+
+#: screens/calibrate.gd
+#, c-format
+msgid "Skipped %s"
+msgstr "Пропущено: %s"
+
+#: screens/calibrate.gd
+#, c-format
+msgid "%s input delay set to %d ms"
+msgstr "%s: задержка ввода — %d мс"
+
+#: screens/calibrate.gd
+msgid "drum and cymbal"
+msgstr "барабанам и тарелкам"
+
+#: screens/calibrate.gd
+#, c-format
+msgid "Notes fall down a track in time with a click. Play each one as it reaches the line, on the click. Every %s is played %d times, then you move to the next; anything that isn't heard comes round again. The game then knows how late your %s reaches it, and corrects for it."
+msgstr "Ноты падают по дорожке в такт щелчкам. Играй каждую, когда она доходит до линии, точно на щелчок. Замер идёт по %s: каждый элемент играешь %d раз и переходишь к следующему; что не удалось услышать, повторится. Так игра узнает, насколько опаздывает твой инструмент (%s), и сделает поправку."
+
+#: screens/calibrate.gd
+#, c-format
+msgid "%d to play · about %s"
+msgstr "Сыграть: %d · примерно %s"
+
+#: screens/calibrate.gd
+#, c-format
+msgid "%d seconds"
+msgstr "%d сек"
+
+#: screens/calibrate.gd
+msgid "Play the open strings. Tune up first (Learn this song has a tuner), and keep the other strings quiet."
+msgstr "Играй открытые струны. Сначала настройся (тюнер есть в «Разучить песню») и приглуши остальные струны."
+
+#: screens/calibrate.gd
+msgid "To sing along to the click, use headphones, so the microphone doesn't hear it."
+msgstr "Чтобы петь под щелчки, надень наушники: тогда микрофон их не услышит."
+
+#: screens/calibrate.gd
+msgid "You can skip one you don't have, or finish early: what's been measured is kept."
+msgstr "То, чего у тебя нет, можно пропустить, и закончить можно раньше: всё измеренное сохранится."
+
+#: screens/calibrate.gd
+msgid "With a microphone that hears your loudspeakers, the game can measure by itself: it plays a few peeps, and you don't play anything."
+msgstr "Если микрофон слышит твои колонки, игра может измерить всё сама: она несколько раз пискнет, а тебе играть ничего не нужно."
+
+#: screens/calibrate.gd
+msgid "Measure by itself"
+msgstr "Автозамер"
+
+#: screens/calibrate.gd
+msgid "Skip this one"
+msgstr "Пропустить"
+
+#: screens/calibrate.gd
+msgid "Finish now"
+msgstr "Закончить"
+
+#: screens/calibrate.gd
+msgid "The microphone didn't hear the loudspeakers"
+msgstr "Микрофон не услышал колонки"
+
+#: screens/calibrate.gd
+msgid "Turn them up, or bring the microphone closer. With headphones or a cable, measure by playing along to the click."
+msgstr "Сделай их погромче или поднеси микрофон ближе. В наушниках или через кабель измеряй, играя под щелчки."
+
+#: screens/calibrate.gd
+msgid "Nothing was heard"
+msgstr "Ничего не слышно"
+
+#: screens/calibrate.gd
+#, c-format
+msgid "Check that your %s is connected (Settings shows what's found) and try again."
+msgstr "Проверь, подключён ли инструмент (%s): в настройках видно, что найдено. Потом попробуй ещё раз."
+
+#: screens/calibrate.gd
+#, c-format
+msgid "Your keys reach the game %d ms late"
+msgstr "Клавиши доходят до игры с опозданием %d мс"
+
+#: screens/calibrate.gd
+#, c-format
+msgid "Your drums reach the game %d ms late"
+msgstr "Ударные доходят до игры с опозданием %d мс"
+
+#: screens/calibrate.gd
+#, c-format
+msgid "Your pads reach the game %d ms late"
+msgstr "Пэды доходят до игры с опозданием %d мс"
+
+#: screens/calibrate.gd
+#, c-format
+msgid "Your guitar reaches the game %d ms late"
+msgstr "Гитара доходит до игры с опозданием %d мс"
+
+#: screens/calibrate.gd
+#, c-format
+msgid "Your bass reaches the game %d ms late"
+msgstr "Бас доходит до игры с опозданием %d мс"
+
+#: screens/calibrate.gd
+#, c-format
+msgid "Your voice reaches the game %d ms late"
+msgstr "Голос доходит до игры с опозданием %d мс"
+
+#: screens/calibrate.gd
+msgid "That's how long sound takes out of your loudspeakers and back in through the microphone. Saving takes it off every note you play."
+msgstr "Столько звук идёт из колонок и обратно через микрофон. После сохранения это время вычитается из каждой твоей ноты."
+
+#: screens/calibrate.gd
+#, c-format
+msgid "From %d readings, give or take %d ms. Saving takes this off every note you play, with a correction for each %s that differs."
+msgstr "Замеров: %d, разброс ±%d мс. После сохранения это время вычитается из каждой твоей ноты, с отдельными поправками по %s, где есть отличия."
+
+#: screens/calibrate.gd
+#: screens/settings_screen.gd
+msgid "Input delay"
+msgstr "Задержка ввода"
+
+#: screens/calibrate.gd
+#, c-format
+msgid "%s   %d ms%s"
+msgstr "%s   %d мс%s"
+
+#: screens/calibrate.gd
+#, c-format
+msgid "%s   skipped"
+msgstr "%s   пропущено"
+
+#: screens/calibrate.gd
+#: screens/play/results.gd
+msgid "Try again"
+msgstr "Ещё раз"
+
+#: screens/calibrate.gd
+#: screens/editor.gd
+#: screens/kit_editor.gd
+#: screens/library.gd
+msgid "Save"
+msgstr "Сохранить"
+
+#: screens/calibrate.gd
+msgid "play on the click"
+msgstr "играй на щелчок"
+
+#: screens/calibrate.gd
+msgid "Get ready: play on the clicks"
+msgstr "Готовься: играй на щелчки"
+
+#: screens/calibrate.gd
+#: screens/settings_screen.gd
+msgid "Now"
+msgstr "Сейчас"
+
+#: screens/calibrate.gd
+#, c-format
+msgid "%d of %d done"
+msgstr "Готово: %d из %d"
+
+#: screens/calibrate.gd
+#, c-format
+msgid "So far: %d ms late"
+msgstr "Пока: опоздание %d мс"
+
+#: screens/calibrate.gd
+#, c-format
+msgid "give or take %d ms, from %d readings"
+msgstr "разброс ±%d мс, замеров: %d"
+
+#: screens/calibrate.gd
+msgid "Listening to the loudspeakers…"
+msgstr "Слушаю колонки…"
+
+#: screens/calibrate.gd
+msgid "You don't have to play anything."
+msgstr "Тебе ничего играть не нужно."
+
+#: screens/credits_screen.gd
+msgid "Credits and licences"
+msgstr "Авторы и лицензии"
+
+#: screens/credits_screen.gd
+#: screens/menu.gd
+#: screens/settings_screen.gd
+msgid "Credits"
+msgstr "Авторы"
+
+#: screens/daily_screen.gd
+#: screens/menu.gd
+msgid "Today's practice"
+msgstr "Занятие на сегодня"
+
+#: screens/daily_screen.gd
+#, c-format
+msgid "About ten minutes on %s."
+msgstr "Примерно десять минут: %s."
+
+#: screens/daily_screen.gd
+#, c-format
+msgid "Nothing to suggest for %s yet: add a song with that part."
+msgstr "Пока нечего предложить (%s): добавь песню с такой партией."
+
+#: screens/daily_screen.gd
+#, c-format
+msgid "That's today done. %d days in a row!"
+msgstr "На сегодня всё. Дней подряд: %d!"
+
+#: screens/daily_screen.gd
+msgid "That's today done. See you tomorrow."
+msgstr "На сегодня всё. До завтра."
+
+#: screens/daily_screen.gd
+#: screens/play/lesson_guide.gd
+msgid "Next step"
+msgstr "Следующий шаг"
+
+#: screens/daily_screen.gd
+msgid "Choose a song"
+msgstr "Выбрать песню"
+
+#: screens/daily_screen.gd
+#: screens/editor.gd
+#: screens/get_songs.gd
+#: screens/library.gd
+#: the_song_analyser
+msgid "Done"
+msgstr "Готово"
+
+#: screens/daily_screen.gd
+msgid "Warm-up"
+msgstr "Разминка"
+
+#: screens/daily_screen.gd
+msgid "The hard part"
+msgstr "Трудное место"
+
+#: screens/daily_screen.gd
+msgid "Play a song"
+msgstr "Сыграй песню"
+
+#: screens/daily_screen.gd
+msgid "Again"
+msgstr "Ещё раз"
+
+#: screens/editor/bar_tools.gd
+msgid "This song's bars aren't known. Put its beat right first (Beat and bars)."
+msgstr "Такты этой песни неизвестны. Сначала исправь её ритм («Доли и такты»)."
+
+#: screens/editor/bar_tools.gd
+msgid "Click a bar, then another to take all between them."
+msgstr "Щёлкни по такту, потом по другому, чтобы взять всё между ними."
+
+#: screens/editor/bar_tools.gd
+msgid "Copy"
+msgstr "Копировать"
+
+#: screens/editor/bar_tools.gd
+msgid "Paste here"
+msgstr "Вставить сюда"
+
+#: screens/editor/bar_tools.gd
+msgid "Empty them"
+msgstr "Очистить"
+
+#: screens/editor/bar_tools.gd
+msgid "Octave lower"
+msgstr "Октавой ниже"
+
+#: screens/editor/bar_tools.gd
+msgid "Octave higher"
+msgstr "Октавой выше"
+
+#: screens/editor/bar_tools.gd
+msgid "Only its chords"
+msgstr "Только аккорды"
+
+#: screens/editor/bar_tools.gd
+msgid "The notes go, and the chords written there are strummed on the beat."
+msgstr "Ноты исчезнут, а записанные там аккорды будут играться боем по долям."
+
+#: screens/editor/bar_tools.gd
+msgid "Loop them"
+msgstr "Повторять"
+
+#: screens/editor/bar_tools.gd
+msgid "Change every"
+msgstr "Заменить все"
+
+#: screens/editor/bar_tools.gd
+msgid "to"
+msgstr "на"
+
+#: screens/editor/bar_tools.gd
+msgid "Change"
+msgstr "Заменить"
+
+#: screens/editor/bar_tools.gd
+msgid "Sing them in"
+msgstr "Напеть"
+
+#: screens/editor/bar_tools.gd
+msgid "Play them in"
+msgstr "Наиграть"
+
+#: screens/editor/bar_tools.gd
+#: screens/settings_screen.gd
+msgid "Stop"
+msgstr "Стоп"
+
+#: screens/editor/bar_tools.gd
+msgid "Record"
+msgstr "Запись"
+
+#: screens/editor/bar_tools.gd
+msgid "To sixteenths"
+msgstr "По шестнадцатым"
+
+#: screens/editor/bar_tools.gd
+msgid "To triplets"
+msgstr "По триолям"
+
+#: screens/editor/bar_tools.gd
+msgid "As I sing"
+msgstr "Как пою"
+
+#: screens/editor/bar_tools.gd
+msgid "As I play"
+msgstr "Как играю"
+
+#: screens/editor/bar_tools.gd
+msgid "Single notes"
+msgstr "Отдельные ноты"
+
+#: screens/editor/bar_tools.gd
+msgid "Strums"
+msgstr "Бой"
+
+#: screens/editor/bar_tools.gd
+msgid "What you're going to play. A strum becomes the chord it sounds like, out of the ones in this part."
+msgstr "Что ты будешь играть. Удар боя станет тем аккордом из этой партии, на который он похож."
+
+#: screens/editor/bar_tools.gd
+msgid "Writing it down…"
+msgstr "Записываю ноты…"
+
+#: screens/editor/bar_tools.gd
+msgid "Get ready: a bar of the song comes first."
+msgstr "Готовься: сначала прозвучит такт песни."
+
+#: screens/editor/bar_tools.gd
+msgid "The song plays a bar before these, then sing along. Your tune replaces what's there (Undo brings it back); the words stay."
+msgstr "Песня начнётся за такт до этого места, потом пой вместе с ней. Твоя мелодия заменит то, что здесь есть («Отменить» вернёт всё назад); слова останутся."
+
+#: screens/editor/bar_tools.gd
+msgid "Loudspeakers are fine: the song is taken out of the recording."
+msgstr "Колонки не помешают: песня вычитается из записи."
+
+#: screens/editor/bar_tools.gd
+msgid "To sing, turn the audio input on in Settings. You can also play the tune on a MIDI keyboard."
+msgstr "Чтобы петь, включи аудиовход в настройках. Мелодию можно сыграть и на MIDI-клавиатуре."
+
+#: screens/editor/bar_tools.gd
+msgid "The song plays a bar before these, then play along. What you play replaces what's there (Undo brings it back)."
+msgstr "Песня начнётся за такт до этого места, потом играй вместе с ней. Твоя игра заменит то, что здесь есть («Отменить» вернёт всё назад)."
+
+#: screens/editor/bar_tools.gd
+msgid "For a guitar or bass, turn the audio input on in Settings; a MIDI keyboard works too."
+msgstr "Для гитары или баса включи аудиовход в настройках; MIDI-клавиатура тоже подойдёт."
+
+#: screens/editor/bar_tools.gd
+#: words.gd
+#, c-format
+msgid "Bar %d"
+msgstr "Такт %d"
+
+#: screens/editor/bar_tools.gd
+#: words.gd
+#, c-format
+msgid "Bars %d–%d"
+msgstr "Такты %d–%d"
+
+#: screens/editor/bar_tools.gd
+msgid "Copied. Click the bar where they should go, then Paste here."
+msgstr "Скопировано. Щёлкни по такту, куда вставить, и нажми «Вставить сюда»."
+
+#: screens/editor/bar_tools.gd
+msgid "Those bars are empty. Pasting them empties others."
+msgstr "Эти такты пустые. Если их вставить, другие тоже опустеют."
+
+#: screens/editor/bar_tools.gd
+msgid "There was nothing in them."
+msgstr "В них ничего не было."
+
+#: screens/editor/bar_tools.gd
+msgid "No notes there can go that way."
+msgstr "Эти ноты так сдвинуть нельзя."
+
+#: screens/editor/bar_tools.gd
+msgid "No chords are written there."
+msgstr "Там не записано ни одного аккорда."
+
+#: screens/editor/bar_tools.gd
+msgid "There's none in those bars."
+msgstr "В этих тактах такого нет."
+
+#: screens/editor/bar_tools.gd
+#, c-format
+msgid "Recording: %d note so far"
+msgid_plural "Recording: %d notes so far"
+msgstr[0] "Запись: пока %d нота"
+msgstr[1] "Запись: пока %d ноты"
+msgstr[2] "Запись: пока %d нот"
+
+#: screens/editor/bar_tools.gd
+msgid "I heard nothing in those bars, so they're as they were."
+msgstr "В этих тактах ничего не слышно, поэтому они остались прежними."
+
+#: screens/editor/bar_tools.gd
+#, c-format
+msgid "%d note written down. Undo brings the old ones back."
+msgid_plural "%d notes written down. Undo brings the old ones back."
+msgstr[0] "Записана %d нота. «Отменить» вернёт прежние."
+msgstr[1] "Записаны %d ноты. «Отменить» вернёт прежние."
+msgstr[2] "Записано %d нот. «Отменить» вернёт прежние."
+
+#: screens/editor/bar_tools.gd
+msgid "Stopped. Nothing was changed."
+msgstr "Остановлено. Ничего не изменилось."
+
+#: screens/editor.gd
+msgid "Where you are in the song"
+msgstr "Место в песне"
+
+#: screens/editor.gd
+msgid "This chart was changed since the fixes that weren't saved, so those were set aside."
+msgstr "После тех несохранённых правок ноты успели измениться, поэтому правки отложены."
+
+#: screens/editor.gd
+msgid "There are fixes to this chart that weren't saved last time. Go on with them?"
+msgstr "С прошлого раза остались несохранённые правки этих нот. Продолжить с ними?"
+
+#: screens/editor.gd
+msgid "Go on with them"
+msgstr "Продолжить"
+
+#: screens/editor.gd
+msgid "Throw them away"
+msgstr "Отбросить"
+
+#: screens/editor.gd
+msgid "Editing"
+msgstr "Редактор"
+
+#: screens/editor.gd
+msgid "|◀ bar"
+msgstr "|◀ такт"
+
+#: screens/editor.gd
+msgid "◀ beat"
+msgstr "◀ доля"
+
+#: screens/editor.gd
+msgid "Play or pause"
+msgstr "Играть или пауза"
+
+#: screens/editor.gd
+msgid "beat ▶"
+msgstr "доля ▶"
+
+#: screens/editor.gd
+msgid "bar ▶|"
+msgstr "такт ▶|"
+
+#: screens/editor.gd
+msgid "Jump to section…"
+msgstr "К фрагменту…"
+
+#: screens/editor.gd
+msgid "Hear the notes"
+msgstr "Озвучить ноты"
+
+#: screens/editor.gd
+msgid "The game plays the notes of this chart along with the song, so you can hear whether they're right."
+msgstr "Игра озвучивает эти ноты вместе с песней, чтобы было слышно, верны ли они."
+
+#: screens/editor.gd
+msgid "+ Note here"
+msgstr "+ Нота сюда"
+
+#: screens/editor.gd
+msgid "+ Rapped here"
+msgstr "+ Рэп сюда"
+
+#: screens/editor.gd
+msgid "+ Chord here"
+msgstr "+ Аккорд сюда"
+
+#: screens/editor.gd
+msgid "Whole bars"
+msgstr "Целые такты"
+
+#: screens/editor.gd
+msgid "Copy, move or empty bars, or play them in on your instrument."
+msgstr "Копируй, двигай или очищай такты либо наигрывай их на своём инструменте."
+
+#: screens/editor.gd
+msgid "Beat and bars"
+msgstr "Доли и такты"
+
+#: screens/editor.gd
+msgid "Is the metronome off? Put the song's tempo and bar lines right."
+msgstr "Метроном не попадает? Исправь темп песни и тактовые черты."
+
+#: screens/editor.gd
+msgid "Restore original"
+msgstr "Вернуть оригинал"
+
+#: screens/editor.gd
+#, c-format
+msgid "Editing  ·  %s"
+msgstr "Редактор  ·  %s"
+
+#: screens/editor.gd
+msgid "Unsaved changes"
+msgstr "Не сохранено"
+
+#: screens/editor.gd
+msgid "Saved"
+msgstr "Сохранено"
+
+#: screens/editor.gd
+msgid "Back to the notes"
+msgstr "Назад к нотам"
+
+#: screens/editor.gd
+#, c-format
+msgid "Those taps were too few or too uneven. Tap at least %d beats in a row."
+msgstr "Ударов слишком мало, или они неровные. Отстучи хотя бы %d долей подряд."
+
+#: screens/editor.gd
+#, c-format
+msgid "Tap  (%d)"
+msgstr "Стучать  (%d)"
+
+#: screens/editor.gd
+#, c-format
+msgid "%d BPM. Press play: there should be a click on every beat, and a brighter one where each bar starts."
+msgstr "%d BPM. Включи воспроизведение: щелчок должен быть на каждой доле, а в начале каждого такта — звонче."
+
+#: screens/editor.gd
+#: screens/library.gd
+#: screens/play/pause_menu.gd
+msgid "Speed"
+msgstr "Скорость"
+
+#: screens/editor.gd
+msgid "Half as fast"
+msgstr "Вдвое медленнее"
+
+#: screens/editor.gd
+msgid "Twice as fast"
+msgstr "Вдвое быстрее"
+
+#: screens/editor.gd
+msgid "Bars"
+msgstr "Такты"
+
+#: screens/editor.gd
+msgid "One starts here"
+msgstr "«Раз» — здесь"
+
+#: screens/editor.gd
+msgid "One starts here (change only what follows)"
+msgstr "«Раз» — здесь (менять только дальше)"
+
+#: screens/editor.gd
+msgid "Clicks come"
+msgstr "Щелчки звучат"
+
+#: screens/editor.gd
+msgid "Late: 10 ms earlier"
+msgstr "Поздно: на 10 мс раньше"
+
+#: screens/editor.gd
+msgid "Early: 10 ms later"
+msgstr "Рано: на 10 мс позже"
+
+#: screens/editor.gd
+msgid "Beats in a bar"
+msgstr "Долей в такте"
+
+#: screens/editor.gd
+msgid "All wrong?"
+msgstr "Всё не так?"
+
+#: screens/editor.gd
+msgid "Tap"
+msgstr "Стучать"
+
+#: screens/editor.gd
+msgid "Use my taps"
+msgstr "Взять мой ритм"
+
+#: screens/editor.gd
+#, c-format
+msgid "Tap along (or press T), the first tap on the first beat of a bar. %d or more; the rest of the song follows."
+msgstr "Стучи вместе с песней (или жми T), первый удар — на первую долю такта. Нужно %d или больше; остальная песня подстроится."
+
+#: screens/editor.gd
+msgid "Nothing here. Step through the song, or add a note at the playhead."
+msgstr "Здесь пусто. Пройдись по песне или добавь ноту в текущем месте."
+
+#: screens/editor.gd
+#, c-format
+msgid "%s string, fret %d  (%s)"
+msgstr "Струна %s, лад %d  (%s)"
+
+#: screens/editor.gd
+msgid "A semitone lower"
+msgstr "На полутон ниже"
+
+#: screens/editor.gd
+msgid "A semitone higher"
+msgstr "На полутон выше"
+
+#: screens/editor.gd
+msgid "Make it rapped"
+msgstr "Сделать рэпом"
+
+#: screens/editor.gd
+msgid "String ↓"
+msgstr "Струна ↓"
+
+#: screens/editor.gd
+msgid "String ↑"
+msgstr "Струна ↑"
+
+#: screens/editor.gd
+msgid "◀ 10 ms"
+msgstr "◀ 10 мс"
+
+#: screens/editor.gd
+msgid "10 ms ▶"
+msgstr "10 мс ▶"
+
+#: screens/editor.gd
+msgid "Snap to beat"
+msgstr "Притянуть к доле"
+
+#: screens/editor.gd
+#: screens/library.gd
+#: screens/setlists_screen.gd
+msgid "Delete"
+msgstr "Удалить"
+
+#: screens/editor.gd
+#, c-format
+msgid "From %s"
+msgstr "%s и выше"
+
+#: screens/editor.gd
+msgid "Not played"
+msgstr "Не играется"
+
+#: screens/editor.gd
+msgid "Make it sung"
+msgstr "Сделать пением"
+
+#: screens/editor.gd
+#, c-format
+msgid "%s   chord  %s"
+msgstr "%s   аккорд  %s"
+
+#: screens/editor.gd
+msgid "Root −"
+msgstr "Тоника −"
+
+#: screens/editor.gd
+msgid "Root +"
+msgstr "Тоника +"
+
+#: screens/editor.gd
+msgid "Don't strum it"
+msgstr "Без боя"
+
+#: screens/editor.gd
+msgid "Strum it"
+msgstr "Играть боем"
+
+#: screens/editor.gd
+msgid "A chord in a part with notes only names what they make, unless it's strummed."
+msgstr "В партии с нотами аккорд только подписывает то, что они образуют, если не играть его боем."
+
+#: screens/editor.gd
+msgid "This section…"
+msgstr "Этот фрагмент…"
+
+#: screens/editor.gd
+msgid "It's all rapped"
+msgstr "Здесь всё рэп"
+
+#: screens/editor.gd
+msgid "Nothing is rapped (delete the syllables)"
+msgstr "Рэпа здесь нет (удалить слоги)"
+
+#: screens/editor.gd
+#: screens/library.gd
+msgid "Couldn't save the chart."
+msgstr "Не удалось сохранить ноты."
+
+#: screens/editor.gd
+#, c-format
+msgid "Saved your fixes to %s"
+msgstr "Правки сохранены: %s"
+
+#: screens/editor.gd
+msgid "The analyser's version is back. Save to keep it."
+msgstr "Версия анализатора вернулась. Сохрани, чтобы её оставить."
+
+#: screens/editor.gd
+msgid "Save your changes to this chart?"
+msgstr "Сохранить изменения в этих нотах?"
+
+#: screens/editor.gd
+msgid "Discard"
+msgstr "Не сохранять"
+
+#: screens/get_songs.gd
+msgid "Looking for computers on this Wi-Fi…"
+msgstr "Ищу компьютеры в этой сети Wi-Fi…"
+
+#: screens/get_songs.gd
+msgid "Get songs from a computer"
+msgstr "Взять песни с компьютера"
+
+#: screens/get_songs.gd
+msgid "On the computer, open Riffline and choose Songs, then \"Send songs to a phone\". Both need to be on the same Wi-Fi."
+msgstr "На компьютере открой Riffline, зайди в «Песни» и выбери «Отправить на телефон». Оба устройства должны быть в одной сети Wi-Fi."
+
+#: screens/get_songs.gd
+msgid "Find computers"
+msgstr "Найти компьютеры"
+
+#: screens/get_songs.gd
+msgid "Address, e.g. 192.168.1.20"
+msgstr "Адрес, напр. 192.168.1.20"
+
+#: screens/get_songs.gd
+msgid "Code"
+msgstr "Код"
+
+#: screens/get_songs.gd
+msgid "Connect"
+msgstr "Подключить"
+
+#: screens/get_songs.gd
+msgid "Get the ticked songs"
+msgstr "Взять отмеченные песни"
+
+#: screens/get_songs.gd
+msgid "Type the computer's address (shown in its \"Send songs to a phone\" window)."
+msgstr "Введи адрес компьютера (он показан там в окне «Отправить на телефон»)."
+
+#: screens/get_songs.gd
+msgid "Connecting…"
+msgstr "Подключаюсь…"
+
+#: screens/get_songs.gd
+msgid "Tick the songs you want first."
+msgstr "Сначала отметь нужные песни."
+
+#: screens/get_songs.gd
+#: song_folders.gd
+#, c-format
+msgid "Added %d song."
+msgid_plural "Added %d songs."
+msgstr[0] "Добавлена %d песня."
+msgstr[1] "Добавлены %d песни."
+msgstr[2] "Добавлено %d песен."
+
+#: screens/get_songs.gd
+#, c-format
+msgid "Added %d song from the computer."
+msgid_plural "Added %d songs from the computer."
+msgstr[0] "Добавлена %d песня с компьютера."
+msgstr[1] "Добавлены %d песни с компьютера."
+msgstr[2] "Добавлено %d песен с компьютера."
+
+#: screens/get_songs.gd
+#, c-format
+msgid "Getting %s…"
+msgstr "Получаю %s…"
+
+#: screens/get_songs.gd
+#, c-format
+msgid "Riffline on %s  (%s)"
+msgstr "Riffline на %s  (%s)"
+
+#: screens/get_songs.gd
+msgid "No computer answered. Type its address instead (some networks block finding)."
+msgstr "Ни один компьютер не ответил. Введи его адрес вручную (некоторые сети мешают поиску)."
+
+#: screens/get_songs.gd
+msgid "Tap a computer, then type its code."
+msgstr "Нажми на компьютер, потом введи его код."
+
+#: screens/get_songs.gd
+msgid "That computer has no songs to send."
+msgstr "На этом компьютере нет песен для отправки."
+
+#: screens/get_songs.gd
+msgid "   (already here)"
+msgstr "   (уже есть)"
+
+#: screens/get_songs.gd
+#, c-format
+msgid "%d song on the computer."
+msgid_plural "%d songs on the computer."
+msgstr[0] "%d песня на компьютере."
+msgstr[1] "%d песни на компьютере."
+msgstr[2] "%d песен на компьютере."
+
+#: screens/get_songs.gd
+#, c-format
+msgid "Couldn't save %s."
+msgstr "Не удалось сохранить %s."
+
+#: screens/kit_editor.gd
+msgid "Kit layout"
+msgstr "Расстановка"
+
+#: screens/kit_editor.gd
+msgid "Drag each drum and cymbal to where it sits on your kit, seen from the throne (the front is at the bottom). Click one, then make it bigger or smaller. The kit and fan views follow it."
+msgstr "Перетащи каждый барабан и тарелку туда, где они стоят у тебя, если смотреть со стула барабанщика (ближнее к тебе — внизу). Щёлкни по элементу, чтобы увеличить или уменьшить его. Виды «Установка» и «Веер» повторят эту расстановку."
+
+#: screens/kit_editor.gd
+msgid "Start from:"
+msgstr "За основу:"
+
+#: screens/kit_editor.gd
+msgid "With keys or a gamepad: Enter (A) picks the selected one up and the arrows move it; Page Up and Page Down (the shoulder buttons) choose another; + and − change its size."
+msgstr "С клавиатуры или геймпада: Enter (A) берёт выбранный элемент, стрелки его двигают; Page Up и Page Down (бамперы) выбирают другой; + и − меняют размер."
+
+#: screens/kit_editor.gd
+msgid "Smaller"
+msgstr "Меньше"
+
+#: screens/kit_editor.gd
+msgid "Bigger"
+msgstr "Больше"
+
+#: screens/kit_editor.gd
+msgid "Your kit, seen from the throne"
+msgstr "Твоя установка, вид со стула барабанщика"
+
+#: screens/kit_editor.gd
+#, c-format
+msgid "Selected: %s"
+msgstr "Выбрано: %s"
+
+#: screens/kit_editor.gd
+msgid "Moving it: the arrows move it, Enter puts it down."
+msgstr "Перемещение: стрелки двигают, Enter ставит на место."
+
+#: screens/kit_editor.gd
+msgid "Enter picks it up to move it; Page Up and Page Down choose another."
+msgstr "Enter берёт элемент, чтобы его подвинуть; Page Up и Page Down выбирают другой."
+
+#: screens/kit_editor.gd
+msgid "you sit here"
+msgstr "ты сидишь здесь"
+
+#: screens/kit_editor.gd
+msgid "back of the kit"
+msgstr "дальний край"
+
+#: screens/kit_editor.gd
+msgid "Saved your kit layout."
+msgstr "Расстановка сохранена."
+
+#: screens/kit_editor.gd
+msgid "Save the changes to your kit layout?"
+msgstr "Сохранить изменения расстановки?"
+
+#: screens/kit_editor.gd
+msgid "Keep editing"
+msgstr "Править дальше"
+
+#: screens/kit_editor.gd
+msgid "Don't save"
+msgstr "Не сохранять"
+
+#: screens/lessons.gd
+msgid "Plug your guitar into your audio interface and turn on listening in Settings."
+msgstr "Подключи гитару к аудиоинтерфейсу и включи аудиовход в настройках."
+
+#: screens/lessons.gd
+msgid "Plug your bass into your audio interface and turn on listening in Settings."
+msgstr "Подключи бас к аудиоинтерфейсу и включи аудиовход в настройках."
+
+#: screens/lessons.gd
+msgid "Connect your keyboard by USB (MIDI). No keyboard? Turn on the computer keyboard in Settings."
+msgstr "Подключи клавиатуру по USB (MIDI). Нет клавиатуры? Включи в настройках игру с клавиатуры компьютера."
+
+#: screens/lessons.gd
+msgid "Connect your e-kit by USB (MIDI). Re-map pads in Settings if a drum doesn't register."
+msgstr "Подключи электронную установку по USB (MIDI). Если какой-то барабан не срабатывает, переназначь его в настройках."
+
+#: screens/lessons.gd
+msgid "Connect your Launchpad by USB and switch it to its Drum layout."
+msgstr "Подключи Launchpad по USB и переключи его на раскладку Drum."
+
+#: screens/lessons.gd
+msgid "Plug in a microphone and turn on listening in Settings. Loudspeakers are fine; headphones are better."
+msgstr "Подключи микрофон и включи аудиовход в настройках. Колонки подойдут, но наушники лучше."
+
+#: screens/lessons.gd
+#: screens/menu.gd
+msgid "Tutorials"
+msgstr "Уроки"
+
+#: screens/lessons.gd
+msgid "   ✓ done"
+msgstr "   ✓ пройдено"
+
+#: screens/lessons.gd
+msgid "Start lesson"
+msgstr "Начать урок"
+
+#: screens/lessons.gd
+#: screens/play/results.gd
+msgid "Play it again"
+msgstr "Сыграть ещё раз"
+
+#: screens/library.gd
+msgid "Title"
+msgstr "Название"
+
+#: screens/library.gd
+msgid "Artist"
+msgstr "Исполнитель"
+
+#: screens/library.gd
+msgid "Recently added"
+msgstr "Недавно добавленные"
+
+#: screens/library.gd
+msgid "Recently played"
+msgstr "Недавно сыгранные"
+
+#: screens/library.gd
+msgid "Best score"
+msgstr "Лучший результат"
+
+#: screens/library.gd
+msgid "Easiest first"
+msgstr "Сначала лёгкие"
+
+#: screens/library.gd
+msgid "Hardest first"
+msgstr "Сначала сложные"
+
+#: screens/library.gd
+msgid "All songs"
+msgstr "Все песни"
+
+#: screens/library.gd
+msgid "Favourites"
+msgstr "Избранное"
+
+#: screens/library.gd
+msgid "With a part for me"
+msgstr "С моей партией"
+
+#: screens/library.gd
+msgid "Not played yet"
+msgstr "Ещё не сыгранные"
+
+#: screens/library.gd
+msgid "Easy for me"
+msgstr "Лёгкие для меня"
+
+#: screens/library.gd
+msgid "A challenge"
+msgstr "Посложнее"
+
+#: screens/library.gd
+msgid "Added this week"
+msgstr "Добавленные за неделю"
+
+#: screens/library.gd
+msgid "MIDI files, tabs and scores"
+msgstr "MIDI-файлы, табы и партитуры"
+
+#: screens/library.gd
+msgid "All files"
+msgstr "Все файлы"
+
+#: screens/library.gd
+msgid "Audio, MIDI files, tabs and scores"
+msgstr "Аудио, MIDI-файлы, табы и партитуры"
+
+#: screens/library.gd
+msgid "Audio files"
+msgstr "Аудиофайлы"
+
+#: screens/library.gd
+#: screens/setlist_results.gd
+#: screens/setlists_screen.gd
+msgid "Setlists"
+msgstr "Сет-листы"
+
+#: screens/library.gd
+msgid "Search songs and artists"
+msgstr "Поиск песен"
+
+#: screens/library.gd
+msgid "Surprise me"
+msgstr "Удиви меня"
+
+#: screens/library.gd
+msgid "A song from the ones shown, chosen at random"
+msgstr "Случайная песня из показанных"
+
+#: screens/library.gd
+#, c-format
+msgid "Sort: %s"
+msgstr "По: %s"
+
+#: screens/library.gd
+#, c-format
+msgid "Show: %s"
+msgstr "Вид: %s"
+
+#: screens/library.gd
+msgid "Drop audio files, MIDI files, tabs or scores anywhere on this window to add them."
+msgstr "Перетащи аудио, MIDI-файлы, табы или партитуры в любое место этого окна, чтобы добавить их."
+
+#: screens/library.gd
+msgid "Import songs…"
+msgstr "Импорт песен…"
+
+#: screens/library.gd
+msgid "Add songs from a folder…"
+msgstr "Добавить песни из папки…"
+
+#: screens/library.gd
+msgid "Open a song pack…"
+msgstr "Открыть пакет песни…"
+
+#: screens/library.gd
+msgid "Get songs from a computer…"
+msgstr "Взять песни с компьютера…"
+
+#: screens/library.gd
+msgid "Send to a phone…"
+msgstr "Отправить на телефон…"
+
+#: screens/library.gd
+msgid "Copy songs to a folder…"
+msgstr "Скопировать песни в папку…"
+
+#: screens/library.gd
+msgid "Recently removed…"
+msgstr "Недавно удалённые…"
+
+#: screens/library.gd
+msgid "Add songs…"
+msgstr "Добавить песни…"
+
+#: screens/library.gd
+#, c-format
+msgid "%s  ·  %d BPM"
+msgstr "%s  ·  %d BPM"
+
+#: screens/library.gd
+msgid "No song is shown. Try another choice under Show."
+msgstr "Нет подходящих песен. Выбери в «Показать» что-нибудь другое."
+
+#: screens/library.gd
+msgid "On this device, add songs made by Riffline on a computer: there, Copy songs to a folder… (a cloud folder works); here, Add songs from a folder…, or Get songs from a computer… over Wi-Fi."
+msgstr "На этом устройстве добавляй песни, подготовленные в Riffline на компьютере: там — «Скопировать песни в папку…» (подойдёт и облачная), здесь — «Добавить песни из папки…» или «Взять песни с компьютера…» по Wi-Fi."
+
+#: screens/library.gd
+msgid "To import audio, set up Riffline's song analyser (README: \"Importing songs\"), or set its command in Settings."
+msgstr "Чтобы импортировать аудио, настрой анализатор песен Riffline (README: «Importing songs») или укажи его команду в настройках."
+
+#: screens/library.gd
+msgid "stem separation ✓"
+msgstr "разделение на стемы ✓"
+
+#: screens/library.gd
+msgid "stem separation off (more accurate drums and bass when on)"
+msgstr "разделение на стемы выключено (с ним ударные и бас точнее)"
+
+#: screens/library.gd
+msgid "note transcription ✓"
+msgstr "распознавание нот ✓"
+
+#: screens/library.gd
+msgid "note transcription off (exact guitar and keys notes when on)"
+msgstr "распознавание нот выключено (с ним ноты гитары и клавиш точные)"
+
+#: screens/library.gd
+#, c-format
+msgid "Song analyser %s ready.  %s"
+msgstr "Анализатор песен %s готов.  %s"
+
+#: screens/library.gd
+msgid "This song isn't there any more."
+msgstr "Этой песни больше нет."
+
+#: screens/library.gd
+#, c-format
+msgid "Key %s"
+msgstr "Тональность %s"
+
+#: screens/library.gd
+#, c-format
+msgid "%d/4 time"
+msgstr "размер %d/4"
+
+#: screens/library.gd
+#, c-format
+msgid "tuned to A = %s Hz"
+msgstr "строй A = %s Гц"
+
+#: screens/library.gd
+msgid "★ Favourite"
+msgstr "★ В избранном"
+
+#: screens/library.gd
+msgid "☆ Add to favourites"
+msgstr "☆ В избранное"
+
+#: screens/library.gd
+msgid "Favourite"
+msgstr "Избранное"
+
+#: screens/library.gd
+msgid "Instrument"
+msgstr "Инструмент"
+
+#: screens/library.gd
+msgid "The pads play"
+msgstr "На пэдах"
+
+#: screens/library.gd
+msgid "The song's pad kit"
+msgstr "Пэды этой песни"
+
+#: screens/library.gd
+msgid "The drums"
+msgstr "Ударные"
+
+#: screens/library.gd
+msgid "The keys part (in fourths)"
+msgstr "Партия клавиш (квартами)"
+
+#: screens/library.gd
+#, c-format
+msgid "Your keyboard: %d keys, %s-%s (change in Settings)"
+msgstr "Твоя клавиатура: клавиш — %d, %s-%s (меняется в настройках)"
+
+#: screens/library.gd
+msgid "Both hands"
+msgstr "Обе руки"
+
+#: screens/library.gd
+msgid "Left hand (teal)"
+msgstr "Левая рука (бирюзовая)"
+
+#: screens/library.gd
+msgid "Right hand (orange)"
+msgstr "Правая рука (оранжевая)"
+
+#: screens/library.gd
+msgid "Difficulty"
+msgstr "Сложность"
+
+#: screens/library.gd
+msgid "How hard that is"
+msgstr "Насколько это сложно"
+
+#: screens/library.gd
+msgid "From this song's speed, coordination, shapes, jumps and range"
+msgstr "По скорости, координации, формам аккордов, скачкам и диапазону этой песни"
+
+#: screens/library.gd
+msgid "Follow me: more or fewer notes as I play"
+msgstr "Подстройка под меня: больше или меньше нот"
+
+#: screens/library.gd
+msgid "Starts on the difficulty above. Four good bars step it up; a rough patch eases it off."
+msgstr "Начинает со сложности, выбранной выше. Четыре удачных такта — станет сложнее, трудное место — легче."
+
+#: screens/library.gd
+msgid "Show notes as"
+msgstr "Вид нот"
+
+#: screens/library.gd
+msgid "Names (G string, G chord)"
+msgstr "Названия (струна G, аккорд G)"
+
+#: screens/library.gd
+msgid "Diagram (neck, keyboard, kit)"
+msgstr "Схема (гриф, клавиатура, установка)"
+
+#: screens/library.gd
+#: screens/play/pause_menu.gd
+msgid "Your part in the backing"
+msgstr "Твоя партия в песне"
+
+#: screens/library.gd
+#: screens/play/pause_menu.gd
+msgid "Hear your part (the game plays it)"
+msgstr "Слышать свою партию (её играет игра)"
+
+#: screens/library.gd
+#: screens/play/pause_menu.gd
+msgid "How it should sound, at any speed."
+msgstr "Как это должно звучать, на любой скорости."
+
+#: screens/library.gd
+msgid "Wait mode (the song waits for you)"
+msgstr "Режим ожидания (песня ждёт тебя)"
+
+#: screens/library.gd
+#: screens/play/pause_menu.gd
+msgid "Listen, then play (two bars at a time)"
+msgstr "Слушай, потом играй (по два такта)"
+
+#: screens/library.gd
+msgid "The game plays two bars with your part turned up, then it's your turn. Play them well and it moves on."
+msgstr "Игра играет два такта, где твоя партия громче, потом твоя очередь. Получится хорошо — пойдём дальше."
+
+#: screens/library.gd
+#: screens/play/pause_menu.gd
+msgid "3D highway"
+msgstr "3D-дорожка"
+
+#: screens/library.gd
+#: screens/menu.gd
+#: screens/progress_screen.gd
+msgid "Play"
+msgstr "Играть"
+
+#: screens/library.gd
+msgid "Learn this song"
+msgstr "Разучить песню"
+
+#: screens/library.gd
+msgid "A guided walkthrough: each section slowly, then up to speed, then the whole song."
+msgstr "Пошаговый разбор: каждый фрагмент медленно, потом в темпе, потом вся песня."
+
+#: screens/library.gd
+msgid "Play as a band…"
+msgstr "Играть группой…"
+
+#: screens/library.gd
+msgid "Two to four players on one computer, each on their own instrument."
+msgstr "От двух до четырёх игроков за одним компьютером, каждый на своём инструменте."
+
+#: screens/library.gd
+#, c-format
+msgid "⚠ The analyser is unsure about %d section of this part: worth a check."
+msgid_plural "⚠ The analyser is unsure about %d sections of this part: worth a check."
+msgstr[0] "⚠ Анализатор не уверен в %d фрагменте этой партии: стоит проверить."
+msgstr[1] "⚠ Анализатор не уверен в %d фрагментах этой партии: стоит проверить."
+msgstr[2] "⚠ Анализатор не уверен в %d фрагментах этой партии: стоит проверить."
+
+#: screens/library.gd
+msgid "Fix this chart"
+msgstr "Исправить ноты"
+
+#: screens/library.gd
+msgid "Correct notes, chords or drum hits the analyser got wrong; the original is kept."
+msgstr "Исправь ноты, аккорды или удары, в которых анализатор ошибся; оригинал сохранится."
+
+#: screens/library.gd
+msgid "Title and artist"
+msgstr "Название и исполнитель"
+
+#: screens/library.gd
+msgid "Change…"
+msgstr "Изменить…"
+
+#: screens/library.gd
+msgid "Background: a video"
+msgstr "Фон: видео"
+
+#: screens/library.gd
+msgid "Background: a picture"
+msgstr "Фон: картинка"
+
+#: screens/library.gd
+msgid "Background: none"
+msgstr "Фон: нет"
+
+#: screens/library.gd
+msgid "Choose…"
+msgstr "Выбрать…"
+
+#: screens/library.gd
+msgid "Cover: the album's"
+msgstr "Обложка: от альбома"
+
+#: screens/library.gd
+msgid "Cover: made up"
+msgstr "Обложка: от игры"
+
+#: screens/library.gd
+#, c-format
+msgid "Lyrics: %d words (%s)"
+msgstr "Текст: слов — %d (%s)"
+
+#: screens/library.gd
+msgid "Lyrics: none yet"
+msgstr "Текст: пока нет"
+
+#: screens/library.gd
+msgid "Lyrics…"
+msgstr "Текст…"
+
+#: screens/library.gd
+msgid "The vocals can be heard better now"
+msgstr "Теперь вокал можно расслышать лучше"
+
+#: screens/library.gd
+msgid "Listen again"
+msgstr "Слушать снова"
+
+#: screens/library.gd
+msgid "Singing needs the song's vocals separated (stem separation on when it was imported)."
+msgstr "Для пения нужен отделённый вокал песни (при импорте включи разделение на стемы)."
+
+#: screens/library.gd
+msgid "Share this song…"
+msgstr "Поделиться песней…"
+
+#: screens/library.gd
+msgid "Export as MIDI…"
+msgstr "Экспорт в MIDI…"
+
+#: screens/library.gd
+msgid "Export as sheet music (MusicXML)…"
+msgstr "Экспорт в ноты (MusicXML)…"
+
+#: screens/library.gd
+msgid "Remove from my songs"
+msgstr "Удалить из моих песен"
+
+#: screens/library.gd
+msgid "Progress: not played yet on this instrument"
+msgstr "Прогресс: на этом инструменте ещё не сыграно"
+
+#: screens/library.gd
+#, c-format
+msgid "Progress: %d play · first %d%% · best %d%% · last %d%%"
+msgid_plural "Progress: %d plays · first %d%% · best %d%% · last %d%%"
+msgstr[0] "Прогресс: %d раз · первый %d%% · лучший %d%% · последний %d%%"
+msgstr[1] "Прогресс: %d раза · первый %d%% · лучший %d%% · последний %d%%"
+msgstr[2] "Прогресс: %d раз · первый %d%% · лучший %d%% · последний %d%%"
+
+#: screens/library.gd
+#, c-format
+msgid "No score yet on %s %s"
+msgstr "Пока нет результата: %s, %s"
+
+#: screens/library.gd
+#, c-format
+msgid "Your best: %d%% · %s%s"
+msgstr "Твой рекорд: %d%% · %s%s"
+
+#: screens/library.gd
+msgid " · full combo"
+msgstr " · полное комбо"
+
+#: screens/library.gd
+msgid "Add to setlist…"
+msgstr "В сет-лист…"
+
+#: screens/library.gd
+msgid "A new setlist"
+msgstr "Новый сет-лист"
+
+#: screens/library.gd
+#, c-format
+msgid "Added to %s"
+msgstr "Добавлено в «%s»"
+
+#: screens/library.gd
+#, c-format
+msgid "Tuning: %s"
+msgstr "Строй: %s"
+
+#: screens/library.gd
+#, c-format
+msgid "%s (as recorded)"
+msgstr "%s (как в записи)"
+
+#: screens/library.gd
+#, c-format
+msgid " (%d notes moved an octave)"
+msgstr " (нот сдвинуто на октаву: %d)"
+
+#: screens/library.gd
+#, c-format
+msgid "Your %s"
+msgstr "Твой: %s"
+
+#: screens/library.gd
+msgid "Tuning"
+msgstr "Строй"
+
+#: screens/library.gd
+msgid "You sing"
+msgstr "Ты поёшь"
+
+#: screens/library.gd
+msgid "The thirds are made up by the game, from the song's key and chords."
+msgstr "Терции придумывает игра по тональности и аккордам песни."
+
+#: screens/library.gd
+#, c-format
+msgid "Somebody sings along in this song: %d notes. "
+msgstr "В этой песне кто-то подпевает (нот: %d). "
+
+#: screens/library.gd
+msgid "Guide tone (sings your part with you)"
+msgstr "Тон-подсказка (поёт партию с тобой)"
+
+#: screens/library.gd
+msgid "No capo"
+msgstr "Без каподастра"
+
+#: screens/library.gd
+#, c-format
+msgid "Capo %d   ·   %d%% open chords%s"
+msgstr "Каподастр %d   ·   открытых аккордов %d%%%s"
+
+#: screens/library.gd
+msgid "   ★ easiest"
+msgstr "   ★ проще всего"
+
+#: screens/library.gd
+#, c-format
+msgid "Capo  (fret %d makes this one easiest)"
+msgstr "Каподастр  (на %d-м ладу проще всего)"
+
+#: screens/library.gd
+msgid "Capo"
+msgstr "Каподастр"
+
+#: screens/library.gd
+msgid "Pictures"
+msgstr "Картинки"
+
+#: screens/library.gd
+msgid "Cover changed."
+msgstr "Обложка изменена."
+
+#: screens/library.gd
+msgid "Videos"
+msgstr "Видео"
+
+#: screens/library.gd
+msgid "Adding the background…"
+msgstr "Добавляю фон…"
+
+#: screens/library.gd
+msgid "Background added."
+msgstr "Фон добавлен."
+
+#: screens/library.gd
+msgid "Share this song"
+msgstr "Поделиться песней"
+
+#: screens/library.gd
+msgid "Save pack…"
+msgstr "Сохранить пакет…"
+
+#: screens/library.gd
+msgid "Saves one .riffline file with the chart, your fixes, the pad sounds and the background. Whoever opens it attaches their own copy of the song. The lyrics go with the audio: only when you tick the box."
+msgstr "Сохраняет один файл .riffline с нотами, твоими правками, звуками пэдов и фоном. Тот, кто его откроет, добавит свою копию песни. Текст песни идёт вместе с аудио: только если поставить галочку."
+
+#: screens/library.gd
+msgid "Include the song's audio and lyrics (only if you have the right to share them)"
+msgstr "Добавить аудио и текст песни (только если у тебя есть право ими делиться)"
+
+#: screens/library.gd
+msgid "Riffline song packs"
+msgstr "Пакеты песен Riffline"
+
+#: screens/library.gd
+#: screens/play/saving.gd
+#, c-format
+msgid "Saved %s"
+msgstr "Сохранено: %s"
+
+#: screens/library.gd
+msgid "Export as sheet music"
+msgstr "Экспорт в ноты"
+
+#: screens/library.gd
+msgid "Export as MIDI"
+msgstr "Экспорт в MIDI"
+
+#: screens/library.gd
+#: screens/play/saving.gd
+msgid "Save…"
+msgstr "Сохранить…"
+
+#: screens/library.gd
+msgid "Saves a .musicxml score for MuseScore, Guitar Pro, Sibelius or Dorico: every part on its own staff (guitar and bass with tab, keys split between the hands), chord symbols, sections, and the song's tempo, key and time signatures. Notes are rounded to sixteenths."
+msgstr "Сохраняет партитуру .musicxml для MuseScore, Guitar Pro, Sibelius или Dorico: каждая партия на своём нотоносце (гитара и бас с табами, клавиши на две руки), обозначения аккордов, фрагменты, а также темп, тональность и размер песни. Ноты округляются до шестнадцатых."
+
+#: screens/library.gd
+msgid "Saves a .mid file with every part on its own track (with your chart fixes), the song's tempo map, its sections and the chord names. Line it up with the recording at the very start."
+msgstr "Сохраняет файл .mid, где у каждой партии своя дорожка (с твоими правками нот), с картой темпа песни, её фрагментами и названиями аккордов. Совмести его с записью по самому началу."
+
+#: screens/library.gd
+msgid "Include the lyrics (only if you have the right to share them)"
+msgstr "Добавить текст песни (только если у тебя есть право им делиться)"
+
+#: screens/library.gd
+msgid "MusicXML scores"
+msgstr "Партитуры MusicXML"
+
+#: screens/library.gd
+#: screens/play/saving.gd
+msgid "MIDI files"
+msgstr "MIDI-файлы"
+
+#: screens/library.gd
+msgid "Added the song."
+msgstr "Песня добавлена."
+
+#: screens/library.gd
+msgid "Notes: heard in the recording"
+msgstr "Ноты: распознаны из записи"
+
+#: screens/library.gd
+#, c-format
+msgid "Notes: from %s"
+msgstr "Ноты: из %s"
+
+#: screens/library.gd
+#, c-format
+msgid "From %s, played by Riffline"
+msgstr "Из %s, играет Riffline"
+
+#: screens/library.gd
+msgid "Use a file…"
+msgstr "Взять из файла…"
+
+#: screens/library.gd
+msgid "The exact notes, from a MIDI file, a Guitar Pro tab or a score (MusicXML) of this song. Riffline lines them up with your recording."
+msgstr "Точные ноты из MIDI-файла, таба Guitar Pro или партитуры (MusicXML) этой песни. Riffline совместит их с твоей записью."
+
+#: screens/library.gd
+msgid "Put back"
+msgstr "Вернуть"
+
+#: screens/library.gd
+#, c-format
+msgid "Are these the notes of \"%s\", to line up with its recording, or a song of their own?"
+msgstr "Это ноты песни «%s», чтобы совместить их с её записью, или отдельная песня?"
+
+#: screens/library.gd
+msgid "For this song"
+msgstr "Для этой песни"
+
+#: screens/library.gd
+msgid "A new song"
+msgstr "Новая песня"
+
+#: screens/library.gd
+msgid "No part was chosen, so nothing changed."
+msgstr "Партия не выбрана, поэтому ничего не изменилось."
+
+#: screens/library.gd
+msgid "Go back to the notes the analyser heard? Fixes you made in the chart editor go too."
+msgstr "Вернуться к нотам, которые услышал анализатор? Правки из редактора нот тоже пропадут."
+
+#: screens/library.gd
+msgid "The analyser's notes are back."
+msgstr "Ноты анализатора вернулись."
+
+#: screens/library.gd
+msgid "Adding lyrics needs the song analyser (see Settings)."
+msgstr "Чтобы добавить текст, нужен анализатор песен (смотри настройки)."
+
+#: screens/library.gd
+#, c-format
+msgid "Lyrics: %s"
+msgstr "Текст: %s"
+
+#: screens/library.gd
+msgid "Paste the words, one sung line per line, or load an .lrc file (with times, the most accurate). They stay with this song on this device."
+msgstr "Вставь слова, по одной спетой фразе на строку, или загрузи файл .lrc (с таймингом, это точнее всего). Они останутся с этой песней на этом устройстве."
+
+#: screens/library.gd
+msgid "Load a file (.lrc or .txt)…"
+msgstr "Загрузить файл (.lrc или .txt)…"
+
+#: screens/library.gd
+msgid "Lyrics"
+msgstr "Текст"
+
+#: screens/library.gd
+msgid "Lining up the lyrics…"
+msgstr "Совмещаю текст с песней…"
+
+#: screens/library.gd
+msgid "Lyrics saved."
+msgstr "Текст сохранён."
+
+#: screens/library.gd
+msgid "Couldn't add those lyrics: "
+msgstr "Не удалось добавить этот текст: "
+
+#: screens/library.gd
+msgid "Listening to the vocals again…"
+msgstr "Снова слушаю вокал…"
+
+#: screens/library.gd
+msgid "Couldn't do that: "
+msgstr "Не получилось: "
+
+#: screens/library.gd
+#, c-format
+msgid "Done. There's a harmony too: %d notes."
+msgstr "Готово. Есть и второй голос (нот: %d)."
+
+#: screens/library.gd
+msgid "Done: one voice all through. You can still sing a third above or below."
+msgstr "Готово: везде один голос. Но всё равно можно петь терцией выше или ниже."
+
+#: screens/library.gd
+msgid "This pack has no audio. Attaching your copy needs the song analyser (see Settings)."
+msgstr "В этом пакете нет аудио. Чтобы добавить свою копию, нужен анализатор песен (смотри настройки)."
+
+#: screens/library.gd
+msgid "This pack has no audio: choose your copy of the song."
+msgstr "В этом пакете нет аудио: выбери свою копию песни."
+
+#: screens/library.gd
+msgid "Attaching your copy of the song…"
+msgstr "Добавляю твою копию песни…"
+
+#: screens/library.gd
+msgid "Song ready."
+msgstr "Песня готова."
+
+#: screens/library.gd
+msgid "Couldn't attach that audio: "
+msgstr "Не удалось добавить это аудио: "
+
+#: screens/library.gd
+msgid "A song needs a title."
+msgstr "Песне нужно название."
+
+#: screens/library.gd
+#, c-format
+msgid ""
+"Remove \"%s\" from your songs?\n"
+"It stays in Recently removed for 30 days, then its chart and audio are deleted from Riffline (your original file isn't touched)."
+msgstr ""
+"Удалить «%s» из твоих песен?\n"
+"Песня 30 дней пробудет в «Недавно удалённых», потом её ноты и звук удалятся из Riffline (твой исходный файл останется на месте)."
+
+#: screens/library.gd
+#, c-format
+msgid "Couldn't remove %s."
+msgstr "Не удалось удалить %s."
+
+#: screens/library.gd
+#, c-format
+msgid "Removed %s"
+msgstr "Удалено: %s"
+
+#: screens/library.gd
+#, c-format
+msgid "Couldn't bring %s back."
+msgstr "Не удалось вернуть %s."
+
+#: screens/library.gd
+msgid "There are no Riffline songs in that folder."
+msgstr "В этой папке нет песен Riffline."
+
+#: screens/library.gd
+msgid "Songs are being copied already."
+msgstr "Песни уже копируются."
+
+#: screens/library.gd
+msgid "Recently removed"
+msgstr "Недавно удалённые"
+
+#: screens/library.gd
+msgid "Songs you removed stay here for 30 days, with their fixes and sound."
+msgstr "Удалённые песни хранятся здесь 30 дней вместе с правками и звуком."
+
+#: screens/library.gd
+msgid "Bring back"
+msgstr "Вернуть"
+
+#: screens/library.gd
+#, c-format
+msgid "%s is back."
+msgstr "Снова на месте: %s."
+
+#: screens/library.gd
+msgid "Delete for good?"
+msgstr "Удалить навсегда?"
+
+#: screens/library.gd
+#, c-format
+msgid "%s will be deleted for good, with its fixes and sound. This can't be undone."
+msgstr "%s: песня будет удалена навсегда вместе с правками и звуком. Отменить это нельзя."
+
+#: screens/library.gd
+#: screens/send_songs.gd
+msgid "Your library has no songs of your own to send yet: import some first."
+msgstr "В твоей библиотеке пока нет своих песен для отправки: сначала импортируй их."
+
+#: screens/library.gd
+msgid "Copy songs to a folder"
+msgstr "Скопировать песни в папку"
+
+#: screens/library.gd
+msgid "Choose the folder…"
+msgstr "Выбрать папку…"
+
+#: screens/library.gd
+msgid "Each song goes into a folder of its own, with its sound, for your own devices. On another computer, or a phone that reads the same cloud folder: Add songs from a folder…"
+msgstr "Каждая песня попадёт в отдельную папку вместе со звуком — для твоих собственных устройств. На другом компьютере или на телефоне с доступом к той же облачной папке: «Добавить песни из папки…»"
+
+#: screens/library.gd
+msgid "All"
+msgstr "Все"
+
+#: screens/library.gd
+msgid "None"
+msgstr "Ни одной"
+
+#: screens/menu.gd
+msgid "Set up my instrument"
+msgstr "Настроить инструмент"
+
+#: screens/menu.gd
+#: screens/settings_screen.gd
+msgid "Settings"
+msgstr "Настройки"
+
+#: screens/menu.gd
+msgid "Quit"
+msgstr "Выход"
+
+#: screens/menu.gd
+msgid "MIDI needs the Riffline plugin here"
+msgstr "Для MIDI здесь нужен плагин Riffline"
+
+#: screens/menu.gd
+msgid "No MIDI instrument"
+msgstr "Нет MIDI-инструмента"
+
+#: screens/menu.gd
+msgid "Audio input on"
+msgstr "Аудиовход включён"
+
+#: screens/menu.gd
+msgid "Audio input off"
+msgstr "Аудиовход выключен"
+
+#: screens/menu.gd
+#, c-format
+msgid "%d day in a row"
+msgid_plural "%d days in a row"
+msgstr[0] "%d день подряд"
+msgstr[1] "%d дня подряд"
+msgstr[2] "%d дней подряд"
+
+#: screens/menu.gd
+#, c-format
+msgid "%d min this week"
+msgstr "%d мин за неделю"
+
+#: screens/menu.gd
+msgid "A  RHYTHM  GAME  FOR  YOUR  REAL  INSTRUMENTS"
+msgstr "РИТМ-ИГРА  ДЛЯ  ТВОИХ  НАСТОЯЩИХ  ИНСТРУМЕНТОВ"
+
+#: screens/notes_dialog.gd
+#, c-format
+msgid "Exact notes are in: %s."
+msgstr "Точные ноты добавлены: %s."
+
+#: screens/notes_dialog.gd
+#, c-format
+msgid "The file is in another key, so its notes moved %d semitone to match."
+msgid_plural "The file is in another key, so its notes moved %d semitones to match."
+msgstr[0] "Файл в другой тональности, поэтому его ноты сдвинуты на %d полутон."
+msgstr[1] "Файл в другой тональности, поэтому его ноты сдвинуты на %d полутона."
+msgstr[2] "Файл в другой тональности, поэтому его ноты сдвинуты на %d полутонов."
+
+#: screens/notes_dialog.gd
+msgid "There were only drums to go by, so check that they line up."
+msgstr "Сверяться можно было только по ударным, поэтому проверь, всё ли совпадает."
+
+#: screens/notes_dialog.gd
+#, c-format
+msgid "Exact notes: %s"
+msgstr "Точные ноты: %s"
+
+#: screens/notes_dialog.gd
+msgid "Line them up"
+msgstr "Совместить"
+
+#: screens/notes_dialog.gd
+#, c-format
+msgid "Which part of %s is for which instrument? Riffline finds when each note is played in your recording. Instruments you leave out stay as they are."
+msgstr "Какая партия из %s для какого инструмента? Riffline найдёт, когда каждая нота звучит в твоей записи. Невыбранные инструменты останутся как есть."
+
+#: screens/notes_dialog.gd
+msgid "You've fixed this chart by hand. The parts you choose here lose those fixes."
+msgstr "Эти ноты уже исправлены вручную. В выбранных здесь партиях правки пропадут."
+
+#: screens/notes_dialog.gd
+msgid "Leave as it is"
+msgstr "Оставить как есть"
+
+#: screens/notes_dialog.gd
+#, c-format
+msgid "%s (%d note)"
+msgid_plural "%s (%d notes)"
+msgstr[0] "%s (%d нота)"
+msgstr[1] "%s (%d ноты)"
+msgstr[2] "%s (%d нот)"
+
+#: screens/play/by_ear.gd
+msgid "This song's bars aren't known, so it can't go two bars at a time."
+msgstr "Такты этой песни неизвестны, поэтому играть по два такта не получится."
+
+#: screens/play/by_ear.gd
+#, c-format
+msgid "%d%%: listen again."
+msgstr "%d%%: послушай ещё раз."
+
+#: screens/play/by_ear.gd
+#, c-format
+msgid "%d%%: that's the whole song, two bars at a time. Now all of it in one go."
+msgstr "%d%%: вот и вся песня, по два такта. А теперь целиком."
+
+#: screens/play/by_ear.gd
+#, c-format
+msgid "%d%%: on to the next."
+msgstr "%d%%: идём дальше."
+
+#: screens/play/by_ear.gd
+#, c-format
+msgid "Listen: %s"
+msgstr "Слушай: %s"
+
+#: screens/play/by_ear.gd
+#, c-format
+msgid "Your turn: %s"
+msgstr "Твоя очередь: %s"
+
+#: screens/play/lesson_guide.gd
+#: screens/play.gd
+#, c-format
+msgid "%d%%: clean pass! Speed up to %d%%"
+msgstr "%d%%: чистый проход! Скорость теперь %d%%"
+
+#: screens/play/lesson_guide.gd
+#, c-format
+msgid "Step complete (%d%%)"
+msgstr "Шаг пройден (%d%%)"
+
+#: screens/play/lesson_guide.gd
+#, c-format
+msgid "%d%%: again! You need %d%% to pass"
+msgstr "%d%%: ещё раз! Для зачёта нужно %d%%"
+
+#: screens/play/lesson_guide.gd
+#, c-format
+msgid "%s   ·   step %d of %d"
+msgstr "%s   ·   шаг %d из %d"
+
+#: screens/play/lesson_guide.gd
+msgid "Step complete!"
+msgstr "Шаг пройден!"
+
+#: screens/play/lesson_guide.gd
+msgid "Finish"
+msgstr "Завершить"
+
+#: screens/play/lesson_guide.gd
+#: screens/welcome.gd
+msgid "Skip"
+msgstr "Пропустить"
+
+#: screens/play/lesson_guide.gd
+#: screens/settings_screen.gd
+#: screens/welcome.gd
+msgid "Listen to my audio interface"
+msgstr "Слушать мой аудиоинтерфейс"
+
+#: screens/play/lesson_guide.gd
+#: screens/play/pause_menu.gd
+msgid "Quit lesson"
+msgstr "Выйти из урока"
+
+#: screens/play/lesson_guide.gd
+msgid "Lesson complete"
+msgstr "Урок пройден"
+
+#: screens/play/lesson_guide.gd
+#, c-format
+msgid "%d%% on the last step"
+msgstr "%d%% на последнем шаге"
+
+#: screens/play/lesson_guide.gd
+#, c-format
+msgid "Next lesson: %s"
+msgstr "Следующий урок: %s"
+
+#: screens/play/lesson_guide.gd
+#: screens/play/pause_menu.gd
+#: screens/play/results.gd
+msgid "Back to today's practice"
+msgstr "К занятию на сегодня"
+
+#: screens/play/lesson_guide.gd
+msgid "Back to tutorials"
+msgstr "К урокам"
+
+#: screens/play/lesson_guide.gd
+msgid "Play the whole song"
+msgstr "Сыграть всю песню"
+
+#: screens/play/listening.gd
+msgid "Back to the results"
+msgstr "К результатам"
+
+#: screens/play/listening.gd
+msgid "Your volume"
+msgstr "Твоя громкость"
+
+#: screens/play/listening.gd
+msgid "as usual"
+msgstr "как обычно"
+
+#: screens/play/listening.gd
+#, c-format
+msgid "%+d dB"
+msgstr "%+d дБ"
+
+#: screens/play/listening.gd
+msgid "How loud you are against the song"
+msgstr "Твоя громкость относительно песни"
+
+#: screens/play/listening.gd
+msgid "Ready"
+msgstr "Готово"
+
+#: screens/play/listening.gd
+msgid "Getting it ready…"
+msgstr "Подготовка…"
+
+#: screens/play/listening.gd
+msgid "Listening back to what you played"
+msgstr "Сейчас звучит твоя игра"
+
+#: screens/play/pause_menu.gd
+msgid "Restart this step"
+msgstr "Начать шаг заново"
+
+#: screens/play/pause_menu.gd
+msgid "Names"
+msgstr "Названия"
+
+#: screens/play/pause_menu.gd
+msgid "Diagram"
+msgstr "Схема"
+
+#: screens/play/pause_menu.gd
+msgid "Note names on the keys"
+msgstr "Названия нот на клавишах"
+
+#: screens/play/pause_menu.gd
+msgid "Metronome"
+msgstr "Метроном"
+
+#: screens/play/pause_menu.gd
+msgid "Guide tone (sings your part)"
+msgstr "Тон-подсказка (поёт твою партию)"
+
+#: screens/play/pause_menu.gd
+#: screens/settings_screen.gd
+msgid "Note cues (hear what's coming)"
+msgstr "Звуковые подсказки (что дальше)"
+
+#: screens/play/pause_menu.gd
+msgid "A sound just before each note, to play without watching the highway. How early: Settings."
+msgstr "Звук прямо перед каждой нотой, чтобы играть, не глядя на дорожку. За сколько до ноты — в настройках."
+
+#: screens/play/pause_menu.gd
+msgid "Wait mode"
+msgstr "Режим ожидания"
+
+#: screens/play/pause_menu.gd
+msgid "Autoplay (watch the chart)"
+msgstr "Автоигра (смотреть ноты)"
+
+#: screens/play/pause_menu.gd
+msgid "Any octave counts"
+msgstr "Подходит любая октава"
+
+#: screens/play/pause_menu.gd
+msgid "Note speed"
+msgstr "Скорость нот"
+
+#: screens/play/pause_menu.gd
+msgid "Fix the chart here"
+msgstr "Исправить ноты здесь"
+
+#: screens/play/pause_menu.gd
+msgid "Practice: pick a section to loop it"
+msgstr "Отработка: выбери фрагмент для повтора"
+
+#: screens/play/pause_menu.gd
+#, c-format
+msgid "Looping %s"
+msgstr "Повтор: %s"
+
+#: screens/play/pause_menu.gd
+msgid "Practice: click a bar to loop it, another to stretch the loop"
+msgstr "Отработка: щёлкни по такту для повтора, по другому — чтобы растянуть"
+
+#: screens/play/pause_menu.gd
+msgid "...or pick a section"
+msgstr "...или выбери фрагмент"
+
+#: screens/play/pause_menu.gd
+#, c-format
+msgid "Speed trainer (+5% per clean pass)"
+msgstr "Тренажёр скорости (+5% за чистый проход)"
+
+#: screens/play/pause_menu.gd
+msgid "Stop looping"
+msgstr "Убрать повтор"
+
+#: screens/play/pause_menu.gd
+msgid "Play loop"
+msgstr "Играть повтор"
+
+#: screens/play/results.gd
+#, c-format
+msgid "The song is over: %d%%, grade %s."
+msgstr "Песня окончена: %d%%, оценка %s."
+
+#: screens/play/results.gd
+#, c-format
+msgid "Perfect %d   Great %d   Good %d   Missed %d"
+msgstr "Идеально %d   Отлично %d   Хорошо %d   Мимо %d"
+
+#: screens/play/results.gd
+#, c-format
+msgid "New personal best! (was %d%%, %s)"
+msgstr "Новый личный рекорд! (был %d%%, %s)"
+
+#: screens/play/results.gd
+#, c-format
+msgid "Your first score on %s: the one to beat"
+msgstr "Твой первый результат на уровне «%s»: есть что побить"
+
+#: screens/play/results.gd
+#, c-format
+msgid "Your best: %d%%, %s"
+msgstr "Твой рекорд: %d%%, %s"
+
+#: screens/play/results.gd
+msgid "Sung in harmony, so it isn't counted for your best on the tune."
+msgstr "Спето вторым голосом, поэтому в рекорд мелодии не идёт."
+
+#: screens/play/results.gd
+#, c-format
+msgid "Mostly on %s. It followed how you played, so it isn't counted for your best."
+msgstr "В основном уровень «%s». Сложность подстраивалась под твою игру, поэтому в рекорд это не идёт."
+
+#: screens/play/results.gd
+msgid "Practice run: not counted for your best (slower, looped, wait mode or autoplay)"
+msgstr "Тренировка: в рекорд не идёт (медленнее, с повтором, режим ожидания или автоигра)"
+
+#: screens/play/results.gd
+msgid ""
+"\n"
+"Full combo: nothing missed!"
+msgstr ""
+"\n"
+"Полное комбо: ни одного промаха!"
+
+#: screens/play/results.gd
+msgid "Listen back"
+msgstr "Послушать"
+
+#: screens/play/results.gd
+msgid "Hear and watch what you played, with your part in the song turned down"
+msgstr "Послушай и посмотри свою игру; твоя партия в песне приглушена"
+
+#: screens/play/results.gd
+msgid "Save it…"
+msgstr "Сохранить…"
+
+#: screens/play/results.gd
+msgid "Keep what you played as a sound file or as MIDI"
+msgstr "Сохрани свою игру как аудиофайл или MIDI"
+
+#: screens/play/results.gd
+#, c-format
+msgid "Play it on %s"
+msgstr "Играть: %s"
+
+#: screens/play/results.gd
+#, c-format
+msgid "Made it through on %s"
+msgstr "Пройдено в режиме «%s»"
+
+#: screens/play/results.gd
+msgid "Timing"
+msgstr "Тайминг"
+
+#: screens/play/results.gd
+#: timing_chart.gd
+msgid "Right on time on average"
+msgstr "В среднем точно вовремя"
+
+#: screens/play/results.gd
+#: timing_chart.gd
+#, c-format
+msgid "On average %d ms early"
+msgstr "В среднем на %d мс раньше"
+
+#: screens/play/results.gd
+#: timing_chart.gd
+#, c-format
+msgid "On average %d ms late"
+msgstr "В среднем на %d мс позже"
+
+#: screens/play/results.gd
+#: timing_chart.gd
+#, c-format
+msgid "%s, give or take %d ms."
+msgstr "%s, разброс ±%d мс."
+
+#: screens/play/results.gd
+msgid "Always early? Tune your input delay"
+msgstr "Всегда рано? Замерь задержку ввода"
+
+#: screens/play/results.gd
+msgid "Always late? Tune your input delay"
+msgstr "Всегда поздно? Замерь задержку ввода"
+
+#: screens/play/results.gd
+msgid "Bar by bar: click one to practise it"
+msgstr "Такт за тактом: щёлкни, чтобы отработать"
+
+#: screens/play/results.gd
+msgid "Sections (notes hit)"
+msgstr "Фрагменты (попадания)"
+
+#: screens/play/results.gd
+#, c-format
+msgid "Practise %s"
+msgstr "Отработать: %s"
+
+#: screens/play/results.gd
+msgid "  (Backspace)"
+msgstr "  (Backspace)"
+
+#: screens/play/results.gd
+msgid "Setlist results"
+msgstr "Итоги сет-листа"
+
+#: screens/play/results.gd
+#, c-format
+msgid "%s  ·  song %d of %d"
+msgstr "%s  ·  песня %d из %d"
+
+#: screens/play/results.gd
+#, c-format
+msgid "%s  ·  the next one starts in %d"
+msgstr "%s  ·  следующая начнётся через %d"
+
+#: screens/play/results.gd
+msgid "Take a break"
+msgstr "Перерыв"
+
+#: screens/play/results.gd
+msgid "End the set"
+msgstr "Закончить сет"
+
+#: screens/play/results.gd
+msgid "Song failed"
+msgstr "Песня провалена"
+
+#: screens/play/results.gd
+#, c-format
+msgid "You made it %s into %s (%d%%)"
+msgstr "Пройдено %s из %s (%d%%)"
+
+#: screens/play/results.gd
+#, c-format
+msgid "Practise %s slower"
+msgstr "Отработать медленнее: %s"
+
+#: screens/play/results.gd
+msgid "Keep going without failing"
+msgstr "Играть дальше без провала"
+
+#: screens/play/saving.gd
+msgid "Still saving the last one."
+msgstr "Прошлая запись ещё сохраняется."
+
+#: screens/play/saving.gd
+msgid "There's no sound to save: the speed changed along the way."
+msgstr "Звук сохранить нельзя: по ходу игры менялась скорость."
+
+#: screens/play/saving.gd
+msgid "Save what you played"
+msgstr "Сохранить свою игру"
+
+#: screens/play/saving.gd
+msgid "Sound"
+msgstr "Звук"
+
+#: screens/play/saving.gd
+msgid "MIDI notes"
+msgstr "MIDI-ноты"
+
+#: screens/play/saving.gd
+msgid "Put the song behind it"
+msgstr "Добавить песню фоном"
+
+#: screens/play/saving.gd
+msgid "The file will then have the song's recording in it. Share it only if you have the right to."
+msgstr "Тогда в файле будет запись песни. Делись им, только если у тебя есть на это право."
+
+#: screens/play/saving.gd
+msgid "WAV: full quality"
+msgstr "WAV: полное качество"
+
+#: screens/play/saving.gd
+msgid "MP3: a small file"
+msgstr "MP3: маленький файл"
+
+#: screens/play/saving.gd
+msgid "The notes you sang, to the nearest semitone."
+msgstr "Спетые тобой ноты с точностью до полутона."
+
+#: screens/play/saving.gd
+msgid "The notes you hit, when you hit them (not the extra or wrong ones)."
+msgstr "Твои попадания — в тот момент, когда они прозвучали (без лишних и неверных нот)."
+
+#: screens/play/saving.gd
+msgid "The notes you played, when you played them and how hard."
+msgstr "Сыгранные тобой ноты: когда и с какой силой."
+
+#: screens/play/saving.gd
+msgid "It has the song's tempo, bars and sections, for a music program."
+msgstr "В файле есть темп, такты и фрагменты песни — для музыкальной программы."
+
+#: screens/play/saving.gd
+#, c-format
+msgid " You played at %s: the file is at the song's own speed."
+msgstr " Скорость игры была %s, а файл — в обычном темпе песни."
+
+#: screens/play/saving.gd
+msgid "Just you, from where the song starts, so it lines up with the recording."
+msgstr "Только ты, с самого начала песни, чтобы совпадало с записью."
+
+#: screens/play/saving.gd
+msgid "You and the song."
+msgstr "Ты и песня."
+
+#: screens/play/saving.gd
+#, c-format
+msgid "The song, with you in place of the original %s."
+msgstr "Песня, где вместо оригинала звучишь ты (%s)."
+
+#: screens/play/saving.gd
+msgid "singer"
+msgstr "вокал"
+
+#: screens/play/saving.gd
+msgid "parts"
+msgstr "партии пэдов"
+
+#: screens/play/saving.gd
+#, c-format
+msgid " You played at %s, so the song can't go behind it."
+msgstr " Скорость игры была %s, поэтому добавить песню фоном нельзя."
+
+#: screens/play/saving.gd
+msgid " You'll hear the game's piano sound, not your keyboard's."
+msgstr " Прозвучит фортепиано из игры, а не звук твоей клавиатуры."
+
+#: screens/play/saving.gd
+msgid " You'll hear the game's drum sounds, not your kit's."
+msgstr " Прозвучат барабаны из игры, а не звук твоей установки."
+
+#: screens/play/saving.gd
+msgid "MP3 sound"
+msgstr "Звук MP3"
+
+#: screens/play/saving.gd
+msgid "WAV sound"
+msgstr "Звук WAV"
+
+#: screens/play/saving.gd
+#, c-format
+msgid "Saving %s…"
+msgstr "Сохраняю %s…"
+
+#: screens/play.gd
+msgid "Pause"
+msgstr "Пауза"
+
+#: screens/play.gd
+#, c-format
+msgid "Going well: up to %s"
+msgstr "Отлично идёт! Уровень: %s"
+
+#: screens/play.gd
+#, c-format
+msgid "Easing off to %s"
+msgstr "Сделаем полегче: %s"
+
+#: screens/play.gd
+msgid "Wait mode on"
+msgstr "Режим ожидания включён"
+
+#: screens/play.gd
+msgid "Wait mode off"
+msgstr "Режим ожидания выключен"
+
+#: screens/play.gd
+msgid "Autoplay on"
+msgstr "Автоигра включена"
+
+#: screens/play.gd
+msgid "Autoplay off"
+msgstr "Автоигра выключена"
+
+#: screens/play.gd
+msgid "No loudspeakers heard here, so the delay found beside them is set aside."
+msgstr "Колонок здесь не слышно, поэтому найденная с ними задержка не учитывается."
+
+#: screens/play.gd
+#, c-format
+msgid "speed %d%%   ·   need %d%% to pass"
+msgstr "скорость %d%%   ·   для зачёта нужно %d%%"
+
+#: screens/play.gd
+msgid "WAIT MODE"
+msgstr "РЕЖИМ ОЖИДАНИЯ"
+
+#: screens/play.gd
+msgid "LISTEN"
+msgstr "СЛУШАЙ"
+
+#: screens/play.gd
+msgid "YOUR TURN"
+msgstr "ТВОЯ ОЧЕРЕДЬ"
+
+#: screens/play.gd
+msgid "AUTOPLAY"
+msgstr "АВТОИГРА"
+
+#: screens/play.gd
+msgid "SPEED TRAINER"
+msgstr "ТРЕНАЖЁР СКОРОСТИ"
+
+#: screens/play.gd
+#, c-format
+msgid "FOLLOWING YOU: %s"
+msgstr "ПОД ТЕБЯ: %s"
+
+#: screens/play.gd
+msgid "No audio input: turn it on in Settings"
+msgstr "Нет аудиовхода: включи его в настройках"
+
+#: screens/play.gd
+#, c-format
+msgid "hearing %s %+dc"
+msgstr "слышу %s %+d ц"
+
+#: screens/play.gd
+msgid "Riffline lessons"
+msgstr "Уроки Riffline"
+
+#: screens/play.gd
+#, c-format
+msgid "Song %d of %d"
+msgstr "Песня %d из %d"
+
+#: screens/play.gd
+msgid "That step's done. Stay as long as you like: pause to go back to today's practice."
+msgstr "Этот шаг пройден. Играй сколько хочешь: чтобы вернуться к занятию, нажми паузу."
+
+#: screens/play.gd
+#, c-format
+msgid "%d%% on that pass"
+msgstr "%d%% за этот проход"
+
+#: screens/play.gd
+#, c-format
+msgid "Your microphone is %d ms late here. The game allows for that from now on."
+msgstr "Твой микрофон здесь опаздывает на %d мс. Теперь игра это учитывает."
+
+#: screens/play.gd
+msgid "Your audio input was disconnected. Plug it back in, then resume."
+msgstr "Аудиовход отключился. Подключи его снова и продолжай."
+
+#: screens/play.gd
+msgid "Your MIDI instrument was disconnected. Plug it back in, then resume."
+msgstr "MIDI-инструмент отключился. Подключи его снова и продолжай."
+
+#: screens/play.gd
+msgid "Esc pause   Backspace restart   F2 names/diagram   F3 3D   F4 wait mode   F5 autoplay   Up/Down speed   Left/Right seek"
+msgstr "Esc пауза   Backspace заново   F2 названия/схема   F3 3D   F4 режим ожидания   F5 автоигра   Вверх/Вниз скорость   Влево/Вправо перемотка"
+
+#: screens/play.gd
+msgid "Each drum and cymbal has its own track. Hit it the moment the circle fills the ring on it. Kick notes come down the middle track."
+msgstr "У каждого барабана и тарелки своя дорожка. Бей в тот момент, когда круг заполнит кольцо на ней. Ноты бочки идут по средней дорожке."
+
+#: screens/play.gd
+msgid "Notes come down the lanes; hit the pad that lights up on the grid when a note reaches the line."
+msgstr "Ноты спускаются по полосам; когда нота доходит до линии, бей по пэду, который загорелся на сетке."
+
+#: screens/play.gd
+msgid "Notes fall onto the keys you'll play. Press each key as its note touches the keyboard. Chords show their name on the left."
+msgstr "Ноты падают на клавиши, которые нужно играть. Нажимай клавишу, когда её нота касается клавиатуры. Названия аккордов показаны слева."
+
+#: screens/play.gd
+msgid "Each lane is a string; a note shows which note to play on it. Press F2 (or pause > Diagram) to see the frets on a neck instead."
+msgstr "Каждая полоса — это струна, а нота показывает, что на ней сыграть. Нажми F2 (или Пауза > Схема), чтобы вместо этого видеть лады на грифе."
+
+#: screens/play.gd
+msgid "Notes slide in from the right: higher bars are higher notes. Sing each one as it crosses the line; your voice is the dot. Hold the note for as long as its bar: the more of it you sing in tune, the better. Any octave counts. Tall orange blocks are rapped: say each one in time, at any pitch."
+msgstr "Ноты выезжают справа: чем выше полоска, тем выше нота. Пой каждую, когда она пересекает линию; твой голос — это точка. Держи ноту, пока идёт её полоска: чем дольше поёшь чисто, тем лучше. Подходит любая октава. Высокие оранжевые блоки — рэп: произноси каждый в ритме, на любой высоте."
+
+#: screens/play.gd
+msgid "How to play"
+msgstr "Как играть"
+
+#: screens/play.gd
+msgid "Too fast? Pause (Esc or II) to slow the song down, loop a section, or turn on wait mode."
+msgstr "Слишком быстро? Нажми паузу (Esc или II), чтобы замедлить песню, повторять фрагмент или включить режим ожидания."
+
+#: screens/play.gd
+msgid "Let's play"
+msgstr "Поехали"
+
+#: screens/play.gd
+#, c-format
+msgid "Looping %s at %d%%: the speed goes up each time you play it cleanly"
+msgstr "Повтор: %s, %d%%. Скорость растёт с каждым чистым проходом"
+
+#: screens/progress_screen.gd
+#, c-format
+msgid "Achievements  %d / %d"
+msgstr "Достижения  %d / %d"
+
+#: screens/progress_screen.gd
+msgid "day in a row"
+msgid_plural "days in a row"
+msgstr[0] "день подряд"
+msgstr[1] "дня подряд"
+msgstr[2] "дней подряд"
+
+#: screens/progress_screen.gd
+msgid "minutes this week"
+msgstr "минут за неделю"
+
+#: screens/progress_screen.gd
+msgid "hours in all"
+msgstr "часов всего"
+
+#: screens/progress_screen.gd
+msgid "songs played"
+msgstr "песен сыграно"
+
+#: screens/progress_screen.gd
+msgid "Practice, day by day"
+msgstr "Занятия по дням"
+
+#: screens/progress_screen.gd
+#: trend_chart.gd
+msgid "Accuracy, week by week"
+msgstr "Точность по неделям"
+
+#: screens/progress_screen.gd
+msgid "Within reach"
+msgstr "Совсем близко"
+
+#: screens/progress_screen.gd
+msgid "Keep it safe"
+msgstr "Сохрани прогресс"
+
+#: screens/progress_screen.gd
+msgid "One file with your scores, practice, achievements, setlists and settings (not the songs). Bring it in on another computer or phone, or after reinstalling: it adds to what's there, and the better score always stays."
+msgstr "Один файл с твоими результатами, занятиями, достижениями, сет-листами и настройками (но без песен). Загрузи его на другом компьютере или телефоне либо после переустановки: он дополнит то, что уже есть, а лучший результат всегда останется."
+
+#: screens/progress_screen.gd
+msgid "Save a backup…"
+msgstr "Сохранить копию…"
+
+#: screens/progress_screen.gd
+msgid "Bring one in…"
+msgstr "Загрузить копию…"
+
+#: screens/progress_screen.gd
+#, c-format
+msgid "No finished songs on %s yet."
+msgstr "Пока нет пройденных песен (%s)."
+
+#: screens/progress_screen.gd
+#, c-format
+msgid "%d finished run."
+msgid_plural "%d finished runs."
+msgstr[0] "%d прохождение."
+msgstr[1] "%d прохождения."
+msgstr[2] "%d прохождений."
+
+#: screens/progress_screen.gd
+#, c-format
+msgid "%d song played."
+msgid_plural "%d songs played."
+msgstr[0] "Сыграна %d песня."
+msgstr[1] "Сыграны %d песни."
+msgstr[2] "Сыграно %d песен."
+
+#: screens/progress_screen.gd
+msgid "Riffline backups"
+msgstr "Резервные копии Riffline"
+
+#: screens/progress_screen.gd
+msgid "Backup saved."
+msgstr "Резервная копия сохранена."
+
+#: screens/progress_screen.gd
+msgid "That isn't a Riffline backup."
+msgstr "Это не резервная копия Riffline."
+
+#: screens/progress_screen.gd
+msgid "Bring in this backup?"
+msgstr "Загрузить эту резервную копию?"
+
+#: screens/progress_screen.gd
+msgid "Bring it in"
+msgstr "Загрузить"
+
+#: screens/progress_screen.gd
+#, c-format
+msgid "Made on %s. Best scores: %d. Setlists: %d. It's added to what's here: nothing is lost."
+msgstr "Создана %s. Лучших результатов: %d. Сет-листов: %d. Она дополнит то, что уже есть: ничего не потеряется."
+
+#: screens/progress_screen.gd
+msgid "Use its settings too (not this device's sound or screen)"
+msgstr "Взять и настройки (кроме звука и экрана этого устройства)"
+
+#: screens/progress_screen.gd
+msgid "Backup brought in."
+msgstr "Резервная копия загружена."
+
+#: screens/progress_screen.gd
+msgid "Songs that are close to a better grade show up here, ready to play."
+msgstr "Здесь появятся песни, которым чуть-чуть не хватает до оценки повыше: бери и играй."
+
+#: screens/progress_screen.gd
+#, c-format
+msgid "%s %s  ·  %d%%, grade %s at %d%%"
+msgstr "%s, %s  ·  %d%%, оценка %s — от %d%%"
+
+#: screens/send_songs.gd
+msgid "Send songs to a phone or tablet"
+msgstr "Отправить песни на телефон или планшет"
+
+#: screens/send_songs.gd
+msgid "Stop sending"
+msgstr "Остановить"
+
+#: screens/send_songs.gd
+msgid "this computer"
+msgstr "этот компьютер"
+
+#: screens/send_songs.gd
+msgid "On your phone or tablet (on the same Wi-Fi), open Riffline, go to Songs and choose \"Get songs from a computer\". It finds this computer by itself; if it doesn't, type the address."
+msgstr "На телефоне или планшете (в той же сети Wi-Fi) открой Riffline, зайди в «Песни» и выбери «Взять песни с компьютера». Этот компьютер найдётся сам; если нет, введи адрес."
+
+#: screens/send_songs.gd
+#, c-format
+msgid "Address: %s"
+msgstr "Адрес: %s"
+
+#: screens/send_songs.gd
+msgid "  or  "
+msgstr "  или  "
+
+#: screens/send_songs.gd
+msgid "(not on a network)"
+msgstr "(нет сети)"
+
+#: screens/send_songs.gd
+#, c-format
+msgid "Code:  %s %s"
+msgstr "Код:  %s %s"
+
+#: screens/send_songs.gd
+#, c-format
+msgid "%d song, with its audio, for your own devices. Only someone with the code can get it, and only while this window is open."
+msgid_plural "%d songs, with their audio, for your own devices. Only someone with the code can get them, and only while this window is open."
+msgstr[0] "%d песня со звуком, для твоих собственных устройств. Скачать может только тот, у кого есть код, и только пока открыто это окно."
+msgstr[1] "%d песни со звуком, для твоих собственных устройств. Скачать может только тот, у кого есть код, и только пока открыто это окно."
+msgstr[2] "%d песен со звуком, для твоих собственных устройств. Скачать может только тот, у кого есть код, и только пока открыто это окно."
+
+#: screens/setlist_results.gd
+#, c-format
+msgid "%d of %d songs  ·  %s"
+msgstr "Песни: %d из %d  ·  %s"
+
+#: screens/setlist_results.gd
+msgid "Play the set again"
+msgstr "Сыграть сет ещё раз"
+
+#: screens/setlist_results.gd
+msgid "not played"
+msgstr "не сыграно"
+
+#: screens/setlist_results.gd
+msgid "stopped early"
+msgstr "прервано"
+
+#: screens/setlist_results.gd
+msgid "full combo"
+msgstr "полное комбо"
+
+#: screens/setlist_results.gd
+#, c-format
+msgid "%d missed"
+msgstr "мимо: %d"
+
+#: screens/setlists_screen.gd
+msgid "New setlist"
+msgstr "Новый сет-лист"
+
+#: screens/setlists_screen.gd
+#, c-format
+msgid "%d song, %d min"
+msgid_plural "%d songs, %d min"
+msgstr[0] "%d песня, %d мин"
+msgstr[1] "%d песни, %d мин"
+msgstr[2] "%d песен, %d мин"
+
+#: screens/setlists_screen.gd
+msgid "No setlists yet"
+msgstr "Сет-листов пока нет"
+
+#: screens/setlists_screen.gd
+msgid "A setlist plays several songs in a row, like a gig: each one starts by itself after the last, and at the end you get a grade for the whole set."
+msgstr "Сет-лист — это несколько песен подряд, как на концерте: каждая следующая начинается сама, а в конце ты получаешь оценку за весь сет."
+
+#: screens/setlists_screen.gd
+msgid "Name"
+msgstr "Название"
+
+#: screens/setlists_screen.gd
+msgid "Add a song…"
+msgstr "Добавить песню…"
+
+#: screens/setlists_screen.gd
+msgid "Play it on"
+msgstr "На чём играть"
+
+#: screens/setlists_screen.gd
+msgid "Play setlist"
+msgstr "Играть сет-лист"
+
+#: screens/setlists_screen.gd
+msgid "Add a song first"
+msgstr "Сначала добавь песню"
+
+#: screens/setlists_screen.gd
+msgid "(no longer in your songs)"
+msgstr "(этой песни у тебя больше нет)"
+
+#: screens/setlists_screen.gd
+#, c-format
+msgid "   (no %s part: skipped)"
+msgstr "   (нет партии «%s»: пропуск)"
+
+#: screens/setlists_screen.gd
+msgid "Up"
+msgstr "Вверх"
+
+#: screens/setlists_screen.gd
+msgid "Down"
+msgstr "Вниз"
+
+#: screens/setlists_screen.gd
+msgid "Delete this setlist?"
+msgstr "Удалить этот сет-лист?"
+
+#: screens/setlists_screen.gd
+#, c-format
+msgid "\"%s\" will be deleted. Your songs stay."
+msgstr "Сет-лист «%s» будет удалён. Песни останутся."
+
+#: screens/setlists_screen.gd
+#, c-format
+msgid "Deleted %s"
+msgstr "Удалено: %s"
+
+#: screens/settings_screen.gd
+msgid "Language"
+msgstr "Язык"
+
+#: screens/settings_screen.gd
+msgid "Keyboard"
+msgstr "Клавиатура"
+
+#: screens/settings_screen.gd
+msgid "- oct"
+msgstr "- окт"
+
+#: screens/settings_screen.gd
+msgid "+ oct"
+msgstr "+ окт"
+
+#: screens/settings_screen.gd
+msgid "Detect lowest key"
+msgstr "Нижняя"
+
+#: screens/settings_screen.gd
+msgid "Show note names on the keys"
+msgstr "Показывать названия нот на клавишах"
+
+#: screens/settings_screen.gd
+msgid "Your guitar and bass"
+msgstr "Твои гитара и бас"
+
+#: screens/settings_screen.gd
+msgid "Songs are re-placed on your instrument: extra low strings, or a ukulele's four."
+msgstr "Песни перекладываются под твой инструмент: дополнительные низкие струны или четыре струны укулеле."
+
+#: screens/settings_screen.gd
+msgid "Guitar / bass (audio interface)"
+msgstr "Гитара / бас (аудиоинтерфейс)"
+
+#: screens/settings_screen.gd
+msgid "Input 1"
+msgstr "Вход 1"
+
+#: screens/settings_screen.gd
+msgid "Input 2"
+msgstr "Вход 2"
+
+#: screens/settings_screen.gd
+#: screens/welcome.gd
+msgid "Input level"
+msgstr "Уровень входа"
+
+#: screens/settings_screen.gd
+msgid "Noise gate (raise if it hears hum)"
+msgstr "Нойз-гейт (подними, если слышен гул)"
+
+#: screens/settings_screen.gd
+msgid "If your notes register late (a wireless connection, an audio interface, an e-kit module), set how late here, or press Tune to measure it: you play along to a click and the game times every key, string, drum or pad. A microphone that hears your loudspeakers needs neither: the game finds out while you play."
+msgstr "Если твои ноты засчитываются с опозданием (беспроводное соединение, аудиоинтерфейс, модуль электронных ударных), укажи здесь, на сколько, или нажми «Замер», чтобы это измерить: ты играешь под щелчки, а игра засекает каждую клавишу, струну, барабан или пэд. Если микрофон слышит твои колонки, ничего этого не нужно: игра всё узнает сама, пока ты играешь."
+
+#: screens/settings_screen.gd
+#, c-format
+msgid "  (tuned per %s)"
+msgstr "  (замер по %s)"
+
+#: screens/settings_screen.gd
+#, c-format
+msgid "%d ms"
+msgstr "%d мс"
+
+#: screens/settings_screen.gd
+msgid "Tune"
+msgstr "Замер"
+
+#: screens/settings_screen.gd
+msgid "Playing"
+msgstr "Игра"
+
+#: screens/settings_screen.gd
+msgid "Vocals: any octave counts (sing in your own range)"
+msgstr "Вокал: подходит любая октава (пой в своём диапазоне)"
+
+#: screens/settings_screen.gd
+msgid "Note speed (how fast notes travel)"
+msgstr "Скорость нот (как быстро они движутся)"
+
+#: screens/settings_screen.gd
+msgid "Pause when another window is in front"
+msgstr "Пауза, если впереди другое окно"
+
+#: screens/settings_screen.gd
+msgid "Count-in: a bar of clicks before a song"
+msgstr "Отсчёт: такт щелчков перед песней"
+
+#: screens/settings_screen.gd
+msgid "Pick what's next by playing (hands-free)"
+msgstr "Выбирать, что дальше, с инструмента (без мыши)"
+
+#: screens/settings_screen.gd
+msgid "Listen back or save it after a song"
+msgstr "Прослушивание и сохранение игры после песни"
+
+#: screens/settings_screen.gd
+msgid "What you play or sing is kept in memory until the next song, unless you save it."
+msgstr "Твоя игра или пение хранится в памяти до следующей песни, если её не сохранить."
+
+#: screens/settings_screen.gd
+msgid "Race your best: show if you're ahead"
+msgstr "Гонка с рекордом: показывать, кто впереди"
+
+#: screens/settings_screen.gd
+msgid "Metronome while playing"
+msgstr "Метроном во время игры"
+
+#: screens/settings_screen.gd
+msgid "Colour-blind friendly colours"
+msgstr "Цвета для дальтоников"
+
+#: screens/settings_screen.gd
+msgid "Left-handed (mirrors neck and kit)"
+msgstr "Для левшей (зеркалит гриф и установку)"
+
+#: screens/settings_screen.gd
+msgid "Display"
+msgstr "Экран"
+
+#: screens/settings_screen.gd
+msgid "Menu and text size"
+msgstr "Размер меню и текста"
+
+#: screens/settings_screen.gd
+msgid "Full screen (F11)"
+msgstr "Во весь экран (F11)"
+
+#: screens/settings_screen.gd
+msgid "V-sync (smooth, saves power; off for the lowest delay)"
+msgstr "V-Sync (плавно; выкл. — быстрее)"
+
+#: screens/settings_screen.gd
+msgid "Volume"
+msgstr "Громкость"
+
+#: screens/settings_screen.gd
+msgid "Everything"
+msgstr "Общая"
+
+#: screens/settings_screen.gd
+msgid "Music"
+msgstr "Музыка"
+
+#: screens/settings_screen.gd
+msgid "Metronome and Tune clicks"
+msgstr "Щелчки метронома и замера"
+
+#: screens/settings_screen.gd
+msgid "Pads, taps and menu sounds"
+msgstr "Пэды, касания и звуки меню"
+
+#: screens/settings_screen.gd
+msgid "Sounds for menus and results"
+msgstr "Звуки меню и результатов"
+
+#: screens/settings_screen.gd
+msgid "Sounds for on-screen drums and keys"
+msgstr "Звуки экранных барабанов и клавиш"
+
+#: screens/settings_screen.gd
+msgid "Even volume between songs"
+msgstr "Одинаковая громкость песен"
+
+#: screens/settings_screen.gd
+msgid "Song previews in the song list"
+msgstr "Отрывки песен в списке"
+
+#: screens/settings_screen.gd
+msgid "Reduce motion (still background, quick changes)"
+msgstr "Меньше движения"
+
+#: screens/settings_screen.gd
+msgid "High contrast (brighter words and edges)"
+msgstr "Высокий контраст (ярче текст и границы)"
+
+#: screens/settings_screen.gd
+msgid "A sound just before each note, to play without watching the highway. How early it comes:"
+msgstr "Звук прямо перед каждой нотой, чтобы играть, не глядя на дорожку. За сколько до ноты:"
+
+#: screens/settings_screen.gd
+msgid "A quarter beat"
+msgstr "Четверть доли"
+
+#: screens/settings_screen.gd
+msgid "Half a beat"
+msgstr "Полдоли"
+
+#: screens/settings_screen.gd
+msgid "A beat"
+msgstr "Доля"
+
+#: screens/settings_screen.gd
+msgid "Backgrounds"
+msgstr "Фоны"
+
+#: screens/settings_screen.gd
+msgid "Show song backgrounds (pictures and videos)"
+msgstr "Показывать фоны песен (картинки и видео)"
+
+#: screens/settings_screen.gd
+msgid "Darken backgrounds"
+msgstr "Затемнение фона"
+
+#: screens/settings_screen.gd
+msgid "Found automatically (or e.g.  C:/Python313/python.exe -m riffline)"
+msgstr "Находится автоматически (или, напр.,  C:/Python313/python.exe -m riffline)"
+
+#: screens/settings_screen.gd
+msgid "Fan"
+msgstr "Веер"
+
+#: screens/settings_screen.gd
+msgid "Your kit"
+msgstr "Установка"
+
+#: screens/settings_screen.gd
+msgid "Lanes"
+msgstr "Полосы"
+
+#: screens/settings_screen.gd
+msgid "Kick bar"
+msgstr "Бочка-линия"
+
+#: screens/settings_screen.gd
+msgid "Lanes, kick bar"
+msgstr "Полосы, бочка-линия"
+
+#: screens/settings_screen.gd
+msgid "Kit layout…"
+msgstr "Расстановка…"
+
+#: screens/settings_screen.gd
+msgid "Pads (finger drumming)"
+msgstr "Пэды (фингердрамминг)"
+
+#: screens/settings_screen.gd
+msgid "Light up the pads on a Launchpad"
+msgstr "Подсвечивать пэды на Launchpad"
+
+#: screens/settings_screen.gd
+msgid "Light effects when you hit a pad"
+msgstr "Световые эффекты при ударе по пэду"
+
+#: screens/settings_screen.gd
+msgid "Get ready"
+msgstr "Готовься"
+
+#: screens/settings_screen.gd
+msgid "Hit"
+msgstr "Попадание"
+
+#: screens/settings_screen.gd
+msgid "Missed"
+msgstr "Мимо"
+
+#: screens/settings_screen.gd
+msgid "MIDI: nothing connected (plug in a USB MIDI keyboard, kit or pad controller)"
+msgstr "MIDI: ничего не подключено (подключи USB-MIDI-клавиатуру, установку или пэд-контроллер)"
+
+#: screens/settings_screen.gd
+msgid "USB MIDI on this device needs the Riffline MIDI plugin (see docs/MOBILE.md)."
+msgstr "Для USB-MIDI на этом устройстве нужен плагин Riffline MIDI (смотри docs/MOBILE.md)."
+
+#: screens/settings_screen.gd
+msgid "Computer keyboard plays keys and drums"
+msgstr "Играть клавиши и ударные с клавиатуры компьютера"
+
+#: screens/settings_screen.gd
+msgid "Right note in any octave counts"
+msgstr "Верная нота подходит в любой октаве"
+
+#: screens/settings_screen.gd
+msgid "Failing songs"
+msgstr "Провал песни"
+
+#: screens/settings_screen.gd
+msgid "With this on, a meter fills as you hit notes and drains when you miss them or play stray notes. If it empties, the song stops. Never in lessons, loops or wait mode."
+msgstr "Если включено, шкала растёт от попаданий и падает от промахов и лишних нот. Опустеет — песня остановится. Не действует в уроках, при повторе и в режиме ожидания."
+
+#: screens/settings_screen.gd
+msgid "Off"
+msgstr "Выкл."
+
+#: screens/settings_screen.gd
+msgid "Drum and pad mapping: press Learn, then hit the drum or pad"
+msgstr "Назначение: нажми «Назначить», потом ударь по барабану или пэду"
+
+#: screens/settings_screen.gd
+msgid "Learn"
+msgstr "Назначить"
+
+#: screens/settings_screen.gd
+msgid "Reset mapping"
+msgstr "Сбросить назначения"
+
+#: screens/settings_screen.gd
+#, c-format
+msgid "Downloading the song analyser: %s of %s"
+msgstr "Загрузка анализатора песен: %s из %s"
+
+#: screens/settings_screen.gd
+#, c-format
+msgid "Download the song analyser for your graphics card (%s): about a third faster"
+msgstr "Скачать анализатор песен для твоей видеокарты (%s): примерно на треть быстрее"
+
+#: screens/settings_screen.gd
+#, c-format
+msgid "Download the song analyser (%s)"
+msgstr "Скачать анализатор песен (%s)"
+
+#: screens/settings_screen.gd
+msgid "Not found. See \"Importing songs\" in the README, or enter the command that runs it."
+msgstr "Не найден. Смотри «Importing songs» в README или введи команду, которая его запускает."
+
+#: screens/settings_screen.gd
+#, c-format
+msgid "Ready: version %s, stem separation %s, note transcription %s."
+msgstr "Готов: версия %s, разделение на стемы %s, распознавание нот %s."
+
+#: screens/settings_screen.gd
+msgid "on"
+msgstr "включено"
+
+#: screens/settings_screen.gd
+msgid "off"
+msgstr "выключено"
+
+#: screens/settings_screen.gd
+#, c-format
+msgid "It separates songs on your graphics card (%s)."
+msgstr "Песни разделяются на твоей видеокарте (%s)."
+
+#: screens/settings_screen.gd
+msgid "nothing connected"
+msgstr "ничего не подключено"
+
+#: screens/settings_screen.gd
+#, c-format
+msgid "%s to %s"
+msgstr "%s – %s"
+
+#: screens/settings_screen.gd
+msgid "Press your lowest key…"
+msgstr "Нажми самую нижнюю клавишу…"
+
+#: screens/settings_screen.gd
+msgid "Hit it now…"
+msgstr "Теперь ударь…"
+
+#: screens/terms_dialog.gd
+msgid "NVIDIA's terms"
+msgstr "Условия NVIDIA"
+
+#: screens/terms_dialog.gd
+msgid "I accept: download"
+msgstr "Принимаю: скачать"
+
+#: screens/terms_dialog.gd
+msgid "No, thanks"
+msgstr "Нет, спасибо"
+
+#: screens/terms_dialog.gd
+#, c-format
+msgid "To separate songs on your graphics card, Riffline needs %d packages of NVIDIA's (%s). They come from NVIDIA's own pages on pypi.org, under NVIDIA's terms, which only an adult can accept. Without them everything works as before, on the processor."
+msgstr "Чтобы разделять песни на твоей видеокарте, Riffline нужны пакеты NVIDIA: %d шт. (%s). Они загружаются с собственных страниц NVIDIA на pypi.org, на условиях NVIDIA, принять которые может только взрослый. Без них всё работает как раньше, на процессоре."
+
+#: screens/welcome.gd
+msgid "Electric or acoustic, through an audio interface (or a mic)"
+msgstr "Через аудиоинтерфейс или микрофон"
+
+#: screens/welcome.gd
+msgid "Through an audio interface"
+msgstr "Через аудиоинтерфейс"
+
+#: screens/welcome.gd
+msgid "A USB MIDI keyboard, from 25 to 88 keys"
+msgstr "USB-MIDI-клавиатура, от 25 до 88 клавиш"
+
+#: screens/welcome.gd
+msgid "An electronic kit over USB"
+msgstr "Электронная установка по USB"
+
+#: screens/welcome.gd
+msgid "A Launchpad or other pad controller"
+msgstr "Launchpad или другой пэд-контроллер"
+
+#: screens/welcome.gd
+msgid "Any microphone: USB, headset or audio interface"
+msgstr "Любой микрофон или гарнитура"
+
+#: screens/welcome.gd
+msgid "Welcome to Riffline"
+msgstr "Добро пожаловать в Riffline"
+
+#: screens/welcome.gd
+#, c-format
+msgid "Step %d of 3"
+msgstr "Шаг %d из 3"
+
+#: screens/welcome.gd
+msgid "What do you play?"
+msgstr "На чём ты играешь?"
+
+#: screens/welcome.gd
+msgid "Pick one to start with; you can switch any time on the song screen."
+msgstr "Выбери что-то для начала; поменять можно в любой момент на экране песен."
+
+#: screens/welcome.gd
+#, c-format
+msgid "Connect your %s"
+msgstr "Подключи инструмент: %s"
+
+#: screens/welcome.gd
+#, c-format
+msgid "Plug your %s into your audio interface and turn its volume up. For an acoustic, a microphone works too."
+msgstr "Подключи инструмент (%s) к аудиоинтерфейсу и прибавь на нём громкость. Для акустики подойдёт и микрофон."
+
+#: screens/welcome.gd
+msgid "Plug in a microphone: a USB mic, or one through your audio interface (a headset or laptop mic works too). Loudspeakers are fine; headphones are better."
+msgstr "Подключи микрофон: USB или через аудиоинтерфейс (подойдёт и микрофон гарнитуры или ноутбука). Колонки подойдут, но наушники лучше."
+
+#: screens/welcome.gd
+msgid "Sing a note…"
+msgstr "Спой ноту…"
+
+#: screens/welcome.gd
+msgid "Play an open string…"
+msgstr "Сыграй открытую струну…"
+
+#: screens/welcome.gd
+msgid "keyboard"
+msgstr "клавиатуру"
+
+#: screens/welcome.gd
+msgid "drum module"
+msgstr "модуль ударных"
+
+#: screens/welcome.gd
+msgid "pad controller"
+msgstr "пэд-контроллер"
+
+#: screens/welcome.gd
+#, c-format
+msgid "Plug your %s into this device with a USB cable. It needs no drivers."
+msgstr "Подключи %s к этому устройству USB-кабелем. Драйверы не нужны."
+
+#: screens/welcome.gd
+#, c-format
+msgid "%d keys"
+msgstr "%d кл."
+
+#: screens/welcome.gd
+msgid "How many keys does it have?"
+msgstr "Сколько у неё клавиш?"
+
+#: screens/welcome.gd
+msgid "Press any key to test…"
+msgstr "Нажми клавишу для проверки…"
+
+#: screens/welcome.gd
+msgid "Hit any drum or cymbal to test…"
+msgstr "Ударь по барабану или тарелке для проверки…"
+
+#: screens/welcome.gd
+msgid "Hit any pad to test…"
+msgstr "Ударь по пэду для проверки…"
+
+#: screens/welcome.gd
+msgid "No instrument here? Play with the computer keyboard"
+msgstr "Нет инструмента под рукой? Играй с клавиатуры компьютера"
+
+#: screens/welcome.gd
+msgid "Next"
+msgstr "Далее"
+
+#: screens/welcome.gd
+#, c-format
+msgid "Hearing %s  ✓"
+msgstr "Слышу %s  ✓"
+
+#: screens/welcome.gd
+msgid "Turn on listening above, then sing a note…"
+msgstr "Включи аудиоинтерфейс выше и спой ноту…"
+
+#: screens/welcome.gd
+msgid "Turn on listening above, then play an open string…"
+msgstr "Включи аудиоинтерфейс выше и сыграй открытую струну…"
+
+#: screens/welcome.gd
+msgid "This device needs the Riffline MIDI plugin for USB instruments (see docs/MOBILE.md)."
+msgstr "Для USB-инструментов на этом устройстве нужен плагин Riffline MIDI (смотри docs/MOBILE.md)."
+
+#: screens/welcome.gd
+#, c-format
+msgid "Connected: %s"
+msgstr "Подключено: %s"
+
+#: screens/welcome.gd
+msgid "Connected: nothing yet"
+msgstr "Подключено: пока ничего"
+
+#: screens/welcome.gd
+#, c-format
+msgid "note %d (map it in Settings)"
+msgstr "нота %d (назначь её в настройках)"
+
+#: screens/welcome.gd
+#, c-format
+msgid "Got it: %s  ✓"
+msgstr "Есть: %s  ✓"
+
+#: screens/welcome.gd
+msgid "Get a song"
+msgstr "Выбери песню"
+
+#: screens/welcome.gd
+msgid "Start with the built-in demo, or bring your own music: any MP3, FLAC, WAV, AAC, ALAC, DSD or other audio file."
+msgstr "Начни со встроенной демо-песни или возьми свою музыку: любой файл MP3, FLAC, WAV, AAC, ALAC, DSD или другой аудиофайл."
+
+#: screens/welcome.gd
+#, c-format
+msgid "Start with a lesson: %s"
+msgstr "Начать с урока: %s"
+
+#: screens/welcome.gd
+msgid "Play the demo song"
+msgstr "Сыграть демо-песню"
+
+#: screens/welcome.gd
+msgid "Import a song from this computer…"
+msgstr "Импорт песни с этого компьютера…"
+
+#: screens/welcome.gd
+msgid "Tip: you can drag audio files onto the Riffline window at any time."
+msgstr "Совет: аудиофайлы можно в любой момент перетащить в окно Riffline."
+
+#: screens/welcome.gd
+msgid "On phones and tablets, add songs prepared on a computer (see the song screen)."
+msgstr "На телефоны и планшеты добавляй песни, подготовленные на компьютере (смотри экран песен)."
+
+#: screens/welcome.gd
+msgid "Go to my songs"
+msgstr "К моим песням"
+
+#: setlists.gd
+msgid "My setlist"
+msgstr "Мой сет-лист"
+
+#: song_folders.gd
+#, c-format
+msgid "Copied %d song to %s."
+msgid_plural "Copied %d songs to %s."
+msgstr[0] "Скопирована %d песня в %s."
+msgstr[1] "Скопированы %d песни в %s."
+msgstr[2] "Скопировано %d песен в %s."
+
+#: song_folders.gd
+#, c-format
+msgid "%d was there already."
+msgid_plural "%d were there already."
+msgstr[0] "%d уже была там."
+msgstr[1] "%d уже были там."
+msgstr[2] "%d уже были там."
+
+#: song_folders.gd
+#, c-format
+msgid "%d couldn't be read."
+msgid_plural "%d couldn't be read."
+msgstr[0] "Не удалось прочитать: %d."
+msgstr[1] "Не удалось прочитать: %d."
+msgstr[2] "Не удалось прочитать: %d."
+
+#: song_folders.gd
+#, c-format
+msgid "%d isn't all there yet (still syncing?): add it again later."
+msgid_plural "%d aren't all there yet (still syncing?): add them again later."
+msgstr[0] "%d ещё не скачалась целиком (идёт синхронизация?): попробуй снова позже."
+msgstr[1] "%d ещё не скачались целиком (идёт синхронизация?): попробуй снова позже."
+msgstr[2] "%d ещё не скачались целиком (идёт синхронизация?): попробуй снова позже."
+
+#: song_folders.gd
+#, c-format
+msgid "%d couldn't be copied."
+msgid_plural "%d couldn't be copied."
+msgstr[0] "Не удалось скопировать: %d."
+msgstr[1] "Не удалось скопировать: %d."
+msgstr[2] "Не удалось скопировать: %d."
+
+#: song_media.gd
+msgid "Couldn't copy that picture."
+msgstr "Не удалось скопировать эту картинку."
+
+#: song_media.gd
+msgid "Couldn't copy that video."
+msgstr "Не удалось скопировать это видео."
+
+#: song_media.gd
+msgid "Videos need the song analyser to convert them (or use an .ogv video)."
+msgstr "Чтобы конвертировать видео, нужен анализатор песен (или возьми видео .ogv)."
+
+#: song_media.gd
+msgid "Couldn't convert that video."
+msgstr "Не удалось конвертировать это видео."
+
+#: song_media.gd
+msgid "Backgrounds can be pictures (PNG, JPEG, WebP) or videos."
+msgstr "Фоном может быть картинка (PNG, JPEG, WebP) или видео."
+
+#: song_media.gd
+msgid "Couldn't save the song."
+msgstr "Не удалось сохранить песню."
+
+#: song_media.gd
+#, c-format
+msgid "Couldn't create %s"
+msgstr "Не удалось создать %s"
+
+#: song_media.gd
+msgid "That isn't a Riffline song pack."
+msgstr "Это не пакет песни Riffline."
+
+#: song_media.gd
+msgid "That pack has no chart."
+msgstr "В этом пакете нет нот."
+
+#: song_media.gd
+msgid "That pack's chart can't be read."
+msgstr "Ноты из этого пакета не читаются."
+
+#: song_share.gd
+#, c-format
+msgid "Couldn't open port %d (is another Riffline sending already?)"
+msgstr "Не удалось открыть порт %d (может, другой Riffline уже отправляет песни?)"
+
+#: song_share.gd
+msgid "Phones can't find this computer by themselves: type its address instead."
+msgstr "Телефоны не смогут сами найти этот компьютер: введи на них его адрес."
+
+#: song_share.gd
+#, c-format
+msgid "Stopped after %d wrong codes."
+msgstr "Остановлено: неверных кодов — %d."
+
+#: song_share.gd
+msgid "A wrong code was tried."
+msgstr "Кто-то ввёл неверный код."
+
+#: song_share.gd
+#, c-format
+msgid "Sent %s"
+msgstr "Отправлено: %s"
+
+#: song_share.gd
+#, c-format
+msgid "Couldn't reach %s."
+msgstr "Нет связи с %s."
+
+#: song_share.gd
+msgid "The computer closed the connection."
+msgstr "Компьютер закрыл соединение."
+
+#: song_share.gd
+#, c-format
+msgid "Couldn't reach %s:%d. Is \"Send songs to a phone\" open there, on the same Wi-Fi?"
+msgstr "Нет связи с %s:%d. Открыто ли там «Отправить на телефон», и та же ли это сеть Wi-Fi?"
+
+#: song_share.gd
+msgid "Wrong code."
+msgstr "Неверный код."
+
+#: song_share.gd
+#, c-format
+msgid "The computer answered %d."
+msgstr "Компьютер ответил: %d."
+
+#: stage_fx.gd
+#, c-format
+msgid "%d in a row"
+msgstr "%d подряд"
+
+#: take_file.gd
+msgid "There was no sound to save."
+msgstr "Звука для сохранения не было."
+
+#: take_file.gd
+msgid "Couldn't make room for the file."
+msgstr "Не удалось освободить место для файла."
+
+#: take_file.gd
+#, c-format
+msgid "There isn't enough room on the disk for %s."
+msgstr "На диске не хватает места для %s."
+
+#: take_file.gd
+msgid "Couldn't make the MP3. A WAV file will work."
+msgstr "Не удалось создать MP3. Сохрани в WAV: это сработает."
+
+#: targets.gd
+msgid "hammer-on"
+msgstr "хаммер-он"
+
+#: targets.gd
+msgid "pull-off"
+msgstr "пулл-офф"
+
+#: targets.gd
+msgid "slide"
+msgstr "слайд"
+
+#: targets.gd
+msgid "bend"
+msgstr "бенд"
+
+#: targets.gd
+msgid "natural harmonic: only touch the string"
+msgstr "натуральный флажолет: только коснись струны"
+
+#: targets.gd
+msgid "Open hi-hat"
+msgstr "Открытый хай-хэт"
+
+#: targets.gd
+#, c-format
+msgid "%s, fret %d"
+msgstr "%s, лад %d"
+
+#: targets.gd
+#, c-format
+msgid "%s shape (sounds %s)"
+msgstr "Форма %s (звучит как %s)"
+
+#: timing_chart.gd
+msgid "Timing chart"
+msgstr "График тайминга"
+
+#: timing_chart.gd
+msgid "100 ms early"
+msgstr "на 100 мс раньше"
+
+#: timing_chart.gd
+msgid "on time"
+msgstr "вовремя"
+
+#: timing_chart.gd
+msgid "100 ms late"
+msgstr "на 100 мс позже"
+
+#: trend_chart.gd
+#, c-format
+msgid "Accuracy week by week: %s"
+msgstr "Точность по неделям: %s"
+
+#: trend_chart.gd
+#, c-format
+msgid "%d WEEKS AGO"
+msgstr "%d НЕД. НАЗАД"
+
+#: trend_chart.gd
+msgid "THIS WEEK"
+msgstr "ЭТА НЕДЕЛЯ"
+
+#: trend_chart.gd
+msgid "Finish a song to start your chart"
+msgstr "Закончи песню, и здесь появится график"
+
+#: tuner.gd
+msgid "Turn on your audio interface (above, or in Settings) to use the tuner."
+msgstr "Включи аудиоинтерфейс (выше или в настройках), чтобы пользоваться тюнером."
+
+#: tuner.gd
+msgid "in tune"
+msgstr "строит"
+
+#: tuner.gd
+msgid "tune up (flat)"
+msgstr "подтяни (низко)"
+
+#: tuner.gd
+msgid "tune down (sharp)"
+msgstr "ослабь (высоко)"
+
+#: tuner.gd
+#, c-format
+msgid "%s  %+d cents  ·  %s"
+msgstr "%s  %+d цент.  ·  %s"
+
+#: tuner.gd
+msgid "Play one open string and let it ring"
+msgstr "Сыграй одну открытую струну и дай ей прозвучать"
+
+#: tuner.gd
+msgid "Tuner"
+msgstr "Тюнер"
+
+#: ui.gd
+msgid "The computer's language"
+msgstr "Язык компьютера"
+
+#: ui.gd
+#, c-format
+msgid "%s (first draft)"
+msgstr "%s (черновик)"
+
+#: words.gd
+msgid "Intro"
+msgstr "Интро"
+
+#: words.gd
+msgid "Verse"
+msgstr "Куплет"
+
+#: words.gd
+msgid "Pre-chorus"
+msgstr "Предприпев"
+
+#: words.gd
+msgid "Chorus"
+msgstr "Припев"
+
+#: words.gd
+msgid "Bridge"
+msgstr "Бридж"
+
+#: words.gd
+msgid "Solo"
+msgstr "Соло"
+
+#: words.gd
+msgid "Instrumental"
+msgstr "Проигрыш"
+
+#: words.gd
+msgid "Breakdown"
+msgstr "Брейкдаун"
+
+#: words.gd
+msgid "Outro"
+msgstr "Аутро"
+
+#: words.gd
+msgid "Whole song"
+msgstr "Вся песня"
+
+#: words.gd
+msgid "Section"
+msgstr "Фрагмент"
+
+#: words.gd
+msgid "Count-in"
+msgstr "Отсчёт"
+
+#: words.gd
+#, c-format
+msgid "(part %d)"
+msgstr "(часть %d)"
+
+#: words.gd
+#, c-format
+msgid "bar %d"
+msgstr "такт %d"
+
+#: words.gd
+#, c-format
+msgid "bars %d–%d"
+msgstr "такты %d–%d"
+
+#: words.gd
+#, c-format
+msgid "%s major"
+msgstr "%s мажор"
+
+#: words.gd
+#, c-format
+msgid "%s minor"
+msgstr "%s минор"
+
+#: the_song_analyser
+msgid "Decoding audio"
+msgstr "Декодирование аудио"
+
+#: the_song_analyser
+msgid "Measuring reference pitch"
+msgstr "Определение строя записи"
+
+#: the_song_analyser
+msgid "Separating instruments"
+msgstr "Разделение инструментов"
+
+#: the_song_analyser
+msgid "Splitting harmonic and percussive sound"
+msgstr "Разделение гармонического и перкуссионного звука"
+
+#: the_song_analyser
+msgid "Finding the beat"
+msgstr "Определение ритма"
+
+#: the_song_analyser
+msgid "Transcribing bass"
+msgstr "Распознавание баса"
+
+#: the_song_analyser
+msgid "Detecting key and chords"
+msgstr "Определение тональности и аккордов"
+
+#: the_song_analyser
+msgid "Placing bass notes on the neck"
+msgstr "Расстановка нот баса на грифе"
+
+#: the_song_analyser
+msgid "Transcribing guitar"
+msgstr "Распознавание гитары"
+
+#: the_song_analyser
+msgid "Transcribing keys"
+msgstr "Распознавание клавиш"
+
+#: the_song_analyser
+msgid "Transcribing drums"
+msgstr "Распознавание ударных"
+
+#: the_song_analyser
+msgid "Following the vocals"
+msgstr "Отслеживание вокала"
+
+#: the_song_analyser
+msgid "Cutting pad sounds"
+msgstr "Нарезка звуков для пэдов"
+
+#: the_song_analyser
+msgid "Writing audio"
+msgstr "Запись аудио"
+
+#: the_song_analyser
+msgid "Listening to the recording"
+msgstr "Прослушивание записи"
+
+#: the_song_analyser
+msgid "Reading the notes"
+msgstr "Чтение нот"
+
+#: the_song_analyser
+msgid "Lining up the notes"
+msgstr "Совмещение нот"
+
+#: the_song_analyser
+msgid "Writing the chart"
+msgstr "Запись нот"
+
+#: the_song_analyser
+msgid "Playing it"
+msgstr "Исполнение"
+
+#: the_song_analyser
+msgid "Finding the key and chords"
+msgstr "Поиск тональности и аккордов"
+
+#: the_song_analyser
+msgid "provided"
+msgstr "добавлен вручную"
+
+#: the_song_analyser
+msgid "lrc file"
+msgstr "файл lrc"
+
+#: the_song_analyser
+msgid "text file"
+msgstr "текстовый файл"
+
+#: the_song_analyser
+msgid "the file's tags"
+msgstr "теги файла"
+
+#: the_song_analyser
+msgid "heard in the vocals"
+msgstr "распознан из вокала"
+
+#: the_song_analyser
+msgid "written for the demo"
+msgstr "написан для демо"
+
+#: screens/settings_screen.gd
+msgid "MIDI file"
+msgstr "MIDI-файл"
+
+#: the_song_analyser
+msgid "sheet music"
+msgstr "ноты"
+
+#: screens/settings_screen.gd
+msgid "Guitar Pro tab"
+msgstr "таб Guitar Pro"
+
+#: screens/settings_screen.gd
+msgid "Hi Hat"
+msgstr "Хай-хэт"
+
+#: screens/settings_screen.gd
+msgid "Hi Hat Open"
+msgstr "Открытый хай-хэт"
+
+#: screens/settings_screen.gd
+msgid "Hi Hat Pedal"
+msgstr "Педаль хай-хэта"
+
+#: screens/settings_screen.gd
+msgid "Burst"
+msgstr "Вспышка"
+
+#: screens/settings_screen.gd
+msgid "Ripple"
+msgstr "Рябь"
+
+#: screens/settings_screen.gd
+msgid "Spiral"
+msgstr "Спираль"
+
+#: screens/settings_screen.gd
+msgid "Drip"
+msgstr "Капли"
+
+#: screens/settings_screen.gd
+msgid "Sparkle"
+msgstr "Искры"

@@ -1697,6 +1697,7 @@ msgid "Progress"
 msgstr "Progreso"
 
 #: midi_export.gd
+#: musicxml_export.gd
 #: take_file.gd
 #, c-format
 msgid "Couldn't write %s (%s)."

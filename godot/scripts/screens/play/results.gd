@@ -198,7 +198,7 @@ func show() -> void:
 	if play.main.daily_step < 0:
 		choices.append([tr("Songs"), func(): play.main.show_library(play.song["id"])])
 	for c in choices:
-		var b := UI.button(c[0] + (tr("  (Backspace)") if c[0] == "Play again" else ""), c[1], c == choices[0], Vector2(0, 52))
+		var b := UI.button(c[0] + (tr("  (Backspace)") if c[1] == play.quick_restart else ""), c[1], c == choices[0], Vector2(0, 52))
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		buttons.add_child(b)
 	play._open_overlay(box, true, with_hands_free(buttons, choices))
@@ -246,7 +246,7 @@ func _setlist_buttons(run) -> VBoxContainer:
 		countdown.autostart = true
 		countdown.timeout.connect(func():
 			left[0] -= 1
-			status.text = "%s  ·  the next one starts in %d" % [where, left[0]]
+			status.text = tr("%s  ·  the next one starts in %d") % [where, left[0]]
 			if left[0] <= 0:
 				countdown.stop()
 				play.main.next_in_setlist.call_deferred())

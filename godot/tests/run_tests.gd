@@ -1533,6 +1533,13 @@ func test_languages() -> void:
 	var made := {"day": "2026-12-19", "play_as": "drums", "steps": [{}], "done": [false], "language": "en"}
 	check(Daily.today({"daily": made, "play_as": "drums"}, "2026-12-19").is_empty() and not Daily.today({"daily": made.merged({"done": [true]}, true), "play_as": "drums"}, "2026-12-19").is_empty(),
 		"today's practice is made again in a new language, unless it's under way")
+	Words.use("ru")
+	var days := [1, 3, 5, 11, 21, 24].map(func(n): return tr_n("%d song played.", "%d songs played.", n) % n)
+	check(days == ["Сыграна 1 песня.", "Сыграны 3 песни.", "Сыграно 5 песен.", "Сыграно 11 песен.", "Сыграна 21 песня.", "Сыграны 24 песни."], "Russian has three kinds of many: %s" % [days])
+	var strummed: Array = Targets.build(Songs.load_song("res://songs/demo", "builtin"), "guitar", 1)["targets"].filter(func(t): return t["kind"] == "chord")
+	check(not strummed.is_empty() and strummed[0]["detail"].begins_with("Аккорд ") and "chord" not in strummed[0]["detail"], "a chord is announced in Russian too: %s" % [strummed.slice(0, 1).map(func(t): return t["detail"])])
+	Words.use("ja")
+	check(tr_n("%d song played.", "%d songs played.", 1) % 1 == "1曲を演奏。" and tr_n("%d song played.", "%d songs played.", 5) % 5 == "5曲を演奏。", "and Japanese only one: %s" % (tr_n("%d song played.", "%d songs played.", 5) % 5))
 	Words.use("xx")
 	check(tr("Settings") == "Séttíñgs~~~" and (tr("%d of %d notes") % [3, 4]).begins_with("3 óf 4 ñótés~"), "the tryout: accents, a third longer, numbers in their places: %s" % (tr("%d of %d notes") % [3, 4]))
 	Words.use("en")
