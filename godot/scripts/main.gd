@@ -157,6 +157,8 @@ func _ready() -> void:
 		bot.song_folder = playtest.get("playtest-song", "")
 		bot.level = clampi(int(playtest.get("playtest-level", "4")), 1, 4)
 		bot.cues = float(playtest.get("playtest-cues", "0"))
+		if playtest.has("playtest-undrawn"):
+			RenderingServer.render_loop_enabled = false
 		add_child(bot)
 		bot.run.call_deferred(Array(playtest["playtest"].split(",")),
 			Array(playtest.get("playtest-skill", "good").split(",")), playtest.get("playtest-fail", "off"),

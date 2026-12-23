@@ -3,7 +3,7 @@
 #   bash scripts/try_android.sh Riffline-test.apk fake-piano.apk <folder for pictures and logs>
 # It opens as a player opens it, checks itself, hears a make-believe MIDI keyboard, lights up a make-believe Launchpad,
 # asks for the microphone, is played by the test bot and shows every screen. A simulated phone draws without a graphics
-# chip, a few pictures a second at a phone's full size: too few to play by, so the bot gets a small screen.
+# chip, a few pictures a second: too few to play by, so the bot plays with nothing drawn, and the pictures come last.
 apk="$1"; piano="$2"; out="$3"; app=org.riffline.game; files=/data/data/$app/files; mkdir -p "$out"; failed=0
 
 report() {  # name: what the game said, and whether it crashed
@@ -43,7 +43,6 @@ adb logcat -c; adb shell monkey -p $app -c android.intent.category.LAUNCHER 1 > 
 adb exec-out screencap -p > "$out/opens.png"; echo "== opens"; report opens
 adb shell pidof $app > /dev/null || { echo "FAIL opens: it closed"; failed=1; }
 
-adb shell wm size 360x800; adb shell wm density 140
 yes_you_may & run checks-itself 150 --self-check=user://check.json --self-check-midi; wait
 report checks-itself 40
 grep -q "FakePads: lights: f0 00 20 29 02 0d 0e 01 f7" "$out/checks-itself-log.txt" || { echo "FAIL: the Launchpad got no lights"; failed=1; }
@@ -51,12 +50,11 @@ adb uninstall org.riffline.fakepiano > /dev/null  # it would play along with the
 adb exec-out cat $files/check.json > "$out/check.json"; grep -q '"ok": true,$' "$out/check.json" && ! grep -q '"ok": false' "$out/check.json" || { echo "FAIL checks-itself"; failed=1; }
 
 for part in keys drums pads guitar vocals; do
-  run play-$part 150 --playtest=$part --playtest-skill=good --playtest-fail=normal --playtest-out=user://play.json
+  run play-$part 150 --playtest=$part --playtest-skill=good --playtest-fail=normal --playtest-undrawn --playtest-out=user://play.json
   adb exec-out cat $files/play.json > "$out/play-$part.json"; adb shell rm -f $files/play.json
   python3 scripts/check_playtest.py "$out/play-$part.json" $part good || { failed=1; report play-$part; }
 done
 
-adb shell wm size reset; adb shell wm density reset
 run screens 240 --screenshots=user://shots
 report screens 8
 adb pull $files/shots "$out/screens" > /dev/null; echo "$(ls "$out/screens" | wc -l) screens"; [ "$(ls "$out/screens" | wc -l)" -ge 30 ] || { echo "FAIL screens"; failed=1; }

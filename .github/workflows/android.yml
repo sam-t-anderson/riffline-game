@@ -1,9 +1,22 @@
-# Builds the game for Android, its MIDI plugin included, and tries it in a simulated phone.
+# Builds the game for Android, its MIDI plugin included, and tries it in a simulated phone: when what only a phone uses
+# changes on main, and by hand (Actions > Android app > Run workflow). The app stays attached to the run for a few days.
 name: Android app
 
 on:
   push:
-    branches: [android-build]
+    branches: [main, android-build]
+    paths:
+      - "godot/addons/riffline_midi/**"
+      - "godot/export_presets.cfg"
+      - "godot/project.godot"
+      - "godot/scripts/device_scale.gd"
+      - "godot/scripts/input_hub.gd"
+      - "godot/scripts/led_out.gd"
+      - "godot/scripts/live_audio.gd"
+      - "godot/scripts/self_check.gd"
+      - "plugins/android/**"
+      - "scripts/try_android.sh"
+      - ".github/workflows/android.yml"
   workflow_dispatch:
 
 permissions:

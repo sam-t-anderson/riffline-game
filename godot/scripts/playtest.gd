@@ -4,7 +4,7 @@
 ##   godot --path godot -- --playtest=keys,drums,pads,guitar,bass,drums-keyboard
 ##       [--playtest-skill=perfect,good,half,poor,bad,silent] [--playtest-fail=off|forgiving|normal|strict]
 ##       [--playtest-delay=MS] [--playtest-out=FILE] [--playtest-song=FOLDER] [--playtest-level=1..4]
-##       [--playtest-cues=BEATS]
+##       [--playtest-cues=BEATS] [--playtest-undrawn]
 ##   vocals: a synthesized voice (with vibrato) sings into the audio input.
 ##   guitar-capo: the guitar with a capo on the fifth fret, in open shapes.
 ##   vocals-harmony: the same voice, singing a third above the tune.
@@ -17,6 +17,9 @@
 ## --playtest-delay makes the bot's instrument that much late (drums and pads also have some
 ## pieces later than others, as real kits do), in Tune and in songs alike: run tune-keys,keys
 ## to check that Tune measures the delay and that songs are then judged on time.
+##
+## --playtest-undrawn puts nothing on the screen, for a simulated phone without a graphics chip: it can only draw about
+## five pictures a second, and nobody could play in time by those.
 ##
 ## * keys, drums, pads: MIDI notes, exactly as a controller's arrive (InputHub.inject);
 ##   drums-keyboard: the computer-keyboard drum keys, as real key events.

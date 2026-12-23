@@ -86,10 +86,13 @@ and attaches it to the run for a few days as `Riffline-test.apk`: 64-bit phones,
 to the phone, open it there and allow installing from that app. It's signed with a key made for that one build, so
 Android won't put a newer build over it: uninstall the old one first, which also removes the songs in it.
 
-Then the same run tries it in a simulated phone (`scripts/try_android.sh`): opened as a player opens it; its own
-check (`--self-check`, with sound and the demo song); notes from a make-believe MIDI keyboard
-(`plugins/android/fake-piano`, a separate little app that is never part of the game) through the real plugin; the
-test bot on keys, drums, pads, guitar and vocals; and a picture of every screen.
+Then the same run tries it in a simulated phone with Android 14 (`scripts/try_android.sh`): opened as a player opens
+it; its own check (`--self-check`) of sound, the demo song and the microphone, saying yes when Android asks; notes from
+a make-believe MIDI keyboard and lights on a make-believe Launchpad (`plugins/android/fake-piano`, a separate little
+app that is never part of the game), through the real plugin; the test bot on keys, drums, pads, guitar and vocals
+(with nothing drawn, since a phone without a graphics chip is too slow to play by); and a picture of every screen,
+attached to the run. What it can't tell: how fast a real phone draws, how late its sound
+is, and how it gets on with a real instrument on its USB port.
 
 To build it on your own computer: `gradle installToGodot` in `plugins/android`, then in Godot Project > Install
 Android Build Template, and export the preset "Android test". The preset "Android" makes the bundle (AAB) that Google
@@ -99,8 +102,12 @@ Play wants, which needs a key of your own.
 
 Status: the game's side is tested against a stand-in plugin with the same
 signals and methods (`godot/tests/fake_midi.gd`), including the Launchpad's
-lights going out through `send_to`. CI builds the native code; it hasn't run on
-a device yet, so the first real test is the GO:KEYS, Nitro Max or Launchpad on a phone.
+lights going out through `send_to`. The Android plugin also runs in the simulated phone, with make-believe
+devices (see above). Neither has met a real instrument yet, so the first real test is the GO:KEYS, Nitro Max or
+Launchpad on a phone.
+
+A trap the simulated phone found: on Android `has_method()` only knows Godot's own methods, not those of a plugin, so
+the game never listed the connected devices (`input_hub.offers` asks properly).
 
 GO:KEYS, the Nitro Max and Launchpads plug in with a USB-C or Lightning to USB
 adapter (USB-C iPads and phones take a USB-C cable directly). Bluetooth MIDI
