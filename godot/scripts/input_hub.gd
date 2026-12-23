@@ -60,6 +60,12 @@ func attach_plugin(plugin: Object) -> void:
 	plugin_midi = true
 
 
+static func offers(plugin: Object, method: String) -> bool:
+	## Whether the phone plugin can do this. (On Android has_method() only knows Godot's own methods, not a plugin's;
+	## the one that comes with the game has them all.)
+	return OS.has_feature("android") or plugin.has_method(method)
+
+
 func _on_plugin_note_on(midi: int, velocity: int) -> void:
 	_emit(midi, velocity / 127.0, true, "USB MIDI")
 
@@ -71,7 +77,7 @@ func _on_plugin_note_off(midi: int) -> void:
 func devices() -> PackedStringArray:
 	if native_midi:
 		return OS.get_connected_midi_inputs()
-	if plugin_midi and _plugin.has_method("get_devices"):
+	if plugin_midi and offers(_plugin, "get_devices"):
 		return PackedStringArray(_plugin.call("get_devices"))
 	return PackedStringArray()
 

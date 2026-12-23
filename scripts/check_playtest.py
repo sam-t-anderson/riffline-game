@@ -12,6 +12,9 @@ Rules, per instrument:
   good     at least 90% recognised; skipped or wrong notes credited at most once (a stray can land)
   bad      with the fail meter on, the song is failed before the end
   silent   nobody plays (but the song may come out of loudspeakers): at most one note in five counts, while it gets to know the room
+
+--slow, for a simulated phone: where the game gets under 20 pictures a second, the bot's own notes are too late to
+judge anything by, so a good run only has to have a third of them recognised. Everything else counts as usual.
 """
 from __future__ import annotations
 
@@ -19,7 +22,14 @@ import json
 import sys
 
 
-def problems(report: dict) -> list[str]:
+SLOW = 50.0  # ms a picture
+
+
+def too_slow(r: dict) -> bool:
+    return r.get("frame_ms", {}).get("median", 0.0) > SLOW
+
+
+def problems(report: dict, slow: bool = False) -> list[str]:
     out = []
     for key, r in report.items():
         if key.startswith("band:"):
@@ -52,7 +62,10 @@ def problems(report: dict) -> list[str]:
                 out.append(f"{key}: only {r['recognised_%']}% of a perfect run recognised")
             if r["failed"]:
                 out.append(f"{key}: a perfect run was failed")
-        if skill == "good":
+        if skill == "good" and slow and too_slow(r):
+            if r["recognised_%"] < 100.0 / 3.0:
+                out.append(f"{key}: only {r['recognised_%']}% recognised, even for {r['frame_ms']['median']:.0f} ms a picture")
+        elif skill == "good":
             if r["recognised_%"] < (80.0 if name.endswith("-late") else 90.0):  # (a few notes go by before it's known how late)
                 out.append(f"{key}: only {r['recognised_%']}% recognised")
             if credited > (2 if name.endswith("-late") else 1):  # (until it's known how late, a voice sounds into the next note)
@@ -68,8 +81,11 @@ def problems(report: dict) -> list[str]:
 
 
 def main() -> int:
+    slow = "--slow" in sys.argv
+    if slow:
+        sys.argv.remove("--slow")
     report = json.load(open(sys.argv[1], encoding="utf-8"))
-    found = problems(report)
+    found = problems(report, slow)
     if len(sys.argv) > 2 and sys.argv[2].startswith("band:"):
         players = sys.argv[2][len("band:"):].split("+")
         for i in range(len(players)):
@@ -84,7 +100,8 @@ def main() -> int:
             print(f"{key:28s} {r['play_as']:7s} {r['hit']} of {r['targets']} hit ({r['expected_hits']} expected)")
         elif not key.startswith("tune-"):
             print(f"{key:20s} recognised {r['recognised_%']:5.1f}%  accuracy {r['accuracy_%']:5.1f}%  "
-                  f"{'failed at %.0f%%' % r['failed_at_%'] if r['failed'] else 'finished'}")
+                  f"{'failed at %.0f%%' % r['failed_at_%'] if r['failed'] else 'finished'}"
+                  + (f"  ({r['frame_ms']['median']:.0f} ms a picture: too slow to judge the timing)" if slow and too_slow(r) else ""))
     for p in found:
         print("PROBLEM:", p)
     if not report:

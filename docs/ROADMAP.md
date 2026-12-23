@@ -139,7 +139,9 @@ and Steam. See MOBILE.md.
 - [ ] Run the MIDI plugins on real phones with the GO:KEYS / Nitro Max
 - [x] Launchpad lights on phones: the MIDI plugins can send (`send_to`)
 - [x] Touch keys for the keyboard view (multi-touch chords; tested by the bot in CI)
-- [ ] First Android and iOS builds on real devices
+- [x] The Android app built on GitHub and tried in a simulated phone: opened, played by the bot, microphone, a
+      make-believe MIDI keyboard and Launchpad through the real plugin, every screen (`.github/workflows/android.yml`)
+- [ ] The Android app on a real phone; a first iOS build
 - [x] Songs from a computer to a phone over Wi-Fi ("Send to a phone" / "Get songs from a computer":
       found by broadcast or typed address, six-digit code)
 - [x] Removed songs kept 30 days in "Recently removed", Undo after removing a song or a setlist

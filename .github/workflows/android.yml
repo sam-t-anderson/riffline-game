@@ -1,0 +1,129 @@
+# Builds the game for Android, its MIDI plugin included, and tries it in a simulated phone: when what only a phone uses
+# changes on main, and by hand (Actions > Android app > Run workflow). The app stays attached to the run for a few days.
+name: Android app
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "godot/addons/riffline_midi/**"
+      - "godot/export_presets.cfg"
+      - "godot/project.godot"
+      - "godot/scripts/device_scale.gd"
+      - "godot/scripts/input_hub.gd"
+      - "godot/scripts/led_out.gd"
+      - "godot/scripts/live_audio.gd"
+      - "godot/scripts/self_check.gd"
+      - "plugins/android/**"
+      - "scripts/try_android.sh"
+      - ".github/workflows/android.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: The app
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+          cache-read-only: false  # kept from branches too: fetched afresh every time, Maven Central turns us away (429)
+      - name: The MIDI plugin, and its tests
+        working-directory: plugins/android
+        run: |
+          for wait in 60 180 0; do
+            gradle -q :riffline-midi:test installToGodot :fake-piano:assembleDebug > gradle.txt 2>&1 && exit 0
+            grep -q "Received status code 429" gradle.txt && [ $wait -gt 0 ] || break
+            echo "Too many requests: again in $wait s"; sleep $wait
+          done
+          tail -60 gradle.txt; exit 1
+      - uses: actions/cache@v4
+        id: template
+        with:
+          path: ~/.local/share/godot/export_templates/4.8.stable
+          key: godot-4.8-android-template
+      - name: Download Godot 4.8 and its template for Android
+        run: |
+          at=https://github.com/godotengine/godot/releases/download/4.8-stable
+          curl -fsSL -o godot.zip $at/Godot_v4.8-stable_linux.x86_64.zip
+          unzip -q godot.zip && mv Godot_v4.8-stable_linux.x86_64 godot-bin
+          if [ "${{ steps.template.outputs.cache-hit }}" != true ]; then
+            curl -fsSL -o templates.tpz $at/Godot_v4.8-stable_export_templates.tpz
+            mkdir -p ~/.local/share/godot/export_templates/4.8.stable
+            unzip -q -j templates.tpz templates/android_source.zip templates/android_debug.apk templates/android_release.apk templates/version.txt -d ~/.local/share/godot/export_templates/4.8.stable
+            rm templates.tpz
+          fi
+      - run: ./godot-bin --headless --path godot --import
+      - name: Build the app
+        run: |
+          keytool -genkeypair -keystore "$PWD/debug.keystore" -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US" 2> /dev/null
+          mkdir -p ~/.config/godot build/android
+          cat > ~/.config/godot/editor_settings-4.8.tres <<EOF
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/java_sdk_path = "$JAVA_HOME"
+          export/android/debug_keystore = "$PWD/debug.keystore"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
+          EOF
+          for wait in 60 180 0; do
+            ./godot-bin --headless --path godot --install-android-build-template --export-debug "Android test" ../build/android/Riffline-test.apk > export.txt 2>&1 && break
+            grep -q "Received status code 429" export.txt && [ $wait -gt 0 ] || { tail -80 export.txt; exit 1; }
+            echo "Too many requests: again in $wait s"; sleep $wait
+          done
+          grep -n -i "error\|warning" export.txt | head -20 || true
+          ls -la build/android
+          "$(ls -d $ANDROID_HOME/build-tools/* | tail -1)/aapt2" dump badging build/android/Riffline-test.apk | grep -E "^package|sdkVersion|targetSdk|uses-permission|native-code|launchable"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Riffline-android
+          path: |
+            build/android/Riffline-test.apk
+            plugins/android/fake-piano/build/outputs/apk/debug/fake-piano-debug.apk
+          compression-level: 0
+          retention-days: 5
+
+  phone:
+    name: In a simulated phone
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v4
+        with:
+          name: Riffline-android
+      - name: Let the simulated phone use the processor directly
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -camera-back none -memory 4096
+          disable-animations: true
+          script: bash scripts/try_android.sh build/android/Riffline-test.apk plugins/android/fake-piano/build/outputs/apk/debug/fake-piano-debug.apk pictures
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Riffline-android-pictures
+          path: pictures/
+          if-no-files-found: ignore
+          retention-days: 5

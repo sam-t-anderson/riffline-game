@@ -19,11 +19,14 @@ build/
 # MIDI plugin builds (made by plugins/android and plugins/apple/build.sh)
 plugins/android/.gradle/
 plugins/android/riffline-midi/build/
+plugins/android/fake-piano/build/
 plugins/android/build/
 plugins/apple/godot-cpp/
 plugins/apple/bin/
 plugins/apple/src/*.o
 plugins/apple/.sconsign.dblite
 godot/addons/riffline_midi/android/
+# Godot's Android project, put there for an export
+godot/android/
 godot/addons/riffline_midi/apple/
 src/riffline/engine/drums.pt.partial

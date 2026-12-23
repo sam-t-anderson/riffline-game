@@ -4,12 +4,16 @@
 ##
 ##   Riffline.exe --headless --audio-driver Dummy -- --self-check=OUT.json [--self-check-song=FILE]
 ##
+## On a phone (scripts/try_android.sh) there's no analyser to try: it plays the demo song, and with
+## --self-check-midi it waits for a note from a MIDI device.
+##
 ## The report is {"ok", "version", "checks": [{"name", "ok", "detail"}]}. Nothing of the player's is
 ## read or changed: songs go into a folder of their own, removed afterwards.
 extends Node
 
 const Credits := preload("res://scripts/credits.gd")
 const D := preload("res://scripts/draw.gd")
+const LedOut := preload("res://scripts/led_out.gd")
 const PadSampler := preload("res://scripts/pad_sampler.gd")
 const Songs := preload("res://scripts/songs.gd")
 const Take := preload("res://scripts/take.gd")
@@ -18,6 +22,8 @@ const Words := preload("res://scripts/words.gd")
 
 const ANALYSER_SECONDS := 60.0
 const IMPORT_SECONDS := 900.0
+const MIDI_SECONDS := 20.0
+const ASKING_SECONDS := 60.0
 
 var main: Node
 var checks: Array = []
@@ -36,9 +42,12 @@ func run(out_path: String, song_path: String) -> void:
 	Songs.library_override = "user://self-check-%d" % OS.get_process_id()
 	AudioServer.set_bus_mute(0, true)
 	_inside()
-	var engine := await _analyser()
-	if song_path != "" and engine:
-		await _song(song_path)
+	if main.importer.supported():
+		var engine := await _analyser()
+		if song_path != "" and engine:
+			await _song(song_path)
+	else:
+		await _on_a_phone("--self-check-midi" in OS.get_cmdline_user_args())
 	_remove(Songs.library_dir())
 	var ok := checks.all(func(c): return c["ok"])
 	var f := FileAccess.open(out_path, FileAccess.WRITE)
@@ -131,6 +140,50 @@ func _song(path: String) -> void:
 	check("saving an MP3", error == "" and size > 5000, error if error != "" else "%d KB" % (size / 1000))
 	main.show_menu()
 	await get_tree().process_frame
+
+
+func _on_a_phone(midi: bool) -> void:
+	check("sound", AudioServer.get_driver_name() != "Dummy" and AudioServer.get_mix_rate() > 8000.0, "%s, %d Hz, %d ms late" % [
+		AudioServer.get_driver_name(), AudioServer.get_mix_rate(), roundi(AudioServer.get_output_latency() * 1000.0)])
+	var play: Control = main.show_play(Songs.load_song("res://songs/demo", "builtin"), "drums")
+	main.transport.seek(0.0)
+	main.transport.play()
+	await get_tree().create_timer(1.0).timeout
+	var frames := Engine.get_frames_drawn()
+	var from: float = main.transport.now()
+	var since := Time.get_ticks_usec()  # (a timer runs behind on a phone too slow to draw)
+	await get_tree().create_timer(3.0).timeout
+	var took := (Time.get_ticks_usec() - since) / 1e6
+	var moved: float = main.transport.now() - from
+	check("playing the demo", play.targets.size() > 0 and absf(moved - took) < 0.3, "%d drum notes, %.2f s of the song in %.2f s, %d pictures a second" % [
+		play.targets.size(), moved, took, roundi((Engine.get_frames_drawn() - frames) / took)])
+	RenderingServer.render_loop_enabled = false  # how long the game itself works on a picture, whatever draws it
+	await get_tree().create_timer(2.5).timeout
+	check("the game's own work", true, "at most %.1f ms a picture on drums" % (Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0))
+	RenderingServer.render_loop_enabled = true
+	main.show_menu()
+	check("MIDI", main.input_hub.midi_available(), "" if main.input_hub.midi_available() else "the plugin isn't in this build, or the phone has no MIDI")
+	if midi:
+		var heard := []
+		main.input_hub.note.connect(func(note, velocity, on, _at, source): heard.append([note, snappedf(velocity, 0.01), on, source]))
+		var until := Time.get_ticks_msec() + MIDI_SECONDS * 1000.0
+		while heard.size() < 4 and Time.get_ticks_msec() < until:
+			await get_tree().process_frame
+		check("a note from a MIDI device", heard.any(func(n): return n[2] and n[1] > 0.0) and heard.any(func(n): return not n[2]), str(heard.slice(0, 4)))
+		var names: PackedStringArray = main.input_hub.devices()
+		check("the MIDI devices' names", not names.is_empty(), ", ".join(names))
+		var lights := LedOut.new()
+		add_child(lights)
+		check("a Launchpad's lights", lights.start([], names, main.input_hub.midi_plugin()), lights.protocol)
+		lights.stop()
+	main.live_audio.start()  # (the first time, the phone asks the player: scripts/try_android.sh says yes)
+	var asked: bool = main.live_audio._asked
+	var ends := Time.get_ticks_msec() + ASKING_SECONDS * 1000.0
+	while main.live_audio._written < AudioServer.get_mix_rate() and Time.get_ticks_msec() < ends:
+		await get_tree().process_frame
+	check("the microphone", main.live_audio._written >= AudioServer.get_mix_rate(), "%.1f s of sound%s" % [
+		main.live_audio._written / AudioServer.get_mix_rate(), ", after asking" if asked else ""])
+	main.live_audio.stop()
 
 
 func _remove(folder: String) -> void:
