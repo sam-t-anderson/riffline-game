@@ -66,12 +66,13 @@ func _exit_tree() -> void:
 
 # ---- setup ----------------------------------------------------------------------------------
 
-static func input_options(devices: PackedStringArray) -> Array:
-	## [[id, label]] for the input picker.
-	var out := [["any-midi", Words.t("Any MIDI instrument")], ["midi-drums", Words.t("MIDI drum channel (10): e-kits")],
-		["midi-other", Words.t("MIDI channels except 10: keyboards")]]
-	for d in devices:
-		out.append(["midi:" + d, "MIDI: " + d])
+static func input_options(devices: PackedStringArray, told_apart := true) -> Array:
+	## [[id, label]] for the input picker. `told_apart`: a note says which device and channel it's from (InputHub.tells_apart).
+	var out := [["any-midi", Words.t("Any MIDI instrument")]]
+	if told_apart:
+		out += [["midi-drums", Words.t("MIDI drum channel (10): e-kits")], ["midi-other", Words.t("MIDI channels except 10: keyboards")]]
+		for d in devices:
+			out.append(["midi:" + d, "MIDI: " + d])
 	out += [["audio1", Words.t("Audio input 1 (guitar, bass, mic)")], ["audio2", Words.t("Audio input 2")],
 		["keyboard", Words.t("Computer keyboard")]]
 	return out
@@ -101,9 +102,9 @@ func _show_setup() -> void:
 	var playable := Songs.playable(song).filter(func(p): return p in BAND_INSTRUMENTS)
 	if players.is_empty():
 		var defaults := ["drums", "keys", "guitar", "vocals"].filter(func(p): return p in playable)
+		var usual := {"drums": "midi-drums", "keys": "midi-other"} if main.input_hub.tells_apart() else {"drums": "any-midi", "keys": "any-midi"}
 		for i in mini(2, defaults.size()):
-			players.append({"play_as": defaults[i], "difficulty": 2,
-				"input": "midi-drums" if defaults[i] == "drums" else ("midi-other" if defaults[i] == "keys" else "audio1")})
+			players.append({"play_as": defaults[i], "difficulty": 2, "input": usual.get(defaults[i], "audio1")})
 	for c in get_children():
 		c.queue_free()
 	var box := VBoxContainer.new()
@@ -117,7 +118,7 @@ func _show_setup() -> void:
 	box.add_child(top)
 	box.add_child(UI.label(tr("Each player picks an instrument and where it comes in. Everyone hears the song; "
 		+ "your parts are turned down in it."), 16, D.MUTED, false, true))
-	var options := input_options(main.input_hub.devices())
+	var options := input_options(main.input_hub.devices(), main.input_hub.tells_apart())
 	var cards := VBoxContainer.new()
 	cards.add_theme_constant_override("separation", 12)
 	for i in players.size():
@@ -268,6 +269,7 @@ func _start() -> void:
 			live.profile = p["play_as"]
 			live.listen_for(built["tuning"].get("strings", []) if p["play_as"] != "vocals" else [])
 			live.gate = s["input_gate"]
+			live.not_allowed.connect(main.no_microphone)
 			add_child(live)
 			live.start(s["audio_input_device"])
 			p["live"] = live
@@ -284,6 +286,7 @@ func _start() -> void:
 	_layout_fields()
 	if not main.input_hub.note.is_connected(_on_note):  # (playing again)
 		main.input_hub.note.connect(_on_note)
+		main.input_hub.devices_changed.connect(_on_devices_changed)
 	main.input_hub.keyboard_mode = "drums" if players.any(func(p): return p["input"] == "keyboard" and p["play_as"] in ["drums", "pads"]) else "keys"
 	var t: Node = main.transport
 	t.load_song(Songs.audio_files(song), Songs.duration(song), stems[0] if not stems.is_empty() else "", main.song_gain(song))
@@ -401,7 +404,7 @@ func _on_note(midi: int, _velocity: float, on: bool, time_usec: int, source: Str
 			p["pressed"][midi] = Time.get_ticks_usec()
 			if p.get("taps"):
 				p["taps"].key(midi, _velocity, source)
-			judge.note(midi, raw - Calibration.delay_seconds(main.settings.data, p["play_as"], str(midi)))
+			judge.note(midi, raw - Calibration.delay_seconds(main.settings.data, Calibration.by_midi(main.settings.data, p["play_as"]), str(midi)))
 
 
 func _process(delta: float) -> void:
@@ -489,6 +492,12 @@ func _on_judged(target: Dictionary, judgement: String, time: float, i: int) -> v
 				p["lights"].hit(cell, real, field.color_of(pt))
 		if judgement != "miss" and p["judge"].stats["streak"] > 0 and p["judge"].stats["streak"] % 25 == 0:
 			p["lights"].streak(real)
+
+
+func _on_devices_changed() -> void:
+	for p in players:
+		if p.has("led"):
+			p["led"].follow(main.importer.engine, main.input_hub.devices(), main.input_hub.midi_plugin())
 
 
 func _unhandled_input(event: InputEvent) -> void:

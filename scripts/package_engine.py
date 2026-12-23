@@ -120,7 +120,8 @@ def package(engine: Path, out: Path, gpu: str = "", version: str = "", look_up=o
     manifest["version"] = version
     manifest["builds"] = [b for b in manifest["builds"] if not (b["platform"] == entry["platform"] and b.get("gpu", "") == gpu)]
     manifest["builds"].append(entry)
-    manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8", newline="\n")
+    print(f"MANIFEST in godot/scripts/engine_download.gd: {hashlib.sha256(manifest_path.read_bytes()).hexdigest()}")
     return entry
 
 

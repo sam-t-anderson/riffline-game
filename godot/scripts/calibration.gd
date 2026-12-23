@@ -111,6 +111,15 @@ static func delay_seconds(settings: Dictionary, instrument: String, input_id := 
 	return ms / 1000.0
 
 
+static func by_midi(settings: Dictionary, instrument: String) -> String:
+	## Whose delay a MIDI note has. A voice, guitar or bass part played on a keyboard has the keyboard's, not that of the
+	## microphone they're usually heard through (unless nothing listens, and the player has set one for it).
+	if instrument in ["drums", "keys", "pads"] or (not settings["audio_input"]
+			and settings["input_delay_found"].get(instrument, 0.0) == BY_HAND):
+		return instrument
+	return "keys"
+
+
 static func audio_delay_seconds(settings: Dictionary, instrument: String, midi: float) -> float:
 	## Guitar/bass: between the measured open strings the extra delay follows the pitch.
 	var ms := float(settings["input_delay"].get(instrument, 0.0))

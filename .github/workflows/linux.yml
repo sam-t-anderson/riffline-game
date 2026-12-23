@@ -102,7 +102,7 @@ jobs:
           XDG_DATA_HOME=$(mktemp -d) ./godot-bin --headless --audio-driver Dummy --main-pack build/linux/Riffline.pck --script "$PWD/t/check_flows.gd" > flows.txt 2>&1 || { tail -60 flows.txt; exit 1; }
           wait; grep "^flows:" flows.txt
           grep "^damage:" damage.txt || { tail -60 damage.txt; exit 1; }  # (it says so at its end: no such line, and it crashed)
-          if grep "SCRIPT ERROR" damage.txt; then exit 1; fi
+          if grep "SCRIPT ERROR" damage.txt flows.txt; then exit 1; fi
       - name: Open it in a window, without sound and with, and let it hear a microphone
         run: |
           sudo apt-get update -qq

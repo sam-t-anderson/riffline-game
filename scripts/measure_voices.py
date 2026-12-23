@@ -9,7 +9,8 @@ which follows a tune and at most one more voice). Compared every 10 ms, with the
 note after the recording's own tuning (as the game shows notes):
 
     found      of the voices singing, the share whose note is among the notes found (recall)
-    right      of the notes found, the share that someone is singing (precision)
+    right      of the notes found while anybody sings, the share that is being sung (notes found in silence don't count
+               here, so it isn't quite the precision)
     both       where two sing, the share of the time both are found (pairs only)
 
     python scripts/measure_voices.py rap <JamendoLyrics folder> <analysed folder> [--out rap.json]

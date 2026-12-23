@@ -509,11 +509,19 @@ msgid "Stopped. It goes on from there next time."
 msgstr ""
 
 #: engine_download.gd
+msgid "The download wasn't right, so it was thrown away. Try again."
+msgstr ""
+
+#: engine_download.gd
 msgid "There's no song analyser to download for this computer yet."
 msgstr ""
 
 #: engine_download.gd
 msgid "The download stopped. It goes on from there next time."
+msgstr ""
+
+#: engine_download.gd
+msgid "Something else changed the download, maybe another Riffline that's open. Close that one and try again."
 msgstr ""
 
 #: engine_download.gd
@@ -533,7 +541,7 @@ msgid "Couldn't read the download."
 msgstr ""
 
 #: engine_download.gd
-msgid "The download wasn't right, so it was thrown away. Try again."
+msgid "The new song analyser doesn't start on this computer, so the one that was there stays."
 msgstr ""
 
 #: engine_download.gd
@@ -1434,6 +1442,14 @@ msgstr ""
 msgid "A guided walkthrough of this song."
 msgstr ""
 
+#: lyrics.gd
+msgid "Lyrics saved. The words weren't recognised in the singing, so they're spread evenly over it."
+msgstr ""
+
+#: lyrics.gd
+msgid "Lyrics saved."
+msgstr ""
+
 #: main.gd
 msgid "Those notes don't fit this recording. Is it the same song, and the same version of it?"
 msgstr ""
@@ -1450,10 +1466,6 @@ msgstr ""
 
 #: main.gd
 msgid "Your audio input is back."
-msgstr ""
-
-#: main.gd
-msgid "Riffline isn't allowed to use the microphone. You can change that in the phone's settings, under Apps."
 msgstr ""
 
 #: main.gd
@@ -1513,16 +1525,20 @@ msgid "Riffline can't import those. It takes audio, MIDI files, Guitar Pro tabs 
 msgstr ""
 
 #: main.gd
-msgid "Riffline's song analyser isn't set up on this computer yet. See \"Importing songs\" in the README, or set its command in Settings."
-msgstr ""
-
-#: main.gd
 #: screens/library.gd
 #, c-format
 msgid "Importing %d song. Keep playing while it works."
 msgid_plural "Importing %d songs. Keep playing while it works."
 msgstr[0] ""
 msgstr[1] ""
+
+#: main.gd
+msgid "Riffline's song analyser isn't set up on this computer yet. See \"Importing songs\" in the README, or set its command in Settings."
+msgstr ""
+
+#: main.gd
+msgid "Riffline isn't allowed to use the microphone. You can change that in the phone's settings, under Apps."
+msgstr ""
 
 #: main.gd
 #, c-format
@@ -2124,6 +2140,7 @@ msgstr ""
 
 #: screens/calibrate.gd
 #: screens/play/results.gd
+#: screens/settings_screen.gd
 msgid "Try again"
 msgstr ""
 
@@ -2425,11 +2442,11 @@ msgid "Where you are in the song"
 msgstr ""
 
 #: screens/editor.gd
-msgid "This chart was changed since the fixes that weren't saved, so those were set aside."
+msgid "There are fixes to this chart that weren't saved last time. Go on with them?"
 msgstr ""
 
 #: screens/editor.gd
-msgid "There are fixes to this chart that weren't saved last time. Go on with them?"
+msgid "There are fixes to this chart that weren't saved last time, but its notes were changed after that. Go on with the fixes, without what was changed after them?"
 msgstr ""
 
 #: screens/editor.gd
@@ -2653,6 +2670,10 @@ msgstr ""
 
 #: screens/editor.gd
 msgid "Not played"
+msgstr ""
+
+#: screens/editor.gd
+msgid "rapped"
 msgstr ""
 
 #: screens/editor.gd
@@ -3598,10 +3619,6 @@ msgstr ""
 
 #: screens/library.gd
 msgid "Lining up the lyrics…"
-msgstr ""
-
-#: screens/library.gd
-msgid "Lyrics saved."
 msgstr ""
 
 #: screens/library.gd

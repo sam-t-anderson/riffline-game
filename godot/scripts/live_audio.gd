@@ -42,6 +42,7 @@ var mix_rate := 48000.0
 var _player: AudioStreamPlayer
 var _capture: AudioEffectCapture
 var _song: AudioEffectCapture  ## what the game itself plays, for telling it from the player
+var _lost := [0, 0]  ## frames neither got to hear so far, as each counts them: the buffers were full
 var _song_missing := 0  ## frames in a row without any of it
 var loop: Loopback  ## while there's an ear: whether the song comes back from loudspeakers, and how late
 var at_once := false  ## in tests, where sound comes faster than it's played: nothing is left for later
@@ -75,6 +76,8 @@ const CHROMA_SECONDS := 0.128  ## enough to tell chords a semitone apart
 
 const MAY_LISTEN := "android.permission.RECORD_AUDIO"
 var _asked := false  ## the phone is asking the player whether the game may listen
+var _deaf := false  ## started without being allowed to: there's only silence until it's started again
+static var pretend_refused := false  ## (tests: a phone whose player has said no)
 
 
 func _ready() -> void:
@@ -84,13 +87,28 @@ func _ready() -> void:
 
 func _on_answer(permission: String, granted: bool) -> void:
 	## The microphone can't be opened before the player has said yes, so it's opened again then.
-	if permission != MAY_LISTEN or not _asked:
+	if permission != MAY_LISTEN or not _deaf:
 		return
 	_asked = false
 	if active and granted:
 		start(_wanted)
 	elif active:
 		not_allowed.emit()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_RESUMED:  # back in front: allowed in the phone's settings meanwhile?
+		_asked = false
+		if active and _deaf and _may_listen():
+			start(_wanted)
+
+
+static func _may_listen() -> bool:
+	return not pretend_refused and (OS.get_name() != "Android" or MAY_LISTEN in OS.get_granted_permissions())
+
+
+func asking() -> bool:
+	return active and _asked
 
 
 func listen_for(strings: Array) -> void:
@@ -110,8 +128,9 @@ func start(device := "Default") -> void:
 	stop()
 	if not ProjectSettings.get_setting("audio/driver/enable_input", false):
 		return
-	if OS.get_name() == "Android" and MAY_LISTEN not in OS.get_granted_permissions():
-		_asked = true
+	_deaf = not _may_listen()
+	_asked = _deaf
+	if _deaf:
 		OS.request_permissions()
 	var devices := _devices()
 	_wanted = device
@@ -126,7 +145,7 @@ func start(device := "Default") -> void:
 		AudioServer.add_bus()
 		bus = AudioServer.bus_count - 1
 		AudioServer.set_bus_name(bus, bus_name)
-		AudioServer.add_bus_effect(bus, AudioEffectCapture.new())
+		AudioServer.add_bus_effect(bus, _new_capture())
 		var analyzer := AudioEffectSpectrumAnalyzer.new()
 		analyzer.fft_size = AudioEffectSpectrumAnalyzer.FFT_SIZE_4096
 		AudioServer.add_bus_effect(bus, analyzer)
@@ -149,6 +168,15 @@ func start(device := "Default") -> void:
 	add_child(_player)
 	_player.play()
 	active = true
+	_lost = [_capture.get_discarded_frames(), 0]
+	if _recording:  # (plugged in again, or allowed, in the middle of it)
+		_hear_the_song()
+
+
+static func _new_capture() -> AudioEffectCapture:
+	var capture := AudioEffectCapture.new()
+	capture.buffer_length = 0.5  # (as long as the game may stand still without missing anything)
+	return capture
 
 
 func start_virtual(buffer_seconds := 0.05) -> AudioStreamGeneratorPlayback:
@@ -215,6 +243,9 @@ func _process(_delta: float) -> void:
 	if not active or _capture == null:
 		return
 	_watch_device()
+	if _capture.get_discarded_frames() > _lost[0] or (_song and _song.get_discarded_frames() > _lost[1]):
+		_hear_the_gap()
+		return
 	var frames := _capture.get_frames_available()
 	if _song and frames > 0:
 		var played := _song.get_frames_available()
@@ -230,6 +261,30 @@ func _process(_delta: float) -> void:
 		_since_mix.pop_front()
 	hear(_capture.get_buffer(frames), Time.get_ticks_usec() - int(AudioServer.get_output_latency() * 1e6),
 		_song.get_buffer(frames) if _song else PackedVector2Array())
+
+
+func _hear_the_gap() -> void:
+	## The game stood still for longer than the buffers last. What came after they were full is gone; silence takes its
+	## place, or everything from here on would seem to have been heard that much earlier.
+	var heard := _with_gap(_capture, 0)
+	var played := _with_gap(_song, 1) if _song else PackedVector2Array()
+	if _song and played.size() != heard.size():
+		var gap := played.size()
+		played.resize(heard.size())
+		for i in range(gap, heard.size()):
+			played[i] = Vector2.ZERO
+	hear(heard, Time.get_ticks_usec() - int(AudioServer.get_output_latency() * 1e6), played)
+
+
+func _with_gap(capture: AudioEffectCapture, which: int) -> PackedVector2Array:
+	var gone := capture.get_discarded_frames()
+	var out := capture.get_buffer(capture.get_frames_available())
+	var silence := PackedVector2Array()
+	silence.resize(maxi(0, gone - int(_lost[which])))
+	silence.fill(Vector2.ZERO)
+	out.append_array(silence)
+	_lost[which] = gone
+	return out
 
 
 func hear(buf: PackedVector2Array, now: int, song := PackedVector2Array()) -> void:
@@ -395,7 +450,8 @@ func _room_of(of: RefCounted) -> String:
 
 func _hear_the_song() -> void:
 	if _song == null and _capture and active:
-		_song = AudioEffectCapture.new()
+		_song = _new_capture()
+		_lost[1] = 0
 		_song_missing = 0
 		AudioServer.add_bus_effect(0, _song)
 		_capture.clear_buffer()

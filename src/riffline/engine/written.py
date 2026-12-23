@@ -212,7 +212,7 @@ def vocals(parts: list[Part], clock: Clock, shift: int, before: dict, kind: str)
         track["spoken"] = [s for s in before["spoken"]
                            if not any(n["t"] < s["t"] + s["d"] and s["t"] < n["t"] + n["d"] for n in notes)]
     if words:
-        track["lyrics"], track["lyricsSource"] = words, kind
+        track["lyrics"], track["lyricsSource"], track["lyricsTimed"] = words, kind, True
     track.setdefault("lyrics", [])
     return track
 
@@ -423,6 +423,7 @@ def attach(folder: str | Path, path: str | Path, use: dict[str, list[int]] | Non
     if found.match < MATCHES:
         raise NoMatch("These notes don't fit this recording. Is it the same song, and the same version of it?")
     report("Writing the chart", 0.92)
+    chart = json.loads(chart_path.read_text(encoding="utf-8"))  # (that took a while: the game can have changed it meanwhile)
     clock = Clock(found.pieces, float(chart["song"]["durationSec"]))
     put_in(chart, score, parts, clock, found.shift, path.name)
     empty = [name for name in parts if not chart["tracks"][name]["notes"]]

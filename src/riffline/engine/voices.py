@@ -272,6 +272,10 @@ def add_to_song(folder, again: bool = False) -> dict | None:
         playing = Presence({"vocals": y}, load_audio(mix, SR, 1)[0], SR)
         lead, harmony = playing.heard("vocals", lead), playing.heard("vocals", harmony)
         spoken = playing.heard("vocals", spoken, lambda s: s["t"], lambda s: s["d"])
+    chart = json.loads(path.read_text(encoding="utf-8"))  # (that took a while: the game can have changed it meanwhile)
+    track = chart.get("tracks", {}).get("vocals")
+    if not track:
+        return None
     if not chart.get("analysis", {}).get("edited"):
         track["notes"] = [note_dict(n) for n in lead]
         if spoken:

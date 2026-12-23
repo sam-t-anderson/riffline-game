@@ -82,7 +82,7 @@ def test_attach_lyrics_to_a_song(tmp_path):
     chart = {"song": {"durationSec": 10.0}, "tracks": {"vocals": {"instrument": "vocals", "source": "pyin",
              "notes": [{"t": 1.0, "d": 0.5, "midi": 60}, {"t": 2.0, "d": 0.5, "midi": 62}]}}}
     (tmp_path / "chart.json").write_text(json.dumps(chart), encoding="utf-8")
-    assert lyrics.attach(tmp_path, "hello you") == {"words": 2, "lines": 1, "notes": 2}
+    assert lyrics.attach(tmp_path, "hello you") == {"words": 2, "lines": 1, "notes": 2, "times": "spread"}
     saved = json.loads((tmp_path / "chart.json").read_text(encoding="utf-8"))
     assert [w["text"] for w in saved["tracks"]["vocals"]["lyrics"]] == ["hello", "you"]
     assert saved["tracks"]["vocals"]["lyricsSource"] == "provided"
@@ -185,3 +185,109 @@ def test_correcting_heard_lyrics_keeps_their_times(tmp_path):
     lyrics.attach(tmp_path, text.replace("silver", "golden"))  # and once more: what was heard is still known
     again = json.loads((tmp_path / "chart.json").read_text(encoding="utf-8"))["tracks"]["vocals"]["lyrics"]
     assert [w["t"] for w in again] == [t for t, _ in sung] and any(w["text"] == "golden" for w in again)
+
+
+def test_a_verse_nobody_heard_goes_over_its_notes():
+    """...not into the second after the last word that was heard."""
+    sung, text = _verse()
+    notes = [{"t": t, "d": 0.4, "midi": 60} for t, _ in sung]
+    for unheard in (range(24, 38), range(32, len(sung)), range(0, 18)):  # in the middle, at the end, at the start
+        heard = [w for k, w in enumerate(sung) if k not in unheard]
+        words = lyrics.align(lyrics.parse(text), notes, 70.0, heard)
+        off = [abs(w["t"] - t) for w, (t, _) in zip(words, sung)]
+        assert sum(o < 0.6 for o in off) > 0.9 * len(off), (unheard, max(off))
+
+
+def test_a_word_stays_where_it_was_heard():
+    """Its note began a little before that: the words after it go over the notes after that one."""
+    sung, text = _verse()
+    notes = [{"t": t, "d": 0.4, "midi": 60} for t, _ in sung]
+    heard = [(round(t + 0.12, 2), w) for k, (t, w) in enumerate(sung) if k % 4 != 2]
+    words = lyrics.align(lyrics.parse(text), notes, 70.0, heard)
+    late = [w["t"] - t for w, (t, _) in zip(words, sung)]
+    assert all(abs(x - 0.12) < 0.03 for k, x in enumerate(late) if k % 4 != 2)
+    assert all(abs(x) < 0.15 for k, x in enumerate(late) if k % 4 == 2), [round(x, 2) for x in late]
+
+
+def test_a_song_of_one_repeated_line_is_recognised():
+    line = "dance until the morning"
+    heard = [(10.0 + 0.5 * k, line.split()[k % 4]) for k in range(64)]
+    notes = [{"t": t, "d": 0.4, "midi": 60} for t, _ in heard]
+    words = lyrics.align(lyrics.parse("\n".join([line] * 16)), notes + [{"t": 100.0, "d": 1.0, "midi": 60}], 110.0, heard)
+    assert max(abs(w["t"] - t) for w, (t, _) in zip(words, heard)) < 0.05
+
+
+def test_the_last_characters_of_a_timed_line_stay_near_it():
+    """The next line comes 20 s later; the lyrics can say when this one ends."""
+    text = "[00:10.00]<00:10.00>\u591c<00:10.40>\u660e\u3051\n[00:32.00]<00:32.00>\u6b4c"
+    words = lyrics.align(lyrics.parse(text), [], 40.0)
+    assert words[2]["t"] - words[1]["t"] < 0.5
+    words = lyrics.align(lyrics.parse(text.replace("\u3051\n", "\u3051<00:12.40>\n")), [], 40.0)
+    assert words[2]["t"] == pytest.approx(11.4)
+
+
+def test_headings_are_not_sung():
+    assert [line.text for line in lyrics.parse("[Verse 1]\nhello you\n[Chorus]\nla la [softly]")] == ["hello you", "la la [softly]"]
+    assert [line.text for line in lyrics.parse("[00:01.00][Intro]\n[00:02.00]hello")] == ["hello"]
+
+
+def _song(folder, vocals, duration=70.0):
+    (folder / "chart.json").write_text(json.dumps({"song": {"durationSec": duration}, "tracks": {"vocals": {
+        "instrument": "vocals", **vocals}}}), encoding="utf-8")
+
+
+def _vocals(folder):
+    return json.loads((folder / "chart.json").read_text(encoding="utf-8"))["tracks"]["vocals"]
+
+
+def test_correcting_a_word_keeps_the_times_lyrics_came_with(tmp_path, monkeypatch):
+    sung, text = _verse()
+    monkeypatch.setattr(lyrics, "heard_in", lambda *a: pytest.fail("nobody has to listen for that"))
+    _song(tmp_path, {"notes": [{"t": 1.0, "d": 60.0, "midi": 60}]})
+    timed, k = [], 0
+    for line in text.split("\n"):
+        words = line.split()
+        timed.append("[%02d:%05.2f]" % divmod(sung[k][0], 60) + " ".join("<%02d:%05.2f>%s" % (*divmod(sung[k + i][0], 60), w) for i, w in enumerate(words)))
+        k += len(words)
+    assert lyrics.attach(tmp_path, "\n".join(timed))["times"] == "given"
+    assert [w["t"] for w in _vocals(tmp_path)["lyrics"]] == [t for t, _ in sung] and _vocals(tmp_path)["lyricsTimed"]
+    assert lyrics.attach(tmp_path, text.replace("silver", "golden"))["times"] == "given"
+    assert [w["t"] for w in _vocals(tmp_path)["lyrics"]] == [t for t, _ in sung]
+    lyrics.attach(tmp_path, text.replace("silver", "old and golden"))  # two more words, between their neighbours
+    after = _vocals(tmp_path)["lyrics"]
+    assert len(after) == len(sung) + 2 and all(a["t"] < b["t"] for a, b in zip(after, after[1:]))
+    assert [w["t"] for w in after if w["text"] in ("carry", "bridge", "ridge")] == [t for t, w in sung if w in ("carry", "bridge", "ridge")]
+
+
+def test_what_changes_while_it_listens_is_kept(tmp_path, monkeypatch):
+    sung, text = _verse()
+    notes = [{"t": t, "d": 0.4, "midi": 60} for t, _ in sung]
+    _song(tmp_path, {"notes": notes})
+
+    def slowly(folder, track):  # the player gives the song another title and takes a note out meanwhile
+        chart = json.loads((folder / "chart.json").read_text(encoding="utf-8"))
+        chart["song"]["title"] = "Another"
+        chart["tracks"]["vocals"]["notes"].pop()
+        (folder / "chart.json").write_text(json.dumps(chart), encoding="utf-8")
+        return [list(w) for w in sung]
+
+    monkeypatch.setattr(lyrics, "heard_in", slowly)
+    assert lyrics.attach(tmp_path, text)["times"] == "heard"
+    chart = json.loads((tmp_path / "chart.json").read_text(encoding="utf-8"))
+    assert chart["song"]["title"] == "Another" and len(chart["tracks"]["vocals"]["notes"]) == len(notes) - 1
+    assert len(chart["tracks"]["vocals"]["lyrics"]) == len(sung)
+
+
+def test_a_song_nothing_was_heard_in_is_listened_to_again(tmp_path, monkeypatch):
+    """The model may have failed at its import."""
+    asked = []
+    (tmp_path / "stems").mkdir()
+    (tmp_path / "stems" / "vocals.wav").write_bytes(b"")
+    monkeypatch.setattr(lyrics, "transcriber_available", lambda: asked.append(1) or False)
+    assert lyrics.heard_in(tmp_path, {"lyricsSource": lyrics.HEARD, "lyrics": []}) == [] and asked
+
+
+def test_a_long_word_stays_long_when_another_is_corrected():
+    before = [{"t": 1.0, "d": 3.0, "text": "gone", "line": 0}, {"t": 4.5, "d": 0.5, "text": "agian", "line": 0}]
+    after = lyrics.corrected(lyrics.parse("gone again"), before)
+    assert [(w["t"], w["d"], w["text"]) for w in after] == [(1.0, 3.0, "gone"), (4.5, 0.5, "again")]

@@ -172,6 +172,7 @@ func _on_a_phone(midi: bool) -> void:
 		check("a note from a MIDI device", heard.any(func(n): return n[2] and n[1] > 0.0) and heard.any(func(n): return not n[2]), str(heard.slice(0, 4)))
 		var names: PackedStringArray = main.input_hub.devices()
 		check("the MIDI devices' names", not names.is_empty(), ", ".join(names))
+		check("...and which one a note came from", heard.all(func(n): return n[3].get_slice("|", 1) in names), "")
 		var lights := LedOut.new()
 		add_child(lights)
 		check("a Launchpad's lights", lights.start([], names, main.input_hub.midi_plugin()), lights.protocol)
@@ -179,10 +180,15 @@ func _on_a_phone(midi: bool) -> void:
 	main.live_audio.start()  # (the first time, the phone asks the player: scripts/try_android.sh says yes)
 	var asked: bool = main.live_audio._asked
 	var ends := Time.get_ticks_msec() + ASKING_SECONDS * 1000.0
-	while main.live_audio._written < AudioServer.get_mix_rate() and Time.get_ticks_msec() < ends:
+	while main.live_audio._deaf and Time.get_ticks_msec() < ends:  # (silence comes in all the while: it doesn't count)
 		await get_tree().process_frame
-	check("the microphone", main.live_audio._written >= AudioServer.get_mix_rate(), "%.1f s of sound%s" % [
-		main.live_audio._written / AudioServer.get_mix_rate(), ", after asking" if asked else ""])
+	var before: int = main.live_audio._written
+	var loudest := 0.0
+	while main.live_audio._written - before < AudioServer.get_mix_rate() and Time.get_ticks_msec() < ends:
+		loudest = maxf(loudest, main.live_audio.level)
+		await get_tree().process_frame
+	check("the microphone", not main.live_audio._deaf and main.live_audio._written - before >= AudioServer.get_mix_rate(), "%.1f s of sound%s, the loudest %.4f" % [
+		(main.live_audio._written - before) / AudioServer.get_mix_rate(), ", after asking" if asked else "", loudest])
 	main.live_audio.stop()
 
 

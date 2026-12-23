@@ -5,8 +5,9 @@
 ## * iPhone/iPad and Android: Godot has no MIDI there, so the native plugin
 ##   "RifflineMidi" (plugins/apple: CoreMIDI, plugins/android: android.media.midi)
 ##   is used when present. Its contract:
-##     signal note_on(midi: int, velocity: int)   velocity 1..127
-##     signal note_off(midi: int)
+##     signal note_on(midi: int, velocity: int, channel: int, device: String)   velocity 1..127, channel 1..16
+##     signal note_off(midi: int, channel: int, device: String)
+##   (channel and device: Android's only, for band mode; CoreMIDI's half doesn't tell them yet)
 ##     signal devices_changed                     optional
 ##     func get_devices() -> PackedStringArray    optional
 ## * The computer keyboard, for trying the game without an instrument.
@@ -66,12 +67,21 @@ static func offers(plugin: Object, method: String) -> bool:
 	return OS.has_feature("android") or plugin.has_method(method)
 
 
-func _on_plugin_note_on(midi: int, velocity: int) -> void:
-	_emit(midi, velocity / 127.0, true, "USB MIDI")
+func _on_plugin_note_on(midi: int, velocity: int, channel := 0, device := "") -> void:
+	_emit(midi, velocity / 127.0, true, _source(channel, device))
 
 
-func _on_plugin_note_off(midi: int) -> void:
-	_emit(midi, 0.0, false, "USB MIDI")
+func _on_plugin_note_off(midi: int, channel := 0, device := "") -> void:
+	_emit(midi, 0.0, false, _source(channel, device))
+
+
+static func _source(channel: int, device: String) -> String:
+	return "MIDI|%s|%d" % [device, channel] if channel > 0 else "USB MIDI"
+
+
+func tells_apart() -> bool:
+	## Whether a note says which device and channel it came from.
+	return not plugin_midi or OS.has_feature("android")
 
 
 func devices() -> PackedStringArray:

@@ -3,7 +3,8 @@
 ## than 120 for a four-minute song on an RTX 5080; the rest of the analysis runs on the processor either way). Fetched in
 ## pieces, so a dropped connection goes on from the last whole piece; checked against its SHA-256; unpacked into the
 ## computer's own app data, where the importer finds it (importer.gd bundled_engine_paths). Where the builds are is
-## SOURCE: a folder (a release on the web) with manifest.json in it (scripts/package_engine.py makes it):
+## SOURCE: a folder (a release on the web) with manifest.json in it (scripts/package_engine.py makes it, and says what
+## MANIFEST has to be for it):
 ##   {"version": "0.1.0", "builds": [{"platform": "windows-x64", "gpu": "", "file": "...zip", "size": 1, "unpacked": 2, "sha256": "..."},
 ##     {"platform": "windows-x64", "gpu": "nvidia", ..., "terms": {"file": "nvidia-terms.txt", "size": 1, "sha256": "..."},
 ##      "also": [{"name": "nvidia-cublas 13.4.1.3", "url": "https://files.pythonhosted.org/...whl", "size": 1, "sha256": "..."}, ...]}]}
@@ -18,12 +19,18 @@ signal changed  ## the list of builds came, or a download moved on, ended or fai
 signal terms_ready(build: Dictionary, text: String)  ## to be accepted (accept()) before `build` is fetched
 
 const SOURCE := "https://github.com/sam-t-anderson/riffline-game/releases/download/analyser-0.1.0"  ## where the analyser's builds are ("": none to offer)
+const MANIFEST := "2aa294f53e1055cbc6224b68d15fb14ccd7dab39bcaecb787e1afb85c7d882a2"  ## the SHA-256 of the manifest.json there: every other checksum is in it, so nothing can be put in the builds' place
 const PIECE := 32 * 1024 * 1024  ## bytes asked for at a time
 const TRIES := 4  ## times a piece is asked for before giving up
 const PROGRAMS := ["riffline-engine", "ffmpeg", "ffprobe"]  ## in the download, on Linux and macOS
 const NOTE := "download.json"  ## in the analyser's folder: which download it is
+const SOLID := ["exe", "dll", "pyd", "dylib", "bin", "pt", "pth", "th", "onnx", "npz", "zip", "json", "yaml"]  ## files that are never empty
+const LEFT_OVER := 3600  ## seconds after which a folder somebody was unpacking into is a leftover
+const START_TIME := 120000  ## ms a new analyser gets to answer before it takes the place of one that's there
 
 static var source := SOURCE  ## (tests set their own)
+static var manifest_sum := MANIFEST  ## (tests: "" for theirs)
+static var tries_out := true  ## (tests: their analysers aren't programs)
 static var also_from := ["https://files.pythonhosted.org/"]  ## where other people's packages may come from: pypi.org's files
 var piece := PIECE  ## (tests: smaller pieces)
 var terms_accepted := ""  ## the SHA-256 of the terms the player has accepted (settings "nvidia_terms")
@@ -39,6 +46,7 @@ var _tries := 0
 var _round := 0  ## (a piece waiting to be asked for again belongs to this start, not one before)
 var _task := -1
 var _result := ""  ## what the thread found ("" when it went well)
+var _halt := [false]  ## told to the thread when the game closes
 
 
 static var install_override := ""  ## (tests: somewhere of their own)
@@ -130,6 +138,16 @@ static func preferred() -> bool:
 	## this game goes with (a newer game's own analyser goes before an older download).
 	var note := installed()
 	return str(note.get("gpu", "")) != "" and str(note.get("source", "")) == source
+
+
+static func runs(engine: Array) -> bool:
+	## Whether that analyser (importer.gd `engine`) is the one downloaded.
+	return not engine.is_empty() and str(engine[0]).get_base_dir().simplify_path() == install_dir().simplify_path()
+
+
+static func outdated(engine: Array) -> bool:
+	## The one downloaded is in use, and it's from a release before the one this game goes with.
+	return runs(engine) and str(installed().get("source", "")) != source
 
 
 func _ready() -> void:
@@ -240,6 +258,9 @@ func _on_response(result: int, code: int, _headers: PackedStringArray, body: Pac
 		if not came or code != 200:
 			_tell("failed", tr("Couldn't reach the download."))
 			return
+		if manifest_sum != "" and _sha256(body) != manifest_sum:
+			_tell("failed", tr("The download wasn't right, so it was thrown away. Try again."))
+			return
 		builds = choose(JSON.parse_string(body.get_string_from_utf8()), platform(), graphics_card())
 		_tell("", tr("There's no song analyser to download for this computer yet.") if builds.is_empty() else "")
 		return
@@ -265,10 +286,14 @@ func _on_response(result: int, code: int, _headers: PackedStringArray, body: Pac
 		_tell("failed", tr("The download stopped. It goes on from there next time."))
 		return
 	_tries = 0
+	if (FileAccess.get_size(f["part"]) if FileAccess.file_exists(f["part"]) else 0) != f["have"]:
+		_tell("failed", tr("Something else changed the download, maybe another Riffline that's open. Close that one and try again."))
+		return
 	var out := FileAccess.open(f["part"], FileAccess.READ_WRITE if FileAccess.file_exists(f["part"]) else FileAccess.WRITE)
 	if out:
 		out.seek_end()
 		out.store_buffer(body)
+		out.flush()
 	if out == null or out.get_error() != OK:
 		_tell("failed", tr("Couldn't save the download: is the disk full?"))
 		return
@@ -285,7 +310,9 @@ func _check() -> void:
 	var files := _files.duplicate(true)
 	var to := install_dir()
 	var note := {"file": _build["file"], "gpu": str(_build.get("gpu", "")), "sha256": str(_build["sha256"]), "source": source}
-	_task = WorkerThreadPool.add_task(func(): _result = _verify_and_unpack(files, note, to))
+	_halt = [false]
+	var halt := _halt
+	_task = WorkerThreadPool.add_task(func(): _result = _verify_and_unpack(files, note, to, halt))
 
 
 func _process(_delta: float) -> void:
@@ -309,7 +336,8 @@ static func _sha256(bytes: PackedByteArray) -> String:
 	return hash.finish().hex_encode()
 
 
-static func _verify_and_unpack(files: Array, note: Dictionary, to: String) -> String:
+static func _verify_and_unpack(files: Array, note: Dictionary, to: String, halt := [false]) -> String:
+	## On a thread. `halt[0]`: the game is closing (what came is kept for next time).
 	for file in files:
 		var hash := HashingContext.new()
 		hash.start(HashingContext.HASH_SHA256)
@@ -317,40 +345,107 @@ static func _verify_and_unpack(files: Array, note: Dictionary, to: String) -> St
 		if f == null:
 			return Words.t("Couldn't read the download.")
 		while not f.eof_reached():
+			if halt[0]:
+				return STOPPED
 			hash.update(f.get_buffer(8 * 1024 * 1024))
 		f.close()
 		if hash.finish().hex_encode() != file["sha256"]:
 			DirAccess.remove_absolute(file["part"])  # (not what was meant to come: it's fetched again from the start)
 			return Words.t("The download wasn't right, so it was thrown away. Try again.")
-	var fresh := to + ".new"
+	_clear_leftovers(to)
+	var fresh := to + ".new-%d" % OS.get_process_id()
 	_remove_tree(fresh)
+	DirAccess.make_dir_recursive_absolute(fresh)
+	_write_note(fresh, {})  # (says since when somebody has been at it)
 	for i in files.size():
-		var wrong := _unpack(files[i]["part"], fresh, i > 0)
+		var wrong := _unpack(files[i]["part"], fresh, i > 0, halt)
 		if wrong != "":
 			_remove_tree(fresh)
 			return wrong
-	var n := FileAccess.open(fresh.path_join(NOTE), FileAccess.WRITE)
-	if n:
-		n.store_string(JSON.stringify(note))
-		n.close()
-	if DirAccess.dir_exists_absolute(to):  # the one before goes once the new one is in place
-		if DirAccess.rename_absolute(to, to + ".old") != OK:
+	_write_note(fresh, note)
+	var old := ""
+	if DirAccess.dir_exists_absolute(to):  # the one before goes once the new one has answered, and is in place
+		if tries_out and not _starts(fresh.path_join("riffline-engine" + (".exe" if OS.get_name() == "Windows" else "")), halt):
+			_remove_tree(fresh)
+			return STOPPED if halt[0] else Words.t("The new song analyser doesn't start on this computer, so the one that was there stays.")
+		old = to + ".old-%d" % Time.get_ticks_usec()
+		if not _moved(to, old, halt):
 			_remove_tree(fresh)
 			return Words.t("The song analyser that's there is in use. Close what uses it and try again.")
-	if DirAccess.rename_absolute(fresh, to) != OK:
-		DirAccess.rename_absolute(to + ".old", to)
+	if not _moved(fresh, to, halt):
+		if old != "":
+			_moved(old, to, [false])
 		_remove_tree(fresh)
 		return Words.t("Couldn't save the download: is the disk full?")
-	_remove_tree(to + ".old")
+	if old != "":
+		_remove_tree(old)
 	return ""
 
 
-static func _unpack(part: String, fresh: String, package: bool) -> String:
+const STOPPED := "stopped"
+
+
+static func _write_note(folder: String, note: Dictionary) -> void:
+	var n := FileAccess.open(folder.path_join(NOTE), FileAccess.WRITE)
+	if n:
+		n.store_string(JSON.stringify(note))
+		n.close()
+
+
+static func _clear_leftovers(to: String) -> void:
+	## Analysers that were on their way in or out when a game was closed; not what another Riffline is unpacking now.
+	var base := to.get_base_dir()
+	for name in DirAccess.get_directories_at(base):
+		var path := base.path_join(name)
+		if name.begins_with(to.get_file() + ".old"):
+			if DirAccess.dir_exists_absolute(to):
+				_remove_tree(path)
+			else:  # it was closed between the two: there's only this one
+				_moved(path, to, [false])
+		elif name.begins_with(to.get_file() + ".new"):
+			var note := path.path_join(NOTE)
+			if not FileAccess.file_exists(note) or Time.get_unix_time_from_system() - FileAccess.get_modified_time(note) > LEFT_OVER:
+				_remove_tree(path)
+
+
+static func _moved(from: String, to: String, halt: Array) -> bool:
+	## A virus scanner can hold on to thousands of new programs for a while.
+	for attempt in 40:
+		if DirAccess.rename_absolute(from, to) == OK:
+			return true
+		if halt[0]:
+			return false
+		OS.delay_msec(250)
+	return false
+
+
+static func _starts(program: String, halt: Array) -> bool:
+	## Whether an analyser answers at all.
+	var pid := OS.create_process(program, PackedStringArray(["info", "--json"]))
+	if pid <= 0:
+		return false
+	var until := Time.get_ticks_msec() + START_TIME
+	while OS.is_process_running(pid):
+		if halt[0] or Time.get_ticks_msec() > until:
+			OS.kill(pid)
+			return false
+		OS.delay_msec(50)
+	return OS.get_process_exit_code(pid) == 0
+
+
+static func _never_empty(name: String) -> bool:
+	return name.get_extension().to_lower() in SOLID or ".so" in name.get_file() or name.get_file() in PROGRAMS
+
+
+static func _unpack(part: String, fresh: String, package: bool, halt := [false]) -> String:
 	## A zip into `fresh`: all of it, or (a Python package of NVIDIA's) only where_it_goes(). Returns what went wrong.
 	var zip := ZIPReader.new()
 	if zip.open(part) != OK:
 		return Words.t("Couldn't read the download.")
 	for name in zip.get_files():
+		if halt[0]:
+			zip.close()
+			return STOPPED
 		if name.begins_with("/") or ".." in name.split("/") or ":" in name or "\\" in name:  # (nothing may land outside the folder)
 			zip.close()
 			return Words.t("The download wasn't right, so it was thrown away. Try again.")
@@ -362,9 +457,14 @@ static func _unpack(part: String, fresh: String, package: bool) -> String:
 			DirAccess.make_dir_recursive_absolute(path)
 			continue
 		DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+		var inside := zip.read_file(name)
+		if inside.is_empty() and _never_empty(name):  # (a file that can't be read, or doesn't fit into memory, comes as nothing)
+			zip.close()
+			return Words.t("Couldn't read the download.")
 		var out := FileAccess.open(path, FileAccess.WRITE)
 		if out:
-			out.store_buffer(zip.read_file(name))
+			out.store_buffer(inside)
+			out.flush()
 		if out == null or out.get_error() != OK:
 			zip.close()
 			return Words.t("Couldn't save the download: is the disk full?")
@@ -406,6 +506,7 @@ func _tell(new_state: String, text: String) -> void:
 
 
 func _exit_tree() -> void:
+	_halt[0] = true
 	if _task >= 0:
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1

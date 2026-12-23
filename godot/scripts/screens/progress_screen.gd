@@ -135,13 +135,8 @@ func _show_trend() -> void:
 
 
 func _dialog(mode: FileDialog.FileMode) -> FileDialog:
-	var dialog := FileDialog.new()
-	dialog.file_mode = mode
-	dialog.access = FileDialog.ACCESS_FILESYSTEM
-	dialog.use_native_dialog = true
-	dialog.filters = PackedStringArray(["*.json ; Riffline backups"])
+	var dialog := UI.file_dialog(self, mode, ["*.json ; Riffline backups"])
 	dialog.current_file = "riffline-backup-%s.json" % Time.get_date_string_from_system()
-	add_child(dialog)
 	return dialog
 
 

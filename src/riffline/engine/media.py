@@ -82,6 +82,7 @@ def attach_audio(folder: str | Path, audio: str | Path, progress=None) -> dict:
         stems = _separate_cached(stereo, None)
         for name, data in stems.items():
             write_ogg(folder / "stems" / f"{name}.ogg", data, OUTPUT_SR)
+    chart = json.loads(chart_path.read_text(encoding="utf-8"))  # (separating takes minutes: the game can have changed it)
     chart["audio"] = {"mix": "mix.ogg", "stems": {name: f"stems/{name}.ogg" for name in stems}}
     if stems:
         report("Cutting pad sounds", 0.9)

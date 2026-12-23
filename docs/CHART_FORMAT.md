@@ -153,6 +153,7 @@ pitches are **MIDI note numbers** (60 = middle C, 40 = low E on a guitar).
   "spoken": [ { "t": 31.2, "d": 0.14, "vel": 0.7 } ],  // rapped or spoken syllables (no pitch); optional
   "lyrics": [ { "t": 2.40, "d": 0.55, "text": "First", "line": 0 } ],    // each word, and its lyric line
   "lyricsSource": "lrc file",                // lrc file | text file | the file's tags | provided | heard in the vocals
+  "lyricsTimed": true,                       // they came with times, which stay when a word is corrected; optional
   "heard": [ [2.4, "First"] ]                // the words the analyser heard, to line other lyrics up with; optional
 } }
 ```

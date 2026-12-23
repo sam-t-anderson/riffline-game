@@ -4,6 +4,7 @@ extends Object
 
 signal note_on(midi: int, velocity: int)
 signal note_off(midi: int)
+signal note_from(midi: int, velocity: int, channel: int, device: String)  ## (tests: note_on as Android's plugin has it)
 signal devices_changed
 
 

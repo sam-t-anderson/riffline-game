@@ -44,8 +44,7 @@ var dirty := false
 var _draft_due := 0  ## when (ms) the fixes so far are put by, in case the game goes down; 0: nothing new
 var _drafting := -1  ## the task doing it
 const DRAFT_AFTER := 4000  ## ms without another change
-const BASE := ".base"  ## beside the draft: which chart.json it was made from (_chart_stamp)
-var _base := ""
+const BASE := ".base"  ## beside the draft: which notes it was made from (SongMedia.stamp)
 var undo: Array = []
 var flats := false
 var playfield: Control
@@ -74,7 +73,6 @@ const LONGEST_SYLLABLE := 0.35  ## a held note turned into rap gets no longer th
 
 func _ready() -> void:
 	chart = song["chart"].duplicate(true)
-	_base = _chart_stamp()
 	flats = Songs.uses_flats(song)
 	playhead = start_at
 	var root := VBoxContainer.new()
@@ -122,12 +120,6 @@ func _ready() -> void:
 
 # ---- fixes not saved yet ------------------------------------------------------------------------------
 
-func _chart_stamp() -> String:
-	## Which chart.json this is: a draft says which one it was made from.
-	var path := String(song["folder"]).path_join("chart.json")
-	return "%d %d" % [FileAccess.get_modified_time(path), FileAccess.get_size(path)] if FileAccess.file_exists(path) else ""
-
-
 func _draft_path() -> String:
 	return String(song["folder"]).path_join(SongMedia.DRAFT)
 
@@ -137,7 +129,7 @@ func keep_draft() -> void:
 	_wait_for_draft()
 	if dirty and song["origin"] == "library":
 		SafeFile.write(_draft_path(), JSON.stringify(chart))
-		SafeFile.write(_draft_path().get_basename() + BASE, _base)
+		SafeFile.write(_draft_path().get_basename() + BASE, SongMedia.stamp(song["chart"]))
 
 
 func _keep_draft_soon() -> void:
@@ -148,10 +140,10 @@ func _keep_draft_soon() -> void:
 	if song["origin"] == "library" and dirty:
 		var copy := chart.duplicate(true)
 		var path := _draft_path()
-		var base := _base
+		var base: Dictionary = song["chart"]  # (never changed here: a save puts another in its place)
 		_drafting = WorkerThreadPool.add_task(func():
 			SafeFile.write(path, JSON.stringify(copy))
-			SafeFile.write(path.get_basename() + BASE, base))
+			SafeFile.write(path.get_basename() + BASE, SongMedia.stamp(base)))
 
 
 func _wait_for_draft() -> void:
@@ -177,22 +169,19 @@ func _offer_draft() -> void:
 	if draft == null:
 		return
 	var based_on := FileAccess.get_file_as_string(_draft_path().get_basename() + BASE)
-	if based_on != "" and based_on != _base:  # the chart was changed since (notes added to it, put back): those win
-		_forget_draft()
-		main.notify(tr("This chart was changed since the fixes that weren't saved, so those were set aside."), 6.0)
-		return
 	var dialog := ConfirmationDialog.new()
 	dialog.title = "Riffline"
 	dialog.dialog_autowrap = true
 	dialog.min_size = Vector2i(480, 0)
-	dialog.dialog_text = tr("There are fixes to this chart that weren't saved last time. Go on with them?")
+	dialog.dialog_text = tr("There are fixes to this chart that weren't saved last time. Go on with them?") \
+		if based_on == "" or based_on == SongMedia.stamp(song["chart"]) else \
+		tr("There are fixes to this chart that weren't saved last time, but its notes were changed after that. Go on with the fixes, without what was changed after them?")
 	dialog.ok_button_text = tr("Go on with them")
 	dialog.cancel_button_text = tr("Throw them away")
 	dialog.confirmed.connect(func():
 		_remember(true)
-		draft["song"] = chart["song"]  # its title may have been changed since
 		Levels.apply(draft)
-		chart = draft
+		chart = SongMedia.with_fixes(chart, draft)
 		_changed())
 	dialog.get_cancel_button().pressed.connect(_forget_draft)  # (closing the question isn't an answer)
 	add_child(dialog)
@@ -496,10 +485,15 @@ func _unhandled_input(event: InputEvent) -> void:
 				if bar_mode and not bars.recorder:
 					bars.empty()
 			KEY_ESCAPE:
-				if bars.recorder:
-					bars.cancel()
-				else:
-					_leave()
+				go_back()
+
+
+func go_back() -> void:
+	## Esc, a gamepad's B or a phone's Back.
+	if bars.recorder:
+		bars.cancel()
+	else:
+		_leave()
 
 
 # ---- the beat ----------------------------------------------------------------------------------------
@@ -570,7 +564,7 @@ func _beat_tools() -> void:
 	var rows := [[tr("Speed"), [[tr("Half as fast"), func(): set_beat(BeatFix.half(chart["tempo"]))],
 			[tr("Twice as fast"), func(): set_beat(BeatFix.twice(chart["tempo"]))]]],
 		[tr("Bars"), [[tr("One starts here"), func(): set_beat(BeatFix.bar_at(chart["tempo"], playhead))],
-			[tr("One starts here (change only what follows)"), func(): set_beat(BeatFix.bar_at(chart["tempo"], playhead, true))]]],
+			[tr("One starts here (change only what follows)"), func(): set_beat(BeatFix.bar_at(chart["tempo"], playhead, true))]], "bars"],
 		[tr("Clicks come"), [[tr("Late: 10 ms earlier"), func(): set_beat(BeatFix.shifted(chart["tempo"], -0.01))],
 			[tr("Early: 10 ms later"), func(): set_beat(BeatFix.shifted(chart["tempo"], 0.01))]]]]
 	for r in rows if known else []:
@@ -579,7 +573,7 @@ func _beat_tools() -> void:
 		for spec in r[1]:
 			row.add_child(_small(spec[0], spec[1]))
 		_list.add_child(row)
-		if r[0] == "Bars":
+		if "bars" in r:
 			row.add_child(UI.label(tr("Beats in a bar"), 15, D.MUTED))
 			for n in range(2, 8):
 				var b := _small(str(n), func(): set_beat(BeatFix.meter(chart["tempo"], n)))
@@ -690,7 +684,9 @@ func _note_row(n: Dictionary) -> HFlowContainer:
 	row.add_child(_small(tr("Snap to beat"), func(): _edit(n, func(): n["t"] = _snap(t))))
 	if play_as != "vocals":  # (every sung note is in every difficulty)
 		row.add_child(_from_level(n))
-	row.add_child(_small(tr("Delete"), func(): _edit(n, func(): _track()["notes"].erase(n))))
+	row.add_child(_small(tr("Delete"), func(): _edit(n, func():
+		Passage.keep_strumming(_track())
+		_track()["notes"].erase(n))))
 	return row
 
 
@@ -712,7 +708,7 @@ static func choose_level(n: Dictionary, level: int) -> void:
 
 func _rap_row(n: Dictionary) -> HFlowContainer:
 	var t := float(n["t"])
-	var row := _row(_clock(t, true) + "   rapped")
+	var row := _row(_clock(t, true) + "   " + tr("rapped"))
 	row.add_child(_small(tr("Make it sung"), func(): _edit(n, func(): to_sung(_track(), n, _last_pitch))))
 	row.add_child(_small(tr("◀ 10 ms"), func(): _edit(n, func(): n["t"] = maxf(0.0, t - 0.01))))
 	row.add_child(_small(tr("10 ms ▶"), func(): _edit(n, func(): n["t"] = t + 0.01)))
@@ -957,13 +953,15 @@ func _save() -> void:
 	var original := folder.path_join("chart.original.json")
 	if not FileAccess.file_exists(original):
 		DirAccess.copy_absolute(folder.path_join("chart.json"), original)
+	var now := Songs.load_song(folder, song["origin"])  # its lyrics, say, may have come while it was open here
+	if not now.is_empty():
+		chart = SongMedia.with_fixes(now["chart"], chart)
 	chart.get_or_add("analysis", {})["edited"] = true
 	if not Songs.write_chart(folder, chart):
 		main.notify(tr("Couldn't save the chart."))
 		return
 	song["chart"] = chart.duplicate(true)
 	dirty = false
-	_base = _chart_stamp()
 	_forget_draft()
 	main.notify(tr("Saved your fixes to %s") % Songs.title(song))
 

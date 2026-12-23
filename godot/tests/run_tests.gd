@@ -154,6 +154,7 @@ func _initialize() -> void:
 	test_achievements()
 	test_song_share()
 	test_techniques()
+	test_kept_apart()
 	test_scripts_compile()
 	print("%d passed, %d failed" % [passed, failures])
 	quit(1 if failures else 0)
@@ -314,6 +315,7 @@ func test_midi_plugin_contract() -> void:
 	var hub := InputHub.new()  # not in the tree: _ready (desktop MIDI) doesn't run
 	var fake := FakeMidi.new()
 	hub.attach_plugin(fake)
+	fake.note_from.connect(hub._on_plugin_note_on)
 	var got := []
 	hub.note.connect(func(midi, velocity, on, _t, source): got.append([midi, snappedf(velocity, 0.01), on, source]))
 	fake.note_on.emit(60, 127)
@@ -321,6 +323,10 @@ func test_midi_plugin_contract() -> void:
 	fake.note_on.emit(36, 64)
 	check(got == [[60, 1.0, true, "USB MIDI"], [60, 0.0, false, "USB MIDI"], [36, 0.5, true, "USB MIDI"]],
 		"plugin notes reach the game: %s" % [got])
+	got.clear()
+	fake.note_from.emit(38, 127, 10, "Nitro Max")  # (Android's says where a note is from)
+	check(got == [[38, 1.0, true, "MIDI|Nitro Max|10"]] and load("res://scripts/screens/band.gd").accepts("midi-drums", got[0][3]),
+		"...and where they're from, when the plugin says so: %s" % [got])
 	check(hub.midi_available(), "MIDI available with the plugin")
 	check(hub.devices() == PackedStringArray(["GO:KEYS", "Nitro Max"]), "plugin device list: %s" % [hub.devices()])
 	var changed := [0]
@@ -330,7 +336,7 @@ func test_midi_plugin_contract() -> void:
 	var learned := []
 	hub.learn_next(func(midi, source): learned.append([midi, source]))
 	fake.note_on.emit(42, 100)
-	check(learned == [[42, "USB MIDI"]] and got.size() == 3, "MIDI learn takes the next plugin note")
+	check(learned == [[42, "USB MIDI"]] and got.size() == 1, "MIDI learn takes the next plugin note")
 	hub.free()
 	fake.free()
 
@@ -1164,6 +1170,19 @@ func test_loopback() -> void:
 	var next: RefCounted = Room.new(30.0, 1, 128, 43.0, 3.0)
 	next.begin_with(room.memory())
 	check(room.known() and next.comes_back and next.late == room.late and next.back[60] > 0.2, "the next song begins knowing it")
+	var quiet := PackedFloat32Array()
+	quiet.resize(128)
+	for i in 60:  # the song is silent: what's heard now is all the player's
+		var own := PackedFloat32Array()
+		for k in 128:
+			own.append(0.02 * rng.randf())
+		room.look(own, quiet)
+	check(room.own(20) > 0.9 and room.comes_back, "in a break of the song, what the microphone hears is the player's (%.2f)" % room.own(20))
+	# A part played on a keyboard has the keyboard's delay, not the microphone's.
+	s = {"audio_input": true, "input_delay_found": {}}
+	check(Calibration.by_midi(s, "vocals") == "keys" and Calibration.by_midi(s, "drums") == "drums", "a voice sung on a keyboard: the keyboard's delay")
+	s = {"audio_input": false, "input_delay_found": {"guitar": Calibration.BY_HAND}}
+	check(Calibration.by_midi(s, "guitar") == "guitar" and Calibration.by_midi(s, "bass") == "keys", "...unless the player has set one for it")
 
 
 func test_string_ears() -> void:
@@ -2298,6 +2317,12 @@ func test_led_messages() -> void:
 	led.show(grid)
 	var last: PackedByteArray = plugin.sent[-1][1]
 	check(last[6] == 0x03 and last[8] == 11 and last[9] == 127, "a pad's colour goes out through the plugin (%s)" % [last])
+	var before: int = plugin.sent.size()
+	led.follow([], PackedStringArray(["LPMiniMK3 MIDI", "Nitro Max"]), plugin)
+	check(plugin.sent.size() == before, "another instrument coming doesn't start the lights again")
+	led.follow([], PackedStringArray(["Nitro Max"]), plugin)
+	led.follow([], PackedStringArray(["LPMiniMK3 MIDI", "Nitro Max"]), plugin)
+	check(led.active() and plugin.sent[-1][1][6] == 0x0E and plugin.sent[-1][1][7] == 0x01, "a Launchpad plugged in again gets Programmer mode again")
 	led.stop()
 	check(not led.active() and plugin.sent[-1][1][6] == 0x0E, "stopping sends Live mode back")
 	led.free()
@@ -2588,6 +2613,11 @@ func test_safe_files() -> void:
 	var moved_down: int = Passage.by_octaves(power, half_beats, 0.5, 2.0, -1, [40, 45, 50, 55, 59, 64])
 	check(moved_down == 0 and power["notes"].map(func(n): return int(n["midi"])) == [40, 47, 52],
 		"an octave lower moves a chord whole or not at all (no two notes on one string)")
+	var full := {"notes": range(6).map(func(i): return {"t": 1.0, "d": 0.5, "midi": [40, 45, 50, 55, 59, 64][i] + 11, "string": i, "fret": 11})}
+	var stayed: Array = full["notes"].duplicate(true)
+	check(Passage.by_octaves(full, half_beats, 0.5, 2.0, 1, [40, 45, 50, 55, 59, 64]) in [0, 6] and (full["notes"] == stayed
+		or full["notes"].map(func(n): return int(n["midi"]) - 12) == stayed.map(func(n): return int(n["midi"]))),
+		"...up either, when there's no string for one of its notes")
 	var feet := {"notes": [{"t": 1.0, "d": 0.0, "piece": "hihat", "midi": 42}, {"t": 1.5, "d": 0.0, "piece": "hihat-pedal", "midi": 44}]}
 	Passage.change_piece(feet, half_beats, 0.5, 2.0, "hihat", "ride", 51)
 	check(feet["notes"].map(func(n): return n["piece"]) == ["ride", "hihat-pedal"], "every hi-hat to the ride leaves the foot's alone")
@@ -3062,6 +3092,9 @@ func test_band_routing() -> void:
 	var options: Array = Band.input_options(PackedStringArray(["Roland GO:KEYS"]))
 	check(options.any(func(o): return o[0] == "midi:Roland GO:KEYS") and options.any(func(o): return o[0] == "audio2"),
 		"the input list names connected devices and both audio inputs")
+	options = Band.input_options(PackedStringArray(["Roland GO:KEYS"]), false)
+	check(options[0][0] == "any-midi" and not options.any(func(o): return str(o[0]).begins_with("midi")),
+		"...but not where a note doesn't say which device it's from")
 
 
 func test_touch() -> void:
@@ -3747,3 +3780,37 @@ func test_scripts_compile() -> void:
 				if script == null or not script.can_instantiate():
 					broken.append(file)
 	check(broken.is_empty(), "every script compiles (broken: %s)" % [broken])
+
+
+func test_kept_apart() -> void:
+	## A chart fixed in two places at once, and a download that comes out damaged.
+	# Fixes made on a chart that has changed since.
+	var Media := load("res://scripts/song_media.gd")
+	var now := {"song": {"title": "New"}, "tempo": {"bpm": 120.0}, "tracks": {"bass": {"notes": [{"t": 1.0, "midi": 40}]},
+		"vocals": {"notes": [], "lyrics": [{"t": 1.0, "text": "new"}], "lyricsSource": "provided"}, "keys": {"notes": []}}}
+	var fixed := {"song": {"title": "Old"}, "tempo": {"bpm": 60.0}, "tracks": {"bass": {"notes": []},
+		"vocals": {"notes": [{"t": 2.0, "midi": 60}], "lyrics": [], "lyricsSource": "lrc file", "lyricsTimed": true}}}
+	var stamp: String = Media.stamp(now)
+	var read_again: Dictionary = JSON.parse_string(JSON.stringify(now))
+	read_again["tracks"]["vocals"]["lyrics"] = []
+	read_again["song"]["title"] = "Renamed"
+	check(Media.stamp(read_again) == stamp, "a chart's stamp is about its notes, not its lyrics or title")
+	read_again["tracks"]["bass"]["notes"][0]["midi"] = 41
+	check(Media.stamp(read_again) != stamp, "...and says when one has changed")
+	var both: Dictionary = Media.with_fixes(now, fixed)
+	check(both["song"]["title"] == "New" and both["tempo"]["bpm"] == 60.0 and both["tracks"]["bass"]["notes"].is_empty() and both["tracks"].has("keys")
+		and both["tracks"]["vocals"]["notes"].size() == 1 and both["tracks"]["vocals"]["lyrics"][0]["text"] == "new"
+		and not both["tracks"]["vocals"].has("lyricsTimed"), "fixes keep the title, lyrics and parts that came meanwhile")
+	# A zip whose file can't be read whole.
+	var Fetch := load("res://scripts/engine_download.gd")
+	check(Fetch._never_empty("a/model.onnx") and Fetch._never_empty("lib/libx.so.3") and not Fetch._never_empty("a/__init__.py")
+		and not Fetch._never_empty("x/REQUESTED"), "an analyser's programs and models are never empty files; some others are")
+	var broken := ProjectSettings.globalize_path("user://empty-file-test")
+	DirAccess.make_dir_recursive_absolute(broken)
+	var packer := ZIPPacker.new()
+	packer.open(broken.path_join("a.zip"))
+	packer.start_file("model.onnx")
+	packer.close_file()
+	packer.close()
+	check(Fetch._unpack(broken.path_join("a.zip"), broken.path_join("out"), false) != "", "...so one that comes out empty isn't put in place")
+	Songs.remove_tree(broken)

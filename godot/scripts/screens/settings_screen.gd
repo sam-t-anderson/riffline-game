@@ -16,6 +16,8 @@ var _map_labels := {}
 var _midi_label: Label
 var _engine_label: Label
 var _fetching: VBoxContainer  ## the song analyser's download
+var _bar: ProgressBar  ## ...how far it's got, while it comes
+var _bar_label: Label
 
 
 func _ready() -> void:
@@ -173,16 +175,10 @@ func _ready() -> void:
 	left.add_child(UI.toggle(tr("Sounds for on-screen drums and keys"), s["tap_sounds"], func(v): s["tap_sounds"] = v))
 	left.add_child(UI.toggle(tr("Even volume between songs"), s["even_volume"], func(v): s["even_volume"] = v))
 	left.add_child(UI.toggle(tr("Song previews in the song list"), s["previews"], func(v): s["previews"] = v))
-	left.add_child(UI.toggle(tr("Reduce motion (still background, quick changes)"), s["reduce_motion"]
-			or (s["follow_system"] and main.system_asks("motion")), func(v):  # (on while Windows asks, until it's chosen here)
-		s["reduce_motion"] = v
-		s["follow_system"] = false  # (the player has chosen)
-		main.apply_look_and_sound()))
-	left.add_child(UI.toggle(tr("High contrast (brighter words and edges)"), s["high_contrast"]
-			or (s["follow_system"] and main.system_asks("contrast")), func(v):
-		s["high_contrast"] = v
-		s["follow_system"] = false
-		main.apply_look_and_sound()
+	left.add_child(UI.toggle(tr("Reduce motion (still background, quick changes)"), main.less_motion(),
+		func(v): main.chosen_look("reduce_motion", v)))  # (on while Windows asks, until it's chosen here)
+	left.add_child(UI.toggle(tr("High contrast (brighter words and edges)"), main.more_contrast(), func(v):
+		main.chosen_look("high_contrast", v)
 		main.show_settings()))  # (built again in the new colours)
 	left.add_child(UI.toggle(tr("Note cues (hear what's coming)"), s["note_cues"],
 		func(v): s["note_cues"] = v))
@@ -212,7 +208,7 @@ func _ready() -> void:
 		if main.engine_download.offered():
 			main.engine_download.changed.connect(_show_download)
 			main.engine_download.terms_ready.connect(_show_terms)
-			if main.engine_download.builds.is_empty() and main.engine_download.state == "" and _worth_asking():
+			if main.engine_download.builds.is_empty() and not main.engine_download.busy() and _worth_asking():
 				main.engine_download.list()
 			_show_download()
 
@@ -299,26 +295,52 @@ func _show_download() -> void:
 	## The song analyser as a download: what there is for this computer, or how far it's got.
 	if not is_instance_valid(_fetching):
 		return
+	var fetch: Node = main.engine_download
+	if _bar and _bar.get_meta("state") == fetch.state:  # it has moved on: the Stop button stays the same one
+		_show_got()
+		return
+	_bar = null
+	var chosen := get_viewport().gui_get_focus_owner() if is_inside_tree() else null
 	for c in _fetching.get_children():
 		c.queue_free()
+	_offer_download()
+	if chosen and _fetching.is_ancestor_of(chosen):  # (else the first control on the screen would be chosen, far up)
+		var new := _fetching.get_children().filter(func(c): return not c.is_queued_for_deletion() and (c is Button or c == _bar))
+		if not new.is_empty():
+			new[-1].focus_mode = Control.FOCUS_ALL
+			new[-1].grab_focus()
+
+
+func _show_got() -> void:
+	var fetch: Node = main.engine_download
+	_bar.value = float(fetch.got) / maxf(1.0, float(fetch.total)) if fetch.state == "fetching" else 1.0
+	_bar.accessibility_name = tr("Downloading the song analyser: %s of %s") % [_size(fetch.got), _size(fetch.total)]
+	_bar_label.text = fetch.said if fetch.said != "" else _bar.accessibility_name
+
+
+func _offer_download() -> void:
 	var fetch: Node = main.engine_download
 	if fetch.state in ["fetching", "checking"]:
-		var bar := ProgressBar.new()
-		bar.max_value = 1.0
-		bar.step = 0.001
-		bar.value = float(fetch.got) / maxf(1.0, float(fetch.total)) if fetch.state == "fetching" else 1.0
-		bar.custom_minimum_size = Vector2(0, 22)
-		bar.accessibility_name = tr("Downloading the song analyser: %s of %s") % [_size(fetch.got), _size(fetch.total)]
-		_fetching.add_child(UI.label(fetch.said if fetch.said != "" else bar.accessibility_name, 14, D.MUTED, false, true))
-		_fetching.add_child(bar)
+		_bar = ProgressBar.new()
+		_bar.set_meta("state", fetch.state)
+		_bar.max_value = 1.0
+		_bar.step = 0.001
+		_bar.custom_minimum_size = Vector2(0, 22)
+		_bar_label = UI.label("", 14, D.MUTED, false, true)
+		_fetching.add_child(_bar_label)
+		_fetching.add_child(_bar)
+		_show_got()
 		if fetch.state == "fetching":
 			_fetching.add_child(UI.button(tr("Stop"), fetch.cancel, false, Vector2(0, 40)))
 		return
 	if fetch.said != "":
 		_fetching.add_child(UI.label(fetch.said, 14, D.MUTED, false, true))
+	if fetch.state == "failed" and fetch.builds.is_empty():
+		_fetching.add_child(UI.button(tr("Try again"), fetch.list, false, Vector2(0, 40)))
+	var engine: Array = main.importer.engine
 	for build in fetch.builds:
 		var gpu := str(build.get("gpu", "")) != ""
-		if str(build["sha256"]) == str(EngineDownload.installed().get("sha256", "")) or not (gpu or main.importer.engine_info.is_empty()):
+		if _there_already(build) or not (gpu or main.importer.engine_info.is_empty() or EngineDownload.outdated(engine)):
 			continue  # (there already, or not better than the one that's there)
 		var b := UI.button((tr("Download the song analyser for your graphics card (%s): about a third faster") if gpu
 			else tr("Download the song analyser (%s)")) % _size(EngineDownload.size_of(build)), fetch.start.bind(build), not gpu, Vector2(0, 44))
@@ -327,9 +349,17 @@ func _show_download() -> void:
 		_fetching.add_child(b)
 
 
+func _there_already(build: Dictionary) -> bool:
+	## That very download is in place, and it answers (one that a virus scanner has taken apart doesn't: it can be had again).
+	return str(build["sha256"]) == str(EngineDownload.installed().get("sha256", "")) and (main.importer.searching()
+		or (not main.importer.engine_info.is_empty() and (EngineDownload.runs(main.importer.engine) or main.importer.custom_command != "")))
+
+
 func _worth_asking() -> bool:
 	## Whether a download could be of use here: the web isn't asked otherwise.
-	return main.importer.engine.is_empty() or (EngineDownload.graphics_card() != "" and not EngineDownload.preferred())
+	var engine: Array = main.importer.engine
+	var used: bool = EngineDownload.preferred() and (EngineDownload.runs(engine) or main.importer.custom_command != "")
+	return engine.is_empty() or EngineDownload.outdated(engine) or (EngineDownload.graphics_card() != "" and not used)
 
 
 func _show_terms(build: Dictionary, text: String) -> void:

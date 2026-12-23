@@ -22,6 +22,7 @@ var _stdio: FileAccess
 var _pid := -1
 var _plugin: Object  ## phones: the RifflineMidi plugin sends instead of the bridge
 var _match := ""
+var _there := false  ## a Launchpad was connected when last looked
 var _last: Array = []
 var _last_send := 0
 
@@ -49,6 +50,7 @@ func active() -> bool:
 func start(engine: Array, input_names: PackedStringArray, plugin: Object = null) -> bool:
 	stop()
 	var kind := detect(input_names)
+	_there = not kind.is_empty()
 	if kind.is_empty():
 		return false
 	if plugin != null and InputHub.offers(plugin, "send_to"):
@@ -70,6 +72,17 @@ func start(engine: Array, input_names: PackedStringArray, plugin: Object = null)
 		programmer = true
 	_last = []
 	return true
+
+
+func follow(engine: Array, input_names: PackedStringArray, plugin: Object = null) -> void:
+	## Call when a device came or went. A Launchpad that's plugged in again has forgotten its lights and that its pads
+	## should send Programmer notes.
+	var there := not detect(input_names).is_empty()
+	if there and not _there:
+		start(engine, input_names, plugin)
+	elif not there:
+		stop()
+	_there = there
 
 
 func cell_for_note(midi: int) -> Vector2i:

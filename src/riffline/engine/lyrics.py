@@ -13,6 +13,7 @@ model, are spread over the sung notes in order, weighted by syllables, so each s
 """
 from __future__ import annotations
 
+import bisect
 import difflib
 import re
 import sys
@@ -26,9 +27,14 @@ from .files import write_json
 
 LINE_TIME = re.compile(r"\[(\d+):(\d+(?:\.\d+)?)\]")
 WORD_TIME = re.compile(r"<(\d+):(\d+(?:\.\d+)?)>")
+HEADING = re.compile(r"\[[^\[\]]*\]")  # "[Chorus]", "[Verse 2]": nobody sings that
 META = re.compile(r"^\[(ar|ti|al|au|by|length|re|ve|offset|#):?([^\]]*)\]\s*$", re.I)
 HEARD = "heard in the vocals"  # where lyrics came from, when nobody gave any
+TIMED = ("lrc file", "MIDI file", "sheet music", "Guitar Pro tab")  # sources that say when each word or line is sung
+CLEARLY = 0.6  # with this much of the text heard in order, it's this song, however often its words come back
 BY_CHANCE = 1.5  # this many times the words that match by chance have to match, or what was heard says nothing
+UNTIMED_WORD = 0.45  # seconds, at most, for each word at a line's end that has no time of its own
+NEAR = 0.25  # seconds a word can be heard from the start of its note
 PHRASE_GAP = 0.6  # seconds of silence between sung notes that ends a phrase
 
 
@@ -38,6 +44,7 @@ class Line:
     t: float | None = None  # when the line starts, if the lyrics say
     word_times: list[float | None] = field(default_factory=list)
     words: list[str] = field(default_factory=list)  # with a time each, when there are word times
+    end: float | None = None  # when its last word ends, if the lyrics say
 
     def __post_init__(self) -> None:
         self.words = self.words or texts.words(self.text)
@@ -47,7 +54,8 @@ def parse(text: str) -> list[Line]:
     """LRC or plain text -> lines in singing order (blank lines dropped)."""
     if LINE_TIME.search(text):
         return parse_lrc(text)
-    return [Line(line.strip()) for line in text.splitlines() if line.strip() and not META.match(line.strip())]
+    lines = [line.strip() for line in text.splitlines()]
+    return [Line(line) for line in lines if line and not META.match(line) and not HEADING.fullmatch(line)]
 
 
 def parse_lrc(text: str) -> list[Line]:
@@ -65,7 +73,7 @@ def parse_lrc(text: str) -> list[Line]:
             continue
         times = [int(m) * 60 + float(s) for m, s in LINE_TIME.findall(raw)]
         body = LINE_TIME.sub("", raw).strip()
-        if not times or not body:
+        if not times or not body or HEADING.fullmatch(body):
             continue
         words, word_times = [], []
         # "<00:01.00> Hello <00:01.40> world": a time belongs to the word after it.
@@ -87,7 +95,8 @@ def parse_lrc(text: str) -> list[Line]:
         for t in times:  # a line sung more than once has several times; word times move with it
             shift = t - times[0]
             out.append(Line(texts.join(words), max(0.0, t - offset),
-                            [w + shift if w is not None else None for w in word_times], list(words)))
+                            [w + shift if w is not None else None for w in word_times], list(words),
+                            pending + shift if pending is not None else None))  # (a time after the last word ends it)
     return sorted(out, key=lambda line: line.t or 0.0)
 
 
@@ -147,9 +156,10 @@ def _spread(words: list[str], notes: list[dict], start: float, end: float, line:
     return out
 
 
-def _filled(times: list, start: float, end: float) -> list[float]:
+def _filled(times: list, start: float, end: float, said: float | None = None) -> list[float]:
     """Word times with the missing ones (the other characters of a timed Japanese or Chinese word, say) spread evenly
-    between the known ones around them, so they stay in order."""
+    between the known ones around them, so they stay in order. `end`: when the next line starts, which can be long
+    after this one is over; `said`: when this one ends, if the lyrics say."""
     out = list(times)
     i = 0
     while i < len(out):
@@ -160,7 +170,8 @@ def _filled(times: list, start: float, end: float) -> list[float]:
         while j < len(out) and out[j] is None:
             j += 1
         before = out[i - 1] if i > 0 else start
-        after = out[j] if j < len(out) else max(end, before + 0.3 * (j - i))
+        after = out[j] if j < len(out) else said if said is not None else \
+            min(max(end, before + 0.3 * (j - i)), before + UNTIMED_WORD * (j - i + 1))
         after = max(after, before)
         if i == 0:  # the line starts with them: the first one at the line's start
             step = (after - before) / (j - i + (1 if j < len(out) else 0))
@@ -238,41 +249,103 @@ def matched(lines: list[Line], heard: list[tuple[float, str]], notes: list[dict]
         return None
     written = [_plain(w) for w, _ in flat]
     at = _surely(written, heard)
-    # The same words heard in the opposite order can only match by chance: that many pairs say nothing.
-    by_chance = len(_surely(written, [(t, w) for (t, _), (_, w) in zip(heard, reversed(heard))]))
-    if len(at) < max(2, 0.15 * len(flat), BY_CHANCE * by_chance):
+    if len(at) < max(2, 0.15 * len(flat)):
         return None
+    if len(at) < CLEARLY * len(flat):
+        # The same words heard in the opposite order can only match by chance: that many pairs say nothing.
+        by_chance = len(_surely(written, [(t, w) for (t, _), (_, w) in zip(heard, reversed(heard))]))
+        if len(at) < BY_CHANCE * by_chance:
+            return None
     out: list[dict] = []
+    starts = [n["t"] for n in notes]
 
-    def between(first: int, last: int, start: float, end: float) -> None:
+    def its_note(t: float) -> float:
+        """The start of the note a word heard at `t` is sung on, or `t`."""
+        k = bisect.bisect_left(starts, t)
+        near = min(starts[max(0, k - 1):k + 1], key=lambda s: abs(s - t), default=t)
+        return near if abs(near - t) <= NEAR else t
+
+    def between(first: int, last: int, start: float, end: float, was_heard: bool = False) -> None:
+        """`was_heard`: the first of them was, at `start`: it stays there, and the others go over the notes after its own."""
         words = [w for w, _ in flat[first:last]]
         others = [t for t, _ in heard if start - 0.02 <= t < end - 0.02]
         if len(others) == len(words):  # as many as were heard, if as something else: those are their times
             out.extend({"t": round(t, 3), "d": 1.5, "text": w, "line": line} for t, (w, line) in zip(others, flat[first:last]))
             return
-        inside = [n for n in notes if start - 0.02 <= n["t"] < end - 0.05]
-        for word, (_, line) in zip(_spread(words, inside if len(inside) >= len(words) / 2 else [], start, end, 0, count), flat[first:last]):
+        begin = its_note(start) if was_heard else start
+        inside = [n for n in notes if begin - 0.02 <= n["t"] < min(end - 0.05, its_note(end) - 0.02)]
+        spread = _spread(words, inside if len(inside) >= len(words) / 2 else [], start, end, 0, count)
+        if was_heard:
+            spread[0]["t"] = round(start, 3)
+        for word, (_, line) in zip(spread, flat[first:last]):
             out.append({**word, "line": line})
+
+    def sung(first: int, last: int, start: float, end: float) -> bool:
+        """Whether the notes there are about as many as these words need: then they're sung on all of those."""
+        there = bisect.bisect_left(starts, end - 0.05) - bisect.bisect_left(starts, start - 0.02)
+        return (last - first) / 2 <= there <= 2.5 * sum(count(w) for w, _ in flat[first:last])
 
     def room(words: list[tuple[str, int]]) -> float:  # about how long these take to sing
         return 0.3 * sum(count(w) for w, _ in words) + 0.2
 
     first, t = at[0]
     if first:
-        between(0, first, max(0.0, t - room(flat[:first])), t)
+        between(0, first, 0.0 if sung(0, first, 0.0, t) else max(0.0, t - room(flat[:first])), t)
     for k, (i, t) in enumerate(at):
-        last, end = at[k + 1] if k + 1 < len(at) else (len(flat), min(duration or 1e9, t + room(flat[i:])))
-        if end - t > room(flat[i:last]) + 1.0 and last < len(flat):  # a break: its line ends before it, the next begins after
+        if k + 1 < len(at):
+            last, end = at[k + 1]
+        else:
+            last, end = len(flat), min(duration or 1e9, t + room(flat[i:]))
+            over = notes[-1]["t"] + notes[-1]["d"] if notes else 0.0
+            if last > i + 1 and over > end and sung(i, last, t, over):
+                end = over
+        if end - t > room(flat[i:last]) + 1.0 and last < len(flat) and not (last > i + 1 and sung(i, last, t, end)):  # a break: its line ends before it, the next begins after
             turn = next((j for j in range(i + 1, last) if flat[j][1] != flat[j - 1][1]), last)
-            between(i, turn, t, t + room(flat[i:turn]))
+            between(i, turn, t, t + room(flat[i:turn]), True)
             if turn < last:
                 between(turn, last, end - room(flat[turn:last]), end)
         else:
-            between(i, last, t, end)
-    for a, b in zip(out, out[1:]):
+            between(i, last, t, end, True)
+    return _in_order(out)
+
+
+def _in_order(words: list[dict], longest: float = 1.5) -> list[dict]:
+    """Each word after the one before it, which ends by then."""
+    for a, b in zip(words, words[1:]):
         b["t"] = round(max(b["t"], a["t"] + 0.02), 3)
-        a["d"] = round(max(0.02, min(a["d"], b["t"] - a["t"], 1.5)), 3)
-    return out
+        a["d"] = round(max(0.02, min(a["d"], b["t"] - a["t"], longest)), 3)
+    return words
+
+
+def corrected(lines: list[Line], before: list[dict]) -> list[dict] | None:
+    """The words of `lines` with the times of the same words in `before`, which came with exact ones; changed words get
+    the time of those they replace. None when it's another text."""
+    flat = [(w, i) for i, line in enumerate(lines) for w in line.words]
+    before = sorted(before, key=lambda w: w["t"])
+    same = difflib.SequenceMatcher(None, [_plain(w["text"]) for w in before], [_plain(w) for w, _ in flat], autojunk=False)
+    if not flat or not before or same.ratio() < 0.5:
+        return None
+    out: list[dict] = []
+    for _, a0, a1, b0, b1 in same.get_opcodes():
+        if a1 - a0 == b1 - b0:
+            times = [(w["t"], w["d"]) for w in before[a0:a1]]
+        elif b1 > b0:
+            n = b1 - b0
+            if a1 > a0:
+                start, end = before[a0]["t"], before[a1 - 1]["t"] + before[a1 - 1]["d"]
+                step = (end - start) / n
+            elif a0:  # new words: they share the time from the word before them to the one after
+                start = before[a0 - 1]["t"]
+                step = min(UNTIMED_WORD, (before[a0]["t"] - start) / (n + 1) if a0 < len(before) else UNTIMED_WORD)
+                start += step
+            else:
+                step = min(UNTIMED_WORD, before[0]["t"] / n)
+                start = before[0]["t"] - step * n
+            times = [(start + step * k, step) for k in range(n)]
+        else:
+            continue
+        out += [{"t": round(t, 3), "d": round(d, 3), "text": w, "line": i} for (t, d), (w, i) in zip(times, flat[b0:b1])]
+    return _in_order(out, 60.0)
 
 
 def align(lines: list[Line], notes: list[dict], duration: float, heard: list[tuple[float, str]] = ()) -> list[dict]:
@@ -294,7 +367,7 @@ def align(lines: list[Line], notes: list[dict], duration: float, heard: list[tup
             end = lines[i + 1].t if i + 1 < len(lines) else (notes[-1]["t"] + notes[-1]["d"] if notes else start + 4.0)
             end = max(end, start + 0.3)
             if any(t is not None for t in line.word_times):  # enhanced LRC: words already timed
-                for w, t in zip(line.words, _filled(line.word_times, start, end)):
+                for w, t in zip(line.words, _filled(line.word_times, start, end, line.end)):
                     words.append({"t": round(t, 3), "d": 0.0, "text": w, "line": i})
                 continue
             inside = [n for n in notes if start - 0.15 <= n["t"] < end - 0.05]
@@ -373,11 +446,16 @@ def words_heard(lines: list[Line]) -> list[list]:
     return [[round(t, 2), w] for line in lines for w, t in zip(line.words, line.word_times) if t is not None]
 
 
+def is_timed(track: dict) -> bool:
+    """Whether a song's lyrics came with times, which nothing the analyser finds out is as good as."""
+    return bool(track.get("lyricsTimed")) or track.get("lyricsSource") in TIMED
+
+
 def heard_in(folder: Path, track: dict) -> list[list]:
     """The words heard in an analysed song's vocals: kept from its import, else listened for now, if that's possible."""
     if track.get("heard"):
         return track["heard"]
-    if track.get("lyricsSource") == HEARD:  # imported before they were kept: its lyrics are what was heard
+    if track.get("lyricsSource") == HEARD and track.get("lyrics"):  # imported before they were kept: its lyrics are what was heard
         return [[w["t"], w["text"]] for w in track.get("lyrics", [])]
     stem = next(iter(sorted(folder.glob("stems/vocals.*"))), None)
     if stem is None or not transcriber_available():
@@ -392,25 +470,44 @@ def heard_in(folder: Path, track: dict) -> list[list]:
 
 def attach(folder: str | Path, text: str, source: str = "provided") -> dict:
     """Give an analysed song lyrics (or new ones): lined up with its vocals and saved
-    in its chart. Returns {"words", "lines", "notes"}."""
+    in its chart. Returns {"words", "lines", "notes", "times"}, the last saying where the words' times are from: "given",
+    "heard", or "spread" evenly over the singing."""
     import json
 
     folder = Path(folder)
     chart_path = folder / "chart.json"
-    chart = json.loads(chart_path.read_text(encoding="utf-8"))
-    tracks = chart.setdefault("tracks", {})
-    track = tracks.get("vocals") or {"instrument": "vocals", "source": "lyrics only", "notes": []}
+
+    def now() -> tuple[dict, dict]:
+        chart = json.loads(chart_path.read_text(encoding="utf-8"))
+        return chart, chart.setdefault("tracks", {}).get("vocals") or {"instrument": "vocals", "source": "lyrics only", "notes": []}
+
+    chart, track = now()
     lines = parse(text)
-    notes = track.get("notes", []) + track.get("spoken", [])  # sung notes and rapped syllables
-    heard = heard_in(folder, track) if lines and any(line.t is None for line in lines) else track.get("heard", [])
-    words = align(lines, notes, float(chart["song"].get("durationSec", 0.0)), heard)
+    given = bool(lines) and all(line.t is not None for line in lines)
+    words = None if given or not is_timed(track) else corrected(lines, track.get("lyrics", []))
+    heard = track.get("heard", [])
+    if lines and not given and not words:
+        heard = heard_in(folder, track)
+        chart, track = now()  # (listening takes a minute or more: the chart can have been changed meanwhile)
+    times = "given"
+    if not words:
+        notes = track.get("notes", []) + track.get("spoken", [])  # sung notes and rapped syllables
+        duration = float(chart["song"].get("durationSec", 0.0))
+        words = align(lines, notes, duration, heard)
+        if not given:
+            times = "heard" if heard and words != align(lines, notes, duration) else "spread"
+    notes = track.get("notes", []) + track.get("spoken", [])
     if not words and not notes:
         raise ValueError("These lyrics have no times, and the song has no vocals to line them up with "
                          "(it needs stem separation, or lyrics in .lrc form with times).")
     track["lyrics"] = words
     track["lyricsSource"] = source
+    track.pop("lyricsTimed", None)
+    if words and times == "given":
+        track["lyricsTimed"] = True
     if heard:
         track["heard"] = heard
-    tracks["vocals"] = track
+    chart["tracks"]["vocals"] = track
     write_json(chart_path, chart)
-    return {"words": len(words), "lines": len(lines), "notes": len(track.get("notes", []))}
+    return {"words": len(words), "lines": len(lines), "notes": len(track.get("notes", [])),
+            "times": times if words else ""}
