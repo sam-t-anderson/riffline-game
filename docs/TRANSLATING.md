@@ -1,9 +1,10 @@
 # Riffline in other languages
 
 The game is written in English and can be shown in any language there's a file for, under
-Settings > Language. Spanish, French, German and Brazilian Portuguese are there as **first drafts**: they were
-written by a machine (Claude) and nobody who speaks the languages has gone through them yet. French uses "tu",
-German "du" and Portuguese "você", as games usually do.
+Settings > Language. Spanish, French, German, Brazilian Portuguese, Russian and Japanese are there as **first
+drafts**: they were written by a machine (Claude) and nobody who speaks the languages has gone through them yet.
+French uses "tu", German "du", Portuguese "você", Russian "ты" and Japanese です/ます, as games usually do. Japanese
+keeps PERFECT, GREAT, GOOD and MISS, and EASY to EXPERT, in Latin letters like other rhythm games there.
 
 ## Improving or adding a language
 
@@ -49,5 +50,10 @@ What to know:
 accents and a third longer. A word without accents wasn't made translatable; a button that no longer fits
 wouldn't fit in German. `scripts/check_all.py` runs it at every screen size, and every real language too.
 
-Barlow, the game's typeface, has the letters of the languages written in the Latin alphabet. For others
-(Russian, Japanese...) Godot uses one of the device's own fonts; that hasn't been tried yet.
+Barlow, the game's typeface, has the letters of the languages written in the Latin alphabet. Menus in other
+alphabets (Russian, Japanese, Greek, Korean, Chinese, Arabic, Hebrew, Hindi, Thai) use the Noto Sans fonts that come
+with the game. To see every screen in a language, also one that's still a draft, as pictures:
+
+```bash
+godot --path godot -- --screenshots=FOLDER --view=1126x520 --in-language=ja
+```

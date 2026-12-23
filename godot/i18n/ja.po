@@ -1,0 +1,5751 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Riffline\n"
+"Language: ja\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+"X-Status: draft\n"
+
+#: achievements.gd
+msgid "First song"
+msgstr "最初の曲"
+
+#: achievements.gd
+msgid "Play a song to the end."
+msgstr "1曲を最後まで演奏する。"
+
+#: achievements.gd
+#: stage_fx.gd
+msgid "Full combo"
+msgstr "フルコンボ"
+
+#: achievements.gd
+msgid "Finish a song without missing a note."
+msgstr "ノーツを1つもミスせずに曲を終える。"
+
+#: achievements.gd
+msgid "Flawless"
+msgstr "完全無欠"
+
+#: achievements.gd
+msgid "Every note of a song Perfect."
+msgstr "曲の全ノーツをPERFECTにする。"
+
+#: achievements.gd
+#: instruments.gd
+msgid "Expert"
+msgstr "EXPERT"
+
+#: achievements.gd
+#, c-format
+msgid "Finish a song on Expert with 80 % or more."
+msgstr "EXPERTで80%以上を取って曲を終える。"
+
+#: achievements.gd
+msgid "In the pocket"
+msgstr "ノってきた"
+
+#: achievements.gd
+msgid "100 notes in a row."
+msgstr "100コンボを達成する。"
+
+#: achievements.gd
+msgid "Locked in"
+msgstr "ゾーン突入"
+
+#: achievements.gd
+msgid "500 notes in a row."
+msgstr "500コンボを達成する。"
+
+#: achievements.gd
+msgid "Comeback"
+msgstr "大逆転"
+
+#: achievements.gd
+msgid "Finish a song after the fail meter dropped to its last tenth."
+msgstr "ゲージが残り1割を切ってから、曲を最後まで演奏する。"
+
+#: achievements.gd
+msgid "Multi-instrumentalist"
+msgstr "マルチ奏者"
+
+#: achievements.gd
+msgid "Finish a song on guitar, bass, keys, drums, pads and vocals."
+msgstr "ギター、ベース、キーボード、ドラム、パッド、ボーカルのすべてで曲を終える。"
+
+#: achievements.gd
+msgid "The band"
+msgstr "バンド結成"
+
+#: achievements.gd
+msgid "Finish a song in band mode."
+msgstr "バンドモードで曲を終える。"
+
+#: achievements.gd
+msgid "Finger keys"
+msgstr "指先の鍵盤"
+
+#: achievements.gd
+msgid "Play a keys part on the pads."
+msgstr "キーボードのパートをパッドで演奏する。"
+
+#: achievements.gd
+msgid "Extended range"
+msgstr "音域拡張"
+
+#: achievements.gd
+msgid "Play a song on your own 7- or 8-string, ukulele or 5- or 6-string bass."
+msgstr "自分の7弦・8弦ギター、ウクレレ、5弦・6弦ベースのどれかで曲を演奏する。"
+
+#: achievements.gd
+msgid "Lesson one"
+msgstr "レッスン1"
+
+#: achievements.gd
+msgid "Finish a lesson."
+msgstr "レッスンを1つ終える。"
+
+#: achievements.gd
+msgid "Graduate"
+msgstr "卒業"
+
+#: achievements.gd
+msgid "Finish every lesson for one instrument."
+msgstr "1つの楽器のレッスンをすべて終える。"
+
+#: achievements.gd
+msgid "Learned it"
+msgstr "覚えた！"
+
+#: achievements.gd
+msgid "Finish a \"Learn this song\" walkthrough."
+msgstr "「この曲を覚える」を最後まで終える。"
+
+#: achievements.gd
+msgid "Up to speed"
+msgstr "テンポアップ"
+
+#: achievements.gd
+msgid "Take a section from slow to full speed with the speed trainer."
+msgstr "速度トレーナーで、セクションを遅い速度から本来のテンポまで上げる。"
+
+#: achievements.gd
+msgid "My music"
+msgstr "マイミュージック"
+
+#: achievements.gd
+msgid "Import a song of your own."
+msgstr "自分の曲を取り込む。"
+
+#: achievements.gd
+msgid "Collection"
+msgstr "コレクション"
+
+#: achievements.gd
+msgid "Have ten songs in your library."
+msgstr "ライブラリに10曲そろえる。"
+
+#: achievements.gd
+msgid "Dialled in"
+msgstr "調整完了"
+
+#: achievements.gd
+msgid "Run Tune for an instrument."
+msgstr "楽器の入力遅延を測定する。"
+
+#: achievements.gd
+msgid "On paper"
+msgstr "楽譜に残す"
+
+#: achievements.gd
+msgid "Export a song as MIDI or sheet music."
+msgstr "曲をMIDIか楽譜で書き出す。"
+
+#: achievements.gd
+msgid "On tape"
+msgstr "テープに残す"
+
+#: achievements.gd
+msgid "Save one of your performances as a file."
+msgstr "自分の演奏をファイルに保存する。"
+
+#: achievements.gd
+msgid "Habit"
+msgstr "習慣"
+
+#: achievements.gd
+msgid "Practise seven days in a row."
+msgstr "7日続けて練習する。"
+
+#: achievements.gd
+msgid "Ten hours"
+msgstr "10時間"
+
+#: achievements.gd
+msgid "Practise for ten hours in all."
+msgstr "合計10時間練習する。"
+
+#: backup.gd
+#, c-format
+msgid "Couldn't write %s."
+msgstr "「%s」に書き込めませんでした。"
+
+#: bar_strip.gd
+#: screens/play/results.gd
+msgid "Bar by bar"
+msgstr "小節ごと"
+
+#: bar_strip.gd
+msgid "nothing to play"
+msgstr "ノーツなし"
+
+#: bar_strip.gd
+msgid "not played yet"
+msgstr "未演奏"
+
+#: bar_strip.gd
+#, c-format
+msgid "%d of %d notes"
+msgstr "%d / %d ノーツ"
+
+#: bar_strip.gd
+#, c-format
+msgid "Bar %d  ·  %s  ·  %s"
+msgstr "%d小節目  ·  %s  ·  %s"
+
+#: calibration.gd
+#, c-format
+msgid "Row %d, pad %d"
+msgstr "%d段目・パッド%d"
+
+#: calibration.gd
+msgid "a low note"
+msgstr "低い音"
+
+#: calibration.gd
+msgid "a middle note"
+msgstr "中くらいの音"
+
+#: calibration.gd
+msgid "a high note"
+msgstr "高い音"
+
+#: calibration.gd
+#, c-format
+msgid "Sing \"ta\": %s"
+msgstr "「タ」と歌う：%s"
+
+#: calibration.gd
+#, c-format
+msgid "%s string (open)"
+msgstr "%s弦（開放）"
+
+#: chord_shapes.gd
+#, c-format
+msgid "Capo %d"
+msgstr "カポ%d"
+
+#: covers.gd
+msgid "Couldn't read that picture."
+msgstr "画像を読み込めませんでした。"
+
+#: covers.gd
+msgid "Couldn't save the cover."
+msgstr "ジャケットを保存できませんでした。"
+
+#: credits.gd
+msgid "the language it's written in"
+msgstr "開発言語"
+
+#: credits.gd
+msgid "the maths"
+msgstr "数値計算"
+
+#: credits.gd
+msgid "listening to music"
+msgstr "音楽の聞き取り"
+
+#: credits.gd
+msgid "doing it quickly"
+msgstr "処理の高速化"
+
+#: credits.gd
+msgid "finding patterns"
+msgstr "パターンの検出"
+
+#: credits.gd
+msgid "reading and writing sound"
+msgstr "音声の読み書き"
+
+#: credits.gd
+msgid "changing sample rates"
+msgstr "サンプルレートの変換"
+
+#: credits.gd
+msgid "reading every other audio format"
+msgstr "その他の音声形式の読み込み"
+
+#: credits.gd
+msgid "MIDI, for pad lights"
+msgstr "MIDI（パッドの光用）"
+
+#: credits.gd
+msgid "separating the instruments"
+msgstr "楽器の分離"
+
+#: credits.gd
+msgid "guitar notes"
+msgstr "ギターの音"
+
+#: credits.gd
+msgid "beats and bars"
+msgstr "拍と小節"
+
+#: credits.gd
+msgid "chords"
+msgstr "コード"
+
+#: credits.gd
+msgid "piano notes"
+msgstr "ピアノの音"
+
+#: credits.gd
+msgid "hearing lyrics"
+msgstr "歌詞の聞き取り"
+
+#: credits.gd
+msgid "running them"
+msgstr "これらの実行"
+
+#: credits.gd
+msgid "Fonts"
+msgstr "フォント"
+
+#: credits.gd
+msgid "The game's ear for guitars"
+msgstr "ギターの聞き取り機能"
+
+#: credits.gd
+#: screens/settings_screen.gd
+msgid "Song analyser"
+msgstr "楽曲解析ツール"
+
+#: credits.gd
+#, c-format
+msgid ""
+"Licence: %s\n"
+"\n"
+"%s"
+msgstr ""
+"ライセンス：%s\n"
+"\n"
+"%s"
+
+#: credits.gd
+msgid "Drum detector"
+msgstr "ドラム検出"
+
+#: credits.gd
+msgid "Phones and Mac"
+msgstr "スマホとMac"
+
+#: credits.gd
+#, c-format
+msgid "Version %s. "
+msgstr "バージョン%s。 "
+
+#: credits.gd
+msgid ""
+"A rhythm game for real instruments, made by the Riffline contributors.\n"
+"\n"
+"The demo song, the sounds and the pictures in the game were made for it. Songs you import are your own files and stay on your devices.\n"
+"\n"
+"Roland, GO:KEYS, Alesis, Nitro Max, Novation, Launchpad, MuseScore, Guitar Pro, Sibelius, Dorico and Steam are trademarks of their owners, who have nothing to do with Riffline.\n"
+"\n"
+msgstr ""
+"本物の楽器で遊ぶリズムゲームです。Rifflineのコントリビューターが制作しています。\n"
+"\n"
+"デモ曲、ゲーム内の音と画像は、このゲームのために作られました。取り込んだ曲は自分のファイルであり、自分の端末の外に出ることはありません。\n"
+"\n"
+"Roland、GO:KEYS、Alesis、Nitro Max、Novation、Launchpad、MuseScore、Guitar Pro、Sibelius、Dorico、Steamは各所有者の商標であり、各社はRifflineとは関係ありません。\n"
+"\n"
+
+#: credits.gd
+msgid ""
+"Barlow and Barlow Condensed.\n"
+"\n"
+msgstr ""
+"BarlowとBarlow Condensed。\n"
+"\n"
+
+#: credits.gd
+msgid ""
+"For other alphabets (Greek, Cyrillic, Arabic, Hebrew, Devanagari, Thai, Japanese, Korean and Chinese): Noto Sans.\n"
+"\n"
+msgstr ""
+"その他の文字（ギリシャ、キリル、アラビア、ヘブライ、デーヴァナーガリー、タイ、日本語、韓国語、中国語）：Noto Sans。\n"
+"\n"
+
+#: credits.gd
+msgid ""
+"This game is made with the Godot Engine (godotengine.org).\n"
+"\n"
+msgstr ""
+"このゲームはGodot Engine（godotengine.org）で作られています。\n"
+"\n"
+
+#: credits.gd
+msgid ""
+"\n"
+"\n"
+"The pages after this one are the parts Godot is built from."
+msgstr ""
+"\n"
+"\n"
+"このあとのページは、Godotを構成する部品の一覧です。"
+
+#: credits.gd
+#, c-format
+msgid ""
+"Licence: %s\n"
+"\n"
+msgstr ""
+"ライセンス：%s\n"
+"\n"
+
+#: credits.gd
+msgid ""
+"The part that listens to your songs and works out what each instrument plays.\n"
+"\n"
+msgstr ""
+"曲を聞き取り、それぞれの楽器が何を演奏しているかを調べる部分です。\n"
+"\n"
+
+#: credits.gd
+msgid "The pages after this one are the packages in it, with their licences."
+msgstr "このあとのページは、含まれているパッケージとそのライセンスです。"
+
+#: credits.gd
+msgid ""
+"It isn't part of this copy of the game. It's made with:\n"
+"\n"
+msgstr ""
+"このゲームには同梱されていません。使用しているもの：\n"
+"\n"
+
+#: credits.gd
+msgid ""
+"\n"
+"The full version also has:\n"
+"\n"
+msgstr ""
+"\n"
+"フルバージョンにはさらに次のものが含まれます：\n"
+"\n"
+
+#: credits.gd
+msgid ""
+"What tells the game whether you played the right note on a guitar or bass learned from two collections of recordings, both shared under the Creative Commons Attribution 4.0 licence (creativecommons.org/licenses/by/4.0):\n"
+"\n"
+"GuitarSet, by Qingyang Xi, Rachel M. Bittner, Johan Pauwels, Xuzhou Ye and Juan P. Bello\n"
+"Guitar-TECHS, by Hegel Pedroza, Termeh Taheri, Wallace Abreu, Ryan Corey and Iran R. Roman\n"
+"\n"
+"The recordings themselves aren't in the game."
+msgstr ""
+"ギターやベースで正しい音が弾けたかを判定する機能は、2つの録音コレクションから学習しています。どちらもクリエイティブ・コモンズ 表示 4.0ライセンス（creativecommons.org/licenses/by/4.0）で公開されています：\n"
+"\n"
+"GuitarSet（Qingyang Xi、Rachel M. Bittner、Johan Pauwels、Xuzhou Ye、Juan P. Bello）\n"
+"Guitar-TECHS（Hegel Pedroza、Termeh Taheri、Wallace Abreu、Ryan Corey、Iran R. Roman）\n"
+"\n"
+"録音そのものはゲームに含まれていません。"
+
+#: credits.gd
+msgid ""
+"The analyser's own drum detector learned from two collections of recordings, both shared under the Creative Commons Attribution 4.0 licence (creativecommons.org/licenses/by/4.0):\n"
+"\n"
+"Groove MIDI Dataset, by Jon Gillick and others at Google Magenta\n"
+"StemGMD single hits, by Alessandro Ilario Mezza and others\n"
+"\n"
+"The recordings themselves aren't in the game."
+msgstr ""
+"解析ツール独自のドラム検出は、2つの録音コレクションから学習しています。どちらもクリエイティブ・コモンズ 表示 4.0ライセンス（creativecommons.org/licenses/by/4.0）で公開されています：\n"
+"\n"
+"Groove MIDI Dataset（Jon Gillickほか、Google Magenta）\n"
+"StemGMDの単発音（Alessandro Ilario Mezzaほか）\n"
+"\n"
+"録音そのものはゲームに含まれていません。"
+
+#: credits.gd
+msgid "The Android version adds the Kotlin standard library and the AndroidX libraries (Apache 2.0). The iPhone, iPad and Mac versions add godot-cpp (MIT)."
+msgstr "Android版には、Kotlin標準ライブラリとAndroidXライブラリ（Apache 2.0）が加わります。iPhone、iPad、Mac版には、godot-cpp（MIT）が加わります。"
+
+#: daily.gd
+msgid "Warm up with your next lesson"
+msgstr "次のレッスンでウォームアップ"
+
+#: daily.gd
+msgid "These went wrong last time: slowly at first"
+msgstr "前回つまずいた所を、まずはゆっくり"
+
+#: daily.gd
+#, c-format
+msgid "%d%% last time: grade %s is %d%%"
+msgstr "前回%d%%：ランク%sは%d%%から"
+
+#: daily.gd
+msgid "One you haven't played yet"
+msgstr "まだ演奏していない曲"
+
+#: daily.gd
+msgid "It's been a while"
+msgstr "久しぶりの曲"
+
+#: draw.gd
+msgid "Perfect"
+msgstr "PERFECT"
+
+#: draw.gd
+msgid "Great"
+msgstr "GREAT"
+
+#: draw.gd
+msgid "Good"
+msgstr "GOOD"
+
+#: draw.gd
+msgid "Miss"
+msgstr "MISS"
+
+#: draw.gd
+msgid "EARLY"
+msgstr "FAST"
+
+#: draw.gd
+msgid "LATE"
+msgstr "SLOW"
+
+#: engine_download.gd
+#: screens/library.gd
+#: screens/settings_screen.gd
+msgid "Looking for the song analyser…"
+msgstr "楽曲解析ツールを探しています…"
+
+#: engine_download.gd
+msgid "Couldn't reach the download."
+msgstr "ダウンロード先に接続できませんでした。"
+
+#: engine_download.gd
+msgid "Getting NVIDIA's terms…"
+msgstr "NVIDIAの利用規約を取得しています…"
+
+#: engine_download.gd
+#, c-format
+msgid "There isn't enough room on the disk: this needs %s."
+msgstr "ディスクの空き容量が足りません。必要な容量：%s。"
+
+#: engine_download.gd
+msgid "Stopped. It goes on from there next time."
+msgstr "停止しました。次回は続きから始まります。"
+
+#: engine_download.gd
+msgid "There's no song analyser to download for this computer yet."
+msgstr "このパソコン用の楽曲解析ツールは、まだダウンロードできません。"
+
+#: engine_download.gd
+msgid "The download stopped. It goes on from there next time."
+msgstr "ダウンロードが中断しました。次回は続きから始まります。"
+
+#: engine_download.gd
+msgid "Couldn't save the download: is the disk full?"
+msgstr "ダウンロードを保存できませんでした。ディスクがいっぱいではありませんか？"
+
+#: engine_download.gd
+msgid "Checking the download…"
+msgstr "ダウンロードを確認しています…"
+
+#: engine_download.gd
+msgid "The song analyser is ready."
+msgstr "楽曲解析ツールの準備ができました。"
+
+#: engine_download.gd
+msgid "Couldn't read the download."
+msgstr "ダウンロードしたファイルを読み込めませんでした。"
+
+#: engine_download.gd
+msgid "The download wasn't right, so it was thrown away. Try again."
+msgstr "ダウンロードしたファイルに問題があったため、破棄しました。もう一度お試しください。"
+
+#: engine_download.gd
+msgid "The song analyser that's there is in use. Close what uses it and try again."
+msgstr "今ある楽曲解析ツールは使用中です。使っているものを閉じて、もう一度お試しください。"
+
+#: fail_meter.gd
+#: screens/settings_screen.gd
+msgid "Forgiving"
+msgstr "甘め"
+
+#: fail_meter.gd
+#: screens/settings_screen.gd
+msgid "Normal"
+msgstr "ふつう"
+
+#: fail_meter.gd
+#: screens/settings_screen.gd
+msgid "Strict"
+msgstr "厳しめ"
+
+#: grade_badge.gd
+#, c-format
+msgid "Grade %s, full combo"
+msgstr "ランク%s、フルコンボ"
+
+#: grade_badge.gd
+#, c-format
+msgid "Grade %s"
+msgstr "ランク%s"
+
+#: grade_badge.gd
+msgid "FULL COMBO"
+msgstr "FULL COMBO"
+
+#: hands_free.gd
+#: instruments.gd
+msgid "Crash"
+msgstr "クラッシュ"
+
+#: hands_free.gd
+#: instruments.gd
+msgid "Ride"
+msgstr "ライド"
+
+#: hands_free.gd
+msgid "Floor tom"
+msgstr "フロアタム"
+
+#: hands_free.gd
+msgid "Highest key"
+msgstr "最高音の鍵盤"
+
+#: hands_free.gd
+msgid "Lowest key"
+msgstr "最低音の鍵盤"
+
+#: hands_free.gd
+msgid "Top right pad"
+msgstr "右上のパッド"
+
+#: hands_free.gd
+msgid "Top left pad"
+msgstr "左上のパッド"
+
+#: hands_free.gd
+msgid "Bottom right pad"
+msgstr "右下のパッド"
+
+#: hands_free.gd
+msgid "Lowest string, open"
+msgstr "最低音の開放弦"
+
+#: hands_free.gd
+msgid "Highest string, open"
+msgstr "最高音の開放弦"
+
+#: hands_free.gd
+#, c-format
+msgid "%s twice: %s"
+msgstr "%sを2回：%s"
+
+#: harmony.gd
+msgid "The tune"
+msgstr "メロディ"
+
+#: harmony.gd
+msgid "The harmony"
+msgstr "ハモリ"
+
+#: harmony.gd
+msgid "A third above"
+msgstr "3度上"
+
+#: harmony.gd
+msgid "A third below"
+msgstr "3度下"
+
+#: history_chart.gd
+#, c-format
+msgid "Accuracy of each run, oldest first: %s"
+msgstr "各プレイの精度（古い順）：%s"
+
+#: history_chart.gd
+msgid "Your progress shows here after a couple of plays"
+msgstr "何回か演奏すると、ここに上達の記録が出ます"
+
+#: importer.gd
+#: song_folders.gd
+#: song_media.gd
+#: take_file.gd
+msgid "There isn't enough room on the disk."
+msgstr "ディスクの空き容量が足りません。"
+
+#: importer.gd
+msgid "There isn't enough room on the disk. An import needs 400 MB."
+msgstr "ディスクの空き容量が足りません。取り込みには400 MB必要です。"
+
+#: importer.gd
+msgid "Starting the analysis engine"
+msgstr "楽曲解析ツールを起動中"
+
+#: importer.gd
+msgid "Could not start the analysis engine"
+msgstr "楽曲解析ツールを起動できませんでした"
+
+#: importer.gd
+msgid "The analysis failed"
+msgstr "解析に失敗しました"
+
+#: importer.gd
+#: screens/library.gd
+#, c-format
+msgid "%d BPM"
+msgstr "%d BPM"
+
+#: instruments.gd
+#: screens/welcome.gd
+msgid "Guitar"
+msgstr "ギター"
+
+#: instruments.gd
+#: screens/welcome.gd
+msgid "Bass"
+msgstr "ベース"
+
+#: instruments.gd
+#: screens/welcome.gd
+msgid "Keys"
+msgstr "キーボード"
+
+#: instruments.gd
+#: screens/settings_screen.gd
+#: screens/welcome.gd
+msgid "Drums"
+msgstr "ドラム"
+
+#: instruments.gd
+#: screens/welcome.gd
+msgid "Pads"
+msgstr "パッド"
+
+#: instruments.gd
+#: screens/welcome.gd
+msgid "Vocals"
+msgstr "ボーカル"
+
+#: instruments.gd
+msgid "key"
+msgstr "鍵盤"
+
+#: instruments.gd
+msgid "drum"
+msgstr "ドラム"
+
+#: instruments.gd
+msgid "pad"
+msgstr "パッド"
+
+#: instruments.gd
+msgid "string"
+msgstr "弦"
+
+#: instruments.gd
+msgid "note"
+msgstr "音"
+
+#: instruments.gd
+msgid "Easy"
+msgstr "EASY"
+
+#: instruments.gd
+msgid "Medium"
+msgstr "NORMAL"
+
+#: instruments.gd
+msgid "Hard"
+msgstr "HARD"
+
+#: instruments.gd
+msgid "6-string"
+msgstr "6弦"
+
+#: instruments.gd
+msgid "7-string"
+msgstr "7弦"
+
+#: instruments.gd
+msgid "8-string"
+msgstr "8弦"
+
+#: instruments.gd
+msgid "Ukulele"
+msgstr "ウクレレ"
+
+#: instruments.gd
+msgid "4-string"
+msgstr "4弦"
+
+#: instruments.gd
+msgid "5-string"
+msgstr "5弦"
+
+#: instruments.gd
+msgid "Hi-hat"
+msgstr "ハイハット"
+
+#: instruments.gd
+msgid "Snare"
+msgstr "スネア"
+
+#: instruments.gd
+msgid "Tom 1"
+msgstr "タム1"
+
+#: instruments.gd
+#: playfield.gd
+msgid "Kick"
+msgstr "キック"
+
+#: instruments.gd
+msgid "Tom 2"
+msgstr "タム2"
+
+#: instruments.gd
+msgid "Floor"
+msgstr "フロア"
+
+#: instruments.gd
+msgid "Alesis Nitro Max"
+msgstr "Alesis Nitro Max"
+
+#: instruments.gd
+msgid "Acoustic 5-piece"
+msgstr "生ドラム5点セット"
+
+#: instruments.gd
+msgid "Compact e-kit"
+msgstr "小型電子ドラム"
+
+#: lessons.gd
+msgid "Play each open string and turn its tuning peg until the needle sits in the middle. Low notes take a moment to read, so let each string ring."
+msgstr "開放弦を1本ずつ弾き、針が真ん中に来るまでペグを回します。低い音は読み取りに少し時間がかかるので、しっかり響かせてください。"
+
+#: lessons.gd
+msgid "Slowly, at your pace"
+msgstr "自分のペースでゆっくり"
+
+#: lessons.gd
+msgid "Now in time"
+msgstr "次はテンポに合わせて"
+
+#: lessons.gd
+msgid "Tune your guitar"
+msgstr "ギターをチューニング"
+
+#: lessons.gd
+msgid "Get every string in tune before you play."
+msgstr "弾く前に、すべての弦の音を合わせましょう。"
+
+#: lessons.gd
+msgid "Tune up"
+msgstr "チューニング"
+
+#: lessons.gd
+msgid "Open strings"
+msgstr "開放弦"
+
+#: lessons.gd
+msgid "Pick each string without fretting, from the thickest to the thinnest."
+msgstr "フレットを押さえずに、太い弦から細い弦まで1本ずつピッキングします。"
+
+#: lessons.gd
+msgid "Each lane is one string. Pick the string whose name is on the note."
+msgstr "1つのレーンが1本の弦です。ノーツに書かれた名前の弦を弾きましょう。"
+
+#: lessons.gd
+msgid "Same again, this time with the click. Pick on every beat."
+msgstr "同じことを、今度はクリックに合わせて。毎拍ピッキングします。"
+
+#: lessons.gd
+msgid "First frets"
+msgstr "はじめてのフレット"
+
+#: lessons.gd
+msgid "One finger per fret: index on 1, middle on 2, ring on 3, pinky on 4."
+msgstr "1フレットに指1本。人差し指が1、中指が2、薬指が3、小指が4です。"
+
+#: lessons.gd
+msgid "Press just behind the fret wire. Switch to Diagram view (F2) to see the neck."
+msgstr "フレットの金属のすぐ手前（ヘッド側）を押さえます。図表示（F2）に切り替えると指板が見えます。"
+
+#: lessons.gd
+msgid "Keep one finger per fret and play with the click."
+msgstr "1フレットに指1本を守って、クリックに合わせて弾きましょう。"
+
+#: lessons.gd
+msgid "Power chords"
+msgstr "パワーコード"
+
+#: lessons.gd
+msgid "Two-note chords that rock music is built on."
+msgstr "ロックの土台になる、2音のコードです。"
+
+#: lessons.gd
+msgid "Fret the two notes shown and strum only those strings."
+msgstr "表示された2音を押さえ、その弦だけを鳴らします。"
+
+#: lessons.gd
+msgid "Change shapes in time: two beats each."
+msgstr "テンポに合わせてコードチェンジ。2拍ずつです。"
+
+#: lessons.gd
+msgid "First chords: Em and G"
+msgstr "はじめてのコード：EmとG"
+
+#: lessons.gd
+msgid "Two open chords that sound great together."
+msgstr "続けて弾くと気持ちいい、2つのオープンコードです。"
+
+#: lessons.gd
+msgid "Em and G"
+msgstr "EmとG"
+
+#: lessons.gd
+msgid "Diagram view shows exactly where each finger goes. Strum all six strings."
+msgstr "図表示で、どの指をどこに置くかがわかります。6本の弦をすべて鳴らしましょう。"
+
+#: lessons.gd
+msgid "Strum once per bar, then change chord on the click."
+msgstr "1小節に1回ストロークし、クリックに合わせてコードチェンジします。"
+
+#: lessons.gd
+msgid "Four chords: G D Em C"
+msgstr "4つのコード：G D Em C"
+
+#: lessons.gd
+msgid "The progression behind countless songs."
+msgstr "数えきれないほどの曲で使われているコード進行です。"
+
+#: lessons.gd
+msgid "G D Em C"
+msgstr "G D Em C"
+
+#: lessons.gd
+msgid "Skip the strings marked as not played in the diagram."
+msgstr "図で「弾かない」印の付いた弦は鳴らしません。"
+
+#: lessons.gd
+msgid "Up to full speed: one strum per bar."
+msgstr "本来のテンポまで上げます。1小節に1ストローク。"
+
+#: lessons.gd
+msgid "Strumming: down and up"
+msgstr "ストローク：ダウンとアップ"
+
+#: lessons.gd
+msgid "A strumming pattern over G D Em C: down, down-up, up-down-up, a bar each."
+msgstr "G D Em Cで弾くストロークパターン。ダウン、ダウン・アップ、アップ・ダウン・アップで1小節です。"
+
+#: lessons.gd
+msgid "Strumming"
+msgstr "ストローク"
+
+#: lessons.gd
+msgid "Keep your hand moving down and up with the beat; strum on the gems."
+msgstr "拍に合わせて手を上下に振り続け、ノーツの所で弦を鳴らします。"
+
+#: lessons.gd
+msgid "The pattern in time, one bar per chord."
+msgstr "パターンをテンポに合わせて。1コード1小節です。"
+
+#: lessons.gd
+msgid "Playing with a capo"
+msgstr "カポを使って弾く"
+
+#: lessons.gd
+msgid "The four chords you know, two frets higher. A capo lets you play in a new key with the same shapes."
+msgstr "おなじみの4つのコードを、2フレット上で。カポを使えば、同じ押さえ方のまま別のキーで弾けます。"
+
+#: lessons.gd
+msgid "Capo 2"
+msgstr "カポ2"
+
+#: lessons.gd
+msgid "Put the capo on"
+msgstr "カポを付ける"
+
+#: lessons.gd
+msgid "Clamp it just behind the second fret wire, square across all six strings. The shapes stay G, D, Em and C, but they now sound as A, E, F#m and D."
+msgstr "2フレットの金属のすぐ手前に、6本の弦すべてにまっすぐかかるように挟みます。押さえ方はG、D、Em、Cのままですが、実際に鳴るのはA、E、F#m、Dです。"
+
+#: lessons.gd
+msgid "Check your tuning"
+msgstr "チューニングを確認"
+
+#: lessons.gd
+msgid "A capo pulls the strings a little sharp. Play each one with the capo on, and nudge any that are off."
+msgstr "カポを付けると、弦の音が少し高くなります。付けたまま1本ずつ弾いて、ずれている弦を直しましょう。"
+
+#: lessons.gd
+msgid "Count frets from the capo, not from the nut."
+msgstr "フレットは、ナットではなくカポから数えます。"
+
+#: lessons.gd
+msgid "One strum per beat, up to full speed."
+msgstr "1拍に1ストローク。本来のテンポまで上げます。"
+
+#: lessons.gd
+msgid "Hammer-ons and pull-offs"
+msgstr "ハンマリングとプリング"
+
+#: lessons.gd
+msgid "Three notes from a single pick: let your fretting hand do the rest."
+msgstr "1回のピッキングで3つの音。残りは弦を押さえる手に任せましょう。"
+
+#: lessons.gd
+msgid "Pick the open string. For h, bring a finger down hard on the fret. For p, pull it off sideways so the open string rings."
+msgstr "開放弦をピッキングします。hでは、指をフレットに強く打ち下ろします。pでは、指を横に引っかけるように離して開放弦を鳴らします。"
+
+#: lessons.gd
+msgid "Keep the three notes even, and as loud as each other."
+msgstr "3つの音の間隔と音量をそろえましょう。"
+
+#: lessons.gd
+msgid "Tune your bass"
+msgstr "ベースをチューニング"
+
+#: lessons.gd
+msgid "Pluck each string, thickest first."
+msgstr "太い弦から順に、1本ずつ弾きます。"
+
+#: lessons.gd
+msgid "Each lane is one string. Alternate your index and middle fingers."
+msgstr "1つのレーンが1本の弦です。人差し指と中指で交互に弾きましょう。"
+
+#: lessons.gd
+msgid "Now with the click, one note per beat."
+msgstr "次はクリックに合わせて、1拍に1音ずつ。"
+
+#: lessons.gd
+msgid "Root notes: E A B"
+msgstr "ルート音：E A B"
+
+#: lessons.gd
+msgid "Bass players hold the band together with roots."
+msgstr "ベースはルート音でバンドを支えます。"
+
+#: lessons.gd
+msgid "Root notes"
+msgstr "ルート音"
+
+#: lessons.gd
+msgid "Four notes on each root. B is the A string, fret 2."
+msgstr "ルートごとに4音ずつ。BはA弦の2フレットです。"
+
+#: lessons.gd
+msgid "Lock in with the click."
+msgstr "クリックにぴったり合わせましょう。"
+
+#: lessons.gd
+msgid "Eighth-note groove"
+msgstr "8分音符のグルーヴ"
+
+#: lessons.gd
+msgid "Two notes per beat, steady as a clock."
+msgstr "1拍に2音。時計のように正確に。"
+
+#: lessons.gd
+msgid "Two notes per click. Keep them even."
+msgstr "1クリックに2音。均等に弾きましょう。"
+
+#: lessons.gd
+msgid "Up to speed, nice and steady."
+msgstr "テンポを上げても、落ち着いて均等に。"
+
+#: lessons.gd
+msgid "Roots and fifths"
+msgstr "ルートと5度"
+
+#: lessons.gd
+msgid "Root, then the fifth: one string up, two frets along. Half of all bass lines start here."
+msgstr "ルートから5度へ。1本細い弦の、2フレット先です。ベースラインの半分はここから始まります。"
+
+#: lessons.gd
+msgid "Root, fifth, root, fifth. The fifth is always the same shape."
+msgstr "ルート、5度、ルート、5度。5度の押さえ方はいつも同じです。"
+
+#: lessons.gd
+msgid "Bounce between them with the click."
+msgstr "クリックに合わせて行き来しましょう。"
+
+#: lessons.gd
+msgid "Find middle C"
+msgstr "中央のCを見つける"
+
+#: lessons.gd
+msgid "Middle C is the white key just left of the two black keys, near the middle."
+msgstr "中央のC（ド）は、真ん中あたりにある2つ並んだ黒鍵の、すぐ左の白鍵です。"
+
+#: lessons.gd
+msgid "Middle C"
+msgstr "中央のC"
+
+#: lessons.gd
+msgid "Thumb on C, then D and E with your next fingers."
+msgstr "親指をCに、続く指をDとEに置きます。"
+
+#: lessons.gd
+msgid "Same notes with the click."
+msgstr "同じ音をクリックに合わせて。"
+
+#: lessons.gd
+msgid "C major scale"
+msgstr "Cメジャースケール"
+
+#: lessons.gd
+msgid "All the white keys from C to C. Tuck your thumb under after E."
+msgstr "CからCまでの白鍵すべて。Eのあとで親指をくぐらせます。"
+
+#: lessons.gd
+msgid "Fingers 1-2-3, thumb under to F, then 1-2-3-4-5."
+msgstr "1-2-3の指で弾き、親指をくぐらせてFへ。そこから1-2-3-4-5です。"
+
+#: lessons.gd
+msgid "Smooth and even."
+msgstr "なめらかに、均等に。"
+
+#: lessons.gd
+msgid "Chords: C, F and G"
+msgstr "コード：C、F、G"
+
+#: lessons.gd
+msgid "Three-note chords for your right hand. Harder difficulties add a bass note."
+msgstr "右手で弾く3和音です。難易度を上げるとベース音が加わります。"
+
+#: lessons.gd
+msgid "Press all three keys together."
+msgstr "3つの鍵盤を同時に押します。"
+
+#: lessons.gd
+msgid "Change chords on the first beat of each bar."
+msgstr "各小節の1拍目でコードを替えます。"
+
+#: lessons.gd
+msgid "Reading rhythms"
+msgstr "リズムを読む"
+
+#: lessons.gd
+msgid "Quarter notes, eighth notes and rests. Count \"1 and 2 and\" out loud as you play."
+msgstr "4分音符、8分音符、休符。弾きながら「1と2と」と声に出して数えましょう。"
+
+#: lessons.gd
+msgid "Rhythms"
+msgstr "リズム"
+
+#: lessons.gd
+msgid "The song waits for each note; feel where it falls in the count."
+msgstr "曲は1音ごとに待ってくれます。カウントのどこに入るかを感じましょう。"
+
+#: lessons.gd
+msgid "Now in time: rests are as important as notes."
+msgstr "次はテンポに合わせて。休符も音符と同じくらい大切です。"
+
+#: lessons.gd
+msgid "Find your pads"
+msgstr "パッドを見つける"
+
+#: lessons.gd
+msgid "Kick, snare and hi-hat live on the bottom-left pads of the Launchpad Drum layout."
+msgstr "キック、スネア、ハイハットは、Launchpadのドラムレイアウトの左下のパッドにあります。"
+
+#: lessons.gd
+msgid "Hit the pad that lights up."
+msgstr "光ったパッドを叩きましょう。"
+
+#: lessons.gd
+msgid "With the click this time."
+msgstr "今度はクリックに合わせて。"
+
+#: lessons.gd
+msgid "Kick and snare"
+msgstr "キックとスネア"
+
+#: lessons.gd
+msgid "The backbone of rock: kick on 1 and 3, snare on 2 and 4."
+msgstr "ロックの基本。キックは1拍目と3拍目、スネアは2拍目と4拍目です。"
+
+#: lessons.gd
+msgid "Each drum has its own track. Kick notes ride the middle track to the pedal."
+msgstr "ドラムごとに専用のレーンがあります。キックのノーツは、真ん中のレーンをペダルへ向かって進みます。"
+
+#: lessons.gd
+msgid "Hi-hat eighths"
+msgstr "8分のハイハット"
+
+#: lessons.gd
+msgid "Two even hi-hat hits per beat."
+msgstr "1拍に2回、均等にハイハットを叩きます。"
+
+#: lessons.gd
+msgid "Steady, even strokes."
+msgstr "落ち着いて、均等に叩きましょう。"
+
+#: lessons.gd
+msgid "Keep it even at full speed."
+msgstr "本来のテンポでも均等に。"
+
+#: lessons.gd
+msgid "Your first rock beat"
+msgstr "はじめての8ビート"
+
+#: lessons.gd
+msgid "Hi-hat eighths over kick and snare, with a crash to start."
+msgstr "キックとスネアに8分のハイハットを重ね、最初にクラッシュを入れます。"
+
+#: lessons.gd
+msgid "Rock beat"
+msgstr "8ビート"
+
+#: lessons.gd
+msgid "Put the hands and feet together slowly."
+msgstr "手と足をゆっくり組み合わせます。"
+
+#: lessons.gd
+msgid "Groove it up to speed."
+msgstr "グルーヴに乗せてテンポを上げましょう。"
+
+#: lessons.gd
+msgid "Reading rhythms: 4, 8, 16"
+msgstr "リズムを読む：4、8、16"
+
+#: lessons.gd
+msgid "One bar each of quarter notes, eighth notes and sixteenth notes on the snare."
+msgstr "スネアで、4分音符、8分音符、16分音符を1小節ずつ。"
+
+#: lessons.gd
+msgid "Alternate hands: right, left, right, left."
+msgstr "右、左、右、左と交互に叩きます。"
+
+#: lessons.gd
+msgid "Keep the hands even at speed."
+msgstr "テンポが上がっても左右をそろえましょう。"
+
+#: lessons.gd
+msgid "Your first fill"
+msgstr "はじめてのフィル"
+
+#: lessons.gd
+msgid "Three bars of beat, then a fill down the toms and a crash on the one."
+msgstr "ビートを3小節、そのあとタムを下りていくフィルを入れ、1拍目でクラッシュを叩きます。"
+
+#: lessons.gd
+msgid "First fill"
+msgstr "フィル"
+
+#: lessons.gd
+msgid "Play the fill slowly; the crash lands with the kick."
+msgstr "フィルをゆっくり叩きます。クラッシュはキックと同時です。"
+
+#: lessons.gd
+msgid "Beat, fill, crash, in time."
+msgstr "ビート、フィル、クラッシュをテンポに合わせて。"
+
+#: lessons.gd
+msgid "Open hi-hats"
+msgstr "オープンハイハット"
+
+#: lessons.gd
+msgid "A rock beat with the hi-hat open on the last eighth of every bar. Open notes are drawn as rings."
+msgstr "8ビートで、各小節の最後の8分だけハイハットを開きます。開く音はリングで表示されます。"
+
+#: lessons.gd
+msgid "Lift your foot off the hi-hat pedal for each ring, and press it down again for the next note. No pedal? Any hi-hat hit counts."
+msgstr "リングのたびにハイハットペダルから足を上げ、次の音でまた踏み込みます。ペダルがなければ、どのハイハットの音でもOKです。"
+
+#: lessons.gd
+msgid "For each ring, play the open hi-hat: on a Launchpad, the pad right above the closed one."
+msgstr "リングではオープンハイハットを叩きます。Launchpadでは、クローズのすぐ上のパッドです。"
+
+#: lessons.gd
+msgid "Let it ring, then cut it off on the one."
+msgstr "鳴らしたら、1拍目で止めます。"
+
+#: lessons.gd
+msgid "Match a note"
+msgstr "音を合わせる"
+
+#: lessons.gd
+msgid "Sing one steady \"ah\" and watch your dot settle on the bar. Any octave counts: sing where it's comfortable."
+msgstr "「アー」と一定の高さで歌い、点がバーに重なるのを見ましょう。オクターブは問いません。楽な高さで歌ってください。"
+
+#: lessons.gd
+msgid "The song waits until you find each note."
+msgstr "音が合うまで、曲は待ってくれます。"
+
+#: lessons.gd
+msgid "Now hold each one for its whole bar."
+msgstr "次は、それぞれをバーの長さいっぱいまで伸ばしましょう。"
+
+#: lessons.gd
+msgid "Up and down the scale"
+msgstr "音階を上り下り"
+
+#: lessons.gd
+msgid "Do, re, mi... up to the high do and back down, one step at a time."
+msgstr "ド、レ、ミ…と高いドまで上がり、また1音ずつ下ります。"
+
+#: lessons.gd
+msgid "Do re mi"
+msgstr "ドレミ"
+
+#: lessons.gd
+msgid "Find each step; the song waits for you."
+msgstr "1音ずつ見つけましょう。曲は待ってくれます。"
+
+#: lessons.gd
+msgid "Now in time with the click."
+msgstr "次はクリックに合わせて。"
+
+#: lessons.gd
+msgid "Hold it steady"
+msgstr "まっすぐ伸ばす"
+
+#: lessons.gd
+msgid "Long notes: keep the dot on the bar all the way to its end. Breathe between notes, not during them."
+msgstr "ロングトーンです。最後まで点をバーの上に保ちましょう。息継ぎは音の途中ではなく、音と音の間で。"
+
+#: lessons.gd
+msgid "Find the note, then hold it."
+msgstr "音を見つけたら、そのまま伸ばします。"
+
+#: lessons.gd
+msgid "Hold each note for its whole length."
+msgstr "どの音も最後まで伸ばしましょう。"
+
+#: lessons.gd
+msgid "Leaps"
+msgstr "音の跳躍"
+
+#: lessons.gd
+msgid "Jumps between notes: up a fifth, a third, a whole octave. Hear the next note in your head before you sing it."
+msgstr "5度、3度、1オクターブと音が跳びます。歌う前に、次の音を頭の中で鳴らしましょう。"
+
+#: lessons.gd
+msgid "Take each jump at your own pace."
+msgstr "自分のペースで1つずつ跳びましょう。"
+
+#: lessons.gd
+msgid "Now the jumps in time."
+msgstr "次は跳躍をテンポに合わせて。"
+
+#: lessons.gd
+msgid "A little tune"
+msgstr "小さなメロディ"
+
+#: lessons.gd
+msgid "A short melody with words: follow the bars and the lyrics underneath."
+msgstr "歌詞付きの短いメロディです。バーと、その下の歌詞を追いましょう。"
+
+#: lessons.gd
+msgid "Line by line; the song waits for each note."
+msgstr "1行ずつ。曲は1音ごとに待ってくれます。"
+
+#: lessons.gd
+msgid "Now the whole tune in time."
+msgstr "次はメロディ全体をテンポに合わせて。"
+
+#: lessons.gd
+msgid "Say it in time"
+msgstr "リズムに乗せて話す"
+
+#: lessons.gd
+msgid "Rap is rhythm: count out loud, first on the beat, then twice as fast. Rapped words are drawn as tall blocks."
+msgstr "ラップはリズムです。声に出して数えましょう。最初は拍に合わせて、次は倍の速さで。ラップの言葉は縦長のブロックで表示されます。"
+
+#: lessons.gd
+msgid "Say each word as its block reaches the line. Any pitch will do."
+msgstr "ブロックがラインに来たら、その言葉を言います。声の高さは自由です。"
+
+#: lessons.gd
+msgid "Now in time. Start each word sharply, right on its block."
+msgstr "次はテンポに合わせて。ブロックにぴったり合わせて、言葉の頭をはっきり出しましょう。"
+
+#: lessons.gd
+msgid "Sing in harmony"
+msgstr "ハモって歌う"
+
+#: lessons.gd
+msgid "Harmony is a second tune that fits the first. Here you sing a third above: learn your part, then hold it against the other one."
+msgstr "ハモリは、メロディに合わせるもう1つのメロディです。ここでは3度上を歌います。まず自分のパートを覚え、もう一方につられずに歌いましょう。"
+
+#: lessons.gd
+msgid "Learn your part"
+msgstr "自分のパートを覚える"
+
+#: lessons.gd
+msgid "The tone sings your part, and the song waits for you. The thin line below is the tune."
+msgstr "ガイド音が自分のパートを歌い、曲は待ってくれます。下の細い線がメロディです。"
+
+#: lessons.gd
+msgid "With the tune"
+msgstr "メロディと一緒に"
+
+#: lessons.gd
+msgid "Now the tone sings both. Listen for how your notes sit on top."
+msgstr "ガイド音が両方を歌います。自分の音が上に重なる感じを聴きましょう。"
+
+#: lessons.gd
+msgid "On your own"
+msgstr "ひとりで"
+
+#: lessons.gd
+msgid "The tone sings only the tune. Hold your own line. If you slide onto the tune, find your first note again."
+msgstr "ガイド音はメロディだけを歌います。自分のパートを保ちましょう。メロディにつられたら、最初の音を探し直してください。"
+
+#: lessons.gd
+#, c-format
+msgid "This song is in %s at about %d BPM."
+msgstr "この曲のキーは%s、テンポは約%d BPMです。"
+
+#: lessons.gd
+#, c-format
+msgid "It uses these chords: %s."
+msgstr "使われているコード：%s。"
+
+#: lessons.gd
+msgid "About this song"
+msgstr "この曲について"
+
+#: lessons.gd
+#, c-format
+msgid "The recording is tuned to A = %s Hz."
+msgstr "録音はA＝%s Hzでチューニングされています。"
+
+#: lessons.gd
+#, c-format
+msgid "Tune to %s (%s)."
+msgstr "%s（%s）にチューニングしましょう。"
+
+#: lessons.gd
+#, c-format
+msgid "%s: slowly"
+msgstr "%s：ゆっくり"
+
+#: lessons.gd
+msgid "Take it at your own pace: the song waits for each note."
+msgstr "自分のペースでどうぞ。曲は1音ごとに待ってくれます。"
+
+#: lessons.gd
+#, c-format
+msgid "%s: up to speed"
+msgstr "%s：テンポアップ"
+
+#: lessons.gd
+#, c-format
+msgid "Each clean pass (90 %) speeds the song up 5 % until it's at full speed."
+msgstr "きれいに通せるたび（90%以上）に5%ずつ速くなり、本来のテンポまで上がります。"
+
+#: lessons.gd
+msgid "Now join the two sections together."
+msgstr "2つのセクションをつなげましょう。"
+
+#: lessons.gd
+msgid "The whole song"
+msgstr "曲全体"
+
+#: lessons.gd
+msgid "Play it from start to finish."
+msgstr "最初から最後まで通して演奏します。"
+
+#: lessons.gd
+#, c-format
+msgid "Learn: %s"
+msgstr "覚える：%s"
+
+#: lessons.gd
+msgid "A guided walkthrough of this song."
+msgstr "この曲のガイド付き練習です。"
+
+#: main.gd
+msgid "Those notes don't fit this recording. Is it the same song, and the same version of it?"
+msgstr "この音符は録音と合いません。同じ曲の、同じバージョンですか？"
+
+#: main.gd
+#: screens/library.gd
+#, c-format
+msgid "Couldn't use those notes: %s"
+msgstr "この音符は使えませんでした：%s"
+
+#: main.gd
+msgid "Your audio input was disconnected."
+msgstr "オーディオ入力が切断されました。"
+
+#: main.gd
+msgid "Your audio input is back."
+msgstr "オーディオ入力が復帰しました。"
+
+#: main.gd
+#: screens/achievements.gd
+#: screens/band.gd
+#: screens/credits_screen.gd
+#: screens/daily_screen.gd
+#: screens/kit_editor.gd
+#: screens/lessons.gd
+#: screens/library.gd
+#: screens/play/lesson_guide.gd
+#: screens/progress_screen.gd
+#: screens/setlists_screen.gd
+#: screens/settings_screen.gd
+#: screens/welcome.gd
+msgid "Back"
+msgstr "戻る"
+
+#: main.gd
+#: screens/calibrate.gd
+#: screens/editor.gd
+#: screens/library.gd
+#: screens/notes_dialog.gd
+#: screens/play/saving.gd
+#: screens/progress_screen.gd
+#: screens/setlists_screen.gd
+msgid "Cancel"
+msgstr "キャンセル"
+
+#: main.gd
+#: screens/play/pause_menu.gd
+msgid "Quit to songs"
+msgstr "曲一覧に戻る"
+
+#: main.gd
+#: screens/band.gd
+#: screens/play/lesson_guide.gd
+#: screens/play/results.gd
+msgid "Back to songs"
+msgstr "曲一覧に戻る"
+
+#: main.gd
+#, c-format
+msgid "Achievement unlocked: %s"
+msgstr "実績解除：%s"
+
+#: main.gd
+msgid "That song isn't in your library any more, so this step is skipped."
+msgstr "その曲はもうライブラリにないため、このステップはスキップします。"
+
+#: main.gd
+msgid "Importing audio works on computers. On this device, add song folders made on a computer."
+msgstr "音声の取り込みはパソコン用の機能です。この端末では、パソコンで作った曲フォルダを追加してください。"
+
+#: main.gd
+msgid "Riffline can't import those. It takes audio, MIDI files, Guitar Pro tabs and MusicXML scores."
+msgstr "この形式は取り込めません。対応しているのは、音声ファイル、MIDIファイル、Guitar Proのタブ譜、MusicXMLの楽譜です。"
+
+#: main.gd
+msgid "Riffline's song analyser isn't set up on this computer yet. See \"Importing songs\" in the README, or set its command in Settings."
+msgstr "このパソコンでは、Rifflineの楽曲解析ツールがまだ設定されていません。READMEの「Importing songs」を見るか、設定でコマンドを指定してください。"
+
+#: main.gd
+#: screens/library.gd
+#, c-format
+msgid "Importing %d song. Keep playing while it works."
+msgid_plural "Importing %d songs. Keep playing while it works."
+msgstr[0] "%d曲を取り込み中。そのまま演奏を続けられます。"
+
+#: main.gd
+#, c-format
+msgid ""
+"Importing %s%s\n"
+"%s"
+msgstr ""
+"取り込み中：%s%s\n"
+"%s"
+
+#: main.gd
+#, c-format
+msgid ""
+"Notes from %s%s\n"
+"%s"
+msgstr ""
+"音符を読み込み中：%s%s\n"
+"%s"
+
+#: main.gd
+#, c-format
+msgid "   (+%d waiting)"
+msgstr "   （ほか%d件待ち）"
+
+#: main.gd
+#, c-format
+msgid "Copying %s"
+msgstr "コピー中：%s"
+
+#: main.gd
+#, c-format
+msgid "Added %s:  %s"
+msgstr "「%s」を追加しました：  %s"
+
+#: main.gd
+#, c-format
+msgid "and %d more"
+msgstr "ほか%d件"
+
+#: main.gd
+#, c-format
+msgid ""
+"The game was closed before these songs were ready:\n"
+"\n"
+"%s\n"
+"\n"
+"Import them now?"
+msgstr ""
+"次の曲の準備が終わる前にゲームが閉じられました：\n"
+"\n"
+"%s\n"
+"\n"
+"今すぐ取り込みますか？"
+
+#: main.gd
+msgid "Import"
+msgstr "取り込む"
+
+#: main.gd
+msgid "Not now"
+msgstr "あとで"
+
+#: main.gd
+#, c-format
+msgid "Couldn't import %s: %s"
+msgstr "「%s」を取り込めませんでした：%s"
+
+#: main.gd
+msgid "Playing into a microphone? Use headphones: the game's notes are hard to tell from yours."
+msgstr "マイクで音を拾っていますか？ヘッドホンを使いましょう。ゲームの音と自分の音は聞き分けにくいためです。"
+
+#: main.gd
+msgid "Playing into a microphone? Headphones keep the cues out of it."
+msgstr "マイクで音を拾っていますか？ヘッドホンなら合図の音がマイクに入りません。"
+
+#: main.gd
+msgid "Couldn't save everything. Is the disk full?"
+msgstr "一部を保存できませんでした。ディスクがいっぱいではありませんか？"
+
+#: main.gd
+msgid "OK"
+msgstr "OK"
+
+#: main.gd
+#, c-format
+msgid "\"%s\" was damaged. The analyser's version is back, without the fixes made to it."
+msgstr "「%s」が壊れていました。解析ツールの譜面に戻したため、修正した内容は失われました。"
+
+#: main.gd
+#, c-format
+msgid "\"%s\" was damaged. Its chart is back as it was saved the time before."
+msgstr "「%s」が壊れていました。譜面を1つ前に保存した状態に戻しました。"
+
+#: main.gd
+#, c-format
+msgid "\"%s\" can't be opened any more: its chart is damaged. Please import it again."
+msgstr "「%s」は譜面が壊れていて、もう開けません。もう一度取り込んでください。"
+
+#: main.gd
+msgid "Your scores"
+msgstr "スコア"
+
+#: main.gd
+msgid "Your settings"
+msgstr "設定"
+
+#: main.gd
+msgid "Your achievements"
+msgstr "実績"
+
+#: main.gd
+msgid "Your setlists"
+msgstr "セットリスト"
+
+#: main.gd
+#, c-format
+msgid "%s: the file was damaged. The copy from just before is back, so at most the latest change is missing."
+msgstr "%s：ファイルが壊れていました。直前のコピーに戻したので、失われたとしても最後の変更だけです。"
+
+#: main.gd
+#, c-format
+msgid "%s: the file is damaged and can't be read. It's kept as %s, and a new one is begun."
+msgstr "%s：ファイルが壊れていて読み込めません。%sとして残し、新しいファイルを作りました。"
+
+#: main.gd
+#: screens/editor.gd
+msgid "Undo"
+msgstr "元に戻す"
+
+#: main.gd
+#: screens/get_songs.gd
+#: screens/menu.gd
+#: screens/progress_screen.gd
+msgid "Progress"
+msgstr "記録"
+
+#: midi_export.gd
+#: musicxml_export.gd
+#: take_file.gd
+#, c-format
+msgid "Couldn't write %s (%s)."
+msgstr "「%s」に書き込めませんでした（%s）。"
+
+#: playfield.gd
+#: targets.gd
+#, c-format
+msgid "%s string"
+msgstr "%s弦"
+
+#: playfield.gd
+msgid "Waiting for you: play the highlighted note"
+msgstr "曲が待っています：光るノーツを弾こう"
+
+#: playfield.gd
+msgid "together"
+msgstr "同時に"
+
+#: playfield.gd
+msgid "hit"
+msgstr "叩く"
+
+#: playfield.gd
+#: targets.gd
+#, c-format
+msgid "%s chord"
+msgstr "%sコード"
+
+#: playfield.gd
+msgid "Kick = the bar across the lanes"
+msgstr "キック＝レーンを横切るバー"
+
+#: playfield.gd
+msgid "No more notes"
+msgstr "ノーツはここまで"
+
+#: playfield.gd
+msgid "NEXT"
+msgstr "次"
+
+#: playfield.gd
+#, c-format
+msgid "CAPO %d"
+msgstr "カポ%d"
+
+#: playfield.gd
+msgid "Waiting for you: hit the glowing drum"
+msgstr "曲が待っています：光るドラムを叩こう"
+
+#: playfield.gd
+msgid "No lyrics for this song yet: add them in the song list (Lyrics…)"
+msgstr "この曲にはまだ歌詞がありません。曲一覧の「歌詞…」から追加できます"
+
+#: playfield.gd
+#, c-format
+msgid "THEN   %s"
+msgstr "その次   %s"
+
+#: playfield.gd
+#: screens/calibrate.gd
+#: screens/play/results.gd
+#, c-format
+msgid "Next: %s"
+msgstr "次：%s"
+
+#: playfield.gd
+msgid "Waiting for you: press the lit pads"
+msgstr "曲が待っています：光るパッドを押そう"
+
+#: playfield.gd
+msgid "LEVEL"
+msgstr "同点"
+
+#: playfield.gd
+msgid "VS YOUR BEST"
+msgstr "自己ベスト比"
+
+#: playfield.gd
+#, c-format
+msgid "STREAK %d"
+msgstr "コンボ %d"
+
+#: playfield.gd
+#, c-format
+msgid "STREAK %d   ·   BEST %d"
+msgstr "コンボ %d   ·   最大 %d"
+
+#: playfield.gd
+#, c-format
+msgid "   ·   SPEED %d%%"
+msgstr "   ·   速度 %d%%"
+
+#: playfield.gd
+msgid "LOW"
+msgstr "ピンチ"
+
+#: practice_calendar.gd
+#: screens/calibrate.gd
+#, c-format
+msgid "%d min"
+msgstr "%d分"
+
+#: practice_calendar.gd
+msgid "no practice"
+msgstr "練習なし"
+
+#: practice_calendar.gd
+#, c-format
+msgid "Practised on %d day of the last %d weeks"
+msgid_plural "Practised on %d days of the last %d weeks"
+msgstr[0] "練習した日数：%d日（過去%d週間）"
+
+#: practice_calendar.gd
+msgid "JAN"
+msgstr "1月"
+
+#: practice_calendar.gd
+msgid "FEB"
+msgstr "2月"
+
+#: practice_calendar.gd
+msgid "MAR"
+msgstr "3月"
+
+#: practice_calendar.gd
+msgid "APR"
+msgstr "4月"
+
+#: practice_calendar.gd
+msgid "MAY"
+msgstr "5月"
+
+#: practice_calendar.gd
+msgid "JUN"
+msgstr "6月"
+
+#: practice_calendar.gd
+msgid "JUL"
+msgstr "7月"
+
+#: practice_calendar.gd
+msgid "AUG"
+msgstr "8月"
+
+#: practice_calendar.gd
+msgid "SEP"
+msgstr "9月"
+
+#: practice_calendar.gd
+msgid "OCT"
+msgstr "10月"
+
+#: practice_calendar.gd
+msgid "NOV"
+msgstr "11月"
+
+#: practice_calendar.gd
+msgid "DEC"
+msgstr "12月"
+
+#: practice_calendar.gd
+msgid "MON"
+msgstr "月"
+
+#: practice_calendar.gd
+msgid "WED"
+msgstr "水"
+
+#: practice_calendar.gd
+msgid "FRI"
+msgstr "金"
+
+#: practice_calendar.gd
+msgid "SUN"
+msgstr "日"
+
+#: rating_dots.gd
+#, c-format
+msgid "How hard: %d of 5"
+msgstr "難しさ：%d / 5"
+
+#: screens/achievements.gd
+#, c-format
+msgid "Achievements  ·  %d of %d"
+msgstr "実績  ·  %d / %d"
+
+#: screens/achievements.gd
+#, c-format
+msgid "Earned %s"
+msgstr "解除日：%s"
+
+#: screens/band.gd
+msgid "Any MIDI instrument"
+msgstr "すべてのMIDI楽器"
+
+#: screens/band.gd
+msgid "MIDI drum channel (10): e-kits"
+msgstr "MIDIドラムチャンネル（10）：電子ドラム"
+
+#: screens/band.gd
+msgid "MIDI channels except 10: keyboards"
+msgstr "10以外のMIDIチャンネル：キーボード"
+
+#: screens/band.gd
+msgid "Audio input 1 (guitar, bass, mic)"
+msgstr "オーディオ入力1（ギター、ベース、マイク）"
+
+#: screens/band.gd
+msgid "Audio input 2"
+msgstr "オーディオ入力2"
+
+#: screens/band.gd
+msgid "Computer keyboard"
+msgstr "PCキーボード"
+
+#: screens/band.gd
+#, c-format
+msgid "Band: %s"
+msgstr "バンド：%s"
+
+#: screens/band.gd
+msgid "Each player picks an instrument and where it comes in. Everyone hears the song; your parts are turned down in it."
+msgstr "プレイヤーごとに、楽器とその入力元を選びます。曲は全員に聞こえ、演奏するパートの音は小さくなります。"
+
+#: screens/band.gd
+#, c-format
+msgid "Player %d"
+msgstr "プレイヤー%d"
+
+#: screens/band.gd
+#, c-format
+msgid "Sings: %s"
+msgstr "歌：%s"
+
+#: screens/band.gd
+#: screens/library.gd
+#: screens/setlists_screen.gd
+msgid "Remove"
+msgstr "削除"
+
+#: screens/band.gd
+msgid "Add a player"
+msgstr "プレイヤーを追加"
+
+#: screens/band.gd
+#: screens/calibrate.gd
+#: screens/daily_screen.gd
+msgid "Start"
+msgstr "スタート"
+
+#: screens/band.gd
+#: screens/editor.gd
+#: screens/play.gd
+#, c-format
+msgid "Highway: %s"
+msgstr "レーン：%s"
+
+#: screens/band.gd
+#, c-format
+msgid "Player %d  ·  %s"
+msgstr "プレイヤー%d  ·  %s"
+
+#: screens/band.gd
+#: screens/play/pause_menu.gd
+msgid "Paused"
+msgstr "ポーズ中"
+
+#: screens/band.gd
+#: screens/play/pause_menu.gd
+msgid "Resume"
+msgstr "再開"
+
+#: screens/band.gd
+#: screens/play/pause_menu.gd
+msgid "Restart"
+msgstr "最初から"
+
+#: screens/band.gd
+#, c-format
+msgid "Band score  %s"
+msgstr "バンドスコア  %s"
+
+#: screens/band.gd
+#: screens/play/results.gd
+msgid "Play again"
+msgstr "もう一度"
+
+#: screens/band.gd
+#: screens/library.gd
+#: screens/play/results.gd
+#: screens/setlist_results.gd
+msgid "Songs"
+msgstr "曲一覧"
+
+#: screens/band.gd
+#: screens/play/results.gd
+#: screens/setlist_results.gd
+#, c-format
+msgid "Score %s"
+msgstr "スコア %s"
+
+#: screens/band.gd
+#: screens/play/results.gd
+#, c-format
+msgid "Best streak %d"
+msgstr "最大コンボ %d"
+
+#: screens/band.gd
+msgid "★ Top of the band"
+msgstr "★ バンド内トップ"
+
+#: screens/calibrate.gd
+#, c-format
+msgid "Tune input delay: %s"
+msgstr "入力遅延を測定：%s"
+
+#: screens/calibrate.gd
+#, c-format
+msgid "Skipping %s: it wasn't heard enough"
+msgstr "%sをスキップします。音を十分に聞き取れませんでした"
+
+#: screens/calibrate.gd
+#, c-format
+msgid "%s again: %d of %d readings so far"
+msgstr "%sをもう一度：これまでに%d / %d回測定"
+
+#: screens/calibrate.gd
+#, c-format
+msgid "%+d ms"
+msgstr "%+d ms"
+
+#: screens/calibrate.gd
+#, c-format
+msgid "That was %s: play %s"
+msgstr "今のは%sです。%sを鳴らしてください"
+
+#: screens/calibrate.gd
+msgid "something else"
+msgstr "別の音"
+
+#: screens/calibrate.gd
+#, c-format
+msgid "Skipped %s"
+msgstr "%sをスキップしました"
+
+#: screens/calibrate.gd
+#, c-format
+msgid "%s input delay set to %d ms"
+msgstr "%sの入力遅延を%d msに設定しました"
+
+#: screens/calibrate.gd
+msgid "drum and cymbal"
+msgstr "ドラムとシンバル"
+
+#: screens/calibrate.gd
+#, c-format
+msgid "Notes fall down a track in time with a click. Play each one as it reaches the line, on the click. Every %s is played %d times, then you move to the next; anything that isn't heard comes round again. The game then knows how late your %s reaches it, and corrects for it."
+msgstr "クリックに合わせて、ノーツがレーンを下りてきます。ラインに届いた瞬間、クリックと同時に鳴らしてください。%s1つにつき%d回鳴らすと次へ進み、聞き取れなかったものはもう一度出てきます。これで%sの音がどれだけ遅れて届くかがわかり、自動で補正されます。"
+
+#: screens/calibrate.gd
+#, c-format
+msgid "%d to play · about %s"
+msgstr "全%d個 · 約%s"
+
+#: screens/calibrate.gd
+#, c-format
+msgid "%d seconds"
+msgstr "%d秒"
+
+#: screens/calibrate.gd
+msgid "Play the open strings. Tune up first (Learn this song has a tuner), and keep the other strings quiet."
+msgstr "開放弦を弾きます。先にチューニングを済ませ（「この曲を覚える」にチューナーがあります）、ほかの弦は鳴らさないようにしてください。"
+
+#: screens/calibrate.gd
+msgid "To sing along to the click, use headphones, so the microphone doesn't hear it."
+msgstr "クリックに合わせて歌うときは、マイクがクリックを拾わないようにヘッドホンを使ってください。"
+
+#: screens/calibrate.gd
+msgid "You can skip one you don't have, or finish early: what's been measured is kept."
+msgstr "持っていないものはスキップできます。途中で終えても、そこまでの測定結果は残ります。"
+
+#: screens/calibrate.gd
+msgid "With a microphone that hears your loudspeakers, the game can measure by itself: it plays a few peeps, and you don't play anything."
+msgstr "スピーカーの音がマイクに入る環境なら、ゲームが自動で測定できます。短い音が何度か鳴るだけで、演奏は不要です。"
+
+#: screens/calibrate.gd
+msgid "Measure by itself"
+msgstr "自動で測定"
+
+#: screens/calibrate.gd
+msgid "Skip this one"
+msgstr "スキップ"
+
+#: screens/calibrate.gd
+msgid "Finish now"
+msgstr "ここで終了"
+
+#: screens/calibrate.gd
+msgid "The microphone didn't hear the loudspeakers"
+msgstr "マイクがスピーカーの音を拾えませんでした"
+
+#: screens/calibrate.gd
+msgid "Turn them up, or bring the microphone closer. With headphones or a cable, measure by playing along to the click."
+msgstr "スピーカーの音量を上げるか、マイクを近づけてください。ヘッドホンやケーブル接続の場合は、クリックに合わせて演奏して測定します。"
+
+#: screens/calibrate.gd
+msgid "Nothing was heard"
+msgstr "何も聞こえませんでした"
+
+#: screens/calibrate.gd
+#, c-format
+msgid "Check that your %s is connected (Settings shows what's found) and try again."
+msgstr "%sが接続されているか確認して（見つかった機器は設定に表示されます）、もう一度お試しください。"
+
+#: screens/calibrate.gd
+#, c-format
+msgid "Your keys reach the game %d ms late"
+msgstr "キーボードの遅れは%d msです"
+
+#: screens/calibrate.gd
+#, c-format
+msgid "Your drums reach the game %d ms late"
+msgstr "ドラムの遅れは%d msです"
+
+#: screens/calibrate.gd
+#, c-format
+msgid "Your pads reach the game %d ms late"
+msgstr "パッドの遅れは%d msです"
+
+#: screens/calibrate.gd
+#, c-format
+msgid "Your guitar reaches the game %d ms late"
+msgstr "ギターの遅れは%d msです"
+
+#: screens/calibrate.gd
+#, c-format
+msgid "Your bass reaches the game %d ms late"
+msgstr "ベースの遅れは%d msです"
+
+#: screens/calibrate.gd
+#, c-format
+msgid "Your voice reaches the game %d ms late"
+msgstr "歌声の遅れは%d msです"
+
+#: screens/calibrate.gd
+msgid "That's how long sound takes out of your loudspeakers and back in through the microphone. Saving takes it off every note you play."
+msgstr "スピーカーから出た音が、マイクに戻ってくるまでの時間です。保存すると、演奏するすべての音からこの分を差し引きます。"
+
+#: screens/calibrate.gd
+#, c-format
+msgid "From %d readings, give or take %d ms. Saving takes this off every note you play, with a correction for each %s that differs."
+msgstr "%d回の測定で、ばらつきは±%d msです。保存すると、演奏するすべての音からこの分を差し引き、ずれのある%sは個別に補正します。"
+
+#: screens/calibrate.gd
+#: screens/settings_screen.gd
+msgid "Input delay"
+msgstr "入力遅延"
+
+#: screens/calibrate.gd
+#, c-format
+msgid "%s   %d ms%s"
+msgstr "%s   %d ms%s"
+
+#: screens/calibrate.gd
+#, c-format
+msgid "%s   skipped"
+msgstr "%s   スキップ"
+
+#: screens/calibrate.gd
+#: screens/play/results.gd
+msgid "Try again"
+msgstr "もう一度"
+
+#: screens/calibrate.gd
+#: screens/editor.gd
+#: screens/kit_editor.gd
+#: screens/library.gd
+msgid "Save"
+msgstr "保存"
+
+#: screens/calibrate.gd
+msgid "play on the click"
+msgstr "クリックに合わせて"
+
+#: screens/calibrate.gd
+msgid "Get ready: play on the clicks"
+msgstr "準備：クリックに合わせて鳴らします"
+
+#: screens/calibrate.gd
+#: screens/settings_screen.gd
+msgid "Now"
+msgstr "今"
+
+#: screens/calibrate.gd
+#, c-format
+msgid "%d of %d done"
+msgstr "%d / %d 完了"
+
+#: screens/calibrate.gd
+#, c-format
+msgid "So far: %d ms late"
+msgstr "今のところ：%d msの遅れ"
+
+#: screens/calibrate.gd
+#, c-format
+msgid "give or take %d ms, from %d readings"
+msgstr "±%d ms、測定%d回"
+
+#: screens/calibrate.gd
+msgid "Listening to the loudspeakers…"
+msgstr "スピーカーの音を聞いています…"
+
+#: screens/calibrate.gd
+msgid "You don't have to play anything."
+msgstr "何も演奏しなくて大丈夫です。"
+
+#: screens/credits_screen.gd
+msgid "Credits and licences"
+msgstr "クレジットとライセンス"
+
+#: screens/credits_screen.gd
+#: screens/menu.gd
+#: screens/settings_screen.gd
+msgid "Credits"
+msgstr "クレジット"
+
+#: screens/daily_screen.gd
+#: screens/menu.gd
+msgid "Today's practice"
+msgstr "今日の練習"
+
+#: screens/daily_screen.gd
+#, c-format
+msgid "About ten minutes on %s."
+msgstr "%sを約10分。"
+
+#: screens/daily_screen.gd
+#, c-format
+msgid "Nothing to suggest for %s yet: add a song with that part."
+msgstr "%sのおすすめはまだありません。このパートがある曲を追加しましょう。"
+
+#: screens/daily_screen.gd
+#, c-format
+msgid "That's today done. %d days in a row!"
+msgstr "今日の練習は完了です。%d日連続！"
+
+#: screens/daily_screen.gd
+msgid "That's today done. See you tomorrow."
+msgstr "今日の練習は完了です。また明日。"
+
+#: screens/daily_screen.gd
+#: screens/play/lesson_guide.gd
+msgid "Next step"
+msgstr "次のステップ"
+
+#: screens/daily_screen.gd
+msgid "Choose a song"
+msgstr "曲を選ぶ"
+
+#: screens/daily_screen.gd
+#: screens/editor.gd
+#: screens/get_songs.gd
+#: screens/library.gd
+#: the_song_analyser
+msgid "Done"
+msgstr "完了"
+
+#: screens/daily_screen.gd
+msgid "Warm-up"
+msgstr "ウォームアップ"
+
+#: screens/daily_screen.gd
+msgid "The hard part"
+msgstr "難しい所"
+
+#: screens/daily_screen.gd
+msgid "Play a song"
+msgstr "曲を演奏"
+
+#: screens/daily_screen.gd
+msgid "Again"
+msgstr "もう一度"
+
+#: screens/editor/bar_tools.gd
+msgid "This song's bars aren't known. Put its beat right first (Beat and bars)."
+msgstr "この曲は小節がわかっていません。先に「拍と小節」で拍を直してください。"
+
+#: screens/editor/bar_tools.gd
+msgid "Click a bar, then another to take all between them."
+msgstr "小節をクリックし、別の小節をクリックすると、その間がすべて選ばれます。"
+
+#: screens/editor/bar_tools.gd
+msgid "Copy"
+msgstr "コピー"
+
+#: screens/editor/bar_tools.gd
+msgid "Paste here"
+msgstr "ここに貼り付け"
+
+#: screens/editor/bar_tools.gd
+msgid "Empty them"
+msgstr "空にする"
+
+#: screens/editor/bar_tools.gd
+msgid "Octave lower"
+msgstr "オクターブ下"
+
+#: screens/editor/bar_tools.gd
+msgid "Octave higher"
+msgstr "オクターブ上"
+
+#: screens/editor/bar_tools.gd
+msgid "Only its chords"
+msgstr "コードだけ"
+
+#: screens/editor/bar_tools.gd
+msgid "The notes go, and the chords written there are strummed on the beat."
+msgstr "ノーツを消し、そこに書かれたコードを拍ごとにストロークします。"
+
+#: screens/editor/bar_tools.gd
+msgid "Loop them"
+msgstr "ループ"
+
+#: screens/editor/bar_tools.gd
+msgid "Change every"
+msgstr "すべての"
+
+#: screens/editor/bar_tools.gd
+msgid "to"
+msgstr "→"
+
+#: screens/editor/bar_tools.gd
+msgid "Change"
+msgstr "変更"
+
+#: screens/editor/bar_tools.gd
+msgid "Sing them in"
+msgstr "歌って入力"
+
+#: screens/editor/bar_tools.gd
+msgid "Play them in"
+msgstr "弾いて入力"
+
+#: screens/editor/bar_tools.gd
+#: screens/settings_screen.gd
+msgid "Stop"
+msgstr "停止"
+
+#: screens/editor/bar_tools.gd
+msgid "Record"
+msgstr "録音"
+
+#: screens/editor/bar_tools.gd
+msgid "To sixteenths"
+msgstr "16分音符に"
+
+#: screens/editor/bar_tools.gd
+msgid "To triplets"
+msgstr "3連符に"
+
+#: screens/editor/bar_tools.gd
+msgid "As I sing"
+msgstr "歌ったまま"
+
+#: screens/editor/bar_tools.gd
+msgid "As I play"
+msgstr "弾いたまま"
+
+#: screens/editor/bar_tools.gd
+msgid "Single notes"
+msgstr "単音"
+
+#: screens/editor/bar_tools.gd
+msgid "Strums"
+msgstr "ストローク"
+
+#: screens/editor/bar_tools.gd
+msgid "What you're going to play. A strum becomes the chord it sounds like, out of the ones in this part."
+msgstr "何を弾くかを選びます。ストロークは、このパートにあるコードのうち、最も近く聞こえるものになります。"
+
+#: screens/editor/bar_tools.gd
+msgid "Writing it down…"
+msgstr "書き起こし中…"
+
+#: screens/editor/bar_tools.gd
+msgid "Get ready: a bar of the song comes first."
+msgstr "準備してください。先に曲が1小節流れます。"
+
+#: screens/editor/bar_tools.gd
+msgid "The song plays a bar before these, then sing along. Your tune replaces what's there (Undo brings it back); the words stay."
+msgstr "曲は選んだ小節の1小節前から流れるので、合わせて歌ってください。今あるメロディは置き換わります（「元に戻す」で戻せます）。歌詞はそのままです。"
+
+#: screens/editor/bar_tools.gd
+msgid "Loudspeakers are fine: the song is taken out of the recording."
+msgstr "スピーカーのままで大丈夫です。録音から曲の音は取り除かれます。"
+
+#: screens/editor/bar_tools.gd
+msgid "To sing, turn the audio input on in Settings. You can also play the tune on a MIDI keyboard."
+msgstr "歌うには、設定でオーディオ入力をオンにしてください。MIDIキーボードでメロディを弾くこともできます。"
+
+#: screens/editor/bar_tools.gd
+msgid "The song plays a bar before these, then play along. What you play replaces what's there (Undo brings it back)."
+msgstr "曲は選んだ小節の1小節前から流れるので、合わせて弾いてください。今ある内容は、弾いたものに置き換わります（「元に戻す」で戻せます）。"
+
+#: screens/editor/bar_tools.gd
+msgid "For a guitar or bass, turn the audio input on in Settings; a MIDI keyboard works too."
+msgstr "ギターやベースの場合は、設定でオーディオ入力をオンにしてください。MIDIキーボードも使えます。"
+
+#: screens/editor/bar_tools.gd
+#: words.gd
+#, c-format
+msgid "Bar %d"
+msgstr "%d小節目"
+
+#: screens/editor/bar_tools.gd
+#: words.gd
+#, c-format
+msgid "Bars %d–%d"
+msgstr "%d〜%d小節目"
+
+#: screens/editor/bar_tools.gd
+msgid "Copied. Click the bar where they should go, then Paste here."
+msgstr "コピーしました。貼り付け先の小節をクリックして、「ここに貼り付け」を押してください。"
+
+#: screens/editor/bar_tools.gd
+msgid "Those bars are empty. Pasting them empties others."
+msgstr "その小節は空です。貼り付けると、貼り付け先も空になります。"
+
+#: screens/editor/bar_tools.gd
+msgid "There was nothing in them."
+msgstr "中には何もありませんでした。"
+
+#: screens/editor/bar_tools.gd
+msgid "No notes there can go that way."
+msgstr "そこには、その方向へ動かせるノーツがありません。"
+
+#: screens/editor/bar_tools.gd
+msgid "No chords are written there."
+msgstr "そこにはコードが書かれていません。"
+
+#: screens/editor/bar_tools.gd
+msgid "There's none in those bars."
+msgstr "その小節にはありません。"
+
+#: screens/editor/bar_tools.gd
+#, c-format
+msgid "Recording: %d note so far"
+msgid_plural "Recording: %d notes so far"
+msgstr[0] "録音中：これまでに%d音"
+
+#: screens/editor/bar_tools.gd
+msgid "I heard nothing in those bars, so they're as they were."
+msgstr "その小節では何も聞こえなかったため、元のままです。"
+
+#: screens/editor/bar_tools.gd
+#, c-format
+msgid "%d note written down. Undo brings the old ones back."
+msgid_plural "%d notes written down. Undo brings the old ones back."
+msgstr[0] "%d音を書き込みました。「元に戻す」で前の内容に戻せます。"
+
+#: screens/editor/bar_tools.gd
+msgid "Stopped. Nothing was changed."
+msgstr "停止しました。何も変更していません。"
+
+#: screens/editor.gd
+msgid "Where you are in the song"
+msgstr "曲の中の現在位置"
+
+#: screens/editor.gd
+msgid "This chart was changed since the fixes that weren't saved, so those were set aside."
+msgstr "前回保存されなかった修正のあとで譜面が変わったため、その修正は適用しませんでした。"
+
+#: screens/editor.gd
+msgid "There are fixes to this chart that weren't saved last time. Go on with them?"
+msgstr "この譜面には、前回保存されなかった修正があります。続きから編集しますか？"
+
+#: screens/editor.gd
+msgid "Go on with them"
+msgstr "続きから編集"
+
+#: screens/editor.gd
+msgid "Throw them away"
+msgstr "破棄"
+
+#: screens/editor.gd
+msgid "Editing"
+msgstr "編集"
+
+#: screens/editor.gd
+msgid "|◀ bar"
+msgstr "|◀ 小節"
+
+#: screens/editor.gd
+msgid "◀ beat"
+msgstr "◀ 拍"
+
+#: screens/editor.gd
+msgid "Play or pause"
+msgstr "再生／ポーズ"
+
+#: screens/editor.gd
+msgid "beat ▶"
+msgstr "拍 ▶"
+
+#: screens/editor.gd
+msgid "bar ▶|"
+msgstr "小節 ▶|"
+
+#: screens/editor.gd
+msgid "Jump to section…"
+msgstr "セクションへ移動…"
+
+#: screens/editor.gd
+msgid "Hear the notes"
+msgstr "ノーツを聴く"
+
+#: screens/editor.gd
+msgid "The game plays the notes of this chart along with the song, so you can hear whether they're right."
+msgstr "曲と一緒にこの譜面の音を鳴らすので、合っているかを耳で確かめられます。"
+
+#: screens/editor.gd
+msgid "+ Note here"
+msgstr "+ ノーツ"
+
+#: screens/editor.gd
+msgid "+ Rapped here"
+msgstr "+ ラップ"
+
+#: screens/editor.gd
+msgid "+ Chord here"
+msgstr "+ コード"
+
+#: screens/editor.gd
+msgid "Whole bars"
+msgstr "小節単位"
+
+#: screens/editor.gd
+msgid "Copy, move or empty bars, or play them in on your instrument."
+msgstr "小節をコピー、移動、空にする、または楽器で弾いて入力します。"
+
+#: screens/editor.gd
+msgid "Beat and bars"
+msgstr "拍と小節"
+
+#: screens/editor.gd
+msgid "Is the metronome off? Put the song's tempo and bar lines right."
+msgstr "メトロノームがずれていますか？曲のテンポと小節線を直せます。"
+
+#: screens/editor.gd
+msgid "Restore original"
+msgstr "元の譜面に戻す"
+
+#: screens/editor.gd
+#, c-format
+msgid "Editing  ·  %s"
+msgstr "編集  ·  %s"
+
+#: screens/editor.gd
+msgid "Unsaved changes"
+msgstr "未保存の変更"
+
+#: screens/editor.gd
+msgid "Saved"
+msgstr "保存済み"
+
+#: screens/editor.gd
+msgid "Back to the notes"
+msgstr "ノーツに戻る"
+
+#: screens/editor.gd
+#, c-format
+msgid "Those taps were too few or too uneven. Tap at least %d beats in a row."
+msgstr "タップが少なすぎるか、間隔がばらつきすぎています。続けて%d拍以上タップしてください。"
+
+#: screens/editor.gd
+#, c-format
+msgid "Tap  (%d)"
+msgstr "タップ  （%d）"
+
+#: screens/editor.gd
+#, c-format
+msgid "%d BPM. Press play: there should be a click on every beat, and a brighter one where each bar starts."
+msgstr "%d BPMです。再生して、毎拍クリックが鳴り、小節の頭で明るい音のクリックが鳴れば合っています。"
+
+#: screens/editor.gd
+#: screens/library.gd
+#: screens/play/pause_menu.gd
+msgid "Speed"
+msgstr "速度"
+
+#: screens/editor.gd
+msgid "Half as fast"
+msgstr "半分の速さ"
+
+#: screens/editor.gd
+msgid "Twice as fast"
+msgstr "2倍の速さ"
+
+#: screens/editor.gd
+msgid "Bars"
+msgstr "小節"
+
+#: screens/editor.gd
+msgid "One starts here"
+msgstr "ここが1拍目"
+
+#: screens/editor.gd
+msgid "One starts here (change only what follows)"
+msgstr "ここが1拍目（以降だけ変更）"
+
+#: screens/editor.gd
+msgid "Clicks come"
+msgstr "クリックが"
+
+#: screens/editor.gd
+msgid "Late: 10 ms earlier"
+msgstr "遅い：10 ms早く"
+
+#: screens/editor.gd
+msgid "Early: 10 ms later"
+msgstr "早い：10 ms遅く"
+
+#: screens/editor.gd
+msgid "Beats in a bar"
+msgstr "1小節の拍数"
+
+#: screens/editor.gd
+msgid "All wrong?"
+msgstr "全部違う？"
+
+#: screens/editor.gd
+msgid "Tap"
+msgstr "タップ"
+
+#: screens/editor.gd
+msgid "Use my taps"
+msgstr "タップを使う"
+
+#: screens/editor.gd
+#, c-format
+msgid "Tap along (or press T), the first tap on the first beat of a bar. %d or more; the rest of the song follows."
+msgstr "曲に合わせてタップします（Tキーでも可）。最初のタップは小節の1拍目で。%d回以上タップすると、曲の残りもそれに合わせます。"
+
+#: screens/editor.gd
+msgid "Nothing here. Step through the song, or add a note at the playhead."
+msgstr "ここには何もありません。曲を進めるか、再生位置にノーツを追加してください。"
+
+#: screens/editor.gd
+#, c-format
+msgid "%s string, fret %d  (%s)"
+msgstr "%s弦、%dフレット  （%s）"
+
+#: screens/editor.gd
+msgid "A semitone lower"
+msgstr "半音下げる"
+
+#: screens/editor.gd
+msgid "A semitone higher"
+msgstr "半音上げる"
+
+#: screens/editor.gd
+msgid "Make it rapped"
+msgstr "ラップにする"
+
+#: screens/editor.gd
+msgid "String ↓"
+msgstr "弦 ↓"
+
+#: screens/editor.gd
+msgid "String ↑"
+msgstr "弦 ↑"
+
+#: screens/editor.gd
+msgid "◀ 10 ms"
+msgstr "◀ 10 ms"
+
+#: screens/editor.gd
+msgid "10 ms ▶"
+msgstr "10 ms ▶"
+
+#: screens/editor.gd
+msgid "Snap to beat"
+msgstr "拍に合わせる"
+
+#: screens/editor.gd
+#: screens/library.gd
+#: screens/setlists_screen.gd
+msgid "Delete"
+msgstr "削除"
+
+#: screens/editor.gd
+#, c-format
+msgid "From %s"
+msgstr "%s以上"
+
+#: screens/editor.gd
+msgid "Not played"
+msgstr "演奏しない"
+
+#: screens/editor.gd
+msgid "Make it sung"
+msgstr "歌にする"
+
+#: screens/editor.gd
+#, c-format
+msgid "%s   chord  %s"
+msgstr "%s   コード  %s"
+
+#: screens/editor.gd
+msgid "Root −"
+msgstr "ルート −"
+
+#: screens/editor.gd
+msgid "Root +"
+msgstr "ルート +"
+
+#: screens/editor.gd
+msgid "Don't strum it"
+msgstr "ストロークなし"
+
+#: screens/editor.gd
+msgid "Strum it"
+msgstr "ストローク"
+
+#: screens/editor.gd
+msgid "A chord in a part with notes only names what they make, unless it's strummed."
+msgstr "ノーツのあるパートでは、コードはストロークにしない限り、ノーツが作る響きの名前を示すだけです。"
+
+#: screens/editor.gd
+msgid "This section…"
+msgstr "このセクション…"
+
+#: screens/editor.gd
+msgid "It's all rapped"
+msgstr "全部ラップにする"
+
+#: screens/editor.gd
+msgid "Nothing is rapped (delete the syllables)"
+msgstr "ラップをなくす（音節を削除）"
+
+#: screens/editor.gd
+#: screens/library.gd
+msgid "Couldn't save the chart."
+msgstr "譜面を保存できませんでした。"
+
+#: screens/editor.gd
+#, c-format
+msgid "Saved your fixes to %s"
+msgstr "「%s」の修正を保存しました"
+
+#: screens/editor.gd
+msgid "The analyser's version is back. Save to keep it."
+msgstr "解析ツールの譜面に戻しました。確定するには保存してください。"
+
+#: screens/editor.gd
+msgid "Save your changes to this chart?"
+msgstr "この譜面の変更を保存しますか？"
+
+#: screens/editor.gd
+msgid "Discard"
+msgstr "破棄"
+
+#: screens/get_songs.gd
+msgid "Looking for computers on this Wi-Fi…"
+msgstr "このWi-Fi上のパソコンを探しています…"
+
+#: screens/get_songs.gd
+msgid "Get songs from a computer"
+msgstr "パソコンから曲を受け取る"
+
+#: screens/get_songs.gd
+msgid "On the computer, open Riffline and choose Songs, then \"Send songs to a phone\". Both need to be on the same Wi-Fi."
+msgstr "パソコンでRifflineを開き、「曲一覧」で「スマホに送る」を選んでください。両方を同じWi-Fiにつないでおく必要があります。"
+
+#: screens/get_songs.gd
+msgid "Find computers"
+msgstr "パソコンを探す"
+
+#: screens/get_songs.gd
+msgid "Address, e.g. 192.168.1.20"
+msgstr "アドレス（例：192.168.1.20）"
+
+#: screens/get_songs.gd
+msgid "Code"
+msgstr "接続コード"
+
+#: screens/get_songs.gd
+msgid "Connect"
+msgstr "接続"
+
+#: screens/get_songs.gd
+msgid "Get the ticked songs"
+msgstr "選んだ曲を受け取る"
+
+#: screens/get_songs.gd
+msgid "Type the computer's address (shown in its \"Send songs to a phone\" window)."
+msgstr "パソコンのアドレスを入力してください（「スマホに送る」の画面に表示されます）。"
+
+#: screens/get_songs.gd
+msgid "Connecting…"
+msgstr "接続しています…"
+
+#: screens/get_songs.gd
+msgid "Tick the songs you want first."
+msgstr "先に、受け取る曲にチェックを入れてください。"
+
+#: screens/get_songs.gd
+#: song_folders.gd
+#, c-format
+msgid "Added %d song."
+msgid_plural "Added %d songs."
+msgstr[0] "%d曲を追加しました。"
+
+#: screens/get_songs.gd
+#, c-format
+msgid "Added %d song from the computer."
+msgid_plural "Added %d songs from the computer."
+msgstr[0] "パソコンから%d曲を追加しました。"
+
+#: screens/get_songs.gd
+#, c-format
+msgid "Getting %s…"
+msgstr "受信中：%s…"
+
+#: screens/get_songs.gd
+#, c-format
+msgid "Riffline on %s  (%s)"
+msgstr "%sのRiffline  （%s）"
+
+#: screens/get_songs.gd
+msgid "No computer answered. Type its address instead (some networks block finding)."
+msgstr "応答したパソコンがありません。代わりにアドレスを入力してください（検索をブロックするネットワークもあります）。"
+
+#: screens/get_songs.gd
+msgid "Tap a computer, then type its code."
+msgstr "パソコンをタップして、接続コードを入力してください。"
+
+#: screens/get_songs.gd
+msgid "That computer has no songs to send."
+msgstr "そのパソコンには、送れる曲がありません。"
+
+#: screens/get_songs.gd
+msgid "   (already here)"
+msgstr "   （追加済み）"
+
+#: screens/get_songs.gd
+#, c-format
+msgid "%d song on the computer."
+msgid_plural "%d songs on the computer."
+msgstr[0] "パソコンに%d曲あります。"
+
+#: screens/get_songs.gd
+#, c-format
+msgid "Couldn't save %s."
+msgstr "「%s」を保存できませんでした。"
+
+#: screens/kit_editor.gd
+msgid "Kit layout"
+msgstr "ドラムの配置"
+
+#: screens/kit_editor.gd
+msgid "Drag each drum and cymbal to where it sits on your kit, seen from the throne (the front is at the bottom). Click one, then make it bigger or smaller. The kit and fan views follow it."
+msgstr "各ドラムとシンバルを、実際のキットの位置にドラッグしてください。ドラムイスから見た配置です（手前が下）。クリックで選ぶと、大きさを変えられます。キット表示と扇形表示に反映されます。"
+
+#: screens/kit_editor.gd
+msgid "Start from:"
+msgstr "元にする配置："
+
+#: screens/kit_editor.gd
+msgid "With keys or a gamepad: Enter (A) picks the selected one up and the arrows move it; Page Up and Page Down (the shoulder buttons) choose another; + and − change its size."
+msgstr "キーまたはゲームパッドの場合：Enter（A）で選択中のものを持ち上げ、矢印で動かします。Page UpとPage Down（ショルダーボタン）で別のものを選び、+と−で大きさを変えます。"
+
+#: screens/kit_editor.gd
+msgid "Smaller"
+msgstr "小さく"
+
+#: screens/kit_editor.gd
+msgid "Bigger"
+msgstr "大きく"
+
+#: screens/kit_editor.gd
+msgid "Your kit, seen from the throne"
+msgstr "ドラムイスから見た自分のキット"
+
+#: screens/kit_editor.gd
+#, c-format
+msgid "Selected: %s"
+msgstr "選択中：%s"
+
+#: screens/kit_editor.gd
+msgid "Moving it: the arrows move it, Enter puts it down."
+msgstr "移動中：矢印で動かし、Enterで置きます。"
+
+#: screens/kit_editor.gd
+msgid "Enter picks it up to move it; Page Up and Page Down choose another."
+msgstr "Enterで持ち上げて移動、Page UpとPage Downで別のものを選びます。"
+
+#: screens/kit_editor.gd
+msgid "you sit here"
+msgstr "座る位置"
+
+#: screens/kit_editor.gd
+msgid "back of the kit"
+msgstr "キットの奥"
+
+#: screens/kit_editor.gd
+msgid "Saved your kit layout."
+msgstr "ドラムの配置を保存しました。"
+
+#: screens/kit_editor.gd
+msgid "Save the changes to your kit layout?"
+msgstr "ドラムの配置の変更を保存しますか？"
+
+#: screens/kit_editor.gd
+msgid "Keep editing"
+msgstr "編集を続ける"
+
+#: screens/kit_editor.gd
+msgid "Don't save"
+msgstr "保存しない"
+
+#: screens/lessons.gd
+msgid "Plug your guitar into your audio interface and turn on listening in Settings."
+msgstr "ギターをオーディオインターフェースにつなぎ、設定で聞き取りをオンにしてください。"
+
+#: screens/lessons.gd
+msgid "Plug your bass into your audio interface and turn on listening in Settings."
+msgstr "ベースをオーディオインターフェースにつなぎ、設定で聞き取りをオンにしてください。"
+
+#: screens/lessons.gd
+msgid "Connect your keyboard by USB (MIDI). No keyboard? Turn on the computer keyboard in Settings."
+msgstr "キーボードをUSB（MIDI）でつないでください。お持ちでなければ、設定でPCキーボードをオンにできます。"
+
+#: screens/lessons.gd
+msgid "Connect your e-kit by USB (MIDI). Re-map pads in Settings if a drum doesn't register."
+msgstr "電子ドラムをUSB（MIDI）でつないでください。反応しないドラムがあれば、設定でパッドを割り当て直せます。"
+
+#: screens/lessons.gd
+msgid "Connect your Launchpad by USB and switch it to its Drum layout."
+msgstr "LaunchpadをUSBでつなぎ、ドラムレイアウトに切り替えてください。"
+
+#: screens/lessons.gd
+msgid "Plug in a microphone and turn on listening in Settings. Loudspeakers are fine; headphones are better."
+msgstr "マイクをつなぎ、設定で聞き取りをオンにしてください。スピーカーでも大丈夫ですが、ヘッドホンのほうが確実です。"
+
+#: screens/lessons.gd
+#: screens/menu.gd
+msgid "Tutorials"
+msgstr "レッスン"
+
+#: screens/lessons.gd
+msgid "   ✓ done"
+msgstr "   ✓ 完了"
+
+#: screens/lessons.gd
+msgid "Start lesson"
+msgstr "レッスン開始"
+
+#: screens/lessons.gd
+#: screens/play/results.gd
+msgid "Play it again"
+msgstr "もう一度演奏"
+
+#: screens/library.gd
+msgid "Title"
+msgstr "曲名"
+
+#: screens/library.gd
+msgid "Artist"
+msgstr "アーティスト"
+
+#: screens/library.gd
+msgid "Recently added"
+msgstr "最近追加した順"
+
+#: screens/library.gd
+msgid "Recently played"
+msgstr "最近演奏した順"
+
+#: screens/library.gd
+msgid "Best score"
+msgstr "スコア順"
+
+#: screens/library.gd
+msgid "Easiest first"
+msgstr "やさしい順"
+
+#: screens/library.gd
+msgid "Hardest first"
+msgstr "難しい順"
+
+#: screens/library.gd
+msgid "All songs"
+msgstr "すべての曲"
+
+#: screens/library.gd
+msgid "Favourites"
+msgstr "お気に入り"
+
+#: screens/library.gd
+msgid "With a part for me"
+msgstr "自分のパートあり"
+
+#: screens/library.gd
+msgid "Not played yet"
+msgstr "未演奏"
+
+#: screens/library.gd
+msgid "Easy for me"
+msgstr "楽にできる曲"
+
+#: screens/library.gd
+msgid "A challenge"
+msgstr "挑戦曲"
+
+#: screens/library.gd
+msgid "Added this week"
+msgstr "今週追加した曲"
+
+#: screens/library.gd
+msgid "MIDI files, tabs and scores"
+msgstr "MIDIファイル、タブ譜、楽譜"
+
+#: screens/library.gd
+msgid "All files"
+msgstr "すべてのファイル"
+
+#: screens/library.gd
+msgid "Audio, MIDI files, tabs and scores"
+msgstr "音声・MIDIファイル、タブ譜、楽譜"
+
+#: screens/library.gd
+msgid "Audio files"
+msgstr "音声ファイル"
+
+#: screens/library.gd
+#: screens/setlist_results.gd
+#: screens/setlists_screen.gd
+msgid "Setlists"
+msgstr "セットリスト"
+
+#: screens/library.gd
+msgid "Search songs and artists"
+msgstr "曲・アーティスト検索"
+
+#: screens/library.gd
+msgid "Surprise me"
+msgstr "おまかせ"
+
+#: screens/library.gd
+msgid "A song from the ones shown, chosen at random"
+msgstr "表示中の曲からランダムに1曲選びます"
+
+#: screens/library.gd
+#, c-format
+msgid "Sort: %s"
+msgstr "並び順：%s"
+
+#: screens/library.gd
+#, c-format
+msgid "Show: %s"
+msgstr "表示：%s"
+
+#: screens/library.gd
+msgid "Drop audio files, MIDI files, tabs or scores anywhere on this window to add them."
+msgstr "音声ファイル、MIDIファイル、タブ譜、楽譜をこのウィンドウにドロップすると追加できます。"
+
+#: screens/library.gd
+msgid "Import songs…"
+msgstr "曲を取り込む…"
+
+#: screens/library.gd
+msgid "Add songs from a folder…"
+msgstr "フォルダから曲を追加…"
+
+#: screens/library.gd
+msgid "Open a song pack…"
+msgstr "曲パックを開く…"
+
+#: screens/library.gd
+msgid "Get songs from a computer…"
+msgstr "パソコンから曲を受け取る…"
+
+#: screens/library.gd
+msgid "Send to a phone…"
+msgstr "スマホに送る…"
+
+#: screens/library.gd
+msgid "Copy songs to a folder…"
+msgstr "曲をフォルダにコピー…"
+
+#: screens/library.gd
+msgid "Recently removed…"
+msgstr "最近削除した曲…"
+
+#: screens/library.gd
+msgid "Add songs…"
+msgstr "曲を追加…"
+
+#: screens/library.gd
+#, c-format
+msgid "%s  ·  %d BPM"
+msgstr "%s  ·  %d BPM"
+
+#: screens/library.gd
+msgid "No song is shown. Try another choice under Show."
+msgstr "表示できる曲がありません。「表示」でほかの条件を選んでください。"
+
+#: screens/library.gd
+msgid "On this device, add songs made by Riffline on a computer: there, Copy songs to a folder… (a cloud folder works); here, Add songs from a folder…, or Get songs from a computer… over Wi-Fi."
+msgstr "この端末では、パソコンのRifflineで作った曲を追加します。パソコンで「曲をフォルダにコピー…」を選び（クラウドのフォルダも使えます）、ここで「フォルダから曲を追加…」を選びます。Wi-Fi経由なら「パソコンから曲を受け取る…」を使います。"
+
+#: screens/library.gd
+msgid "To import audio, set up Riffline's song analyser (README: \"Importing songs\"), or set its command in Settings."
+msgstr "音声を取り込むには、Rifflineの楽曲解析ツールを用意するか（READMEの「Importing songs」）、設定でコマンドを指定してください。"
+
+#: screens/library.gd
+msgid "stem separation ✓"
+msgstr "ステム分離 ✓"
+
+#: screens/library.gd
+msgid "stem separation off (more accurate drums and bass when on)"
+msgstr "ステム分離オフ（オンにするとドラムとベースがより正確に）"
+
+#: screens/library.gd
+msgid "note transcription ✓"
+msgstr "採譜 ✓"
+
+#: screens/library.gd
+msgid "note transcription off (exact guitar and keys notes when on)"
+msgstr "採譜オフ（オンにするとギターとキーボードの音が正確に）"
+
+#: screens/library.gd
+#, c-format
+msgid "Song analyser %s ready.  %s"
+msgstr "楽曲解析ツール %s：準備完了。  %s"
+
+#: screens/library.gd
+msgid "This song isn't there any more."
+msgstr "この曲はもうありません。"
+
+#: screens/library.gd
+#, c-format
+msgid "Key %s"
+msgstr "キー %s"
+
+#: screens/library.gd
+#, c-format
+msgid "%d/4 time"
+msgstr "%d/4拍子"
+
+#: screens/library.gd
+#, c-format
+msgid "tuned to A = %s Hz"
+msgstr "A＝%s Hzのチューニング"
+
+#: screens/library.gd
+msgid "★ Favourite"
+msgstr "★ お気に入り"
+
+#: screens/library.gd
+msgid "☆ Add to favourites"
+msgstr "☆ お気に入りに追加"
+
+#: screens/library.gd
+msgid "Favourite"
+msgstr "お気に入り"
+
+#: screens/library.gd
+msgid "Instrument"
+msgstr "楽器"
+
+#: screens/library.gd
+msgid "The pads play"
+msgstr "パッドの役割"
+
+#: screens/library.gd
+msgid "The song's pad kit"
+msgstr "曲のパッドキット"
+
+#: screens/library.gd
+msgid "The drums"
+msgstr "ドラム"
+
+#: screens/library.gd
+msgid "The keys part (in fourths)"
+msgstr "キーボードのパート（4度配列）"
+
+#: screens/library.gd
+#, c-format
+msgid "Your keyboard: %d keys, %s-%s (change in Settings)"
+msgstr "手持ちのキーボード：%d鍵、%s〜%s（設定で変更できます）"
+
+#: screens/library.gd
+msgid "Both hands"
+msgstr "両手"
+
+#: screens/library.gd
+msgid "Left hand (teal)"
+msgstr "左手（青緑）"
+
+#: screens/library.gd
+msgid "Right hand (orange)"
+msgstr "右手（オレンジ）"
+
+#: screens/library.gd
+msgid "Difficulty"
+msgstr "難易度"
+
+#: screens/library.gd
+msgid "How hard that is"
+msgstr "この曲の難しさ"
+
+#: screens/library.gd
+msgid "From this song's speed, coordination, shapes, jumps and range"
+msgstr "この曲の速さ、手足の連携、押さえ方、跳躍、音域から算出"
+
+#: screens/library.gd
+msgid "Follow me: more or fewer notes as I play"
+msgstr "おまかせ難易度：演奏に合わせてノーツを増減"
+
+#: screens/library.gd
+msgid "Starts on the difficulty above. Four good bars step it up; a rough patch eases it off."
+msgstr "上の難易度から始まります。4小節うまくいくと上がり、つまずくと下がります。"
+
+#: screens/library.gd
+msgid "Show notes as"
+msgstr "ノーツの表示"
+
+#: screens/library.gd
+msgid "Names (G string, G chord)"
+msgstr "名前（G弦、Gコード）"
+
+#: screens/library.gd
+msgid "Diagram (neck, keyboard, kit)"
+msgstr "図（指板、鍵盤、ドラム）"
+
+#: screens/library.gd
+#: screens/play/pause_menu.gd
+msgid "Your part in the backing"
+msgstr "伴奏内の自分のパート"
+
+#: screens/library.gd
+#: screens/play/pause_menu.gd
+msgid "Hear your part (the game plays it)"
+msgstr "自分のパートを聴く（ゲームが演奏）"
+
+#: screens/library.gd
+#: screens/play/pause_menu.gd
+msgid "How it should sound, at any speed."
+msgstr "お手本の音を、どの速度でも聴けます。"
+
+#: screens/library.gd
+msgid "Wait mode (the song waits for you)"
+msgstr "ウェイトモード（曲が待ってくれる）"
+
+#: screens/library.gd
+#: screens/play/pause_menu.gd
+msgid "Listen, then play (two bars at a time)"
+msgstr "聴いてから弾く（2小節ずつ）"
+
+#: screens/library.gd
+msgid "The game plays two bars with your part turned up, then it's your turn. Play them well and it moves on."
+msgstr "自分のパートを大きくして2小節流したあと、弾く番になります。うまく弾けると次へ進みます。"
+
+#: screens/library.gd
+#: screens/play/pause_menu.gd
+msgid "3D highway"
+msgstr "3Dレーン"
+
+#: screens/library.gd
+#: screens/menu.gd
+#: screens/progress_screen.gd
+msgid "Play"
+msgstr "演奏"
+
+#: screens/library.gd
+msgid "Learn this song"
+msgstr "この曲を覚える"
+
+#: screens/library.gd
+msgid "A guided walkthrough: each section slowly, then up to speed, then the whole song."
+msgstr "ガイド付きの練習です。各セクションをゆっくり、次に本来のテンポで、最後に曲全体を通します。"
+
+#: screens/library.gd
+msgid "Play as a band…"
+msgstr "バンドで演奏…"
+
+#: screens/library.gd
+msgid "Two to four players on one computer, each on their own instrument."
+msgstr "1台のパソコンで、2〜4人がそれぞれの楽器を演奏します。"
+
+#: screens/library.gd
+#, c-format
+msgid "⚠ The analyser is unsure about %d section of this part: worth a check."
+msgid_plural "⚠ The analyser is unsure about %d sections of this part: worth a check."
+msgstr[0] "⚠ このパートの%dセクションは解析に自信がありません。確認をおすすめします。"
+
+#: screens/library.gd
+msgid "Fix this chart"
+msgstr "譜面を修正"
+
+#: screens/library.gd
+msgid "Correct notes, chords or drum hits the analyser got wrong; the original is kept."
+msgstr "解析ツールが間違えた音、コード、ドラムを直せます。元の譜面は残ります。"
+
+#: screens/library.gd
+msgid "Title and artist"
+msgstr "曲名とアーティスト"
+
+#: screens/library.gd
+msgid "Change…"
+msgstr "変更…"
+
+#: screens/library.gd
+msgid "Background: a video"
+msgstr "背景：動画"
+
+#: screens/library.gd
+msgid "Background: a picture"
+msgstr "背景：画像"
+
+#: screens/library.gd
+msgid "Background: none"
+msgstr "背景：なし"
+
+#: screens/library.gd
+msgid "Choose…"
+msgstr "選ぶ…"
+
+#: screens/library.gd
+msgid "Cover: the album's"
+msgstr "ジャケット：アルバム"
+
+#: screens/library.gd
+msgid "Cover: made up"
+msgstr "ジャケット：自動生成"
+
+#: screens/library.gd
+#, c-format
+msgid "Lyrics: %d words (%s)"
+msgstr "歌詞：%d語（%s）"
+
+#: screens/library.gd
+msgid "Lyrics: none yet"
+msgstr "歌詞：なし"
+
+#: screens/library.gd
+msgid "Lyrics…"
+msgstr "歌詞…"
+
+#: screens/library.gd
+msgid "The vocals can be heard better now"
+msgstr "ボーカルの聞き取り精度が上がりました"
+
+#: screens/library.gd
+msgid "Listen again"
+msgstr "聞き取り直す"
+
+#: screens/library.gd
+msgid "Singing needs the song's vocals separated (stem separation on when it was imported)."
+msgstr "歌うには、曲のボーカルが分離されている必要があります（取り込み時にステム分離をオン）。"
+
+#: screens/library.gd
+msgid "Share this song…"
+msgstr "この曲を共有…"
+
+#: screens/library.gd
+msgid "Export as MIDI…"
+msgstr "MIDIで書き出す…"
+
+#: screens/library.gd
+msgid "Export as sheet music (MusicXML)…"
+msgstr "楽譜で書き出す（MusicXML）…"
+
+#: screens/library.gd
+msgid "Remove from my songs"
+msgstr "曲一覧から削除"
+
+#: screens/library.gd
+msgid "Progress: not played yet on this instrument"
+msgstr "記録：この楽器ではまだ演奏していません"
+
+#: screens/library.gd
+#, c-format
+msgid "Progress: %d play · first %d%% · best %d%% · last %d%%"
+msgid_plural "Progress: %d plays · first %d%% · best %d%% · last %d%%"
+msgstr[0] "記録：%d回 · 初回 %d%% · 最高 %d%% · 前回 %d%%"
+
+#: screens/library.gd
+#, c-format
+msgid "No score yet on %s %s"
+msgstr "%sの%sではまだスコアがありません"
+
+#: screens/library.gd
+#, c-format
+msgid "Your best: %d%% · %s%s"
+msgstr "自己ベスト：%d%% · %s%s"
+
+#: screens/library.gd
+msgid " · full combo"
+msgstr " · フルコンボ"
+
+#: screens/library.gd
+msgid "Add to setlist…"
+msgstr "セットリストに追加…"
+
+#: screens/library.gd
+msgid "A new setlist"
+msgstr "新しいセットリスト"
+
+#: screens/library.gd
+#, c-format
+msgid "Added to %s"
+msgstr "「%s」に追加しました"
+
+#: screens/library.gd
+#, c-format
+msgid "Tuning: %s"
+msgstr "チューニング：%s"
+
+#: screens/library.gd
+#, c-format
+msgid "%s (as recorded)"
+msgstr "%s（録音どおり）"
+
+#: screens/library.gd
+#, c-format
+msgid " (%d notes moved an octave)"
+msgstr " （%d音をオクターブ移動）"
+
+#: screens/library.gd
+#, c-format
+msgid "Your %s"
+msgstr "手持ち：%s"
+
+#: screens/library.gd
+msgid "Tuning"
+msgstr "チューニング"
+
+#: screens/library.gd
+msgid "You sing"
+msgstr "歌うパート"
+
+#: screens/library.gd
+msgid "The thirds are made up by the game, from the song's key and chords."
+msgstr "3度のハモリは、曲のキーとコードからゲームが作ります。"
+
+#: screens/library.gd
+#, c-format
+msgid "Somebody sings along in this song: %d notes. "
+msgstr "この曲にはハモリが入っています：%d音。 "
+
+#: screens/library.gd
+msgid "Guide tone (sings your part with you)"
+msgstr "ガイド音（自分のパートを一緒に歌う）"
+
+#: screens/library.gd
+msgid "No capo"
+msgstr "カポなし"
+
+#: screens/library.gd
+#, c-format
+msgid "Capo %d   ·   %d%% open chords%s"
+msgstr "カポ%d   ·   オープンコード%d%%%s"
+
+#: screens/library.gd
+msgid "   ★ easiest"
+msgstr "   ★ 一番簡単"
+
+#: screens/library.gd
+#, c-format
+msgid "Capo  (fret %d makes this one easiest)"
+msgstr "カポ  （この曲は%dフレットが一番簡単）"
+
+#: screens/library.gd
+msgid "Capo"
+msgstr "カポ"
+
+#: screens/library.gd
+msgid "Pictures"
+msgstr "画像"
+
+#: screens/library.gd
+msgid "Cover changed."
+msgstr "ジャケットを変更しました。"
+
+#: screens/library.gd
+msgid "Videos"
+msgstr "動画"
+
+#: screens/library.gd
+msgid "Adding the background…"
+msgstr "背景を追加しています…"
+
+#: screens/library.gd
+msgid "Background added."
+msgstr "背景を追加しました。"
+
+#: screens/library.gd
+msgid "Share this song"
+msgstr "この曲を共有"
+
+#: screens/library.gd
+msgid "Save pack…"
+msgstr "パックを保存…"
+
+#: screens/library.gd
+msgid "Saves one .riffline file with the chart, your fixes, the pad sounds and the background. Whoever opens it attaches their own copy of the song. The lyrics go with the audio: only when you tick the box."
+msgstr ".rifflineファイルを1つ保存します。譜面、修正、パッドの音、背景が入ります。開いた人は、自分が持っている音源を組み合わせて使います。歌詞は音声と同じ扱いで、チェックを入れたときだけ含まれます。"
+
+#: screens/library.gd
+msgid "Include the song's audio and lyrics (only if you have the right to share them)"
+msgstr "曲の音声と歌詞を含める（共有する権利がある場合のみ）"
+
+#: screens/library.gd
+msgid "Riffline song packs"
+msgstr "Rifflineの曲パック"
+
+#: screens/library.gd
+#: screens/play/saving.gd
+#, c-format
+msgid "Saved %s"
+msgstr "「%s」を保存しました"
+
+#: screens/library.gd
+msgid "Export as sheet music"
+msgstr "楽譜で書き出す"
+
+#: screens/library.gd
+msgid "Export as MIDI"
+msgstr "MIDIで書き出す"
+
+#: screens/library.gd
+#: screens/play/saving.gd
+msgid "Save…"
+msgstr "保存…"
+
+#: screens/library.gd
+msgid "Saves a .musicxml score for MuseScore, Guitar Pro, Sibelius or Dorico: every part on its own staff (guitar and bass with tab, keys split between the hands), chord symbols, sections, and the song's tempo, key and time signatures. Notes are rounded to sixteenths."
+msgstr "MuseScore、Guitar Pro、Sibelius、Dorico用の.musicxml楽譜を保存します。各パートは専用の五線に入り（ギターとベースはタブ譜付き、キーボードは両手に分割）、コードネーム、セクション、曲のテンポ、調号、拍子も含まれます。音符は16分音符単位にそろえます。"
+
+#: screens/library.gd
+msgid "Saves a .mid file with every part on its own track (with your chart fixes), the song's tempo map, its sections and the chord names. Line it up with the recording at the very start."
+msgstr "各パートを別々のトラックに入れた.midファイルを保存します（譜面の修正も反映）。曲のテンポマップ、セクション、コードネームも含まれます。録音の一番最初に位置を合わせて使ってください。"
+
+#: screens/library.gd
+msgid "Include the lyrics (only if you have the right to share them)"
+msgstr "歌詞を含める（共有する権利がある場合のみ）"
+
+#: screens/library.gd
+msgid "MusicXML scores"
+msgstr "MusicXMLの楽譜"
+
+#: screens/library.gd
+#: screens/play/saving.gd
+msgid "MIDI files"
+msgstr "MIDIファイル"
+
+#: screens/library.gd
+msgid "Added the song."
+msgstr "曲を追加しました。"
+
+#: screens/library.gd
+msgid "Notes: heard in the recording"
+msgstr "音符：録音から聞き取り"
+
+#: screens/library.gd
+#, c-format
+msgid "Notes: from %s"
+msgstr "音符：%sから"
+
+#: screens/library.gd
+#, c-format
+msgid "From %s, played by Riffline"
+msgstr "%sから、Rifflineが演奏"
+
+#: screens/library.gd
+msgid "Use a file…"
+msgstr "ファイルから…"
+
+#: screens/library.gd
+msgid "The exact notes, from a MIDI file, a Guitar Pro tab or a score (MusicXML) of this song. Riffline lines them up with your recording."
+msgstr "この曲のMIDIファイル、Guitar Proのタブ譜、楽譜（MusicXML）から正確な音符を読み込みます。位置はRifflineが録音に合わせます。"
+
+#: screens/library.gd
+msgid "Put back"
+msgstr "戻す"
+
+#: screens/library.gd
+#, c-format
+msgid "Are these the notes of \"%s\", to line up with its recording, or a song of their own?"
+msgstr "これは「%s」の録音に合わせる音符ですか？それとも別の曲ですか？"
+
+#: screens/library.gd
+msgid "For this song"
+msgstr "この曲に使う"
+
+#: screens/library.gd
+msgid "A new song"
+msgstr "新しい曲"
+
+#: screens/library.gd
+msgid "No part was chosen, so nothing changed."
+msgstr "パートが選ばれなかったので、何も変わっていません。"
+
+#: screens/library.gd
+msgid "Go back to the notes the analyser heard? Fixes you made in the chart editor go too."
+msgstr "解析ツールが聞き取った音符に戻しますか？譜面エディターでの修正も失われます。"
+
+#: screens/library.gd
+msgid "The analyser's notes are back."
+msgstr "解析ツールの音符に戻しました。"
+
+#: screens/library.gd
+msgid "Adding lyrics needs the song analyser (see Settings)."
+msgstr "歌詞を追加するには楽曲解析ツールが必要です（設定を参照）。"
+
+#: screens/library.gd
+#, c-format
+msgid "Lyrics: %s"
+msgstr "歌詞：%s"
+
+#: screens/library.gd
+msgid "Paste the words, one sung line per line, or load an .lrc file (with times, the most accurate). They stay with this song on this device."
+msgstr "歌詞を、歌う1フレーズごとに改行して貼り付けるか、.lrcファイル（時間情報付きで最も正確）を読み込んでください。歌詞はこの端末のこの曲にだけ保存されます。"
+
+#: screens/library.gd
+msgid "Load a file (.lrc or .txt)…"
+msgstr "ファイルを読み込む（.lrc、.txt）…"
+
+#: screens/library.gd
+msgid "Lyrics"
+msgstr "歌詞"
+
+#: screens/library.gd
+msgid "Lining up the lyrics…"
+msgstr "歌詞を曲に合わせています…"
+
+#: screens/library.gd
+msgid "Lyrics saved."
+msgstr "歌詞を保存しました。"
+
+#: screens/library.gd
+msgid "Couldn't add those lyrics: "
+msgstr "歌詞を追加できませんでした： "
+
+#: screens/library.gd
+msgid "Listening to the vocals again…"
+msgstr "ボーカルを聞き取り直しています…"
+
+#: screens/library.gd
+msgid "Couldn't do that: "
+msgstr "できませんでした： "
+
+#: screens/library.gd
+#, c-format
+msgid "Done. There's a harmony too: %d notes."
+msgstr "完了しました。ハモリもあります：%d音。"
+
+#: screens/library.gd
+msgid "Done: one voice all through. You can still sing a third above or below."
+msgstr "完了しました。最後まで1声の曲です。3度上や3度下は歌えます。"
+
+#: screens/library.gd
+msgid "This pack has no audio. Attaching your copy needs the song analyser (see Settings)."
+msgstr "このパックには音声が入っていません。手持ちの音源を使うには楽曲解析ツールが必要です（設定を参照）。"
+
+#: screens/library.gd
+msgid "This pack has no audio: choose your copy of the song."
+msgstr "このパックには音声が入っていません。手持ちの音源を選んでください。"
+
+#: screens/library.gd
+msgid "Attaching your copy of the song…"
+msgstr "手持ちの音源を組み込んでいます…"
+
+#: screens/library.gd
+msgid "Song ready."
+msgstr "曲の準備ができました。"
+
+#: screens/library.gd
+msgid "Couldn't attach that audio: "
+msgstr "この音源を組み込めませんでした： "
+
+#: screens/library.gd
+msgid "A song needs a title."
+msgstr "曲名を入力してください。"
+
+#: screens/library.gd
+#, c-format
+msgid ""
+"Remove \"%s\" from your songs?\n"
+"It stays in Recently removed for 30 days, then its chart and audio are deleted from Riffline (your original file isn't touched)."
+msgstr ""
+"「%s」を曲一覧から削除しますか？\n"
+"30日間は「最近削除した曲」に残り、その後、譜面と音声がRifflineから消去されます（元のファイルはそのままです）。"
+
+#: screens/library.gd
+#, c-format
+msgid "Couldn't remove %s."
+msgstr "「%s」を削除できませんでした。"
+
+#: screens/library.gd
+#, c-format
+msgid "Removed %s"
+msgstr "「%s」を削除しました"
+
+#: screens/library.gd
+#, c-format
+msgid "Couldn't bring %s back."
+msgstr "「%s」を復元できませんでした。"
+
+#: screens/library.gd
+msgid "There are no Riffline songs in that folder."
+msgstr "そのフォルダにはRifflineの曲がありません。"
+
+#: screens/library.gd
+msgid "Songs are being copied already."
+msgstr "すでに曲をコピーしています。"
+
+#: screens/library.gd
+msgid "Recently removed"
+msgstr "最近削除した曲"
+
+#: screens/library.gd
+msgid "Songs you removed stay here for 30 days, with their fixes and sound."
+msgstr "削除した曲は、修正と音声を含めて30日間ここに残ります。"
+
+#: screens/library.gd
+msgid "Bring back"
+msgstr "復元"
+
+#: screens/library.gd
+#, c-format
+msgid "%s is back."
+msgstr "「%s」を復元しました。"
+
+#: screens/library.gd
+msgid "Delete for good?"
+msgstr "完全に削除しますか？"
+
+#: screens/library.gd
+#, c-format
+msgid "%s will be deleted for good, with its fixes and sound. This can't be undone."
+msgstr "「%s」を、修正と音声も含めて完全に削除します。元には戻せません。"
+
+#: screens/library.gd
+#: screens/send_songs.gd
+msgid "Your library has no songs of your own to send yet: import some first."
+msgstr "送れる自分の曲がまだありません。先に曲を取り込んでください。"
+
+#: screens/library.gd
+msgid "Copy songs to a folder"
+msgstr "曲をフォルダにコピー"
+
+#: screens/library.gd
+msgid "Choose the folder…"
+msgstr "フォルダを選ぶ…"
+
+#: screens/library.gd
+msgid "Each song goes into a folder of its own, with its sound, for your own devices. On another computer, or a phone that reads the same cloud folder: Add songs from a folder…"
+msgstr "曲ごとに専用のフォルダを作り、音声も一緒にコピーします。自分の端末で使うためのものです。別のパソコンや、同じクラウドフォルダを開けるスマホで「フォルダから曲を追加…」を選んでください。"
+
+#: screens/library.gd
+msgid "All"
+msgstr "全選択"
+
+#: screens/library.gd
+msgid "None"
+msgstr "全解除"
+
+#: screens/menu.gd
+msgid "Set up my instrument"
+msgstr "楽器のセットアップ"
+
+#: screens/menu.gd
+#: screens/settings_screen.gd
+msgid "Settings"
+msgstr "設定"
+
+#: screens/menu.gd
+msgid "Quit"
+msgstr "終了"
+
+#: screens/menu.gd
+msgid "MIDI needs the Riffline plugin here"
+msgstr "MIDIにはRifflineプラグインが必要"
+
+#: screens/menu.gd
+msgid "No MIDI instrument"
+msgstr "MIDI楽器なし"
+
+#: screens/menu.gd
+msgid "Audio input on"
+msgstr "オーディオ入力オン"
+
+#: screens/menu.gd
+msgid "Audio input off"
+msgstr "オーディオ入力オフ"
+
+#: screens/menu.gd
+#, c-format
+msgid "%d day in a row"
+msgid_plural "%d days in a row"
+msgstr[0] "%d日連続"
+
+#: screens/menu.gd
+#, c-format
+msgid "%d min this week"
+msgstr "今週%d分"
+
+#: screens/menu.gd
+msgid "A  RHYTHM  GAME  FOR  YOUR  REAL  INSTRUMENTS"
+msgstr "本物の楽器で遊ぶリズムゲーム"
+
+#: screens/notes_dialog.gd
+#, c-format
+msgid "Exact notes are in: %s."
+msgstr "正確な音符を読み込みました：%s。"
+
+#: screens/notes_dialog.gd
+#, c-format
+msgid "The file is in another key, so its notes moved %d semitone to match."
+msgid_plural "The file is in another key, so its notes moved %d semitones to match."
+msgstr[0] "ファイルのキーが違ったため、音符を%d半音ずらして合わせました。"
+
+#: screens/notes_dialog.gd
+msgid "There were only drums to go by, so check that they line up."
+msgstr "手がかりがドラムだけだったので、合っているか確認してください。"
+
+#: screens/notes_dialog.gd
+#, c-format
+msgid "Exact notes: %s"
+msgstr "正確な音符：%s"
+
+#: screens/notes_dialog.gd
+msgid "Line them up"
+msgstr "位置を合わせる"
+
+#: screens/notes_dialog.gd
+#, c-format
+msgid "Which part of %s is for which instrument? Riffline finds when each note is played in your recording. Instruments you leave out stay as they are."
+msgstr "「%s」のどのパートを、どの楽器に使いますか？それぞれの音が録音のどこで鳴るかは、Rifflineが見つけます。選ばなかった楽器はそのままです。"
+
+#: screens/notes_dialog.gd
+msgid "You've fixed this chart by hand. The parts you choose here lose those fixes."
+msgstr "この譜面は手で修正されています。ここで選んだパートの修正は失われます。"
+
+#: screens/notes_dialog.gd
+msgid "Leave as it is"
+msgstr "そのまま"
+
+#: screens/notes_dialog.gd
+#, c-format
+msgid "%s (%d note)"
+msgid_plural "%s (%d notes)"
+msgstr[0] "%s（%d音）"
+
+#: screens/play/by_ear.gd
+msgid "This song's bars aren't known, so it can't go two bars at a time."
+msgstr "この曲は小節がわからないため、2小節ずつの練習はできません。"
+
+#: screens/play/by_ear.gd
+#, c-format
+msgid "%d%%: listen again."
+msgstr "%d%%：もう一度聴きましょう。"
+
+#: screens/play/by_ear.gd
+#, c-format
+msgid "%d%%: that's the whole song, two bars at a time. Now all of it in one go."
+msgstr "%d%%：2小節ずつで最後まで弾けました。次は通しです。"
+
+#: screens/play/by_ear.gd
+#, c-format
+msgid "%d%%: on to the next."
+msgstr "%d%%：次へ進みます。"
+
+#: screens/play/by_ear.gd
+#, c-format
+msgid "Listen: %s"
+msgstr "聴く番：%s"
+
+#: screens/play/by_ear.gd
+#, c-format
+msgid "Your turn: %s"
+msgstr "弾く番：%s"
+
+#: screens/play/lesson_guide.gd
+#: screens/play.gd
+#, c-format
+msgid "%d%%: clean pass! Speed up to %d%%"
+msgstr "%d%%：成功！速度を%d%%に上げます"
+
+#: screens/play/lesson_guide.gd
+#, c-format
+msgid "Step complete (%d%%)"
+msgstr "ステップクリア（%d%%）"
+
+#: screens/play/lesson_guide.gd
+#, c-format
+msgid "%d%%: again! You need %d%% to pass"
+msgstr "%d%%：もう一度！合格は%d%%から"
+
+#: screens/play/lesson_guide.gd
+#, c-format
+msgid "%s   ·   step %d of %d"
+msgstr "%s   ·   ステップ%d / %d"
+
+#: screens/play/lesson_guide.gd
+msgid "Step complete!"
+msgstr "ステップクリア！"
+
+#: screens/play/lesson_guide.gd
+msgid "Finish"
+msgstr "完了"
+
+#: screens/play/lesson_guide.gd
+#: screens/welcome.gd
+msgid "Skip"
+msgstr "スキップ"
+
+#: screens/play/lesson_guide.gd
+#: screens/settings_screen.gd
+#: screens/welcome.gd
+msgid "Listen to my audio interface"
+msgstr "オーディオ入力を聞き取る"
+
+#: screens/play/lesson_guide.gd
+#: screens/play/pause_menu.gd
+msgid "Quit lesson"
+msgstr "レッスン終了"
+
+#: screens/play/lesson_guide.gd
+msgid "Lesson complete"
+msgstr "レッスン完了"
+
+#: screens/play/lesson_guide.gd
+#, c-format
+msgid "%d%% on the last step"
+msgstr "最後のステップは%d%%"
+
+#: screens/play/lesson_guide.gd
+#, c-format
+msgid "Next lesson: %s"
+msgstr "次のレッスン：%s"
+
+#: screens/play/lesson_guide.gd
+#: screens/play/pause_menu.gd
+#: screens/play/results.gd
+msgid "Back to today's practice"
+msgstr "今日の練習に戻る"
+
+#: screens/play/lesson_guide.gd
+msgid "Back to tutorials"
+msgstr "レッスン一覧に戻る"
+
+#: screens/play/lesson_guide.gd
+msgid "Play the whole song"
+msgstr "曲全体を演奏"
+
+#: screens/play/listening.gd
+msgid "Back to the results"
+msgstr "結果に戻る"
+
+#: screens/play/listening.gd
+msgid "Your volume"
+msgstr "自分の音量"
+
+#: screens/play/listening.gd
+msgid "as usual"
+msgstr "標準"
+
+#: screens/play/listening.gd
+#, c-format
+msgid "%+d dB"
+msgstr "%+d dB"
+
+#: screens/play/listening.gd
+msgid "How loud you are against the song"
+msgstr "曲に対する自分の音の大きさ"
+
+#: screens/play/listening.gd
+msgid "Ready"
+msgstr "準備OK"
+
+#: screens/play/listening.gd
+msgid "Getting it ready…"
+msgstr "準備しています…"
+
+#: screens/play/listening.gd
+msgid "Listening back to what you played"
+msgstr "自分の演奏を再生中"
+
+#: screens/play/pause_menu.gd
+msgid "Restart this step"
+msgstr "このステップを最初から"
+
+#: screens/play/pause_menu.gd
+msgid "Names"
+msgstr "名前"
+
+#: screens/play/pause_menu.gd
+msgid "Diagram"
+msgstr "図"
+
+#: screens/play/pause_menu.gd
+msgid "Note names on the keys"
+msgstr "鍵盤に音名を表示"
+
+#: screens/play/pause_menu.gd
+msgid "Metronome"
+msgstr "メトロノーム"
+
+#: screens/play/pause_menu.gd
+msgid "Guide tone (sings your part)"
+msgstr "ガイド音（自分のパートを歌う）"
+
+#: screens/play/pause_menu.gd
+#: screens/settings_screen.gd
+msgid "Note cues (hear what's coming)"
+msgstr "ノーツの合図音（次の音を予告）"
+
+#: screens/play/pause_menu.gd
+msgid "A sound just before each note, to play without watching the highway. How early: Settings."
+msgstr "各ノーツの直前に音が鳴り、レーンを見ずに演奏できます。鳴るタイミングは設定で変えられます。"
+
+#: screens/play/pause_menu.gd
+msgid "Wait mode"
+msgstr "ウェイトモード"
+
+#: screens/play/pause_menu.gd
+msgid "Autoplay (watch the chart)"
+msgstr "オートプレイ（譜面を見る）"
+
+#: screens/play/pause_menu.gd
+msgid "Any octave counts"
+msgstr "オクターブ違いもOK"
+
+#: screens/play/pause_menu.gd
+msgid "Note speed"
+msgstr "ノーツ速度"
+
+#: screens/play/pause_menu.gd
+msgid "Fix the chart here"
+msgstr "ここの譜面を修正"
+
+#: screens/play/pause_menu.gd
+msgid "Practice: pick a section to loop it"
+msgstr "練習：セクションを選んでループ"
+
+#: screens/play/pause_menu.gd
+#, c-format
+msgid "Looping %s"
+msgstr "ループ中：%s"
+
+#: screens/play/pause_menu.gd
+msgid "Practice: click a bar to loop it, another to stretch the loop"
+msgstr "練習：小節をクリックしてループ、別の小節で範囲を延長"
+
+#: screens/play/pause_menu.gd
+msgid "...or pick a section"
+msgstr "…またはセクションを選択"
+
+#: screens/play/pause_menu.gd
+#, c-format
+msgid "Speed trainer (+5% per clean pass)"
+msgstr "速度トレーナー（成功ごとに+5%）"
+
+#: screens/play/pause_menu.gd
+msgid "Stop looping"
+msgstr "ループをやめる"
+
+#: screens/play/pause_menu.gd
+msgid "Play loop"
+msgstr "ループ再生"
+
+#: screens/play/results.gd
+#, c-format
+msgid "The song is over: %d%%, grade %s."
+msgstr "演奏終了：%d%%、ランク%s。"
+
+#: screens/play/results.gd
+#, c-format
+msgid "Perfect %d   Great %d   Good %d   Missed %d"
+msgstr "PERFECT %d   GREAT %d   GOOD %d   MISS %d"
+
+#: screens/play/results.gd
+#, c-format
+msgid "New personal best! (was %d%%, %s)"
+msgstr "自己ベスト更新！（これまで：%d%%、%s）"
+
+#: screens/play/results.gd
+#, c-format
+msgid "Your first score on %s: the one to beat"
+msgstr "%sでの初スコアです。次はこれを超えましょう"
+
+#: screens/play/results.gd
+#, c-format
+msgid "Your best: %d%%, %s"
+msgstr "自己ベスト：%d%%、%s"
+
+#: screens/play/results.gd
+msgid "Sung in harmony, so it isn't counted for your best on the tune."
+msgstr "ハモリで歌ったため、メロディの自己ベストには入りません。"
+
+#: screens/play/results.gd
+#, c-format
+msgid "Mostly on %s. It followed how you played, so it isn't counted for your best."
+msgstr "主に%sで演奏しました。演奏に合わせて難易度が変わったため、自己ベストには入りません。"
+
+#: screens/play/results.gd
+msgid "Practice run: not counted for your best (slower, looped, wait mode or autoplay)"
+msgstr "練習プレイ：自己ベストには入りません（低速、ループ、ウェイトモード、オートプレイ）"
+
+#: screens/play/results.gd
+msgid ""
+"\n"
+"Full combo: nothing missed!"
+msgstr ""
+"\n"
+"フルコンボ！ミスなしです。"
+
+#: screens/play/results.gd
+msgid "Listen back"
+msgstr "聴き返す"
+
+#: screens/play/results.gd
+msgid "Hear and watch what you played, with your part in the song turned down"
+msgstr "自分の演奏を音と画面で確認できます。曲の中の自分のパートは小さくなります"
+
+#: screens/play/results.gd
+msgid "Save it…"
+msgstr "保存する…"
+
+#: screens/play/results.gd
+msgid "Keep what you played as a sound file or as MIDI"
+msgstr "自分の演奏を音声ファイルかMIDIで残します"
+
+#: screens/play/results.gd
+#, c-format
+msgid "Play it on %s"
+msgstr "%sで演奏"
+
+#: screens/play/results.gd
+#, c-format
+msgid "Made it through on %s"
+msgstr "ゲージ「%s」でクリア"
+
+#: screens/play/results.gd
+msgid "Timing"
+msgstr "タイミング"
+
+#: screens/play/results.gd
+#: timing_chart.gd
+msgid "Right on time on average"
+msgstr "平均してぴったり"
+
+#: screens/play/results.gd
+#: timing_chart.gd
+#, c-format
+msgid "On average %d ms early"
+msgstr "平均%d ms早め"
+
+#: screens/play/results.gd
+#: timing_chart.gd
+#, c-format
+msgid "On average %d ms late"
+msgstr "平均%d ms遅め"
+
+#: screens/play/results.gd
+#: timing_chart.gd
+#, c-format
+msgid "%s, give or take %d ms."
+msgstr "%s（ばらつき±%d ms）。"
+
+#: screens/play/results.gd
+msgid "Always early? Tune your input delay"
+msgstr "いつも早い？入力遅延を測定"
+
+#: screens/play/results.gd
+msgid "Always late? Tune your input delay"
+msgstr "いつも遅い？入力遅延を測定"
+
+#: screens/play/results.gd
+msgid "Bar by bar: click one to practise it"
+msgstr "小節ごと：クリックした小節を練習"
+
+#: screens/play/results.gd
+msgid "Sections (notes hit)"
+msgstr "セクション別（ヒットしたノーツ）"
+
+#: screens/play/results.gd
+#, c-format
+msgid "Practise %s"
+msgstr "%sを練習"
+
+#: screens/play/results.gd
+msgid "  (Backspace)"
+msgstr "  （Backspace）"
+
+#: screens/play/results.gd
+msgid "Setlist results"
+msgstr "セットリストの結果"
+
+#: screens/play/results.gd
+#, c-format
+msgid "%s  ·  song %d of %d"
+msgstr "%s  ·  %d / %d曲目"
+
+#: screens/play/results.gd
+#, c-format
+msgid "%s  ·  the next one starts in %d"
+msgstr "%s  ·  次の曲まで%d秒"
+
+#: screens/play/results.gd
+msgid "Take a break"
+msgstr "休憩する"
+
+#: screens/play/results.gd
+msgid "End the set"
+msgstr "セットを終了"
+
+#: screens/play/results.gd
+msgid "Song failed"
+msgstr "クリア失敗"
+
+#: screens/play/results.gd
+#, c-format
+msgid "You made it %s into %s (%d%%)"
+msgstr "%sまで到達（全%s、%d%%）"
+
+#: screens/play/results.gd
+#, c-format
+msgid "Practise %s slower"
+msgstr "%sをゆっくり練習"
+
+#: screens/play/results.gd
+msgid "Keep going without failing"
+msgstr "失敗なしで続ける"
+
+#: screens/play/saving.gd
+msgid "Still saving the last one."
+msgstr "前の保存がまだ終わっていません。"
+
+#: screens/play/saving.gd
+msgid "There's no sound to save: the speed changed along the way."
+msgstr "途中で速度が変わったため、保存できる音声がありません。"
+
+#: screens/play/saving.gd
+msgid "Save what you played"
+msgstr "自分の演奏を保存"
+
+#: screens/play/saving.gd
+msgid "Sound"
+msgstr "音声"
+
+#: screens/play/saving.gd
+msgid "MIDI notes"
+msgstr "MIDIノート"
+
+#: screens/play/saving.gd
+msgid "Put the song behind it"
+msgstr "曲も一緒に入れる"
+
+#: screens/play/saving.gd
+msgid "The file will then have the song's recording in it. Share it only if you have the right to."
+msgstr "ファイルに曲の録音が含まれます。共有する権利がある場合だけ共有してください。"
+
+#: screens/play/saving.gd
+msgid "WAV: full quality"
+msgstr "WAV：最高音質"
+
+#: screens/play/saving.gd
+msgid "MP3: a small file"
+msgstr "MP3：小さいファイル"
+
+#: screens/play/saving.gd
+msgid "The notes you sang, to the nearest semitone."
+msgstr "歌った音を、最も近い半音にそろえて記録します。"
+
+#: screens/play/saving.gd
+msgid "The notes you hit, when you hit them (not the extra or wrong ones)."
+msgstr "ヒットした音を、弾いたタイミングで記録します（余分な音や間違った音は含みません）。"
+
+#: screens/play/saving.gd
+msgid "The notes you played, when you played them and how hard."
+msgstr "弾いた音を、タイミングと強さも含めて記録します。"
+
+#: screens/play/saving.gd
+msgid "It has the song's tempo, bars and sections, for a music program."
+msgstr "曲のテンポ、小節、セクションも入り、音楽ソフトで使えます。"
+
+#: screens/play/saving.gd
+#, c-format
+msgid " You played at %s: the file is at the song's own speed."
+msgstr " 演奏時の速度は%sでしたが、ファイルは曲本来の速度になります。"
+
+#: screens/play/saving.gd
+msgid "Just you, from where the song starts, so it lines up with the recording."
+msgstr "自分の演奏だけです。曲の頭から始まるので、録音とぴったり重なります。"
+
+#: screens/play/saving.gd
+msgid "You and the song."
+msgstr "自分の演奏と曲です。"
+
+#: screens/play/saving.gd
+#, c-format
+msgid "The song, with you in place of the original %s."
+msgstr "曲の%sを自分の演奏に差し替えたものです。"
+
+#: screens/play/saving.gd
+msgid "singer"
+msgstr "ボーカル"
+
+#: screens/play/saving.gd
+msgid "parts"
+msgstr "パート"
+
+#: screens/play/saving.gd
+#, c-format
+msgid " You played at %s, so the song can't go behind it."
+msgstr " 演奏時の速度が%sだったため、曲は一緒に入れられません。"
+
+#: screens/play/saving.gd
+msgid " You'll hear the game's piano sound, not your keyboard's."
+msgstr " 音は手持ちのキーボードではなく、ゲームのピアノ音になります。"
+
+#: screens/play/saving.gd
+msgid " You'll hear the game's drum sounds, not your kit's."
+msgstr " 音は手持ちのドラムではなく、ゲームのドラム音になります。"
+
+#: screens/play/saving.gd
+msgid "MP3 sound"
+msgstr "MP3音声"
+
+#: screens/play/saving.gd
+msgid "WAV sound"
+msgstr "WAV音声"
+
+#: screens/play/saving.gd
+#, c-format
+msgid "Saving %s…"
+msgstr "保存中：%s…"
+
+#: screens/play.gd
+msgid "Pause"
+msgstr "ポーズ"
+
+#: screens/play.gd
+#, c-format
+msgid "Going well: up to %s"
+msgstr "好調！%sに上げます"
+
+#: screens/play.gd
+#, c-format
+msgid "Easing off to %s"
+msgstr "%sに下げます"
+
+#: screens/play.gd
+msgid "Wait mode on"
+msgstr "ウェイトモード：オン"
+
+#: screens/play.gd
+msgid "Wait mode off"
+msgstr "ウェイトモード：オフ"
+
+#: screens/play.gd
+msgid "Autoplay on"
+msgstr "オートプレイ：オン"
+
+#: screens/play.gd
+msgid "Autoplay off"
+msgstr "オートプレイ：オフ"
+
+#: screens/play.gd
+msgid "No loudspeakers heard here, so the delay found beside them is set aside."
+msgstr "ここではスピーカーの音が聞こえないため、スピーカー使用時に測った遅延は使いません。"
+
+#: screens/play.gd
+#, c-format
+msgid "speed %d%%   ·   need %d%% to pass"
+msgstr "速度%d%%   ·   合格は%d%%から"
+
+#: screens/play.gd
+msgid "WAIT MODE"
+msgstr "ウェイトモード"
+
+#: screens/play.gd
+msgid "LISTEN"
+msgstr "聴く番"
+
+#: screens/play.gd
+msgid "YOUR TURN"
+msgstr "弾く番"
+
+#: screens/play.gd
+msgid "AUTOPLAY"
+msgstr "オートプレイ"
+
+#: screens/play.gd
+msgid "SPEED TRAINER"
+msgstr "速度トレーナー"
+
+#: screens/play.gd
+#, c-format
+msgid "FOLLOWING YOU: %s"
+msgstr "おまかせ難易度：%s"
+
+#: screens/play.gd
+msgid "No audio input: turn it on in Settings"
+msgstr "オーディオ入力なし：設定でオンにしてください"
+
+#: screens/play.gd
+#, c-format
+msgid "hearing %s %+dc"
+msgstr "聞き取り中：%s %+dc"
+
+#: screens/play.gd
+msgid "Riffline lessons"
+msgstr "Rifflineレッスン"
+
+#: screens/play.gd
+#, c-format
+msgid "Song %d of %d"
+msgstr "%d / %d曲目"
+
+#: screens/play.gd
+msgid "That step's done. Stay as long as you like: pause to go back to today's practice."
+msgstr "このステップは完了です。好きなだけ続けられます。今日の練習に戻るには、ポーズしてください。"
+
+#: screens/play.gd
+#, c-format
+msgid "%d%% on that pass"
+msgstr "今回は%d%%"
+
+#: screens/play.gd
+#, c-format
+msgid "Your microphone is %d ms late here. The game allows for that from now on."
+msgstr "ここではマイクが%d ms遅れています。これからは自動で補正します。"
+
+#: screens/play.gd
+msgid "Your audio input was disconnected. Plug it back in, then resume."
+msgstr "オーディオ入力が切断されました。つなぎ直してから再開してください。"
+
+#: screens/play.gd
+msgid "Your MIDI instrument was disconnected. Plug it back in, then resume."
+msgstr "MIDI楽器が切断されました。つなぎ直してから再開してください。"
+
+#: screens/play.gd
+msgid "Esc pause   Backspace restart   F2 names/diagram   F3 3D   F4 wait mode   F5 autoplay   Up/Down speed   Left/Right seek"
+msgstr "Esc ポーズ   Backspace 最初から   F2 名前/図   F3 3D   F4 ウェイトモード   F5 オートプレイ   ↑/↓ 速度   ←/→ 移動"
+
+#: screens/play.gd
+msgid "Each drum and cymbal has its own track. Hit it the moment the circle fills the ring on it. Kick notes come down the middle track."
+msgstr "ドラムとシンバルには、それぞれ専用のレーンがあります。円がリングにぴったり重なった瞬間に叩きましょう。キックのノーツは真ん中のレーンを下りてきます。"
+
+#: screens/play.gd
+msgid "Notes come down the lanes; hit the pad that lights up on the grid when a note reaches the line."
+msgstr "ノーツがレーンを下りてきます。ラインに届いたら、グリッドで光ったパッドを叩きましょう。"
+
+#: screens/play.gd
+msgid "Notes fall onto the keys you'll play. Press each key as its note touches the keyboard. Chords show their name on the left."
+msgstr "これから弾く鍵盤に向かってノーツが落ちてきます。ノーツが鍵盤に触れたら押しましょう。コード名は左側に表示されます。"
+
+#: screens/play.gd
+msgid "Each lane is a string; a note shows which note to play on it. Press F2 (or pause > Diagram) to see the frets on a neck instead."
+msgstr "1つのレーンが1本の弦で、ノーツがその弦で弾く音を示します。F2（またはポーズ→「図」）で、指板上のフレット表示に切り替えられます。"
+
+#: screens/play.gd
+msgid "Notes slide in from the right: higher bars are higher notes. Sing each one as it crosses the line; your voice is the dot. Hold the note for as long as its bar: the more of it you sing in tune, the better. Any octave counts. Tall orange blocks are rapped: say each one in time, at any pitch."
+msgstr "ノーツは右から流れてきます。バーが上にあるほど高い音です。ラインに重なったら歌いましょう。点が自分の声です。バーの長さだけ音を伸ばし、合った音程で長く歌うほど高評価です。オクターブは問いません。縦長のオレンジのブロックはラップです。声の高さは気にせず、リズムに合わせて言いましょう。"
+
+#: screens/play.gd
+msgid "How to play"
+msgstr "遊び方"
+
+#: screens/play.gd
+msgid "Too fast? Pause (Esc or II) to slow the song down, loop a section, or turn on wait mode."
+msgstr "速すぎますか？ポーズ（EscかII）すると、曲を遅くしたり、セクションをループしたり、ウェイトモードをオンにしたりできます。"
+
+#: screens/play.gd
+msgid "Let's play"
+msgstr "始めよう！"
+
+#: screens/play.gd
+#, c-format
+msgid "Looping %s at %d%%: the speed goes up each time you play it cleanly"
+msgstr "ループ中：%s（%d%%）。きれいに弾けるたびに速くなります"
+
+#: screens/progress_screen.gd
+#, c-format
+msgid "Achievements  %d / %d"
+msgstr "実績  %d / %d"
+
+#: screens/progress_screen.gd
+msgid "day in a row"
+msgid_plural "days in a row"
+msgstr[0] "日連続"
+
+#: screens/progress_screen.gd
+msgid "minutes this week"
+msgstr "分（今週）"
+
+#: screens/progress_screen.gd
+msgid "hours in all"
+msgstr "時間（合計）"
+
+#: screens/progress_screen.gd
+msgid "songs played"
+msgstr "曲を演奏"
+
+#: screens/progress_screen.gd
+msgid "Practice, day by day"
+msgstr "日ごとの練習"
+
+#: screens/progress_screen.gd
+#: trend_chart.gd
+msgid "Accuracy, week by week"
+msgstr "週ごとの精度"
+
+#: screens/progress_screen.gd
+msgid "Within reach"
+msgstr "あと一歩"
+
+#: screens/progress_screen.gd
+msgid "Keep it safe"
+msgstr "バックアップ"
+
+#: screens/progress_screen.gd
+msgid "One file with your scores, practice, achievements, setlists and settings (not the songs). Bring it in on another computer or phone, or after reinstalling: it adds to what's there, and the better score always stays."
+msgstr "スコア、練習記録、実績、セットリスト、設定を1つのファイルにまとめます（曲は含みません）。別のパソコンやスマホ、再インストール後に読み込めます。今ある記録に追加され、スコアは必ず良いほうが残ります。"
+
+#: screens/progress_screen.gd
+msgid "Save a backup…"
+msgstr "バックアップを保存…"
+
+#: screens/progress_screen.gd
+msgid "Bring one in…"
+msgstr "読み込む…"
+
+#: screens/progress_screen.gd
+#, c-format
+msgid "No finished songs on %s yet."
+msgstr "%sで最後まで演奏した曲はまだありません。"
+
+#: screens/progress_screen.gd
+#, c-format
+msgid "%d finished run."
+msgid_plural "%d finished runs."
+msgstr[0] "%d回完走。"
+
+#: screens/progress_screen.gd
+#, c-format
+msgid "%d song played."
+msgid_plural "%d songs played."
+msgstr[0] "%d曲を演奏。"
+
+#: screens/progress_screen.gd
+msgid "Riffline backups"
+msgstr "Rifflineのバックアップ"
+
+#: screens/progress_screen.gd
+msgid "Backup saved."
+msgstr "バックアップを保存しました。"
+
+#: screens/progress_screen.gd
+msgid "That isn't a Riffline backup."
+msgstr "これはRifflineのバックアップではありません。"
+
+#: screens/progress_screen.gd
+msgid "Bring in this backup?"
+msgstr "このバックアップを読み込みますか？"
+
+#: screens/progress_screen.gd
+msgid "Bring it in"
+msgstr "読み込む"
+
+#: screens/progress_screen.gd
+#, c-format
+msgid "Made on %s. Best scores: %d. Setlists: %d. It's added to what's here: nothing is lost."
+msgstr "作成日：%s。ベストスコア：%d件。セットリスト：%d件。今ある記録に追加されるので、失われるものはありません。"
+
+#: screens/progress_screen.gd
+msgid "Use its settings too (not this device's sound or screen)"
+msgstr "設定も読み込む（この端末の音と画面の設定は除く）"
+
+#: screens/progress_screen.gd
+msgid "Backup brought in."
+msgstr "バックアップを読み込みました。"
+
+#: screens/progress_screen.gd
+msgid "Songs that are close to a better grade show up here, ready to play."
+msgstr "もう少しで上のランクに届く曲がここに並び、すぐに演奏できます。"
+
+#: screens/progress_screen.gd
+#, c-format
+msgid "%s %s  ·  %d%%, grade %s at %d%%"
+msgstr "%s %s  ·  %d%%、ランク%sは%d%%から"
+
+#: screens/send_songs.gd
+msgid "Send songs to a phone or tablet"
+msgstr "曲をスマホやタブレットに送る"
+
+#: screens/send_songs.gd
+msgid "Stop sending"
+msgstr "送信をやめる"
+
+#: screens/send_songs.gd
+msgid "this computer"
+msgstr "このパソコン"
+
+#: screens/send_songs.gd
+msgid "On your phone or tablet (on the same Wi-Fi), open Riffline, go to Songs and choose \"Get songs from a computer\". It finds this computer by itself; if it doesn't, type the address."
+msgstr "同じWi-FiにつないだスマホやタブレットでRifflineを開き、「曲一覧」で「パソコンから曲を受け取る」を選んでください。このパソコンは自動で見つかります。見つからない場合はアドレスを入力してください。"
+
+#: screens/send_songs.gd
+#, c-format
+msgid "Address: %s"
+msgstr "アドレス：%s"
+
+#: screens/send_songs.gd
+msgid "  or  "
+msgstr "  または  "
+
+#: screens/send_songs.gd
+msgid "(not on a network)"
+msgstr "（ネットワーク未接続）"
+
+#: screens/send_songs.gd
+#, c-format
+msgid "Code:  %s %s"
+msgstr "接続コード：  %s %s"
+
+#: screens/send_songs.gd
+#, c-format
+msgid "%d song, with its audio, for your own devices. Only someone with the code can get it, and only while this window is open."
+msgid_plural "%d songs, with their audio, for your own devices. Only someone with the code can get them, and only while this window is open."
+msgstr[0] "%d曲を音声付きで送れます。自分の端末で使うためのものです。受け取れるのは接続コードを知っている人だけで、この画面を開いている間に限ります。"
+
+#: screens/setlist_results.gd
+#, c-format
+msgid "%d of %d songs  ·  %s"
+msgstr "%d / %d曲  ·  %s"
+
+#: screens/setlist_results.gd
+msgid "Play the set again"
+msgstr "セットをもう一度"
+
+#: screens/setlist_results.gd
+msgid "not played"
+msgstr "未演奏"
+
+#: screens/setlist_results.gd
+msgid "stopped early"
+msgstr "途中で終了"
+
+#: screens/setlist_results.gd
+msgid "full combo"
+msgstr "フルコンボ"
+
+#: screens/setlist_results.gd
+#, c-format
+msgid "%d missed"
+msgstr "ミス%d"
+
+#: screens/setlists_screen.gd
+msgid "New setlist"
+msgstr "新しいセットリスト"
+
+#: screens/setlists_screen.gd
+#, c-format
+msgid "%d song, %d min"
+msgid_plural "%d songs, %d min"
+msgstr[0] "%d曲、%d分"
+
+#: screens/setlists_screen.gd
+msgid "No setlists yet"
+msgstr "セットリストはまだありません"
+
+#: screens/setlists_screen.gd
+msgid "A setlist plays several songs in a row, like a gig: each one starts by itself after the last, and at the end you get a grade for the whole set."
+msgstr "セットリストは、ライブのように複数の曲を続けて演奏します。1曲終わると次が自動で始まり、最後にセット全体のランクが出ます。"
+
+#: screens/setlists_screen.gd
+msgid "Name"
+msgstr "名前"
+
+#: screens/setlists_screen.gd
+msgid "Add a song…"
+msgstr "曲を追加…"
+
+#: screens/setlists_screen.gd
+msgid "Play it on"
+msgstr "演奏する楽器"
+
+#: screens/setlists_screen.gd
+msgid "Play setlist"
+msgstr "セットリストを演奏"
+
+#: screens/setlists_screen.gd
+msgid "Add a song first"
+msgstr "先に曲を追加"
+
+#: screens/setlists_screen.gd
+msgid "(no longer in your songs)"
+msgstr "（もう曲一覧にありません）"
+
+#: screens/setlists_screen.gd
+#, c-format
+msgid "   (no %s part: skipped)"
+msgstr "   （%sのパートなし：スキップ）"
+
+#: screens/setlists_screen.gd
+msgid "Up"
+msgstr "上へ"
+
+#: screens/setlists_screen.gd
+msgid "Down"
+msgstr "下へ"
+
+#: screens/setlists_screen.gd
+msgid "Delete this setlist?"
+msgstr "このセットリストを削除しますか？"
+
+#: screens/setlists_screen.gd
+#, c-format
+msgid "\"%s\" will be deleted. Your songs stay."
+msgstr "「%s」を削除します。曲は残ります。"
+
+#: screens/setlists_screen.gd
+#, c-format
+msgid "Deleted %s"
+msgstr "「%s」を削除しました"
+
+#: screens/settings_screen.gd
+msgid "Language"
+msgstr "言語"
+
+#: screens/settings_screen.gd
+msgid "Keyboard"
+msgstr "キーボード"
+
+#: screens/settings_screen.gd
+msgid "- oct"
+msgstr "- oct"
+
+#: screens/settings_screen.gd
+msgid "+ oct"
+msgstr "+ oct"
+
+#: screens/settings_screen.gd
+msgid "Detect lowest key"
+msgstr "最低音"
+
+#: screens/settings_screen.gd
+msgid "Show note names on the keys"
+msgstr "鍵盤に音名を表示"
+
+#: screens/settings_screen.gd
+msgid "Your guitar and bass"
+msgstr "ギターとベース"
+
+#: screens/settings_screen.gd
+msgid "Songs are re-placed on your instrument: extra low strings, or a ukulele's four."
+msgstr "曲を手持ちの楽器に合わせて並べ替えます（増えた低音弦や、ウクレレの4弦に対応）。"
+
+#: screens/settings_screen.gd
+msgid "Guitar / bass (audio interface)"
+msgstr "ギター／ベース（オーディオインターフェース）"
+
+#: screens/settings_screen.gd
+msgid "Input 1"
+msgstr "入力1"
+
+#: screens/settings_screen.gd
+msgid "Input 2"
+msgstr "入力2"
+
+#: screens/settings_screen.gd
+#: screens/welcome.gd
+msgid "Input level"
+msgstr "入力レベル"
+
+#: screens/settings_screen.gd
+msgid "Noise gate (raise if it hears hum)"
+msgstr "ノイズゲート（ハムノイズを拾うなら上げる）"
+
+#: screens/settings_screen.gd
+msgid "If your notes register late (a wireless connection, an audio interface, an e-kit module), set how late here, or press Tune to measure it: you play along to a click and the game times every key, string, drum or pad. A microphone that hears your loudspeakers needs neither: the game finds out while you play."
+msgstr "演奏への反応が遅れる場合は（ワイヤレス接続、オーディオインターフェース、電子ドラムの音源など）、ここで遅れを設定するか、「測定」を押して測ってください。クリックに合わせて演奏すると、鍵盤、弦、ドラム、パッドを1つずつ測ります。スピーカーの音が入るマイクなら、どちらも不要です。演奏中に自動で測ります。"
+
+#: screens/settings_screen.gd
+#, c-format
+msgid "  (tuned per %s)"
+msgstr "  （%s別に測定）"
+
+#: screens/settings_screen.gd
+#, c-format
+msgid "%d ms"
+msgstr "%d ms"
+
+#: screens/settings_screen.gd
+msgid "Tune"
+msgstr "測定"
+
+#: screens/settings_screen.gd
+msgid "Playing"
+msgstr "演奏"
+
+#: screens/settings_screen.gd
+msgid "Vocals: any octave counts (sing in your own range)"
+msgstr "ボーカル：オクターブ違いもOK（自分の音域で歌える）"
+
+#: screens/settings_screen.gd
+msgid "Note speed (how fast notes travel)"
+msgstr "ノーツ速度（ノーツが流れる速さ）"
+
+#: screens/settings_screen.gd
+msgid "Pause when another window is in front"
+msgstr "別のウィンドウが前に出たらポーズ"
+
+#: screens/settings_screen.gd
+msgid "Count-in: a bar of clicks before a song"
+msgstr "カウントイン：曲の前に1小節クリック"
+
+#: screens/settings_screen.gd
+msgid "Pick what's next by playing (hands-free)"
+msgstr "楽器の演奏で次の操作を選ぶ（ハンズフリー）"
+
+#: screens/settings_screen.gd
+msgid "Listen back or save it after a song"
+msgstr "曲のあとに聴き返しや保存をする"
+
+#: screens/settings_screen.gd
+msgid "What you play or sing is kept in memory until the next song, unless you save it."
+msgstr "演奏や歌は、保存しない限り、次の曲までメモリに残るだけです。"
+
+#: screens/settings_screen.gd
+msgid "Race your best: show if you're ahead"
+msgstr "自己ベストと競争：差を表示"
+
+#: screens/settings_screen.gd
+msgid "Metronome while playing"
+msgstr "演奏中のメトロノーム"
+
+#: screens/settings_screen.gd
+msgid "Colour-blind friendly colours"
+msgstr "色覚に配慮した配色"
+
+#: screens/settings_screen.gd
+msgid "Left-handed (mirrors neck and kit)"
+msgstr "左利き用（指板とドラムを左右反転）"
+
+#: screens/settings_screen.gd
+msgid "Display"
+msgstr "表示"
+
+#: screens/settings_screen.gd
+msgid "Menu and text size"
+msgstr "メニューと文字の大きさ"
+
+#: screens/settings_screen.gd
+msgid "Full screen (F11)"
+msgstr "全画面（F11）"
+
+#: screens/settings_screen.gd
+msgid "V-sync (smooth, saves power; off for the lowest delay)"
+msgstr "V-Sync（なめらかで省電力。オフで遅延が最小）"
+
+#: screens/settings_screen.gd
+msgid "Volume"
+msgstr "音量"
+
+#: screens/settings_screen.gd
+msgid "Everything"
+msgstr "全体"
+
+#: screens/settings_screen.gd
+msgid "Music"
+msgstr "音楽"
+
+#: screens/settings_screen.gd
+msgid "Metronome and Tune clicks"
+msgstr "メトロノームと測定音"
+
+#: screens/settings_screen.gd
+msgid "Pads, taps and menu sounds"
+msgstr "パッド、タップ、メニューの音"
+
+#: screens/settings_screen.gd
+msgid "Sounds for menus and results"
+msgstr "メニューと結果画面の効果音"
+
+#: screens/settings_screen.gd
+msgid "Sounds for on-screen drums and keys"
+msgstr "画面上のドラムと鍵盤の音"
+
+#: screens/settings_screen.gd
+msgid "Even volume between songs"
+msgstr "曲ごとの音量をそろえる"
+
+#: screens/settings_screen.gd
+msgid "Song previews in the song list"
+msgstr "曲一覧で試聴を再生"
+
+#: screens/settings_screen.gd
+msgid "Reduce motion (still background, quick changes)"
+msgstr "動きを減らす（背景を静止、切り替えを速く）"
+
+#: screens/settings_screen.gd
+msgid "High contrast (brighter words and edges)"
+msgstr "ハイコントラスト（文字と縁を明るく）"
+
+#: screens/settings_screen.gd
+msgid "A sound just before each note, to play without watching the highway. How early it comes:"
+msgstr "各ノーツの直前に音が鳴り、レーンを見ずに演奏できます。鳴るタイミング："
+
+#: screens/settings_screen.gd
+msgid "A quarter beat"
+msgstr "1/4拍前"
+
+#: screens/settings_screen.gd
+msgid "Half a beat"
+msgstr "1/2拍前"
+
+#: screens/settings_screen.gd
+msgid "A beat"
+msgstr "1拍前"
+
+#: screens/settings_screen.gd
+msgid "Backgrounds"
+msgstr "背景"
+
+#: screens/settings_screen.gd
+msgid "Show song backgrounds (pictures and videos)"
+msgstr "曲の背景を表示（画像と動画）"
+
+#: screens/settings_screen.gd
+msgid "Darken backgrounds"
+msgstr "背景を暗くする"
+
+#: screens/settings_screen.gd
+msgid "Found automatically (or e.g.  C:/Python313/python.exe -m riffline)"
+msgstr "自動で検出（または例：  C:/Python313/python.exe -m riffline）"
+
+#: screens/settings_screen.gd
+msgid "Fan"
+msgstr "扇形"
+
+#: screens/settings_screen.gd
+msgid "Your kit"
+msgstr "キット"
+
+#: screens/settings_screen.gd
+msgid "Lanes"
+msgstr "レーン"
+
+#: screens/settings_screen.gd
+msgid "Kick bar"
+msgstr "キックバー"
+
+#: screens/settings_screen.gd
+msgid "Lanes, kick bar"
+msgstr "レーン＋キック"
+
+#: screens/settings_screen.gd
+msgid "Kit layout…"
+msgstr "ドラムの配置…"
+
+#: screens/settings_screen.gd
+msgid "Pads (finger drumming)"
+msgstr "パッド（フィンガードラム）"
+
+#: screens/settings_screen.gd
+msgid "Light up the pads on a Launchpad"
+msgstr "Launchpadのパッドを光らせる"
+
+#: screens/settings_screen.gd
+msgid "Light effects when you hit a pad"
+msgstr "パッドを叩いたときの光の演出"
+
+#: screens/settings_screen.gd
+msgid "Get ready"
+msgstr "準備"
+
+#: screens/settings_screen.gd
+msgid "Hit"
+msgstr "ヒット"
+
+#: screens/settings_screen.gd
+msgid "Missed"
+msgstr "ミス"
+
+#: screens/settings_screen.gd
+msgid "MIDI: nothing connected (plug in a USB MIDI keyboard, kit or pad controller)"
+msgstr "MIDI：未接続（USB MIDIのキーボード、電子ドラム、パッドコントローラーをつないでください）"
+
+#: screens/settings_screen.gd
+msgid "USB MIDI on this device needs the Riffline MIDI plugin (see docs/MOBILE.md)."
+msgstr "この端末でUSB MIDIを使うには、RifflineのMIDIプラグインが必要です（docs/MOBILE.mdを参照）。"
+
+#: screens/settings_screen.gd
+msgid "Computer keyboard plays keys and drums"
+msgstr "PCキーボードで鍵盤とドラムを演奏"
+
+#: screens/settings_screen.gd
+msgid "Right note in any octave counts"
+msgstr "オクターブ違いでも正しい音ならOK"
+
+#: screens/settings_screen.gd
+msgid "Failing songs"
+msgstr "失敗ゲージ"
+
+#: screens/settings_screen.gd
+msgid "With this on, a meter fills as you hit notes and drains when you miss them or play stray notes. If it empties, the song stops. Never in lessons, loops or wait mode."
+msgstr "オンにすると、ヒットで増え、ミスや余計な音で減るゲージが付きます。空になると曲が止まります。レッスン、ループ、ウェイトモードでは使われません。"
+
+#: screens/settings_screen.gd
+msgid "Off"
+msgstr "オフ"
+
+#: screens/settings_screen.gd
+msgid "Drum and pad mapping: press Learn, then hit the drum or pad"
+msgstr "ドラムとパッドの割り当て：「学習」を押してから、ドラムかパッドを叩いてください"
+
+#: screens/settings_screen.gd
+msgid "Learn"
+msgstr "学習"
+
+#: screens/settings_screen.gd
+msgid "Reset mapping"
+msgstr "割り当てをリセット"
+
+#: screens/settings_screen.gd
+#, c-format
+msgid "Downloading the song analyser: %s of %s"
+msgstr "楽曲解析ツールをダウンロード中：%s / %s"
+
+#: screens/settings_screen.gd
+#, c-format
+msgid "Download the song analyser for your graphics card (%s): about a third faster"
+msgstr "GPU版の楽曲解析ツールをダウンロード（%s）：約3割高速"
+
+#: screens/settings_screen.gd
+#, c-format
+msgid "Download the song analyser (%s)"
+msgstr "楽曲解析ツールをダウンロード（%s）"
+
+#: screens/settings_screen.gd
+msgid "Not found. See \"Importing songs\" in the README, or enter the command that runs it."
+msgstr "見つかりません。READMEの「Importing songs」を見るか、起動コマンドを入力してください。"
+
+#: screens/settings_screen.gd
+#, c-format
+msgid "Ready: version %s, stem separation %s, note transcription %s."
+msgstr "準備完了：バージョン%s、ステム分離：%s、採譜：%s。"
+
+#: screens/settings_screen.gd
+msgid "on"
+msgstr "オン"
+
+#: screens/settings_screen.gd
+msgid "off"
+msgstr "オフ"
+
+#: screens/settings_screen.gd
+#, c-format
+msgid "It separates songs on your graphics card (%s)."
+msgstr "曲の分離にはGPU（%s）を使います。"
+
+#: screens/settings_screen.gd
+msgid "nothing connected"
+msgstr "未接続"
+
+#: screens/settings_screen.gd
+#, c-format
+msgid "%s to %s"
+msgstr "%s〜%s"
+
+#: screens/settings_screen.gd
+msgid "Press your lowest key…"
+msgstr "最低音を押す…"
+
+#: screens/settings_screen.gd
+msgid "Hit it now…"
+msgstr "今叩く…"
+
+#: screens/terms_dialog.gd
+msgid "NVIDIA's terms"
+msgstr "NVIDIAの利用規約"
+
+#: screens/terms_dialog.gd
+msgid "I accept: download"
+msgstr "同意してダウンロード"
+
+#: screens/terms_dialog.gd
+msgid "No, thanks"
+msgstr "同意しない"
+
+#: screens/terms_dialog.gd
+#, c-format
+msgid "To separate songs on your graphics card, Riffline needs %d packages of NVIDIA's (%s). They come from NVIDIA's own pages on pypi.org, under NVIDIA's terms, which only an adult can accept. Without them everything works as before, on the processor."
+msgstr "GPUで曲を分離するには、NVIDIAのパッケージが%d個必要です（%s）。pypi.orgにあるNVIDIA公式のページから、NVIDIAの利用規約のもとで取得します。同意できるのは成人の方だけです。なくても、これまでどおりCPUですべて動作します。"
+
+#: screens/welcome.gd
+msgid "Electric or acoustic, through an audio interface (or a mic)"
+msgstr "オーディオインターフェースかマイクで"
+
+#: screens/welcome.gd
+msgid "Through an audio interface"
+msgstr "オーディオインターフェースで接続"
+
+#: screens/welcome.gd
+msgid "A USB MIDI keyboard, from 25 to 88 keys"
+msgstr "USB MIDIキーボード（25〜88鍵）"
+
+#: screens/welcome.gd
+msgid "An electronic kit over USB"
+msgstr "USB接続の電子ドラム"
+
+#: screens/welcome.gd
+msgid "A Launchpad or other pad controller"
+msgstr "Launchpadなどのパッドコントローラー"
+
+#: screens/welcome.gd
+msgid "Any microphone: USB, headset or audio interface"
+msgstr "USBやヘッドセットなど、どんなマイクでも"
+
+#: screens/welcome.gd
+msgid "Welcome to Riffline"
+msgstr "Rifflineへようこそ"
+
+#: screens/welcome.gd
+#, c-format
+msgid "Step %d of 3"
+msgstr "ステップ%d / 3"
+
+#: screens/welcome.gd
+msgid "What do you play?"
+msgstr "どの楽器を演奏しますか？"
+
+#: screens/welcome.gd
+msgid "Pick one to start with; you can switch any time on the song screen."
+msgstr "まず1つ選んでください。「曲一覧」の画面でいつでも変えられます。"
+
+#: screens/welcome.gd
+#, c-format
+msgid "Connect your %s"
+msgstr "接続：%s"
+
+#: screens/welcome.gd
+#, c-format
+msgid "Plug your %s into your audio interface and turn its volume up. For an acoustic, a microphone works too."
+msgstr "%sをオーディオインターフェースにつなぎ、音量を上げてください。アコースティックならマイクでも大丈夫です。"
+
+#: screens/welcome.gd
+msgid "Plug in a microphone: a USB mic, or one through your audio interface (a headset or laptop mic works too). Loudspeakers are fine; headphones are better."
+msgstr "マイクをつないでください。USBマイクでも、オーディオインターフェース経由でもかまいません（ヘッドセットやノートパソコンのマイクも使えます）。スピーカーでも大丈夫ですが、ヘッドホンのほうが確実です。"
+
+#: screens/welcome.gd
+msgid "Sing a note…"
+msgstr "1音歌ってください…"
+
+#: screens/welcome.gd
+msgid "Play an open string…"
+msgstr "開放弦を弾いてください…"
+
+#: screens/welcome.gd
+msgid "keyboard"
+msgstr "キーボード"
+
+#: screens/welcome.gd
+msgid "drum module"
+msgstr "電子ドラムの音源"
+
+#: screens/welcome.gd
+msgid "pad controller"
+msgstr "パッドコントローラー"
+
+#: screens/welcome.gd
+#, c-format
+msgid "Plug your %s into this device with a USB cable. It needs no drivers."
+msgstr "%sをUSBケーブルでこの端末につないでください。ドライバーは不要です。"
+
+#: screens/welcome.gd
+#, c-format
+msgid "%d keys"
+msgstr "%d鍵"
+
+#: screens/welcome.gd
+msgid "How many keys does it have?"
+msgstr "鍵盤の数は？"
+
+#: screens/welcome.gd
+msgid "Press any key to test…"
+msgstr "鍵盤を押してテスト…"
+
+#: screens/welcome.gd
+msgid "Hit any drum or cymbal to test…"
+msgstr "ドラムかシンバルを叩いてテスト…"
+
+#: screens/welcome.gd
+msgid "Hit any pad to test…"
+msgstr "パッドを叩いてテスト…"
+
+#: screens/welcome.gd
+msgid "No instrument here? Play with the computer keyboard"
+msgstr "楽器が手元にない場合：PCキーボードで演奏"
+
+#: screens/welcome.gd
+msgid "Next"
+msgstr "次へ"
+
+#: screens/welcome.gd
+#, c-format
+msgid "Hearing %s  ✓"
+msgstr "聞こえました：%s  ✓"
+
+#: screens/welcome.gd
+msgid "Turn on listening above, then sing a note…"
+msgstr "上の聞き取りをオンにして、1音歌ってください…"
+
+#: screens/welcome.gd
+msgid "Turn on listening above, then play an open string…"
+msgstr "上の聞き取りをオンにして、開放弦を弾いてください…"
+
+#: screens/welcome.gd
+msgid "This device needs the Riffline MIDI plugin for USB instruments (see docs/MOBILE.md)."
+msgstr "この端末でUSB楽器を使うには、RifflineのMIDIプラグインが必要です（docs/MOBILE.mdを参照）。"
+
+#: screens/welcome.gd
+#, c-format
+msgid "Connected: %s"
+msgstr "接続済み：%s"
+
+#: screens/welcome.gd
+msgid "Connected: nothing yet"
+msgstr "接続：まだなし"
+
+#: screens/welcome.gd
+#, c-format
+msgid "note %d (map it in Settings)"
+msgstr "ノート%d（設定で割り当て）"
+
+#: screens/welcome.gd
+#, c-format
+msgid "Got it: %s  ✓"
+msgstr "反応あり：%s  ✓"
+
+#: screens/welcome.gd
+msgid "Get a song"
+msgstr "曲を用意する"
+
+#: screens/welcome.gd
+msgid "Start with the built-in demo, or bring your own music: any MP3, FLAC, WAV, AAC, ALAC, DSD or other audio file."
+msgstr "内蔵のデモ曲で始めるか、自分の音楽を取り込みましょう。MP3、FLAC、WAV、AAC、ALAC、DSDなど、さまざまな音声ファイルに対応しています。"
+
+#: screens/welcome.gd
+#, c-format
+msgid "Start with a lesson: %s"
+msgstr "レッスンから始める：%s"
+
+#: screens/welcome.gd
+msgid "Play the demo song"
+msgstr "デモ曲を演奏"
+
+#: screens/welcome.gd
+msgid "Import a song from this computer…"
+msgstr "このパソコンから曲を取り込む…"
+
+#: screens/welcome.gd
+msgid "Tip: you can drag audio files onto the Riffline window at any time."
+msgstr "ヒント：音声ファイルは、いつでもRifflineのウィンドウにドラッグして追加できます。"
+
+#: screens/welcome.gd
+msgid "On phones and tablets, add songs prepared on a computer (see the song screen)."
+msgstr "スマホやタブレットでは、パソコンで用意した曲を追加します（「曲一覧」の画面を参照）。"
+
+#: screens/welcome.gd
+msgid "Go to my songs"
+msgstr "曲一覧へ"
+
+#: setlists.gd
+msgid "My setlist"
+msgstr "マイセットリスト"
+
+#: song_folders.gd
+#, c-format
+msgid "Copied %d song to %s."
+msgid_plural "Copied %d songs to %s."
+msgstr[0] "%d曲をコピーしました（コピー先：%s）。"
+
+#: song_folders.gd
+#, c-format
+msgid "%d was there already."
+msgid_plural "%d were there already."
+msgstr[0] "%d曲はすでにありました。"
+
+#: song_folders.gd
+#, c-format
+msgid "%d couldn't be read."
+msgid_plural "%d couldn't be read."
+msgstr[0] "%d曲は読み込めませんでした。"
+
+#: song_folders.gd
+#, c-format
+msgid "%d isn't all there yet (still syncing?): add it again later."
+msgid_plural "%d aren't all there yet (still syncing?): add them again later."
+msgstr[0] "%d曲はまだそろっていません（同期中？）。あとでもう一度追加してください。"
+
+#: song_folders.gd
+#, c-format
+msgid "%d couldn't be copied."
+msgid_plural "%d couldn't be copied."
+msgstr[0] "%d曲はコピーできませんでした。"
+
+#: song_media.gd
+msgid "Couldn't copy that picture."
+msgstr "画像をコピーできませんでした。"
+
+#: song_media.gd
+msgid "Couldn't copy that video."
+msgstr "動画をコピーできませんでした。"
+
+#: song_media.gd
+msgid "Videos need the song analyser to convert them (or use an .ogv video)."
+msgstr "動画の変換には楽曲解析ツールが必要です（.ogv形式ならそのまま使えます）。"
+
+#: song_media.gd
+msgid "Couldn't convert that video."
+msgstr "動画を変換できませんでした。"
+
+#: song_media.gd
+msgid "Backgrounds can be pictures (PNG, JPEG, WebP) or videos."
+msgstr "背景には画像（PNG、JPEG、WebP）か動画を使えます。"
+
+#: song_media.gd
+msgid "Couldn't save the song."
+msgstr "曲を保存できませんでした。"
+
+#: song_media.gd
+#, c-format
+msgid "Couldn't create %s"
+msgstr "「%s」を作成できませんでした"
+
+#: song_media.gd
+msgid "That isn't a Riffline song pack."
+msgstr "これはRifflineの曲パックではありません。"
+
+#: song_media.gd
+msgid "That pack has no chart."
+msgstr "そのパックには譜面がありません。"
+
+#: song_media.gd
+msgid "That pack's chart can't be read."
+msgstr "そのパックの譜面を読み込めません。"
+
+#: song_share.gd
+#, c-format
+msgid "Couldn't open port %d (is another Riffline sending already?)"
+msgstr "ポート%dを開けませんでした（別のRifflineがすでに送信中かもしれません）"
+
+#: song_share.gd
+msgid "Phones can't find this computer by themselves: type its address instead."
+msgstr "スマホからこのパソコンを自動で見つけられません。代わりにアドレスを入力してください。"
+
+#: song_share.gd
+#, c-format
+msgid "Stopped after %d wrong codes."
+msgstr "間違った接続コードが%d回入力されたため、停止しました。"
+
+#: song_share.gd
+msgid "A wrong code was tried."
+msgstr "間違った接続コードが入力されました。"
+
+#: song_share.gd
+#, c-format
+msgid "Sent %s"
+msgstr "「%s」を送りました"
+
+#: song_share.gd
+#, c-format
+msgid "Couldn't reach %s."
+msgstr "%sに接続できませんでした。"
+
+#: song_share.gd
+msgid "The computer closed the connection."
+msgstr "パソコン側で接続が閉じられました。"
+
+#: song_share.gd
+#, c-format
+msgid "Couldn't reach %s:%d. Is \"Send songs to a phone\" open there, on the same Wi-Fi?"
+msgstr "%s:%dに接続できませんでした。相手のパソコンで「スマホに送る」が開いていて、同じWi-Fiにつながっていますか？"
+
+#: song_share.gd
+msgid "Wrong code."
+msgstr "接続コードが違います。"
+
+#: song_share.gd
+#, c-format
+msgid "The computer answered %d."
+msgstr "パソコンからの応答：%d。"
+
+#: stage_fx.gd
+#, c-format
+msgid "%d in a row"
+msgstr "%dコンボ"
+
+#: take_file.gd
+msgid "There was no sound to save."
+msgstr "保存できる音声がありませんでした。"
+
+#: take_file.gd
+msgid "Couldn't make room for the file."
+msgstr "ファイル用の空き容量を確保できませんでした。"
+
+#: take_file.gd
+#, c-format
+msgid "There isn't enough room on the disk for %s."
+msgstr "ディスクの空き容量が足りず、「%s」を保存できません。"
+
+#: take_file.gd
+msgid "Couldn't make the MP3. A WAV file will work."
+msgstr "MP3を作成できませんでした。WAVなら保存できます。"
+
+#: targets.gd
+msgid "hammer-on"
+msgstr "ハンマリング"
+
+#: targets.gd
+msgid "pull-off"
+msgstr "プリング"
+
+#: targets.gd
+msgid "slide"
+msgstr "スライド"
+
+#: targets.gd
+msgid "bend"
+msgstr "チョーキング"
+
+#: targets.gd
+msgid "natural harmonic: only touch the string"
+msgstr "ナチュラルハーモニクス：弦に触れるだけ"
+
+#: targets.gd
+msgid "Open hi-hat"
+msgstr "オープンハイハット"
+
+#: targets.gd
+#, c-format
+msgid "%s, fret %d"
+msgstr "%s、%dフレット"
+
+#: targets.gd
+#, c-format
+msgid "%s shape (sounds %s)"
+msgstr "%sフォーム（実音%s）"
+
+#: timing_chart.gd
+msgid "Timing chart"
+msgstr "タイミングのグラフ"
+
+#: timing_chart.gd
+msgid "100 ms early"
+msgstr "100 ms早い"
+
+#: timing_chart.gd
+msgid "on time"
+msgstr "ぴったり"
+
+#: timing_chart.gd
+msgid "100 ms late"
+msgstr "100 ms遅い"
+
+#: trend_chart.gd
+#, c-format
+msgid "Accuracy week by week: %s"
+msgstr "週ごとの精度：%s"
+
+#: trend_chart.gd
+#, c-format
+msgid "%d WEEKS AGO"
+msgstr "%d週間前"
+
+#: trend_chart.gd
+msgid "THIS WEEK"
+msgstr "今週"
+
+#: trend_chart.gd
+msgid "Finish a song to start your chart"
+msgstr "曲を最後まで演奏すると、グラフが始まります"
+
+#: tuner.gd
+msgid "Turn on your audio interface (above, or in Settings) to use the tuner."
+msgstr "チューナーを使うには、オーディオ入力の聞き取りをオンにしてください（上、または設定で）。"
+
+#: tuner.gd
+msgid "in tune"
+msgstr "ぴったり"
+
+#: tuner.gd
+msgid "tune up (flat)"
+msgstr "低い：上げる"
+
+#: tuner.gd
+msgid "tune down (sharp)"
+msgstr "高い：下げる"
+
+#: tuner.gd
+#, c-format
+msgid "%s  %+d cents  ·  %s"
+msgstr "%s  %+dセント  ·  %s"
+
+#: tuner.gd
+msgid "Play one open string and let it ring"
+msgstr "開放弦を1本弾いて、そのまま響かせてください"
+
+#: tuner.gd
+msgid "Tuner"
+msgstr "チューナー"
+
+#: ui.gd
+msgid "The computer's language"
+msgstr "システムの言語"
+
+#: ui.gd
+#, c-format
+msgid "%s (first draft)"
+msgstr "%s（仮訳）"
+
+#: words.gd
+msgid "Intro"
+msgstr "イントロ"
+
+#: words.gd
+msgid "Verse"
+msgstr "Aメロ"
+
+#: words.gd
+msgid "Pre-chorus"
+msgstr "Bメロ"
+
+#: words.gd
+msgid "Chorus"
+msgstr "サビ"
+
+#: words.gd
+msgid "Bridge"
+msgstr "ブリッジ"
+
+#: words.gd
+msgid "Solo"
+msgstr "ソロ"
+
+#: words.gd
+msgid "Instrumental"
+msgstr "間奏"
+
+#: words.gd
+msgid "Breakdown"
+msgstr "ブレイクダウン"
+
+#: words.gd
+msgid "Outro"
+msgstr "アウトロ"
+
+#: words.gd
+msgid "Whole song"
+msgstr "曲全体"
+
+#: words.gd
+msgid "Section"
+msgstr "セクション"
+
+#: words.gd
+msgid "Count-in"
+msgstr "カウントイン"
+
+#: words.gd
+#, c-format
+msgid "(part %d)"
+msgstr "（その%d）"
+
+#: words.gd
+#, c-format
+msgid "bar %d"
+msgstr "%d小節目"
+
+#: words.gd
+#, c-format
+msgid "bars %d–%d"
+msgstr "%d〜%d小節目"
+
+#: words.gd
+#, c-format
+msgid "%s major"
+msgstr "%sメジャー"
+
+#: words.gd
+#, c-format
+msgid "%s minor"
+msgstr "%sマイナー"
+
+#: the_song_analyser
+msgid "Decoding audio"
+msgstr "音声をデコード中"
+
+#: the_song_analyser
+msgid "Measuring reference pitch"
+msgstr "基準ピッチを測定中"
+
+#: the_song_analyser
+msgid "Separating instruments"
+msgstr "楽器を分離中"
+
+#: the_song_analyser
+msgid "Splitting harmonic and percussive sound"
+msgstr "音程のある音と打楽器の音を分離中"
+
+#: the_song_analyser
+msgid "Finding the beat"
+msgstr "拍を検出中"
+
+#: the_song_analyser
+msgid "Transcribing bass"
+msgstr "ベースを採譜中"
+
+#: the_song_analyser
+msgid "Detecting key and chords"
+msgstr "キーとコードを検出中"
+
+#: the_song_analyser
+msgid "Placing bass notes on the neck"
+msgstr "ベースの音を指板に配置中"
+
+#: the_song_analyser
+msgid "Transcribing guitar"
+msgstr "ギターを採譜中"
+
+#: the_song_analyser
+msgid "Transcribing keys"
+msgstr "キーボードを採譜中"
+
+#: the_song_analyser
+msgid "Transcribing drums"
+msgstr "ドラムを採譜中"
+
+#: the_song_analyser
+msgid "Following the vocals"
+msgstr "ボーカルを追跡中"
+
+#: the_song_analyser
+msgid "Cutting pad sounds"
+msgstr "パッドの音を切り出し中"
+
+#: the_song_analyser
+msgid "Writing audio"
+msgstr "音声を書き出し中"
+
+#: the_song_analyser
+msgid "Listening to the recording"
+msgstr "録音を聞き取り中"
+
+#: the_song_analyser
+msgid "Reading the notes"
+msgstr "音符を読み込み中"
+
+#: the_song_analyser
+msgid "Lining up the notes"
+msgstr "音符の位置を合わせています"
+
+#: the_song_analyser
+msgid "Writing the chart"
+msgstr "譜面を作成中"
+
+#: the_song_analyser
+msgid "Playing it"
+msgstr "演奏音を生成中"
+
+#: the_song_analyser
+msgid "Finding the key and chords"
+msgstr "キーとコードを検出中"
+
+#: the_song_analyser
+msgid "provided"
+msgstr "手入力"
+
+#: the_song_analyser
+msgid "lrc file"
+msgstr "lrcファイル"
+
+#: the_song_analyser
+msgid "text file"
+msgstr "テキストファイル"
+
+#: the_song_analyser
+msgid "the file's tags"
+msgstr "ファイルのタグ"
+
+#: the_song_analyser
+msgid "heard in the vocals"
+msgstr "ボーカルから聞き取り"
+
+#: the_song_analyser
+msgid "written for the demo"
+msgstr "デモ用に作成"
+
+#: screens/settings_screen.gd
+msgid "MIDI file"
+msgstr "MIDIファイル"
+
+#: the_song_analyser
+msgid "sheet music"
+msgstr "楽譜"
+
+#: screens/settings_screen.gd
+msgid "Guitar Pro tab"
+msgstr "Guitar Proのタブ譜"
+
+#: screens/settings_screen.gd
+msgid "Hi Hat"
+msgstr "ハイハット"
+
+#: screens/settings_screen.gd
+msgid "Hi Hat Open"
+msgstr "オープンハイハット"
+
+#: screens/settings_screen.gd
+msgid "Hi Hat Pedal"
+msgstr "ペダルハイハット"
+
+#: screens/settings_screen.gd
+msgid "Burst"
+msgstr "バースト"
+
+#: screens/settings_screen.gd
+msgid "Ripple"
+msgstr "波紋"
+
+#: screens/settings_screen.gd
+msgid "Spiral"
+msgstr "らせん"
+
+#: screens/settings_screen.gd
+msgid "Drip"
+msgstr "しずく"
+
+#: screens/settings_screen.gd
+msgid "Sparkle"
+msgstr "きらめき"

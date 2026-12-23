@@ -58,7 +58,7 @@ func build() -> void:
 	v.add_child(row)
 	var scroll := ScrollContainer.new()
 	scroll.follow_focus = true  # (moving through it with keys, a pad or a screen reader shows what's chosen)
-	scroll.custom_minimum_size = Vector2(0, 110.0 if UI.compact() else 220.0)
+	scroll.custom_minimum_size = Vector2(0, 84.0 if UI.compact() else 220.0)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_songs = VBoxContainer.new()
 	_songs.size_flags_horizontal = Control.SIZE_EXPAND_FILL

@@ -175,7 +175,8 @@ and Steam. See MOBILE.md.
 - [x] Fonts for menus in other alphabets: Noto Sans for Greek, Cyrillic, Arabic, Hebrew, Devanagari, Thai, Japanese,
       Korean and Chinese, used for a menu language written in them, as heavy and as narrow as the Barlow they stand in
       for (and leant in headings)
-- [ ] The drafts gone through by people who speak them; menus translated into languages in other alphabets
+- [x] Russian and Japanese as first drafts: the first menus in other alphabets, fitted on every screen
+- [ ] The drafts gone through by people who speak them
 - [x] Screen readers: every control named, the drawn pictures described, messages read out, scrolling that
       follows the keys; checked on every screen in every language and through Windows UI Automation
 - [x] "Reduce motion" and a new "High contrast" follow Windows' own settings until the player chooses
