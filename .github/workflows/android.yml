@@ -20,7 +20,7 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
@@ -29,7 +29,7 @@ jobs:
           gradle-version: "8.11.1"
       - name: The MIDI plugin, and its tests
         working-directory: plugins/android
-        run: gradle -q test installToGodot
+        run: gradle -q :riffline-midi:test installToGodot :fake-piano:assembleDebug
       - uses: actions/cache@v4
         id: template
         with:
@@ -68,7 +68,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: Riffline-android
-          path: build/android/Riffline-test.apk
+          path: |
+            build/android/Riffline-test.apk
+            plugins/android/fake-piano/build/outputs/apk/debug/fake-piano-debug.apk
           compression-level: 0
           retention-days: 5
 
@@ -93,7 +95,7 @@ jobs:
           profile: pixel_6
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -camera-back none -memory 4096
           disable-animations: true
-          script: bash scripts/try_android.sh Riffline-test.apk pictures
+          script: bash scripts/try_android.sh build/android/Riffline-test.apk plugins/android/fake-piano/build/outputs/apk/debug/fake-piano-debug.apk pictures
       - uses: actions/upload-artifact@v4
         if: always()
         with:

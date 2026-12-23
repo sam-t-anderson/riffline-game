@@ -19,6 +19,7 @@ build/
 # MIDI plugin builds (made by plugins/android and plugins/apple/build.sh)
 plugins/android/.gradle/
 plugins/android/riffline-midi/build/
+plugins/android/fake-piano/build/
 plugins/android/build/
 plugins/apple/godot-cpp/
 plugins/apple/bin/
