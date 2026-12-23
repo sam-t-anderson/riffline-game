@@ -90,7 +90,8 @@ Then the same run tries it in a simulated phone with Android 14 (`scripts/try_an
 it; its own check (`--self-check`) of sound, the demo song and the microphone, saying yes when Android asks; notes from
 a make-believe MIDI keyboard and lights on a make-believe Launchpad (`plugins/android/fake-piano`, a separate little
 app that is never part of the game), through the real plugin; the test bot on keys, drums, pads, guitar and vocals
-(with nothing drawn, since a phone without a graphics chip is too slow to play by); and a picture of every screen,
+(with nothing drawn, since a phone without a graphics chip is slow; where it still gets under 20 pictures a second, only
+that the game understands what's played is checked, not how well it's timed); and a picture of every screen,
 attached to the run. What it can't tell: how fast a real phone draws, how late its sound
 is, and how it gets on with a real instrument on its USB port.
 
