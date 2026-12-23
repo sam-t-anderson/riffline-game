@@ -16,6 +16,7 @@ const PROFILES := {"bass": [28.0, 450.0, 6000.0], "guitar": [70.0, 1400.0, 12000
 
 signal input_lost  ## the microphone or audio interface was unplugged...
 signal input_back  ## ...and plugged in again
+signal not_allowed  ## the player told the phone not to let the game listen
 
 var active := false
 var lost := false
@@ -72,6 +73,26 @@ var _chroma_onset := -2  ## ...for the attack at this _onset_written
 const CHROMA_SECONDS := 0.128  ## enough to tell chords a semitone apart
 
 
+const MAY_LISTEN := "android.permission.RECORD_AUDIO"
+var _asked := false  ## the phone is asking the player whether the game may listen
+
+
+func _ready() -> void:
+	if OS.get_name() == "Android":
+		get_tree().on_request_permissions_result.connect(_on_answer)
+
+
+func _on_answer(permission: String, granted: bool) -> void:
+	## The microphone can't be opened before the player has said yes, so it's opened again then.
+	if permission != MAY_LISTEN or not _asked:
+		return
+	_asked = false
+	if active and granted:
+		start(_wanted)
+	elif active:
+		not_allowed.emit()
+
+
 func listen_for(strings: Array) -> void:
 	## The open strings (MIDI) that will be played. A guitar in Drop C or with a seventh string goes
 	## lower than guitars usually do. Hearing lower takes longer, so only as low as it has to be.
@@ -89,7 +110,8 @@ func start(device := "Default") -> void:
 	stop()
 	if not ProjectSettings.get_setting("audio/driver/enable_input", false):
 		return
-	if OS.get_name() in ["Android", "iOS"]:
+	if OS.get_name() == "Android" and MAY_LISTEN not in OS.get_granted_permissions():
+		_asked = true
 		OS.request_permissions()
 	var devices := _devices()
 	_wanted = device

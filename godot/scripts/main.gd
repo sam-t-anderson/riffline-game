@@ -197,6 +197,8 @@ func _ready() -> void:
 		else:
 			notify(tr("Your audio input was disconnected."), 6.0))
 	live_audio.input_back.connect(func(): notify(tr("Your audio input is back.")))
+	live_audio.not_allowed.connect(func():
+		notify(tr("Riffline isn't allowed to use the microphone. You can change that in the phone's settings, under Apps."), 8.0))
 	get_window().files_dropped.connect(_on_files_dropped)
 	if settings.data["onboarded"]:
 		show_menu()

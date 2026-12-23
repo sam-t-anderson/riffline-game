@@ -1,8 +1,9 @@
 #!/bin/bash
 # Tries the Android app on a simulated phone (.github/workflows/android.yml), one whose adb may be root:
 #   bash scripts/try_android.sh Riffline-test.apk fake-piano.apk <folder for pictures and logs>
-# It opens as a player opens it, checks itself, hears a (make-believe) MIDI keyboard, is played by the test bot and
-# shows every screen.
+# It opens as a player opens it, checks itself, hears a make-believe MIDI keyboard, lights up a make-believe Launchpad,
+# asks for the microphone, is played by the test bot and shows every screen. A simulated phone draws without a graphics
+# chip, a few pictures a second at a phone's full size: too few to play by, so the bot gets a small screen.
 apk="$1"; piano="$2"; out="$3"; app=org.riffline.game; files=/data/data/$app/files; mkdir -p "$out"; failed=0
 
 report() {  # name: what the game said, and whether it crashed
@@ -21,16 +22,32 @@ run() {  # name, seconds at most, then the game's switches: it closes itself whe
   echo "== $name: $i s"
 }
 
+yes_you_may() {  # presses the phone's own button when it asks the player for something
+  for _ in $(seq 1 25); do
+    adb shell uiautomator dump /data/local/tmp/ui.xml > /dev/null 2>&1
+    at=$(adb shell cat /data/local/tmp/ui.xml 2> /dev/null | tr '>' '\n' | grep permission_allow_foreground_only_button | grep -o 'bounds="[^"]*"' | grep -o '[0-9]*' | tr '\n' ' ')
+    if [ -n "$at" ]; then
+      adb exec-out screencap -p > "$out/asks.png"; set -- $at
+      adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2)); echo "the phone asked, and was told yes"; return
+    fi
+    sleep 1
+  done
+  echo "the phone never asked"
+}
+
 adb root > /dev/null; adb wait-for-device; adb install -r "$apk" && adb install -r "$piano" || exit 1
 echo "Android $(adb shell getprop ro.build.version.release), $(adb shell wm size), $(adb shell wm density), MIDI: $(adb shell pm list features | grep -c software.midi)"
 
+adb shell settings put secure immersive_mode_confirmations confirmed  # (Android's own word about full screen)
 adb logcat -c; adb shell monkey -p $app -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1; sleep 25  # as a player starts it, allowed nothing yet
 adb exec-out screencap -p > "$out/opens.png"; echo "== opens"; report opens
 adb shell pidof $app > /dev/null || { echo "FAIL opens: it closed"; failed=1; }
-adb shell pm grant $app android.permission.RECORD_AUDIO
 
-run checks-itself 90 --self-check=user://check.json --self-check-midi
+adb shell wm size 360x800; adb shell wm density 140
+yes_you_may & run checks-itself 150 --self-check=user://check.json --self-check-midi; wait
 report checks-itself 40
+grep -q "FakePads: lights: f0 00 20 29 02 0d 0e 01 f7" "$out/checks-itself-log.txt" || { echo "FAIL: the Launchpad got no lights"; failed=1; }
+adb uninstall org.riffline.fakepiano > /dev/null  # it would play along with the bot
 adb exec-out cat $files/check.json > "$out/check.json"; grep -q '"ok": true,$' "$out/check.json" && ! grep -q '"ok": false' "$out/check.json" || { echo "FAIL checks-itself"; failed=1; }
 
 for part in keys drums pads guitar vocals; do
@@ -39,6 +56,7 @@ for part in keys drums pads guitar vocals; do
   python3 scripts/check_playtest.py "$out/play-$part.json" $part good || { failed=1; report play-$part; }
 done
 
+adb shell wm size reset; adb shell wm density reset
 run screens 240 --screenshots=user://shots
 report screens 8
 adb pull $files/shots "$out/screens" > /dev/null; echo "$(ls "$out/screens" | wc -l) screens"; [ "$(ls "$out/screens" | wc -l)" -ge 30 ] || { echo "FAIL screens"; failed=1; }

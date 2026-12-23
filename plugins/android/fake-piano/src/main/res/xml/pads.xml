@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<devices>
+    <device manufacturer="Riffline" product="Launchpad Mini MK3" tags="test">
+        <input-port name="MIDI in" />
+        <output-port name="MIDI out" />
+    </device>
+</devices>

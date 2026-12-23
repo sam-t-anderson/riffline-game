@@ -9,6 +9,7 @@
 extends Node
 
 const Instruments := preload("res://scripts/instruments.gd")
+const InputHub := preload("res://scripts/input_hub.gd")
 
 ## Approximate colours of the Launchpad palette entries used for older models.
 const PALETTE := {0: Color(0, 0, 0), 3: Color(1, 1, 1), 5: Color(1, 0, 0), 9: Color(1, 0.5, 0), 13: Color(1, 1, 0),
@@ -50,7 +51,7 @@ func start(engine: Array, input_names: PackedStringArray, plugin: Object = null)
 	var kind := detect(input_names)
 	if kind.is_empty():
 		return false
-	if plugin != null and plugin.has_method("send_to"):
+	if plugin != null and InputHub.offers(plugin, "send_to"):
 		_plugin = plugin
 		_match = kind["match"]
 	elif engine.is_empty() or not OS.has_feature("pc"):

@@ -1494,6 +1494,10 @@ msgid "Your audio input is back."
 msgstr "Tu entrada de audio ha vuelto."
 
 #: main.gd
+msgid "Riffline isn't allowed to use the microphone. You can change that in the phone's settings, under Apps."
+msgstr "Riffline no tiene permiso para usar el micrófono. Puedes cambiarlo en los ajustes del móvil, en Aplicaciones."
+
+#: main.gd
 #: screens/achievements.gd
 #: screens/band.gd
 #: screens/credits_screen.gd

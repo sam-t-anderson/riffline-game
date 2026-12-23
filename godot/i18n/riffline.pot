@@ -1453,6 +1453,10 @@ msgid "Your audio input is back."
 msgstr ""
 
 #: main.gd
+msgid "Riffline isn't allowed to use the microphone. You can change that in the phone's settings, under Apps."
+msgstr ""
+
+#: main.gd
 #: screens/achievements.gd
 #: screens/band.gd
 #: screens/credits_screen.gd

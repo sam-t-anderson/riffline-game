@@ -13,6 +13,7 @@ extends Node
 
 const Credits := preload("res://scripts/credits.gd")
 const D := preload("res://scripts/draw.gd")
+const LedOut := preload("res://scripts/led_out.gd")
 const PadSampler := preload("res://scripts/pad_sampler.gd")
 const Songs := preload("res://scripts/songs.gd")
 const Take := preload("res://scripts/take.gd")
@@ -22,6 +23,7 @@ const Words := preload("res://scripts/words.gd")
 const ANALYSER_SECONDS := 60.0
 const IMPORT_SECONDS := 900.0
 const MIDI_SECONDS := 20.0
+const ASKING_SECONDS := 60.0
 
 var main: Node
 var checks: Array = []
@@ -146,21 +148,38 @@ func _on_a_phone(midi: bool) -> void:
 	var play: Control = main.show_play(Songs.load_song("res://songs/demo", "builtin"), "drums")
 	main.transport.seek(0.0)
 	main.transport.play()
+	await get_tree().create_timer(1.0).timeout
 	var frames := Engine.get_frames_drawn()
+	var from: float = main.transport.now()
+	var since := Time.get_ticks_usec()  # (a timer runs behind on a phone too slow to draw)
 	await get_tree().create_timer(3.0).timeout
-	var now: float = main.transport.now()
-	check("playing the demo", play.targets.size() > 0 and now > 2.0 and now < 4.0, "%d drum notes, at %.1f s after three, %d pictures a second" % [
-		play.targets.size(), now, roundi((Engine.get_frames_drawn() - frames) / 3.0)])
+	var took := (Time.get_ticks_usec() - since) / 1e6
+	var moved: float = main.transport.now() - from
+	check("playing the demo", play.targets.size() > 0 and absf(moved - took) < 0.3, "%d drum notes, %.2f s of the song in %.2f s, %d pictures a second" % [
+		play.targets.size(), moved, took, roundi((Engine.get_frames_drawn() - frames) / took)])
 	main.show_menu()
 	check("MIDI", main.input_hub.midi_available(), "" if main.input_hub.midi_available() else "the plugin isn't in this build, or the phone has no MIDI")
 	if midi:
 		var heard := []
 		main.input_hub.note.connect(func(note, velocity, on, _at, source): heard.append([note, snappedf(velocity, 0.01), on, source]))
-		var since := Time.get_ticks_msec()
-		while heard.size() < 4 and Time.get_ticks_msec() - since < MIDI_SECONDS * 1000.0:
+		var until := Time.get_ticks_msec() + MIDI_SECONDS * 1000.0
+		while heard.size() < 4 and Time.get_ticks_msec() < until:
 			await get_tree().process_frame
-		check("a note from a MIDI device", heard.any(func(n): return n[2] and n[1] > 0.0) and heard.any(func(n): return not n[2]),
-			"%s: %s" % [", ".join(main.input_hub.devices()), heard.slice(0, 4)])
+		check("a note from a MIDI device", heard.any(func(n): return n[2] and n[1] > 0.0) and heard.any(func(n): return not n[2]), str(heard.slice(0, 4)))
+		var names: PackedStringArray = main.input_hub.devices()
+		check("the MIDI devices' names", not names.is_empty(), ", ".join(names))
+		var lights := LedOut.new()
+		add_child(lights)
+		check("a Launchpad's lights", lights.start([], names, main.input_hub.midi_plugin()), lights.protocol)
+		lights.stop()
+	main.live_audio.start()  # (the first time, the phone asks the player: scripts/try_android.sh says yes)
+	var asked: bool = main.live_audio._asked
+	var ends := Time.get_ticks_msec() + ASKING_SECONDS * 1000.0
+	while main.live_audio._written < AudioServer.get_mix_rate() and Time.get_ticks_msec() < ends:
+		await get_tree().process_frame
+	check("the microphone", main.live_audio._written >= AudioServer.get_mix_rate(), "%.1f s of sound%s" % [
+		main.live_audio._written / AudioServer.get_mix_rate(), ", after asking" if asked else ""])
+	main.live_audio.stop()
 
 
 func _remove(folder: String) -> void:
