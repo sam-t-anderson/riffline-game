@@ -101,3 +101,55 @@ def test_double_time_is_halved():
     assert np.allclose(kept[:3], beats[1:6:2]) and len(downs) == len(downbeats)
     normal = np.arange(0, 30, 0.5)
     assert halve_double_time(normal, normal[::4])[0] is not None and len(halve_double_time(normal, normal[::4])[0]) == len(normal)
+
+
+def _verse() -> tuple[list[tuple[float, str]], str]:
+    """A made-up verse, sung at two words a second, with a break of 12 s in the middle."""
+    text = ("walking down the empty street tonight\nevery window has a yellow light\nnobody remembers what we said\n"
+            "all the letters waiting to be read\nmorning comes and paints the houses gold\nthere's a story that was never told\n"
+            "carry me across the silver bridge\nto the garden on the other ridge")
+    out, t = [], 10.0
+    for i, line in enumerate(text.split("\n")):
+        t += 12.0 if i == 4 else 0.5
+        for word in line.split():
+            out.append((round(t, 2), word))
+            t += 0.5
+    return out, text
+
+
+def test_plain_lyrics_take_the_times_the_words_were_heard():
+    sung, text = _verse()
+    notes = [{"t": t, "d": 0.4, "midi": 60} for t, _ in sung]
+    # What a model hears: some words wrong, some missed, a few that nobody sang, and none of the fifth line.
+    heard = [(t, {"empty": "MT", "yellow": "yello,", "letters": "leaders", "bridge": "Bridge."}.get(w, w))
+             for k, (t, w) in enumerate(sung) if k % 7 != 3 and not 24 <= k < 30]
+    heard = sorted(heard + [(3.0, "the"), (31.0, "oh"), (60.0, "thank"), (60.4, "you")])
+    words = lyrics.align(lyrics.parse(text), notes, 70.0, heard)
+    assert [w["text"] for w in words] == [w for _, w in sung]
+    off = [abs(w["t"] - t) for w, (t, _) in zip(words, sung)]
+    assert max(off) <= 0.6 and sum(o < 0.05 for o in off) > 0.85 * len(off)
+    assert [w["line"] for w in words][:7] == [0] * 6 + [1] and words[-1]["line"] == 7
+    assert all(a["t"] < b["t"] and a["d"] > 0 for a, b in zip(words, words[1:]))
+
+
+def test_lyrics_of_another_song_are_not_forced_onto_what_was_heard():
+    sung, _ = _verse()
+    notes = [{"t": t, "d": 0.4, "midi": 60} for t, _ in sung]
+    other = "Zwei kleine Vögel sitzen im Baum\nund singen leise ihren Traum"
+    assert lyrics.align(lyrics.parse(other), notes, 70.0, sung) == lyrics.align(lyrics.parse(other), notes, 70.0)
+
+
+def test_correcting_heard_lyrics_keeps_their_times(tmp_path):
+    import json
+
+    sung, text = _verse()
+    heard = [{"t": t, "d": 0.4, "text": "MT" if w == "empty" else w, "line": 0} for t, w in sung]
+    chart = {"song": {"durationSec": 70.0}, "tracks": {"vocals": {"notes": [{"t": 1.0, "d": 60.0, "midi": 60}], "lyrics": heard,
+                                                                   "lyricsSource": lyrics.HEARD}}}
+    (tmp_path / "chart.json").write_text(json.dumps(chart), encoding="utf-8")
+    assert lyrics.attach(tmp_path, text)["words"] == len(sung)
+    track = json.loads((tmp_path / "chart.json").read_text(encoding="utf-8"))["tracks"]["vocals"]
+    assert [(w["t"], w["text"]) for w in track["lyrics"]] == sung and track["lyricsSource"] == "provided"
+    lyrics.attach(tmp_path, text.replace("silver", "golden"))  # and once more: what was heard is still known
+    again = json.loads((tmp_path / "chart.json").read_text(encoding="utf-8"))["tracks"]["vocals"]["lyrics"]
+    assert [w["t"] for w in again] == [t for t, _ in sung] and any(w["text"] == "golden" for w in again)
