@@ -155,8 +155,12 @@ func _on_a_phone(midi: bool) -> void:
 	await get_tree().create_timer(3.0).timeout
 	var took := (Time.get_ticks_usec() - since) / 1e6
 	var moved: float = main.transport.now() - from
-	check("playing the demo", play.targets.size() > 0 and absf(moved - took) < 0.3, "%d drum notes, %.2f s of the song in %.2f s, %d pictures a second (%d ms of work each)" % [
-		play.targets.size(), moved, took, roundi((Engine.get_frames_drawn() - frames) / took), roundi(Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0)])
+	check("playing the demo", play.targets.size() > 0 and absf(moved - took) < 0.3, "%d drum notes, %.2f s of the song in %.2f s, %d pictures a second" % [
+		play.targets.size(), moved, took, roundi((Engine.get_frames_drawn() - frames) / took)])
+	RenderingServer.render_loop_enabled = false  # how long the game itself works on a picture, whatever draws it
+	await get_tree().create_timer(2.5).timeout
+	check("the game's own work", true, "at most %.1f ms a picture on drums" % (Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0))
+	RenderingServer.render_loop_enabled = true
 	main.show_menu()
 	check("MIDI", main.input_hub.midi_available(), "" if main.input_hub.midi_available() else "the plugin isn't in this build, or the phone has no MIDI")
 	if midi:
