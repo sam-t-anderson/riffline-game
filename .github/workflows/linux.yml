@@ -97,7 +97,7 @@ jobs:
       - name: Walk through the finished game, and damaged files
         run: |
           mkdir -p t && sed "s#ProjectSettings.globalize_path(\"res://\")#\"$PWD/godot\"#g" godot/tests/check_flows.gd > t/check_flows.gd
-          cp godot/tests/check_damage.gd t/
+          cp godot/tests/check_damage.gd godot/tests/fake_midi.gd t/
           (XDG_DATA_HOME=$(mktemp -d) ./godot-bin --headless --audio-driver Dummy --main-pack build/linux/Riffline.pck --script "$PWD/t/check_damage.gd" -- --charts=120 --starts=15 > damage.txt 2>&1) &
           XDG_DATA_HOME=$(mktemp -d) ./godot-bin --headless --audio-driver Dummy --main-pack build/linux/Riffline.pck --script "$PWD/t/check_flows.gd" > flows.txt 2>&1 || { tail -60 flows.txt; exit 1; }
           wait; grep "^flows:" flows.txt

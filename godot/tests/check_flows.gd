@@ -1764,10 +1764,11 @@ func _analyser_download() -> void:
 	main.importer.engine_info = {"version": "0.1.0"}
 	check(not fetch.outdated(main.importer.engine), "...and not called old")
 	fetch.source = "http://127.0.0.1:1/a-newer-release"
-	fetch.builds = [{"platform": fetch.platform(), "gpu": "", "file": "engine.zip", "size": 1, "sha256": "newer"}]
 	main.show_settings()
-	await _wait(0.05)
-	check(fetch.outdated(main.importer.engine) and main.current._fetching.get_children().any(func(c): return c is Button and "Download the song analyser" in c.text),
+	await serving.call(func(): return not fetch.busy())  # (nobody answers: at once on Linux, after two seconds on Windows)
+	fetch.builds = [{"platform": fetch.platform(), "gpu": "", "file": "engine.zip", "size": 1, "sha256": "newer"}]
+	fetch._tell("", "")
+	check(main.current._worth_asking() and fetch.outdated(main.importer.engine) and main.current._fetching.get_children().any(func(c): return c is Button and "Download the song analyser" in c.text),
 		"a newer game offers the analyser that goes with it")
 	main.importer.engine = before_that
 	main.importer.engine_info = known
@@ -1982,7 +1983,7 @@ func _newest_review() -> void:
 	main.show_menu()
 	# A phone's plugin that doesn't say which instrument a note is from: band mode offers only what works.
 	var hub: Node = main.input_hub
-	var plugin: Object = load("res://tests/fake_midi.gd").new()
+	var plugin: Object = load(get_script().resource_path.get_base_dir().path_join("fake_midi.gd")).new()  # (the finished game has no tests in it)
 	hub.plugin_midi = true
 	hub._plugin = plugin
 	main.show_band(demo)
