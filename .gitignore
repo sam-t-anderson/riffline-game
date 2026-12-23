@@ -25,5 +25,7 @@ plugins/apple/bin/
 plugins/apple/src/*.o
 plugins/apple/.sconsign.dblite
 godot/addons/riffline_midi/android/
+# Godot's Android project, put there for an export
+godot/android/
 godot/addons/riffline_midi/apple/
 src/riffline/engine/drums.pt.partial
