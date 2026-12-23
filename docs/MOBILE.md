@@ -79,6 +79,24 @@ analyser's MIDI bridge instead, because Godot itself can't send MIDI.
   Run workflow, with its box ticked): macOS minutes cost a private repository ten
   times as much. Its parser tests run on every pull request (`ci.yml`).
 
+## An Android build to try
+
+`.github/workflows/android.yml` builds the app with its MIDI plugin on GitHub (Actions > Android app > Run workflow)
+and attaches it to the run for a few days as `Riffline-test.apk`: 64-bit phones, Android 7 or later. To try it, copy it
+to the phone, open it there and allow installing from that app. It's signed with a key made for that one build, so
+Android won't put a newer build over it: uninstall the old one first, which also removes the songs in it.
+
+Then the same run tries it in a simulated phone (`scripts/try_android.sh`): opened as a player opens it; its own
+check (`--self-check`, with sound and the demo song); notes from a make-believe MIDI keyboard
+(`plugins/android/fake-piano`, a separate little app that is never part of the game) through the real plugin; the
+test bot on keys, drums, pads, guitar and vocals; and a picture of every screen.
+
+To build it on your own computer: `gradle installToGodot` in `plugins/android`, then in Godot Project > Install
+Android Build Template, and export the preset "Android test". The preset "Android" makes the bundle (AAB) that Google
+Play wants, which needs a key of your own.
+
+## How the MIDI plugin is tested
+
 Status: the game's side is tested against a stand-in plugin with the same
 signals and methods (`godot/tests/fake_midi.gd`), including the Launchpad's
 lights going out through `send_to`. CI builds the native code; it hasn't run on

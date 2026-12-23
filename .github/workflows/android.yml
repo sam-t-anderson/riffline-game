@@ -27,9 +27,16 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.11.1"
+          cache-read-only: false  # kept from branches too: fetched afresh every time, Maven Central turns us away (429)
       - name: The MIDI plugin, and its tests
         working-directory: plugins/android
-        run: gradle -q :riffline-midi:test installToGodot :fake-piano:assembleDebug
+        run: |
+          for wait in 60 180 0; do
+            gradle -q :riffline-midi:test installToGodot :fake-piano:assembleDebug > gradle.txt 2>&1 && exit 0
+            grep -q "Received status code 429" gradle.txt && [ $wait -gt 0 ] || break
+            echo "Too many requests: again in $wait s"; sleep $wait
+          done
+          tail -60 gradle.txt; exit 1
       - uses: actions/cache@v4
         id: template
         with:
@@ -61,7 +68,11 @@ jobs:
           export/android/debug_keystore_user = "androiddebugkey"
           export/android/debug_keystore_pass = "android"
           EOF
-          ./godot-bin --headless --path godot --install-android-build-template --export-debug "Android test" ../build/android/Riffline-test.apk > export.txt 2>&1 || { tail -80 export.txt; exit 1; }
+          for wait in 60 180 0; do
+            ./godot-bin --headless --path godot --install-android-build-template --export-debug "Android test" ../build/android/Riffline-test.apk > export.txt 2>&1 && break
+            grep -q "Received status code 429" export.txt && [ $wait -gt 0 ] || { tail -80 export.txt; exit 1; }
+            echo "Too many requests: again in $wait s"; sleep $wait
+          done
           grep -n -i "error\|warning" export.txt | head -20 || true
           ls -la build/android
           "$(ls -d $ANDROID_HOME/build-tools/* | tail -1)/aapt2" dump badging build/android/Riffline-test.apk | grep -E "^package|sdkVersion|targetSdk|uses-permission|native-code|launchable"
