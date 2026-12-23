@@ -4,7 +4,7 @@ name: Android app
 
 on:
   push:
-    branches: [main, android-build]
+    branches: [main]
     paths:
       - "godot/addons/riffline_midi/**"
       - "godot/export_presets.cfg"
