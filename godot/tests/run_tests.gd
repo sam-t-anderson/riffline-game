@@ -5,6 +5,7 @@ extends SceneTree
 const Instruments := preload("res://scripts/instruments.gd")
 const SafeFile := preload("res://scripts/safe_file.gd")
 const Shape := preload("res://scripts/shape.gd")
+const ChartShape := preload("res://scripts/chart_shape.gd")
 const Songs := preload("res://scripts/songs.gd")
 const Targets := preload("res://scripts/targets.gd")
 const Judge := preload("res://scripts/judge.gd")
@@ -3017,6 +3018,11 @@ func test_vocals() -> void:
 	var stripped = JSON.parse_string(SongMedia.without_lyrics(FileAccess.get_file_as_bytes("res://songs/demo/chart.json")).get_string_from_utf8())
 	check(not stripped["tracks"]["vocals"].has("lyrics") and stripped["tracks"]["vocals"]["notes"].size() == 40,
 		"a shared pack keeps the sung notes but not the lyrics")
+	var with_heard: Dictionary = Songs.load_song("res://songs/demo", "builtin")["chart"].duplicate(true)
+	with_heard["tracks"]["vocals"]["heard"] = [[1.0, "la"], [2.0, "li"]]
+	check(ChartShape.mend(with_heard) and with_heard["tracks"]["vocals"]["heard"].size() == 2 and not JSON.parse_string(SongMedia.without_lyrics(
+		JSON.stringify(with_heard).to_utf8_buffer()).get_string_from_utf8())["tracks"]["vocals"].has("heard"),
+		"nor the words the analyser heard, which stay with the song at home")
 	var layout: Dictionary = Playfield.make_layout("vocals", "names", sung, {}, Vector2i(36, 96), false, "fan")
 	check(layout["kind"] == "vocals" and layout["low"] <= 60 and layout["high"] >= 72 and layout["high"] - layout["low"] >= 12,
 		"the pitch track covers the song's range (%d-%d)" % [layout["low"], layout["high"]])

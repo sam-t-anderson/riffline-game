@@ -114,6 +114,7 @@ static func without_lyrics(chart_bytes: PackedByteArray) -> PackedByteArray:
 		return chart_bytes
 	chart["tracks"]["vocals"].erase("lyrics")
 	chart["tracks"]["vocals"].erase("lyricsSource")
+	chart["tracks"]["vocals"].erase("heard")  # (the words the analyser heard, kept for lining lyrics up)
 	return JSON.stringify(chart, " ").to_utf8_buffer()
 
 

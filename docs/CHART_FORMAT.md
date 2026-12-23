@@ -152,7 +152,8 @@ pitches are **MIDI note numbers** (60 = middle C, 40 = low E on a guitar).
   "listener": 2,                             // which version of the analyser heard the tune; optional (older: 1)
   "spoken": [ { "t": 31.2, "d": 0.14, "vel": 0.7 } ],  // rapped or spoken syllables (no pitch); optional
   "lyrics": [ { "t": 2.40, "d": 0.55, "text": "First", "line": 0 } ],    // each word, and its lyric line
-  "lyricsSource": "lrc file"                 // lrc file | text file | the file's tags | provided | heard in the vocals
+  "lyricsSource": "lrc file",                // lrc file | text file | the file's tags | provided | heard in the vocals
+  "heard": [ [2.4, "First"] ]                // the words the analyser heard, to line other lyrics up with; optional
 } }
 ```
 
@@ -164,7 +165,9 @@ pitches are **MIDI note numbers** (60 = middle C, 40 = low E on a guitar).
 * Lyrics are the player's own (a file beside the song, its tags, or pasted in); the
   engine never fetches them. They can also come with a MIDI file or score (`lyricsSource`
   is then `MIDI file`, `sheet music` or `Guitar Pro tab`). `riffline lyrics <song folder> <file>` adds or replaces
-  them. A song pack leaves them out unless its owner includes the audio.
+  them. A song pack leaves them out unless its owner includes the audio (`heard` as well).
+* Lyrics without times take them from the words heard in the vocals (`heard`, faster-whisper), matched with the text
+  in order; words that weren't heard as written go between those, over the sung notes.
 
 * `pads.notes[].diff` — 1 kick and snare, 2 the rest of the kit, 3 adds bass notes,
   4 adds chord stabs. Sounds are cut from the song's own stems by the engine.
