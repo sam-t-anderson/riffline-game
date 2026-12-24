@@ -4,6 +4,7 @@
 ## else, so playing on after the song doesn't set it off.
 extends Label
 
+const Ahead := preload("res://scripts/ahead.gd")
 const D := preload("res://scripts/draw.gd")
 const Instruments := preload("res://scripts/instruments.gd")
 const Words := preload("res://scripts/words.gd")
@@ -28,7 +29,7 @@ var _done := false
 
 
 static func create(main_node: Node, instrument: String, tuning: Dictionary, choices: Array) -> Label:
-	var out: Label = load("res://scripts/hands_free.gd").new()
+	var out: Label = Ahead.script("res://scripts/hands_free.gd").new()
 	out.main = main_node
 	out.play_as = instrument
 	out.spots = spots_for(instrument, main_node.settings.keyboard(), tuning)

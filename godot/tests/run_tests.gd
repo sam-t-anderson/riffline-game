@@ -155,6 +155,7 @@ func _initialize() -> void:
 	test_song_share()
 	test_techniques()
 	test_kept_apart()
+	test_loading()
 	test_scripts_compile()
 	print("%d passed, %d failed" % [passed, failures])
 	quit(1 if failures else 0)
@@ -3780,6 +3781,35 @@ func test_scripts_compile() -> void:
 				if script == null or not script.can_instantiate():
 					broken.append(file)
 	check(broken.is_empty(), "every script compiles (broken: %s)" % [broken])
+
+
+func test_loading() -> void:
+	# Scripts are loaded one at a time: on two threads at once, Godot now and then takes one for broken (ahead.gd).
+	var Ahead := load("res://scripts/ahead.gd")
+	Ahead.soon(["res://scripts/screens/achievements.gd", "res://scripts/screens/credits_screen.gd"])
+	Ahead.go_on()
+	check(Ahead.busy() and Ahead._under_way == "res://scripts/screens/achievements.gd" and Ahead._due.size() == 1, "screens are loaded in the background one at a time")
+	var other: Script = Ahead.script("res://scripts/screens/setlist_results.gd")
+	check(other.can_instantiate() and Ahead._under_way == "" and ResourceLoader.has_cached("res://scripts/screens/achievements.gd"), "one that's needed at once waits for the one under way")
+	while Ahead.busy():
+		Ahead.go_on()
+	check(["achievements", "credits_screen"].all(func(f): return ResourceLoader.has_cached("res://scripts/screens/%s.gd" % f) and load("res://scripts/screens/%s.gd" % f).can_instantiate()), "...and all of them come")
+	var by_itself := RegEx.create_from_string("(^|[^\\w.])load\\(|ResourceLoader\\.load\\(|load_threaded_request\\((?!path, \"FontFile\"\\))")
+	var found := []
+	var folders := ["res://scripts"]
+	while not folders.is_empty():
+		var folder: String = folders.pop_back()
+		for d in DirAccess.get_directories_at(folder):
+			folders.append(folder.path_join(d))
+		for f in DirAccess.get_files_at(folder):
+			if not f.ends_with(".gd") or f == "ahead.gd":
+				continue
+			var k := 0
+			for line in FileAccess.get_file_as_string(folder.path_join(f)).split("\n"):
+				k += 1
+				if by_itself.search(line.get_slice("#", 0)) and not "_fallback_fonts[path] = load(path)" in line:
+					found.append("%s:%d" % [f, k])
+	check(found.is_empty(), "no script is loaded but by ahead.gd (%s)" % ", ".join(found))
 
 
 func test_kept_apart() -> void:

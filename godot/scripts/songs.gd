@@ -3,6 +3,7 @@
 ## library in user://songs (on iPhone/iPad that folder is visible in the Files app).
 extends RefCounted
 
+const Ahead := preload("res://scripts/ahead.gd")
 const Words := preload("res://scripts/words.gd")
 const Levels := preload("res://scripts/levels.gd")
 const ChartShape := preload("res://scripts/chart_shape.gd")
@@ -176,7 +177,7 @@ static func full(song: Dictionary) -> Dictionary:
 
 
 static func _index() -> GDScript:
-	return load("res://scripts/song_index.gd")  # (it needs this script, by way of the ratings)
+	return Ahead.script("res://scripts/song_index.gd")  # (it needs this script, by way of the ratings)
 
 
 static func rename(song: Dictionary, new_title: String, artist: String) -> bool:

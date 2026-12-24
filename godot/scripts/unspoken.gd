@@ -6,6 +6,8 @@
 ## plain Control, name or not).
 extends Node
 
+const Ahead := preload("res://scripts/ahead.gd")
+
 
 static func hide(node: Node) -> void:
 	## Call from the node's own _notification for NOTIFICATION_ACCESSIBILITY_UPDATE.
@@ -24,7 +26,7 @@ static func picture(node: Control, role := AccessibilityServer.ROLE_IMAGE) -> vo
 static func sign(button: Button, name: String) -> Button:
 	## A button showing a sign: a screen reader says `name` and nothing else.
 	button.accessibility_name = name
-	button.set_script(load("res://scripts/sign_button.gd"))
+	button.set_script(Ahead.script("res://scripts/sign_button.gd"))
 	return button
 
 

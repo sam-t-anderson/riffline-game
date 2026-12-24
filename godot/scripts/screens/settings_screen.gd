@@ -1,6 +1,7 @@
 ## Settings: keyboard size, drum highway style and pad mapping, inputs, latency.
 extends Control
 
+const Ahead := preload("res://scripts/ahead.gd")
 const D := preload("res://scripts/draw.gd")
 const UI := preload("res://scripts/ui.gd")
 const Calibration := preload("res://scripts/calibration.gd")
@@ -364,7 +365,7 @@ func _worth_asking() -> bool:
 
 func _show_terms(build: Dictionary, text: String) -> void:
 	## NVIDIA's terms, for the player to accept or not; accepted once, the download goes on by itself.
-	var dialog: ConfirmationDialog = load("res://scripts/screens/terms_dialog.gd").new()
+	var dialog: ConfirmationDialog = Ahead.script("res://scripts/screens/terms_dialog.gd").new()
 	dialog.terms = text
 	dialog.packages = build.get("also", []).size()
 	dialog.size_text = _size(EngineDownload.size_of(build) - int(build["size"]))

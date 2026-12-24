@@ -6,6 +6,7 @@ extends SceneTree
 
 const NoteCues := preload("res://scripts/note_cues.gd")
 const Instruments := preload("res://scripts/instruments.gd")
+const Ahead := preload("res://scripts/ahead.gd")
 const D := preload("res://scripts/draw.gd")
 const Songs := preload("res://scripts/songs.gd")
 const SongFolders := preload("res://scripts/song_folders.gd")
@@ -65,6 +66,11 @@ func _run() -> void:
 	for kept in [main.settings, main.scores, main.achievements, main.setlists]:
 		kept.persist = false
 	main.engine_download.source = ""  # (the web isn't asked)
+	main.show_band(Songs.load_song("res://songs/demo", "builtin"))  # (at once, while the other screens are still coming)
+	check(main.current.players.size() > 0, "a screen opened as soon as the game has started")
+	main.show_menu()
+	while Ahead.busy():  # (this script's own load() would be a second thread at it: ahead.gd)
+		await process_frame
 	check(OS.get_environment("PYTHON_MANAGER_AUTOMATIC_INSTALL") == "false", "looking for the analyser doesn't make Windows download Python")
 	main.scores.data = load("res://scripts/scores.gd").new().data
 	main.achievements.data = {"unlocked": {}, "instruments": {}}
