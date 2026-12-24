@@ -96,10 +96,12 @@ jobs:
       - run: python3 scripts/check_linux_build.py build/linux
       - name: Walk through the finished game, and damaged files
         run: |
+          # (The pack's whole path: Godot changes the current folder for a moment whenever a thread lists one, and then
+          # doesn't find a pack given as build/linux/... An installed game knows its pack by its whole path anyway.)
           mkdir -p t && sed "s#ProjectSettings.globalize_path(\"res://\")#\"$PWD/godot\"#g" godot/tests/check_flows.gd > t/check_flows.gd
           cp godot/tests/check_damage.gd godot/tests/fake_midi.gd t/
-          (XDG_DATA_HOME=$(mktemp -d) ./godot-bin --headless --audio-driver Dummy --main-pack build/linux/Riffline.pck --script "$PWD/t/check_damage.gd" -- --charts=120 --starts=15 > damage.txt 2>&1) &
-          XDG_DATA_HOME=$(mktemp -d) ./godot-bin --headless --audio-driver Dummy --main-pack build/linux/Riffline.pck --script "$PWD/t/check_flows.gd" > flows.txt 2>&1 || { tail -60 flows.txt; exit 1; }
+          (XDG_DATA_HOME=$(mktemp -d) ./godot-bin --headless --audio-driver Dummy --main-pack "$PWD/build/linux/Riffline.pck" --script "$PWD/t/check_damage.gd" -- --charts=120 --starts=15 > damage.txt 2>&1) &
+          XDG_DATA_HOME=$(mktemp -d) ./godot-bin --headless --audio-driver Dummy --main-pack "$PWD/build/linux/Riffline.pck" --script "$PWD/t/check_flows.gd" > flows.txt 2>&1 || { tail -60 flows.txt; exit 1; }
           wait; grep "^flows:" flows.txt
           grep "^damage:" damage.txt || { tail -60 damage.txt; exit 1; }  # (it says so at its end: no such line, and it crashed)
           if grep -h -m 5 -B 3 -A 12 "SCRIPT ERROR" damage.txt flows.txt; then exit 1; fi
@@ -124,7 +126,7 @@ jobs:
               w.writeframes(b"".join(struct.pack("<h", int(9000 * x)) for x in tone))
           TONE
           (paplay --device=mic tone.wav &); sleep 1; cp godot/tests/check_microphone.gd t/
-          ./godot-bin --headless --audio-driver PulseAudio --main-pack build/linux/Riffline.pck --script "$PWD/t/check_microphone.gd" -- --tone=196
+          ./godot-bin --headless --audio-driver PulseAudio --main-pack "$PWD/build/linux/Riffline.pck" --script "$PWD/t/check_microphone.gd" -- --tone=196
       - uses: actions/upload-artifact@v4
         if: always()
         with:

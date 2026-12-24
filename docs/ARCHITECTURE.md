@@ -281,8 +281,7 @@ live region (`play.speak()`), with each section's name as it starts and the resu
 
 ### Many songs, long songs
 * `main.gd` loads a screen when it's first needed, and the likely ones (song list, playing, editor, settings, lessons) in
-  the background while the menu shows: loading them all at once made the game take a second to start. Scripts are only ever loaded by
-  `ahead.gd`, one at a time: on two threads at once, Godot now and then takes one for broken until the game is closed.
+  the background while the menu shows: loading them all at once made the game take a second to start.
 * The song index reads charts on every core, the first time or after an update that changes what it keeps.
 * The song list keeps its order and what's searched in, and doesn't build the details again while somebody types.
 * Undo in the chart editor keeps a copy of the part being changed, not of the whole song (the beat tools still copy

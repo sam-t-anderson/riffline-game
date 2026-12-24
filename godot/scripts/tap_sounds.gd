@@ -3,7 +3,6 @@
 ## own sounds: pad_sampler.gd.)
 extends Node
 
-const Ahead := preload("res://scripts/ahead.gd")
 const PadSampler := preload("res://scripts/pad_sampler.gd")
 const KitSounds := preload("res://scripts/kit_sounds.gd")
 const Instruments := preload("res://scripts/instruments.gd")
@@ -22,7 +21,7 @@ static func create(main_node: Node, play_as: String) -> Node:
 	## For a play screen: null for an instrument that doesn't need it.
 	if not play_as in ["drums", "pads", "keys"]:
 		return null
-	var out: Node = Ahead.script("res://scripts/tap_sounds.gd").new()
+	var out: Node = load("res://scripts/tap_sounds.gd").new()
 	out.main = main_node
 	out._sampler = PadSampler.new()
 	out.add_child(out._sampler)

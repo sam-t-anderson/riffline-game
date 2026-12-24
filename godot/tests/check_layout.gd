@@ -7,7 +7,6 @@
 ## longer and full of accents, which also finds the ones still in plain English.
 extends SceneTree
 
-const Ahead := preload("res://scripts/ahead.gd")
 const D := preload("res://scripts/draw.gd")
 const Songs := preload("res://scripts/songs.gd")
 const Words := preload("res://scripts/words.gd")
@@ -50,8 +49,6 @@ func _run() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await process_frame
-	while Ahead.busy():  # (this script's own load() would be a second thread at it: ahead.gd)
-		await process_frame
 	main.scores.data = load("res://scripts/scores.gd").new().data
 	main.achievements.data = {"unlocked": {}, "instruments": {}}
 	main.settings.persist = false
