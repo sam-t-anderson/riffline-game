@@ -55,7 +55,13 @@ jobs:
           ./configure --prefix=/ --disable-autodetect --disable-doc --disable-ffplay --disable-network --disable-indevs --disable-outdevs > configure.txt || { tail -30 configure.txt; exit 1; }
           make -j4 > make.txt 2>&1 || { tail -40 make.txt; exit 1; }
           mkdir -p "$RUNNER_TEMP/ffmpeg/bin" && cp ffmpeg ffprobe "$RUNNER_TEMP/ffmpeg/bin/" && cp COPYING.LGPLv2.1 "$RUNNER_TEMP/ffmpeg/LICENSE.txt"
+      - uses: actions/cache@v4  # (made of exactly these files, it's the same analyser)
+        id: analyser
+        with:
+          path: dist/riffline-engine
+          key: analyser-mac-${{ hashFiles('src/**', 'pyproject.toml', 'scripts/build_engine.py', 'scripts/full-build.txt', 'scripts/collect_licences.py', 'scripts/fetch_models.py', 'godot/songs/demo/*') }}
       - name: Build the analyser, and try it
+        if: steps.analyser.outputs.cache-hit != 'true'
         run: python scripts/build_engine.py --full --ffmpeg "$RUNNER_TEMP/ffmpeg/bin/ffmpeg"
       - uses: actions/cache@v4
         id: template
@@ -65,12 +71,12 @@ jobs:
       - name: Download Godot 4.8 and its template for Macs
         run: |
           at=https://github.com/godotengine/godot/releases/download/4.8-stable
-          curl -fsSL -o godot.zip $at/Godot_v4.8-stable_macos.universal.zip
+          curl -fsSL -o godot.zip $at/Godot_v4.8-stable_macos.arm64.zip
           unzip -q godot.zip
           to="$HOME/Library/Application Support/Godot/export_templates/4.8.stable"
           if [ "${{ steps.template.outputs.cache-hit }}" != true ]; then
             curl -fsSL -o templates.tpz $at/Godot_v4.8-stable_export_templates.tpz
-            mkdir -p "$to" && unzip -q -j templates.tpz templates/macos.zip templates/version.txt -d "$to" && rm templates.tpz
+            mkdir -p "$to" && unzip -l templates.tpz | grep -i mac && unzip -q -j templates.tpz "templates/macos*" templates/version.txt -d "$to" && rm templates.tpz
           fi
       - run: ./Godot.app/Contents/MacOS/Godot --headless --path godot --import
       - name: Put the game together; it checks itself
