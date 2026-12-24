@@ -98,6 +98,15 @@ playback never depends on the original file.
 | Drums | Band-split onsets: kick, snare, hi-hat, crash | same |
 | Difficulty | A first guess from each note's beat position; the game chooses the levels (`levels.gd`) | same |
 
+**What runs where** (December 2026). The build for NVIDIA cards has Demucs, Beat This!, the chord, drum and piano models on
+the card (`devices.py`; on an Apple processor only Demucs, the one that was tried there). PyTorch's coarser rounding on
+NVIDIA cards (TF32) is switched off: with it, a song had one beat fewer than on the processor, and without it six songs had
+the same beats to the last bit. A model the card can't run, for want of memory say, runs on the processor instead.
+faster-whisper stays on the processor (CTranslate2 wants CUDA 12, the rest is CUDA 13), and so do pYIN and basic-pitch.
+Vocals need none of the other parts, so they're followed on a thread beside them, and the sound files are written while the
+analysis goes on (`decode.py`, `Writer`). For a song of 2:40, on an RTX 5080 and a Ryzen with 32 threads: 43 s became 27
+with the card, and 67 became 55 without it, with the same chart.
+
 On the synthesized test song (known answers) the built-in path gets the key,
 tempo, every chord with its timing, all 128 bass notes and the Drop D tuning
 right. Its known weak spots are listed in the roadmap.
@@ -641,11 +650,19 @@ times a second), and callouts mark multipliers, streaks and a full combo.
 circle, smooth line, polygon or rounded box, the graphics driver makes a new shape in every picture, which is what kept
 phones busy on the drum and pad screens (400 to 550 draw calls a picture; now 60 to 105, in a third to a sixth of the time).
 So, where there are many:
-* `shapes.gd` draws circles and smooth lines from two shapes that are made once; a shader (`shapes.gdshader`) puts
-  them in place. Call `flush()` before drawing anything else over them.
+* `shapes.gd` draws circles, smooth lines, the highway's notes and the tails of long ones from four shapes that are made
+  once; a shader (`shapes.gdshader`) puts them in place. Call `flush()` before drawing anything else over them. A note's
+  name can wait (`D.text(..., shapes)`): it's drawn when something is about to go over it, or at the end, so that the notes
+  before and after it are still drawn together.
 * `pads.gd` draws a controller's 64 pads as one shape that's made once for their size; the same shader
-  colours them. Their names are only drawn again when they change.
+  colours them. Their names are only drawn again when they change. `keys.gd` does the same with a keyboard's keys, in
+  two shapes: a white key and a black one.
 * `draw.gd`'s `shaded()` draws a quad with a colour at each corner as two shapes of four points.
+
+What stays the same isn't drawn again. The playfield has a few controls over and under it (`layer.gd`): one each for the
+road, the fretboard or keyboard while nothing on it is lit, what's written on the keys, and the score. `keep()` says what
+such a layer depends on, and it's only drawn again when that changes; `always()` is for the rest. Together with the shapes
+above, this takes two thirds off the time a picture takes on the keys screen, and half on the guitar's (without the stage).
 
 They must look exactly like the engine's own shapes: `tests/check_shapes.gd` compares both, pixel by pixel (GitHub runs
 it too). `tests/measure_drawing.gd` says how long a picture takes on each screen, and what of it is the stage, the

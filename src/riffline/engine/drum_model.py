@@ -15,6 +15,8 @@ from pathlib import Path
 
 import numpy as np
 
+from .devices import on_best
+
 SR = 22050
 HOP = 220  # ~10 ms
 N_FFT = 1024
@@ -108,14 +110,22 @@ def activations(y: np.ndarray, sr: int, chunk: int = 3000) -> np.ndarray:
 
     model, _ = _model()
     feats = features(y, sr)
-    out = []
-    with torch.no_grad():
-        for start in range(0, len(feats), chunk):
-            # Overlap chunks by 100 frames so the recurrent layer has context at the joins.
-            lo = max(0, start - 100)
-            seg = torch.from_numpy(feats[lo: start + chunk]).unsqueeze(0)
-            prob = torch.sigmoid(model(seg))[0].numpy()
-            out.append(prob[start - lo:])
+
+    def listen(device: str) -> list[np.ndarray]:
+        out = []
+        try:
+            model.to(device)
+            with torch.no_grad():
+                for start in range(0, len(feats), chunk):
+                    # Overlap chunks by 100 frames so the recurrent layer has context at the joins.
+                    lo = max(0, start - 100)
+                    seg = torch.from_numpy(feats[lo: start + chunk]).unsqueeze(0).to(device)
+                    prob = torch.sigmoid(model(seg))[0].cpu().numpy()
+                    out.append(prob[start - lo:])
+        finally:
+            model.to("cpu")
+        return out
+    out = on_best(listen, "hearing the drums")
     return np.concatenate(out) if out else np.zeros((0, len(CLASSES)), dtype=np.float32)
 
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from pathlib import Path
@@ -14,8 +15,9 @@ from .. import __version__
 from .analysis import (detect_key, difficulty_levels, find_bars, make_sections, meter_from_downbeats,
                        reference_pitch, refine_relative_key, track_beats)
 from .chords import ChordSegment, bass_per_beat, choose_guitar_tuning, recognise_chords, voice_guitar, voice_keys
-from .decode import load_audio, read_tags, write_ogg
+from .decode import Writer, load_audio, read_tags, write_ogg
 from . import drum_model, padkit
+from .devices import before_ctranslate2
 from .drums import DrumHit, refine_times, transcribe_drums
 from .files import write_json
 from .fretting import assign_frets, infer_tuning
@@ -179,8 +181,34 @@ def vocals_track(vnotes: list[Note], found: Words, duration: float, spoken: list
     return track
 
 
+def _vocals(path: Path, tags: dict, options: Options, signal: np.ndarray | None, offset_cents: float,
+            duration: float, playing: Presence, helpers: Helpers) -> dict | None:
+    """The vocals part, from `signal` (None: nobody sings) and the song's lyrics."""
+    vnotes, harmony, spoken = [], [], []
+    if signal is not None:
+        tune, harmony, followed = listen(signal, ANALYSIS_SR, offset_cents)
+        harmony = playing.heard("vocals", join_slides(harmony))
+
+        def sung_and_said(said: int = 0) -> tuple[list[Note], list[dict]]:
+            fresh = [replace(n) for n in tune]  # (join_slides changes them)
+            notes, syllables = transcribe_speech(signal, ANALYSIS_SR, fresh, followed, said)
+            return (playing.heard("vocals", join_slides(notes)),
+                    playing.heard("vocals", syllables, lambda s: s["t"], lambda s: s["d"]))
+        vnotes, spoken = sung_and_said()
+    words = find_words(path, tags, options, signal if vnotes or spoken else None, helpers)
+    if (vnotes or spoken) and words.said():  # how fast the words come tells rap from singing, too
+        vnotes, spoken = sung_and_said(words.said())
+    return vocals_track(vnotes, words, duration, spoken, harmony)
+
+
 def analyze(path: str | Path, out_dir: str | Path, options: Options | None = None,
             progress: Progress | None = None) -> dict:
+    with Writer() as files, ThreadPoolExecutor(1, thread_name_prefix="aside") as aside:
+        return _analyze(path, out_dir, options, progress, files, aside)
+
+
+def _analyze(path: str | Path, out_dir: str | Path, options: Options | None, progress: Progress | None,
+             files: Writer, aside: ThreadPoolExecutor) -> dict:
     import librosa
 
     options = options or Options()
@@ -213,6 +241,11 @@ def analyze(path: str | Path, out_dir: str | Path, options: Options | None = Non
             separation = f"demucs:{DEMUCS_MODEL}"
     elif options.separation == "demucs":
         raise RuntimeError("Demucs is not installed. Install it with: pip install riffline[separation]")
+
+    if options.write_audio:
+        files.write(out_dir / "mix.ogg", stereo, OUTPUT_SR)
+        for name, data in stems.items():
+            files.write(out_dir / "stems" / f"{name}.ogg", data, OUTPUT_SR)
 
     playing = Presence(stems, stereo, OUTPUT_SR)
     mono_cache: dict[str, np.ndarray] = {}
@@ -247,6 +280,15 @@ def analyze(path: str | Path, out_dir: str | Path, options: Options | None = Non
     bass_signal = stem("bass") if stem("bass") is not None else fallback("bass")
     pitched = [s for s in (stem("guitar"), stem("keys"), stem("other"), stem("bass")) if s is not None]
     harmonic_signal = np.sum(pitched, axis=0) if len(pitched) >= 2 else fallback("harmonic")
+
+    # --- Vocals: the sung melody, and the player's lyrics lined up with it --------------------
+    # The one part that needs none of the others and none of the graphics card, and it takes nearly as long as all of
+    # them: it's done beside them.
+    singing = None
+    if "vocals" in options.instruments:
+        before_ctranslate2()
+        lyrics_mod.transcriber_available()  # (loads it here: two threads loading libraries can trip over each other)
+        singing = aside.submit(_vocals, path, tags, options, source_for("vocals"), offset_cents, duration, playing, helpers)
 
     # --- Beats ---------------------------------------------------------------------
     report("Finding the beat", 0.5)
@@ -441,25 +483,9 @@ def analyze(path: str | Path, out_dir: str | Path, options: Options | None = Non
         }
         sources["drums"] = drum_source
 
-    # --- Vocals: the sung melody, and the player's lyrics lined up with it -------------------
-    if "vocals" in options.instruments:
+    if singing:
         report("Following the vocals", 0.88)
-        vocal_signal = source_for("vocals")
-        vnotes, harmony, spoken = [], [], []
-        if vocal_signal is not None:
-            tune, harmony, followed = listen(vocal_signal, ANALYSIS_SR, offset_cents)
-            harmony = playing.heard("vocals", join_slides(harmony))
-
-            def sung_and_said(said: int = 0) -> tuple[list[Note], list[dict]]:
-                fresh = [replace(n) for n in tune]  # (join_slides changes them)
-                notes, syllables = transcribe_speech(vocal_signal, ANALYSIS_SR, fresh, followed, said)
-                return (playing.heard("vocals", join_slides(notes)),
-                        playing.heard("vocals", syllables, lambda s: s["t"], lambda s: s["d"]))
-            vnotes, spoken = sung_and_said()
-        words = find_words(path, tags, options, vocal_signal if vnotes or spoken else None, helpers)
-        if (vnotes or spoken) and words.said():  # how fast the words come tells rap from singing, too
-            vnotes, spoken = sung_and_said(words.said())
-        track = vocals_track(vnotes, words, duration, spoken, harmony)
+        track = singing.result()
         if track:
             tracks["vocals"] = track
             sources["vocals"] = track["source"]
@@ -479,10 +505,8 @@ def analyze(path: str | Path, out_dir: str | Path, options: Options | None = Non
     loudness = measure_loudness(stereo, OUTPUT_SR)
     if options.write_audio:
         report("Writing audio", 0.93)
-        write_ogg(out_dir / "mix.ogg", stereo, OUTPUT_SR)
         save_cover(path, out_dir)
-        for name, data in stems.items():
-            write_ogg(out_dir / "stems" / f"{name}.ogg", data, OUTPUT_SR)
+        files.finish()
 
     chart = {
         "format": "riffline-chart",

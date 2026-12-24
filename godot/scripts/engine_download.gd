@@ -1,6 +1,6 @@
 ## The song analyser as a download, for a game that came without it: the build for this computer, or for one with an
-## NVIDIA graphics card the build that separates songs on it (a song analysed in about two thirds of the time: 90 s rather
-## than 120 for a four-minute song on an RTX 5080; the rest of the analysis runs on the processor either way). Fetched in
+## NVIDIA graphics card the build that does much of its work on it (a song analysed in about half the time: 27 s rather
+## than 55 for one of 2:40 on an RTX 5080; the rest of the analysis runs on the processor either way). Fetched in
 ## pieces, so a dropped connection goes on from the last whole piece; checked against its SHA-256; unpacked into the
 ## computer's own app data, where the importer finds it (importer.gd bundled_engine_paths). Where the builds are is
 ## SOURCE: a folder (a release on the web) with manifest.json in it (scripts/package_engine.py makes it, and says what

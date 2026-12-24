@@ -13,6 +13,8 @@ import importlib.util
 
 import numpy as np
 
+from .devices import on_best
+
 DEMUCS_MODEL = "htdemucs_6s"
 
 # Demucs source name -> Riffline instrument id.
@@ -43,23 +45,25 @@ def separate_demucs(stereo: np.ndarray, sr: int, model_name: str = DEMUCS_MODEL)
 
     model = get_model(model_name)
     model.eval()
-    device = "cuda" if torch.cuda.is_available() else ("mps" if torch.backends.mps.is_available() else "cpu")
     audio = stereo if sr == model.samplerate else librosa.resample(stereo, orig_sr=sr, target_sr=model.samplerate)
     wav = torch.tensor(audio, dtype=torch.float32)
     ref = wav.mean(0)
     mean, std = ref.mean(), ref.std() + 1e-8
-    chance = random.getstate()
-    random.seed(0)  # Demucs starts at a random moment, so a song imported twice had slightly different notes
-    try:
+
+    def separate(device: str) -> torch.Tensor:
+        random.seed(0)  # Demucs starts at a random moment, so a song imported twice had slightly different notes
         with torch.no_grad():
-            sources = apply_model(model, ((wav - mean) / std)[None], device=device, split=True,
-                                  overlap=0.25, progress=False)[0]
+            return apply_model(model, ((wav - mean) / std)[None], device=device, split=True,
+                               overlap=0.25, progress=False)[0].cpu()
+    chance = random.getstate()
+    try:
+        sources = on_best(separate, "separating the instruments", mac=True)
     finally:
         random.setstate(chance)
     sources = sources * std  # (the offset belongs to the mix: added to each part, silence wouldn't be silent)
     stems = {}
     for name, source in zip(model.sources, sources):
-        data = source.cpu().numpy()
+        data = source.numpy()
         if model.samplerate != sr:
             data = librosa.resample(data, orig_sr=model.samplerate, target_sr=sr)
         stems[DEMUCS_TO_INSTRUMENT.get(name, name)] = data.astype(np.float32)
