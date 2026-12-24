@@ -65,6 +65,7 @@ func _run() -> void:
 	for kept in [main.settings, main.scores, main.achievements, main.setlists]:
 		kept.persist = false
 	main.engine_download.source = ""  # (the web isn't asked)
+	await _no_analyser_of_its_own()
 	check(OS.get_environment("PYTHON_MANAGER_AUTOMATIC_INSTALL") == "false", "looking for the analyser doesn't make Windows download Python")
 	main.scores.data = load("res://scripts/scores.gd").new().data
 	main.achievements.data = {"unlocked": {}, "instruments": {}}
@@ -787,6 +788,22 @@ func _play_along(hits: Array, bars: RefCounted) -> void:
 			var d: Array = due.pop_front()
 			main.input_hub.note.emit(d[1], 0.8 if d[2] else 0.0, d[2], Time.get_ticks_usec(), "Bot")
 		await process_frame
+
+
+func _no_analyser_of_its_own() -> void:
+	## This computer may have an analyser (a developer's Python, say). Found in the middle of things, it would take the
+	## place of the pretend ones, so the search the game starts with is ended.
+	var importer: Node = main.importer
+	var ended := -1
+	importer._closing = true
+	while importer.searching():
+		if importer._probe_pid > 0 and importer._probe_pid != ended:
+			ended = importer._probe_pid
+			OS.kill(ended)
+		await process_frame
+	importer._closing = false
+	importer.engine = []
+	importer.engine_info = {}
 
 
 func _until(done: Callable) -> void:
