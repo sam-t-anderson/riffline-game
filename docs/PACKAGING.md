@@ -70,7 +70,8 @@ finished `Riffline-<version>-macos-arm64.zip` stays attached to the run for five
   audio interface or a MIDI instrument, and macOS 14, which GitHub has no machines for any more.
 * **macOS holds it back the first time.** Without an Apple account ($99 a year) the app can't be signed with a name and
   looked over by Apple. Whoever downloads it has to allow it in System Settings > Privacy & Security; the read-me beside
-  the app says how.
+  the app says how. Allowed once, the analyser inside runs too (tried in December 2026 on macOS 26, by setting the mark
+  that macOS sets then).
 
 The version is in `src/riffline/__init__.py`, `pyproject.toml`, `godot/project.godot` and
 `godot/export_presets.cfg`; a test checks that they agree.
