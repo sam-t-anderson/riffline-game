@@ -4,12 +4,14 @@
 Needs ffmpeg on PATH. Run from anywhere: python web/build.py
 """
 import json
+import re
 import shutil
 import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "web" / "dist"
+HOME = "https://github.com/sam-t-anderson/riffline-game"
 SHOTS = ("menu", "play-drums", "play-guitar", "play-keys", "practice", "results", "songs")
 FONTS = ("BarlowCondensed-ExtraBoldItalic.ttf", "BarlowCondensed-Bold.ttf",
          "Barlow-Regular.ttf", "Barlow-SemiBold.ttf", "OFL.txt")
@@ -24,7 +26,11 @@ def main():
     shutil.rmtree(OUT, ignore_errors=True)
     (OUT / "img").mkdir(parents=True)
     (OUT / "fonts").mkdir()
-    shutil.copy(ROOT / "web" / "index.html", OUT)
+    version = re.search(r'__version__ = "([^"]+)"', (ROOT / "src" / "riffline" / "__init__.py").read_text(encoding="utf-8"))[1]
+    page = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+    for name, value in {"version": version, "files": f"{HOME}/releases/download/v{version}", "home": HOME}.items():
+        page = page.replace("{{%s}}" % name, value)
+    (OUT / "index.html").write_text(page, encoding="utf-8", newline="\n")
     for name in SHOTS:
         ffmpeg(ROOT / "docs" / "screenshots" / f"{name}.png", OUT / "img" / f"{name}.jpg", "-q:v", "3")
     for name in FONTS:

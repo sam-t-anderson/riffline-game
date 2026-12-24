@@ -36,7 +36,7 @@ header .btn{margin:6px}
 <header>
 <h1>RIFFLINE</h1><i></i>
 <p>A rhythm game for your real instruments</p>
-<a class="btn primary" href="#play">Play the demo</a> <a class="btn" href="#shots">See the game</a>
+<a class="btn primary" href="#play">Play the demo</a> <a class="btn" href="#get">Download</a>
 </header>
 
 <style>
@@ -80,7 +80,7 @@ figcaption{color:var(--muted);padding-top:8px}
 <figure><img src="img/results.jpg" alt="Results screen with timing chart and bar-by-bar score" loading="lazy"><figcaption>After a song: your timing, and how each bar went.</figcaption></figure>
 <figure><img src="img/practice.jpg" alt="Today's practice screen" loading="lazy"><figcaption>Today's practice.</figcaption></figure>
 </div>
-<div class="nav"><button id="prev" aria-label="Previous screenshot">‹ Prev</button><button id="next" aria-label="Next screenshot">Next ›</button></div>
+<div class="nav"><button id="prev" aria-label="Previous screenshot">Previous</button><button id="next" aria-label="Next screenshot">Next</button></div>
 </section>
 
 <style>
@@ -102,11 +102,27 @@ figcaption{color:var(--muted);padding-top:8px}
 <div class="grid">
 <div class="card" style="--c:#f05a5a"><h3>Guitar and bass</h3><p>Electric or acoustic through an audio interface, including 7 and 8 strings, ukulele and 5 or 6 string bass.</p></div>
 <div class="card" style="--c:#3ab6f0"><h3>Keys and drums</h3><p>Keyboards, electronic kits and pad controllers over USB MIDI.</p></div>
-<div class="card" style="--c:#a874f0"><h3>Your voice</h3><p>Sing into any microphone, with lyrics you supply and harmony parts.</p></div>
+<div class="card" style="--c:#a874f0"><h3>Your voice</h3><p>Sing or rap into any microphone. Lyrics are heard in the song, or paste your own. Harmony parts too.</p></div>
 <div class="card" style="--c:#78c84a"><h3>Practice tools</h3><p>Slow down without changing pitch, loop hard bars, wait mode and guided walkthroughs.</p></div>
 <div class="card" style="--c:var(--coral)"><h3>Band mode</h3><p>Two to four players on one computer, each on their own instrument.</p></div>
 <div class="card" style="--c:var(--good)"><h3>Levels hands can play</h3><p>From Easy upward, never asking for more than two hands and a foot can do.</p></div>
 </div>
+</section>
+
+<style>
+#get .card p+p{margin-top:12px}
+#get small{display:block;color:var(--muted);font-size:15px;margin-top:10px}
+</style>
+<section id="get">
+<h2>Get Riffline</h2>
+<p>Free and open source. This is version {{version}}, an early one: expect rough edges.</p>
+<div class="grid">
+<div class="card" style="--c:var(--cyan)"><h3>Windows</h3><p>Windows 10 or 11. Unpack the zip and start Riffline.exe.</p><p><a class="btn" href="{{files}}/Riffline-{{version}}-windows-x64.zip">Download</a></p><small>About 1.1 GB, with the song analyser. It isn't signed, so Windows warns you the first time: choose More info, then Run anyway.</small></div>
+<div class="card" style="--c:var(--gold)"><h3>Linux</h3><p>From about 2022 on, 64-bit. Unpack it and start Riffline.x86_64.</p><p><a class="btn" href="{{files}}/Riffline-{{version}}-linux-x64.tar.gz">Download</a></p><small>About 1.3 GB, with the song analyser. Not tried on a Steam Deck yet.</small></div>
+<div class="card" style="--c:var(--good)"><h3>Mac</h3><p>Apple silicon (M1 or later). Unpack the zip and open Riffline.</p><p><a class="btn" href="{{files}}/Riffline-{{version}}-macos-arm64.zip">Download</a></p><small>With the song analyser. It isn't signed, so macOS stops it the first time: allow it in System Settings, Privacy and Security.</small></div>
+<div class="card" style="--c:var(--coral)"><h3>Android</h3><p>A test version, not tried on a real phone yet. Songs are brought over from a computer.</p><p><a class="btn" href="{{files}}/Riffline-{{version}}-android-test.apk">Download</a></p><small>To update it later you'll have to uninstall it first, which deletes its songs and scores.</small></div>
+</div>
+<p><a class="btn" href="{{home}}">Source code and all downloads</a></p>
 </section>
 
 <style>footer{color:var(--muted);text-align:center;padding:30px 0 60px;font-size:15px;border-top:1px solid var(--line)}footer a{color:var(--cyan)}</style>
@@ -170,6 +186,7 @@ function size(){const r=cv.getBoundingClientRect(),d=Math.min(2,devicePixelRatio
 const HY=()=>H-70;
 function proj(x,z){const s=1/(1+2.6*z),far=1/3.6,y=56+(HY()-56)*(s-far)/(1-far),half=Math.min(W*.47,380)*s;return[W/2+(x/4*2-1)*half,y,s]}
 function poly(p,fill){g.beginPath();p.forEach((q,i)=>i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]));g.closePath();g.fillStyle=fill;g.fill()}
+function dark(c,by){const a=[10,8,20],n=parseInt(c.slice(1),16);return`rgb(${[n>>16,n>>8&255,n&255].map((v,i)=>Math.round(v+(a[i]-v)*by))})`}
 function text(s,x,y,px,col,font='Disp'){g.font=`${px}px ${font},sans-serif`;g.fillStyle=col;g.fillText(s,x,y)}
 function draw(){
  if(!W)return; const t=Math.max(0,time()),k=KITS[part],now=performance.now();
@@ -185,9 +202,14 @@ function draw(){
  for(let i=0;i<4;i++){const [x]=proj(i+.5,0);g.strokeStyle=k.col[i];g.lineWidth=3;g.beginPath();g.arc(x,hy,15,0,7);g.stroke();
   text(k.names[i],x,hy+30,15,k.col[i],'Cond');text('DFJK'[i],x,hy+50,14,'#a59ac8','Cond')}
  for(let j=notes.length-1;j>=0;j--){const n=notes[j],z=(n.t-t)/AHEAD;if(n.hit>0||z>1||z<-.04)continue;
-  const [x,y,s]=proj(n.l+.5,z),w=Math.min(W*.47,380)*.34*s,h=20*s;
-  g.globalAlpha=n.hit<0?.3:1;g.fillStyle=k.col[n.l];g.shadowColor=k.col[n.l];g.shadowBlur=12*s;
-  g.beginPath();g.roundRect?g.roundRect(x-w/2,y-h/2,w,h,h/2):g.rect(x-w/2,y-h/2,w,h);g.fill();g.shadowBlur=0;g.globalAlpha=1}
+  const [x,y,s]=proj(n.l+.5,z),lane=Math.min(W*.47,380)*s/2;
+  g.globalAlpha=n.hit<0?.3:1;
+  // flat and matte, as in the game: a circle lying on the road for a drum, a bar for a string, with a darker rim
+  const shape=(grow,fill)=>{g.beginPath();
+   if(part==='drums')g.ellipse(x,y,lane*.32+grow,lane*.19+grow,0,0,7);
+   else{const w=lane*.72+grow*2,h=20*s+grow*2;g.roundRect?g.roundRect(x-w/2,y-h/2,w,h,5*s+grow):g.rect(x-w/2,y-h/2,w,h)}
+   g.fillStyle=fill;g.fill()};
+  shape(1.5,'#0a0814');shape(0,dark(k.col[n.l],.45));shape(-Math.max(1.2,2.6*s),dark(k.col[n.l],.06));g.globalAlpha=1}
  if(chart){g.textAlign='left';text((score||0).toLocaleString(),14,26,32,'#f6f2ff');
   if(streak>1)text('STREAK '+streak,14,50,16,'#38d8ff','Cond');
   g.textAlign='right';const c=[...chart.chords].reverse().find(c=>c[0]<=t+.05);if(c&&state==='play')text(c[1],W-14,26,30,'#ffc446');g.textAlign='center';
