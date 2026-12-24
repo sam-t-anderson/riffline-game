@@ -1147,6 +1147,12 @@ func test_loopback() -> void:
 	check(absf(found.seconds - 0.1234) < 0.001, "somebody sings beside loudspeakers: they're %.1f ms late" % (found.seconds * 1000.0))
 	var none: RefCounted = find.call(mine)
 	check(is_nan(none.seconds) and none.height < 8.0, "with headphones there's nothing to find")
+	var once := PackedFloat32Array()  # a quiet microphone, and a single sound in it that happens to be like one in the song
+	once.resize(song.size())
+	for i in 3000:
+		once[int(2.75 * rate) + i] = song[int(2.2 * rate) + i] * 0.3
+	var chance: RefCounted = find.call(once)
+	check(is_nan(chance.seconds) and chance.compared > 20, "one sound that matches isn't a loudspeaker")
 	var Calibration := load("res://scripts/calibration.gd")
 	var s := {"input_delay": {"vocals": 0.0}, "input_delay_detail": {}, "input_delay_found": {}}
 	check(Calibration.find_out(s, "vocals", 0.0844) and s["input_delay"]["vocals"] == 84.0, "the delay nobody has set is found out")

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import sys
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable
@@ -119,11 +119,22 @@ class Helpers:
             return None
 
 
-def vocals_track(vnotes: list[Note], audio_path: Path, tags: dict, options: Options, duration: float,
-                 vocal_signal: np.ndarray | None, beats, spoken: list[dict] = (),
-                 harmony: list[Note] = (), helpers: Helpers | None = None) -> dict | None:
-    """The vocals part: notes to sing (by difficulty), syllables to rap or say in time, and
-    lyrics, or None with none of them."""
+@dataclass
+class Words:
+    """A song's lyrics: the lines, where they came from, and what was heard in the vocals to line them up with."""
+    lines: list = field(default_factory=list)
+    source: str = ""
+    heard: list[list] = field(default_factory=list)
+
+    def said(self) -> int:
+        """How many syllables are sung or said in the song, as speech.py counts them."""
+        return lyrics_mod.syllables_said(self.heard, [w for line in self.lines for w in line.words])
+
+
+def find_words(audio_path: Path, tags: dict, options: Options, vocal_signal: np.ndarray | None = None,
+               helpers: Helpers | None = None) -> Words:
+    """The lyrics the player gave or that came with the song. `vocal_signal`: somebody sings or talks in it, so
+    without lyrics, or without times for them, the words are listened for."""
     found = None
     if options.lyrics:
         found = (texts.read(options.lyrics), "provided")
@@ -133,11 +144,19 @@ def vocals_track(vnotes: list[Note], audio_path: Path, tags: dict, options: Opti
     source = found[1] if found else ""
     heard: list[list] = []
     if any(line.t is None for line in lines) or not lines:  # nobody gave any, or only text without times
-        if (vnotes or spoken) and options.transcribe_lyrics and vocal_signal is not None and lyrics_mod.transcriber_available():
+        if vocal_signal is not None and options.transcribe_lyrics and lyrics_mod.transcriber_available():
             listened = (helpers or Helpers()).run("faster-whisper", False, lyrics_mod.transcribe, vocal_signal, ANALYSIS_SR) or []
             heard = lyrics_mod.words_heard(listened)
             if not lines and listened:  # (else there's nothing to go by, and it's listened for again when somebody gives some)
                 lines, source = listened, lyrics_mod.HEARD
+    return Words(lines, source, heard)
+
+
+def vocals_track(vnotes: list[Note], found: Words, duration: float, spoken: list[dict] = (),
+                 harmony: list[Note] = ()) -> dict | None:
+    """The vocals part: notes to sing (by difficulty), syllables to rap or say in time, and
+    lyrics, or None with none of them."""
+    lines, source, heard = found.lines, found.source, found.heard
     given = bool(lines) and source != lyrics_mod.HEARD and all(line.t is not None for line in lines)
     # Every sung note is in every difficulty: easier levels forgive pitch instead of dropping notes.
     notes = [note_dict(n) for n in vnotes]
@@ -427,11 +446,19 @@ def analyze(path: str | Path, out_dir: str | Path, options: Options | None = Non
         vocal_signal = source_for("vocals")
         vnotes, harmony, spoken = [], [], []
         if vocal_signal is not None:
-            vnotes, harmony, followed = listen(vocal_signal, ANALYSIS_SR, offset_cents)
-            vnotes, spoken = transcribe_speech(vocal_signal, ANALYSIS_SR, vnotes, followed)
-            vnotes, harmony = (playing.heard("vocals", join_slides(n)) for n in (vnotes, harmony))
-            spoken = playing.heard("vocals", spoken, lambda s: s["t"], lambda s: s["d"])
-        track = vocals_track(vnotes, path, tags, options, duration, vocal_signal, beats, spoken, harmony, helpers)
+            tune, harmony, followed = listen(vocal_signal, ANALYSIS_SR, offset_cents)
+            harmony = playing.heard("vocals", join_slides(harmony))
+
+            def sung_and_said(said: int = 0) -> tuple[list[Note], list[dict]]:
+                fresh = [replace(n) for n in tune]  # (join_slides changes them)
+                notes, syllables = transcribe_speech(vocal_signal, ANALYSIS_SR, fresh, followed, said)
+                return (playing.heard("vocals", join_slides(notes)),
+                        playing.heard("vocals", syllables, lambda s: s["t"], lambda s: s["d"]))
+            vnotes, spoken = sung_and_said()
+        words = find_words(path, tags, options, vocal_signal if vnotes or spoken else None, helpers)
+        if (vnotes or spoken) and words.said():  # how fast the words come tells rap from singing, too
+            vnotes, spoken = sung_and_said(words.said())
+        track = vocals_track(vnotes, words, duration, spoken, harmony)
         if track:
             tracks["vocals"] = track
             sources["vocals"] = track["source"]

@@ -3,6 +3,10 @@
 A sung phrase is mostly steady notes; speech glides, so the pitch tracker finds little in it,
 or only short scraps. Phrases like that become "spoken" syllables: a time and a length, no pitch.
 Phrases the tracker follows well are left exactly as they were.
+
+How fast the words come tells the two apart as well, over a whole song: rap has twice as many as
+singing. In a song full of words a phrase needn't glide as much to be rap; in one with few, it
+has to glide more.
 """
 
 from __future__ import annotations
@@ -17,6 +21,10 @@ PHRASE_GAP = 0.35  # quieter than this long: a new phrase
 LONGEST_PHRASE = 4.0  # longer ones are judged in pieces (a verse can turn into a hook without a breath)
 STILL = (0.12, 0.6)  # a sung pitch stays within so many semitones for so many seconds
 HELD, FASTER = 0.6, 0.12  # singing holds still this much of the time, at 5 syllables a second; more if it's faster
+# With so many syllables of the words for each second there's a voice, HELD goes up (or down) by so much. Little by
+# little: the words aren't heard quite the same every time.
+WORDS, MORE = (2.0, 3.0, 4.0), (-0.2, 0.0, 0.1)
+HELD_SONG = 0.75  # ...but a song that holds its pitch this much of the time, all in all, is sung, however many words it has
 RARELY = 0.08  # less than this share of a song spoken: it's a sung song, with a shout or two
 KEEP_NOTE = 0.25  # a steady note this long inside a spoken phrase stays a sung note
 SLIDING = 0.6  # ...unless its pitch moves this far (semitones)
@@ -102,10 +110,20 @@ def _still(pitch: np.ndarray) -> np.ndarray:
     return out
 
 
+def _wordiness(said: int, seconds: float, held: float) -> float:
+    """What to add to HELD in a song with `said` syllables in its words and so many seconds of voice (0: its words
+    aren't known)."""
+    if said <= 0 or seconds <= 0:
+        return 0.0
+    more = float(np.interp(said / seconds, WORDS, MORE))
+    return more if held < HELD_SONG else min(0.0, more)
+
+
 def transcribe_speech(y: np.ndarray, sr: int, notes: list[Note],
-                      pitch: np.ndarray | None = None) -> tuple[list[Note], list[dict]]:
+                      pitch: np.ndarray | None = None, said: int = 0) -> tuple[list[Note], list[dict]]:
     """The sung notes that stay, and the spoken syllables [{"t", "d", "vel"}], of a vocals stem
-    whose melody (`notes`) has been transcribed. `pitch`: the voice as follow_voice followed it."""
+    whose melody (`notes`) has been transcribed. `pitch`: the voice as follow_voice followed it.
+    `said`: how many syllables its words have, when they're known."""
     if len(y) < sr // 2 or not np.any(y):
         return notes, []
     if pitch is None:
@@ -117,22 +135,25 @@ def transcribe_speech(y: np.ndarray, sr: int, notes: list[Note],
     e = e / (np.percentile(active, 95) + 1e-9)
     found = syllables(e)
     talked = []
-    phrases = _phrases(e)
-    for a, b in phrases:
-        t0, t1 = a / FPS, b / FPS
+    phrases = [(a / FPS, b / FPS) for a, b in _phrases(e)]
+    helds = []  # how much of each its pitch is held
+    for t0, t1 in phrases:
+        span = slice(int(t0 * frames), int(t1 * frames))
+        voiced = np.isfinite(pitch[span]).sum()
+        helds.append(still[span].sum() / voiced if voiced > 4 else 0.0)
+    seconds = sum(t1 - t0 for t0, t1 in phrases)
+    most = HELD + _wordiness(said, seconds, sum(h * (t1 - t0) for h, (t0, t1) in zip(helds, phrases)) / max(seconds, 1e-9))
+    for held, (t0, t1) in zip(helds, phrases):
         inside = [s for s in found if t0 - 0.05 <= s[0] < t1]
         rate = len(inside) / (t1 - t0)
         if len(inside) < 3 or rate < 1.5:
             continue
-        span = slice(int(t0 * frames), int(t1 * frames))
-        voiced = np.isfinite(pitch[span]).sum()
-        held = still[span].sum() / voiced if voiced > 4 else 0.0
-        if held >= HELD + FASTER * (rate - 5.0):
+        if held >= most + FASTER * (rate - 5.0):
             continue
         if np.median([_periodic(y, sr, s[3]) for s in inside]) < VOICED:
             continue  # claps, breath or drums leaking in, not a voice
         talked.append((t0, t1, inside))
-    if sum(t1 - t0 for t0, t1, _ in talked) < RARELY * sum(b - a for a, b in phrases) / FPS:
+    if sum(t1 - t0 for t0, t1, _ in talked) < RARELY * seconds:
         return notes, []
     spoken: list[dict] = []
     dropped: set[int] = set()

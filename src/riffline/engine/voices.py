@@ -251,6 +251,7 @@ def add_to_song(folder, again: bool = False) -> dict | None:
     from pathlib import Path
 
     from .decode import load_audio
+    from .lyrics import syllables_said
     from .notes import join_slides
     from .presence import Presence
     from .speech import transcribe_speech
@@ -265,7 +266,8 @@ def add_to_song(folder, again: bool = False) -> dict | None:
         return None
     y = load_audio(folder / stem, SR, 1)[0]
     lead, harmony, followed = listen(y, SR, float(chart.get("reference", {}).get("offsetCents", 0.0)))
-    lead, spoken = transcribe_speech(y, SR, lead, followed)
+    said = syllables_said(track.get("heard", []), [str(w.get("text", "")) for w in track.get("lyrics", [])])
+    lead, spoken = transcribe_speech(y, SR, lead, followed, said)
     lead, harmony = join_slides(lead), join_slides(harmony)
     mix = folder / str(audio.get("mix") or "mix.ogg")
     if mix.is_file():

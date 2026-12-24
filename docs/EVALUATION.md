@@ -168,32 +168,48 @@ By pair, both voices are found 57.6% of the time for soprano and alto, 52.0 alto
 (the earlier change, so that overtones aren't taken for a singer), so voices further apart aren't found together,
 as meant: in a pop song the harmony is close. Alone: soprano 84, alto 82, tenor 81, bass 77.
 
-**Rap by real people.** The nine hip-hop songs of JamendoLyrics MultiLang (huggingface.co/datasets/jamendolyrics,
-each under its own Creative Commons licence; English, French, German, Spanish), every word's start known, 4,071 words,
-analysed whole (separation on the GPU):
+**Rap and lyrics by real people.** 29 songs of JamendoLyrics MultiLang (huggingface.co/datasets/jamendolyrics, each under
+its own Creative Commons licence; English, French, German, Spanish), every word's start known: the nine hip-hop songs (4,071
+words) and 20 sung ones in other styles (4,740 words), analysed whole (separation on the GPU). And 40 solo singers
+(vocadito), who don't rap at all.
 
-| | words |
-|---|---|
-| heard as rap (a spoken syllable within 0.15 s) | 41.6% |
-| heard as sung notes instead | 35.1% |
-| the song's lyrics given as text: placed within 0.3 s | 11.6% |
-| ...within 1 s | 33.4% |
+| of the words | hip-hop, before | now | sung songs, before | now |
+|---|---|---|---|---|
+| heard as rap (a spoken syllable within 0.15 s) | 41.6% | 46.2% | 8.5% | 6.7% |
+| heard as sung notes instead | 35.4% | 31.1% | 65.5% | 67.3% |
+| lyrics given as text: placed within 0.3 s | 11.2% | 78.5% | 9.7% | 71.5% |
+| ...within 1 s | 30.9% | 90.2% | 23.5% | 89.1% |
 
-By song, rap was heard for 0 to 76% of the words. Two French songs had none: their phrases hold their pitch as long as
-singing does (85 to 87% of the time; Follow You, sung, 83%), so nothing that goes by how a pitch is held can tell them
-from it. The other phrases taken for singing hold it about 66% of the time, a little over what their syllable rate
-allows. Tried, and not kept:
+"Before" for the lyrics is spreading them over the notes, as it was until they were matched with the words the model hears
+(`lyrics.matched`). By song 45 to 92% of the words are within 0.3 s and 59 to 100% within 1 s. The model doesn't hear
+quite the same every time: one song had 49% within 0.3 s in one run and 90% in another.
 
-* **Letting a phrase hold its pitch longer and still be rap** (+0.05 to +0.2): rap words heard 51 → 57 to 74% (by
-  phrase), but of 40 solo singers (vocadito) and Follow You, 6 to 15 rather than 5 had some of their singing taken for
-  rap, 3.1 to 12.9% of their time rather than 2.5. A sung song with rap in it is the worse mistake.
+* **Which language it is** was decided by the first half minute of singing. A Spanish song was taken for Swedish that way,
+  and 3% of its words were placed within 0.3 s. Now up to four half minutes are asked when the first isn't clear: 53%, and
+  all 29 songs' languages are right. Clear ones take no longer.
+* **How fast the words come** tells rap from singing over a whole song: 3.3 to 5.7 syllables of the words heard for each
+  second of voice in the hip-hop songs, 1.0 to 4.6 in the sung ones. A song with more than three may hold its pitch a
+  little longer and still be rap, one with fewer has to glide more; little by little, as the words heard vary. Of the
+  solo singers, 5 of 40 still have some of their singing taken for rap, 1.1% of all their time (0.9 before). Chosen on half the songs and measured on the other half, over
+  and over, a rule like this finds about 10 points more of the rap (by phrase), with 2 more of the singing mistaken. The
+  one kept is the most careful of those that did well. When nobody listens (the lyrics have times), all the song's words
+  count nine tenths, as that's how many are heard: 46.1 and 6.5%.
+
+By song, rap is heard for 0 to 77% of the words. Two French songs have none: their phrases hold their pitch as long as
+singing does (85 to 86% of the time), so nothing that goes by how a pitch is held can tell them from it. Tried, and not kept:
+
+* **Letting a phrase hold its pitch longer and still be rap** in every song (+0.05 to +0.2): rap words heard 51 → 57 to
+  74% (by phrase), but of 40 solo singers (vocadito) and Follow You, 6 to 15 rather than 5 had some of their singing taken
+  for rap, 3.1 to 12.9% of their time rather than 2.5. A sung song with rap in it is the worse mistake.
+* **How fast the words come around each phrase**, rather than in the whole song: 3 points more of the rap on songs it wasn't
+  chosen on, 1 more of the singing mistaken, and one song's rap mostly lost.
+* **Other ways to listen for the words**: without looking for silences first, with a finer ear for them, and without going by
+  the words before. Each was better for some of the eight worst songs and worse for others.
 * **Lyrics lines started at the phrase that fits them best**, rather than spread over the whole song: within 1 s 33.4
   → 5.7. Rap hardly pauses, so its "phrases" are long (13 in a song of 518 notes and syllables), and lines put to the
-  wrong one are further out than spreading evenly. Lyrics with times (.lrc) don't have this problem.
+  wrong one are further out than spreading evenly.
 
-**Plain lyrics matched with the words the model hears** (`lyrics.matched`) came after this, so the two rows above about
-lyrics as text are from before it; it hasn't been measured on those songs. What has been measured is two verses written
-for it, read by the voices that come with Windows (which say when each word begins) at about four words a second with a
+**Plain lyrics matched with the words the model hears**, at their easiest: two verses written for it, read by the voices that come with Windows (which say when each word begins) at about four words a second with a
 break of 7 s in the middle, mixed over the demo song and separated again:
 
 | words placed | within 0.15 s | 0.3 s | 1 s | furthest |
@@ -332,7 +348,11 @@ and 95 / 92 / 7% for solos. Takes to listen back to have 14 to 17 dB less of the
 where the two were as loud as each other.
 
 **The delay** (`loopback.gd`) was found in all 105 recordings with loudspeakers, quieter than the player, as loud, or in
-the rougher rooms, after two seconds typically and 4.6 at most. In the 21 without any it never claimed one. The test-play
+the rougher rooms, after two seconds typically and 4.6 at most. In the 21 without any it never claimed one. With the 40 solo
+singers and eight of the songs above it was right in all 200 recordings, the song up to 20 dB quieter than the singer (after two
+seconds typically, 10.8 at most), and claimed none in 80 without loudspeakers. A single tap on a quiet microphone could be
+taken for them (2 of 40), and so could the first sound of a test play (about 1 in 20 of the rapped ones, whose voice then went
+unheard for a while); since two separate comparisons have to show the delay, none was. The test-play
 bot, as late as somebody who plays along with the loudspeakers, gets 91 to 98% of its notes with nothing
 tuned; what's missing is from the first seconds, before the delay is known.
 
