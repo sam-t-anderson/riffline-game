@@ -985,6 +985,7 @@ func _kit_hardware(kv, glow: Dictionary) -> void:
 		_shapes.fill(kv.disc(leg.x, leg.y, 0.014), Color8(34, 36, 44))
 	_shapes.flush()
 	var module := Rect2(kv.point(0.015, 0.2), kv.point(0.15, 0.08) - kv.point(0.015, 0.2))
+	module = module.abs()  # (mirrored, it's measured from the right)
 	D.box(self, module, Color8(30, 32, 40), 4, HARDWARE, 2)
 	D.box(self, Rect2(module.position + module.size * Vector2(0.1, 0.15), module.size * Vector2(0.5, 0.4)), Color8(60, 90, 140), 2)
 	for pedal in [[0.17, "hihat"], [0.52, "kick"]]:  # footboards: ribbed steel, lit when the foot plays

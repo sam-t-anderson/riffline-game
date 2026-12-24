@@ -193,7 +193,8 @@ quite the same every time: one song had 49% within 0.3 s in one run and 90% in a
   solo singers, 5 of 40 still have some of their singing taken for rap, 1.1% of all their time (0.9 before). Chosen on half the songs and measured on the other half, over
   and over, a rule like this finds about 10 points more of the rap (by phrase), with 2 more of the singing mistaken. The
   one kept is the most careful of those that did well. When nobody listens (the lyrics have times), all the song's words
-  count nine tenths, as that's how many are heard: 46.1 and 6.5%.
+  count nine tenths, as that's how many are heard: 46.1 and 6.5%. They do, too, when the model makes out fewer than that;
+  and fewer than 0.8 a second aren't a song's words but, say, a line that names who wrote them, so they say nothing.
 
 By song, rap is heard for 0 to 77% of the words. Two French songs have none: their phrases hold their pitch as long as
 singing does (85 to 86% of the time), so nothing that goes by how a pitch is held can tell them from it. Tried, and not kept:

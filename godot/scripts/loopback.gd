@@ -17,7 +17,8 @@ const SURE := 9.0  ## how many times higher than everything else the peak has to
 const AGREE := 4  ## ...and how many times in a row in the same place...
 const WITHIN := 0.002  ## ...give or take (seconds)
 const SHOWS := 3.0  ## a comparison by itself shows a place when it stands out there this far (chance: 1)...
-const TWICE := 2  ## ...and so many of the last few have to: one chance match would stay the peak of the sum for seconds
+const TWICE := 2  ## ...and so many of the last SEEN have to: one chance match would stay the peak of the sum for seconds
+const SEEN := 16  ## (a few seconds' worth: a quiet song shows its place only now and then)
 const FIRST := 0.01  ## seconds before the highest peak in which the direct sound may have come, before the room's echo
 
 var seconds := NAN  ## the delay, once it's sure
@@ -34,7 +35,7 @@ var _sum_r := PackedFloat32Array()  ## all the comparisons, place by place
 var _sum_i := PackedFloat32Array()
 var _task := -1
 var _places: Array = []  ## where the peak was the last few times
-var _latest: Array = []  ## the last few comparisons, each by itself: [real, imaginary]
+var _latest: Array = []  ## the last SEEN comparisons, each by itself: [real, imaginary]
 
 
 static func find(mic: PackedFloat32Array, song: PackedFloat32Array, rate: float) -> float:
@@ -135,7 +136,7 @@ func _compare(mic: PackedFloat32Array, piece: PackedFloat32Array) -> void:
 		_sum_i[k] = _sum_i[k] * FORGET + own_i[k]
 	compared += 1
 	_latest.append([own_r, own_i])
-	if _latest.size() > AGREE:
+	if _latest.size() > SEEN:
 		_latest.pop_front()
 	# Back from places in the spectrum to delays. The other half of the spectrum mirrors this one.
 	var full_r := PackedFloat32Array()
@@ -148,27 +149,34 @@ func _compare(mic: PackedFloat32Array, piece: PackedFloat32Array) -> void:
 		full_r[SIZE - k] = _sum_r[k]
 		full_i[SIZE - k] = -_sum_i[k]
 	var match: PackedFloat32Array = Fourier.turn(full_i, full_r, SIZE)[1]
-	var best := 0
+	# A delay that ends halfway between two samples is a third lower at both: something the song repeats could be higher.
+	# So those places are looked at as well (0.637 and so on: a peak's own shape there).
+	var fine := PackedFloat32Array()
 	var usual := 0.0
 	var count := SIZE - PIECE
+	fine.resize(count * 2)
 	for i in count:
 		usual += match[i] * match[i] / count
-		if match[i] > match[best]:
+		fine[i * 2] = match[i]
+		fine[i * 2 + 1] = 0.637 * (match[i] + match[i + 1]) - 0.212 * (match[i - 1] + match[i + 2]) + 0.127 * (match[i - 2] + match[i + 3])
+	var best := 0
+	for i in count * 2:
+		if fine[i] > fine[best]:
 			best = i
-	for i in range(maxi(0, best - int(FIRST * _rate)), best):
-		if match[i] > 0.6 * match[best] and match[i] >= match[i + 1]:
+	for i in range(maxi(0, best - int(FIRST * _rate * 2.0)), best):
+		if fine[i] > 0.6 * fine[best] and fine[i] >= fine[i + 1]:
 			best = i
 			break
-	height = match[best] / (sqrt(usual) + 1e-9)
-	_places.append(best / _rate)
+	height = fine[best] / (sqrt(usual) + 1e-9)
+	_places.append(best * 0.5 / _rate)
 	if _places.size() > AGREE:
 		_places.pop_front()
 	if height > SURE and _places.size() == AGREE and _places.max() - _places.min() < WITHIN:
-		if _latest.filter(func(one): return _stands_out(one, best) > SHOWS).size() >= TWICE:
+		if _latest.filter(func(one): return _stands_out(one, best * 0.5) > SHOWS).size() >= TWICE:
 			seconds = _places[-1]
 
 
-func _stands_out(one: Array, place: int) -> float:
+func _stands_out(one: Array, place: float) -> float:
 	## How far a comparison by itself stands out at that place: by chance about 1, up or down.
 	var sum := 0.0
 	for k in range(8, SIZE / 2):

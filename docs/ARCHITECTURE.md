@@ -424,10 +424,12 @@ A microphone hears the song too, with the part that's being played in it. But th
 
 * **Whether, and how late:** `loopback.gd` compares a piece of the song with the microphone three times a second, by the
   timing in each part of the spectrum and not the loudness (GCC-PHAT). All the comparisons together have one sharp peak,
-  right to a fraction of a millisecond, and with headphones or a cable none. Two of the last four comparisons have to
-  show the same place each by itself: one sound in a quiet microphone that happens to match one in the song gives a peak
-  so sharp that it stays the highest of the sum for seconds. Until it's sure (two to four seconds)
-  `room.gd` guesses: by when what's new in the song is new in the microphone, in each part of the spectrum on its own.
+  right to a fraction of a millisecond, and with headphones or a cable none. (It's looked for halfway between two samples
+  as well: a delay that ends there would be a third lower at both, and a chord the song repeats could win.) Two of the last
+  sixteen comparisons have to show the same place each by itself: one sound in a quiet microphone that happens to match
+  one in the song gives a peak so sharp that it stays the highest of the sum for seconds. Until it's sure (two to four
+  seconds, up to ten or so beside somebody singing or in a room that echoes) `room.gd` guesses: by when what's new in the
+  song is new in the microphone, in each part of the spectrum on its own.
 * **How strongly, at each place in the spectrum** (`room.gd`): out of 150 moments of the last ten seconds in which the
   song sounded there, those where the microphone had least next to it are the song alone. Two limits keep the player out of
   that: a room has no high peaks, and loudspeakers bring back the whole song, not only the bass line somebody is playing

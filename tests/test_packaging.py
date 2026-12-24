@@ -123,7 +123,9 @@ def test_a_download_does_not_say_whose_computer_made_it(tmp_path):
     (engine / "_internal").mkdir(parents=True)
     (engine / ("riffline-engine.exe" if sys.platform == "win32" else "riffline-engine")).write_bytes(b"a program")
     packer.package(engine, tmp_path / "out", version="9.9", home=home)
-    for said in (str(home / "a" / "b.py").encode(), home.as_posix().encode(), str(home).encode("utf-16-le")):
+    for said in (str(home / "a" / "b.py").encode(), home.as_posix().encode(), str(home).encode("utf-16-le"), str(home).lower().encode()):
         (engine / "_internal" / "compiled.nbc").write_bytes(b"\0\1" + said + b"\0")
         with pytest.raises(SystemExit, match="compiled.nbc"):
             packer.package(engine, tmp_path / "out", version="9.9", home=home)
+    (engine / "_internal" / "compiled.nbc").write_bytes(b"look in /root/.config")  # in a container the user is nobody
+    packer.package(engine, tmp_path / "out", version="9.9", home=Path("/root"))

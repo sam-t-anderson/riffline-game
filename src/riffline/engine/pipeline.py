@@ -128,7 +128,7 @@ class Words:
 
     def said(self) -> int:
         """How many syllables are sung or said in the song, as speech.py counts them."""
-        return lyrics_mod.syllables_said(self.heard, [w for line in self.lines for w in line.words])
+        return lyrics_mod.syllables_said(self.heard, [(line.t, line.words) for line in self.lines])
 
 
 def find_words(audio_path: Path, tags: dict, options: Options, vocal_signal: np.ndarray | None = None,
@@ -174,6 +174,7 @@ def vocals_track(vnotes: list[Note], found: Words, duration: float, spoken: list
     if notes:
         track["harmony"] = [note_dict(n) for n in with_harmony(vnotes, list(harmony))]
         track["voices"] = 2 if track["harmony"] else 1
+    if notes or spoken:
         track["listener"] = LISTENER
     return track
 

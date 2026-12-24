@@ -2030,13 +2030,16 @@ func _whole_sound() -> void:
 	## rings is one more pluck.
 	var live: Node = main.live_audio
 	var player: AudioStreamGeneratorPlayback = live.start_virtual(load("res://scripts/playtest.gd").BUFFER_SECONDS)
-	var alone := [0, 0, 0.0, 0.0]  # samples, those missing by themselves, the last two
+	var most: float = live.mix_rate * 0.01
+	var heard := [0, 0, INF]  # samples, short gaps (up to a hundredth of a second), samples since the last sound
 	live.on_sound = func(buf, _at, _song):
 		for v: Vector2 in buf:
-			alone[1] += int(v.x > 0.1 and alone[3] < 0.1 and alone[2] > 0.1)
-			alone[2] = alone[3]
-			alone[3] = v.x
-		alone[0] += buf.size()
+			if v.x > 0.1:
+				heard[1] += int(heard[2] > 0 and heard[2] < most)
+				heard[2] = 0
+			else:
+				heard[2] += 1
+		heard[0] += buf.size()
 	var until := Time.get_ticks_msec() + 1000
 	while Time.get_ticks_msec() < until:
 		var steady := PackedVector2Array()
@@ -2044,7 +2047,7 @@ func _whole_sound() -> void:
 		steady.fill(Vector2(0.5, 0.5))
 		player.push_buffer(steady)
 		await process_frame
-	check(alone[0] > live.mix_rate * 0.4 and alone[3] > 0.1 and alone[1] == 0, "the test player's sound has no clicks (%d in %d samples)" % [alone[1], alone[0]])
+	check(heard[0] > live.mix_rate * 0.4 and heard[2] < INF and heard[1] == 0, "the test player's sound has no clicks (%d in %d samples)" % [heard[1], heard[0]])
 	live.on_sound = Callable()
 	live.stop()
 
