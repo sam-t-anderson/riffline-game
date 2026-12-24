@@ -114,7 +114,7 @@ you play along on the real thing.
 * **Find a song:** search, sort, and Show: all songs, favourites, those with a part for your instrument, not
   played yet, easy for you, a challenge, or added this week. "Surprise me" picks one of those shown.
 * **Nothing removed for good by mistake:** a removed song stays in "Recently removed" for 30 days, with its
-  fixes and sound, and the message after removing it has an Undo (Ctrl+Z too); a deleted setlist has an Undo.
+  fixes and sound, and the message after removing it has an Undo (Ctrl+Z, or Cmd+Z on a Mac, too); a deleted setlist has an Undo.
 * **Songs anywhere:** "Copy songs to a folder…" puts the songs you tick into a folder (a cloud folder, a USB
   stick), each with its sound; "Add songs from a folder…" brings them all in on another computer, or a phone
   that reads the same cloud folder. Songs that are there already aren't copied twice, and a copy cut off half

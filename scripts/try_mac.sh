@@ -25,3 +25,11 @@ perl -e 'alarm 300; exec @ARGV' "$app/Contents/MacOS/Riffline" -- "--screenshots
 grep -m 3 -i "opengl\|metal\|angle" "$HOME/window.txt" || true
 echo "$(ls "$pictures" | wc -l) pictures"
 if grep -A3 "SCRIPT ERROR" "$HOME/window.txt"; then exit 1; fi
+# As a browser leaves it: what macOS says the first time it's opened (nothing here fails, it's to look at).
+xattr -r -w com.apple.quarantine "0081;$(printf %x "$(date +%s)");Safari;" "$app"
+spctl --status || true
+spctl --assess --type execute -vv "$app" 2>&1 || true
+open "$app" 2>&1 || true
+sleep 12
+/usr/sbin/screencapture -x "$pictures/first-open.png" || true
+if pgrep -f "$app/Contents/MacOS/Riffline" > /dev/null; then echo "downloaded, it opens at once"; pkill -f "$app/Contents/MacOS/Riffline"; else echo "downloaded, macOS holds it back"; fi

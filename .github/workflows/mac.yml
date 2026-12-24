@@ -88,7 +88,7 @@ jobs:
           mkdir -p t && sed "s#ProjectSettings.globalize_path(\"res://\")#\"$PWD/godot\"#g" godot/tests/check_flows.gd > t/check_flows.gd
           cp godot/tests/check_damage.gd godot/tests/fake_midi.gd t/
           (HOME=$(mktemp -d) "$godot" --headless --audio-driver Dummy --main-pack "$pack" --script "$PWD/t/check_damage.gd" -- --charts=120 --starts=15 > damage.txt 2>&1) &
-          HOME=$(mktemp -d) "$godot" --headless --audio-driver Dummy --main-pack "$pack" --script "$PWD/t/check_flows.gd" > flows.txt 2>&1 || { tail -60 flows.txt; exit 1; }
+          HOME=$(mktemp -d) "$godot" --headless --audio-driver Dummy --main-pack "$pack" --script "$PWD/t/check_flows.gd" > flows.txt 2>&1 || { grep -A6 "^FAIL" flows.txt; tail -20 flows.txt; exit 1; }
           wait; grep "^flows:" flows.txt
           grep "^damage:" damage.txt || { tail -60 damage.txt; exit 1; }  # (it says so at its end: no such line, and it crashed)
           if grep -h -m 5 -B 3 -A 12 "SCRIPT ERROR" damage.txt flows.txt; then exit 1; fi
