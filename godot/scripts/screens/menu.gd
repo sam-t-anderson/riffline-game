@@ -5,6 +5,7 @@ extends Control
 const Unspoken := preload("res://scripts/unspoken.gd")
 const D := preload("res://scripts/draw.gd")
 const UI := preload("res://scripts/ui.gd")
+const Shapes := preload("res://scripts/shapes.gd")
 
 const LANE_COLORS := [Color8(255, 93, 93), Color8(255, 178, 56), Color8(123, 211, 79), Color8(63, 193, 255),
 	Color8(180, 124, 255)]
@@ -13,7 +14,11 @@ var main: Node
 var _menu: VBoxContainer
 var _buttons: Array = []
 var _chips := ""  ## the status line, redrawn when it changes
+var _shapes := Shapes.new()
 
+
+func _init() -> void:
+	material = Shapes.material()
 
 
 func _notification(what: int) -> void:
@@ -108,6 +113,7 @@ func _draw() -> void:
 	var h := size.y
 	var t := 0.0 if main.less_motion() or not main.screenshot_dir.is_empty() \
 		else Time.get_ticks_msec() / 1000.0
+	_shapes.begin(self)
 	_draw_highway(Rect2(w * 0.5, 0, w * 0.5, h), t)
 	# The logo: RIFFLINE in Barlow Condensed ExtraBold Italic, lit from within, with a
 	# magenta-to-coral stroke under it and the tagline in spaced capitals.
@@ -188,7 +194,8 @@ func _draw_highway(area: Rect2, t: float) -> void:
 		var gw := near_w / lane_count * 0.62 * (s - 1.0 / 4.2) / (1.0 - 1.0 / 4.2) + 6.0
 		var gh := maxf(5.0, 24.0 * s)
 		var fade := clampf((1.0 - z) * 2.2, 0.0, 1.0)
-		D.gem(self, Rect2(c - Vector2(gw / 2.0, gh / 2.0), Vector2(gw, gh)), LANE_COLORS[lane], int(5 + 6 * s), fade)
+		D.gem(_shapes, Rect2(c - Vector2(gw / 2.0, gh / 2.0), Vector2(gw, gh)), LANE_COLORS[lane], int(5 + 6 * s), fade)
+	_shapes.flush()
 	# The strike line with its receptors, pulsing on the beat.
 	var pulse := 0.75 + 0.25 * pow(1.0 - fposmod(t * 1.4, 1.0), 3.0)
 	D.glow_line(self, proj.call(0.0, 0.0), proj.call(1.0, 0.0), Color(1, 1, 1, 0.9 * pulse), 3.0, 1.2)

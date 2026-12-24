@@ -1,6 +1,6 @@
 extends SceneTree
-## Whether shapes.gd's circles and lines, draw.gd's shaded quads and pads.gd's pads look exactly like the engine's own
-## shapes, which take the graphics driver many times the work. Needs a window (headless draws nothing):
+## Whether shapes.gd's circles, lines and notes, draw.gd's shaded quads, pads.gd's pads and keys.gd's keys look exactly like
+## the engine's own shapes, which take the graphics driver many times the work. Needs a window (headless draws nothing):
 ##   godot --audio-driver Dummy --path godot --script res://tests/check_shapes.gd
 ## Prints how many pixels differ by more than 2 of 255, and quits with 1 if it's more than a few: where an edge goes
 ## right through the middle of a pixel, the last digit decides which side it's on.
@@ -8,10 +8,14 @@ extends SceneTree
 const D := preload("res://scripts/draw.gd")
 const Shapes := preload("res://scripts/shapes.gd")
 const Pads := preload("res://scripts/pads.gd")
+const Keys := preload("res://scripts/keys.gd")
+const Instruments := preload("res://scripts/instruments.gd")
 const SIZE := Vector2i(1200, 900)
 const PAGES := 24
 const PAD_PAGES := 12  ## after those
-const FEW := 30  ## of 38,880,000 pixels
+const NOTE_PAGES := 16  ## after those
+const KEY_PAGES := 8  ## after those
+const FEW := 30  ## of 64,800,000 pixels
 
 var things := []  # [what, its values...]
 var shapes := Shapes.new()
@@ -19,6 +23,8 @@ var pads := []  # [colour, how lit, pressed, its bar's colour, name] for each
 var kept := Pads.new()
 var pads_at := Rect2()
 var pads_round := 8
+var keyboard := Keys.new()
+var keys := []  # [midi, black, where, its light, how lit] for each
 
 
 func _initialize() -> void:
@@ -62,8 +68,37 @@ func _pads_by_engine(item: Node2D) -> void:
 		D.text(item, rect.get_center(), pads[i][4], int(rect.size.x / 3.0), D.TEXT, "center", "middle", false, D.condensed())
 
 
+func _gem_by_engine(item: Node2D, rect: Rect2, color: Color, radius: int, fade: float) -> void:
+	## A note on a highway: flat and matte, inside a darker edge, with a thin dark gap round it.
+	D.box(item, rect.grow(1.5), Color(D.BG, 0.9 * fade), radius + 1)
+	D.box(item, rect, Color(D.mix(color, D.BG, 0.06), fade), radius, Color(D.mix(color, D.BG, 0.45), fade), roundi(clampf(rect.size.y * 0.13, 1.5, 3.5)))
+
+
+func _keys_by_engine(item: Node2D) -> void:
+	for black in [false, true]:
+		for k in keys:
+			if k[1] != black:
+				continue
+			var r: Rect2 = k[2]
+			if black:
+				_shade(item, r, D.mix(Color8(40, 38, 48), k[3], k[4] * 0.85), D.mix(Color8(10, 10, 14), k[3], k[4] * 0.6))
+				item.draw_rect(Rect2(r.position.x + 2, r.position.y + 2, r.size.x - 4, r.size.y * 0.1), Color(1, 1, 1, 0.12))
+			else:
+				_shade(item, r, D.mix(Color8(252, 252, 250), k[3], k[4] * 0.8), D.mix(Color8(214, 214, 222), k[3], k[4] * 0.9))
+				item.draw_line(Vector2(r.end.x, r.position.y), r.end, Color(0, 0, 0, 0.25), 1.0)
+				item.draw_rect(Rect2(r.position.x, r.end.y - 5, r.size.x, 5), Color(0, 0, 0, 0.12))
+			if k[4] > 0.5:
+				item.draw_rect(Rect2(r.position, Vector2(r.size.x, 3)), Color(k[3], k[4]))
+
+
+func _shade(item: Node2D, r: Rect2, top: Color, bottom: Color) -> void:
+	item.draw_polygon(PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]),
+		PackedColorArray([top, top, bottom, bottom]))
+
+
 func _by_engine(item: Node2D) -> void:
 	_pads_by_engine(item)
+	_keys_by_engine(item)
 	for t in things:
 		match t[0]:
 			"fill", "stroke":
@@ -92,6 +127,20 @@ func _by_engine(item: Node2D) -> void:
 				item.draw_polyline(line, t[2], t[6], true)
 			"shade":
 				item.draw_polygon(t[1], PackedColorArray([t[2], t[3], t[3], t[2]]))
+			"gem":
+				_gem_by_engine(item, t[1], t[2], t[3], t[4])
+				if t[5] != "":
+					D.text(item, t[1].get_center(), t[5], 16, Color8(16, 19, 31), "center", "middle", true)
+			"tail":
+				for wide in [2.2, 1.0]:
+					var near := Color(t[2], 0.22 if t[6] else 0.1) if wide > 1.0 else D.mix(D.ROAD, t[2], 0.85 if t[6] else 0.55)
+					var far := Color(t[2], 0.02) if wide > 1.0 else D.mix(D.ROAD, t[2], 0.3)
+					item.draw_polygon(PackedVector2Array([t[1] - Vector2(t[4] * wide, 0), t[3] - Vector2(t[5] * wide, 0), t[3] + Vector2(t[5] * wide, 0),
+						t[1] + Vector2(t[4] * wide, 0)]), PackedColorArray([near, far, far, near]))
+			"disc":
+				item.draw_circle(t[1], t[3], t[2], true, -1.0, true)
+			"ring":
+				item.draw_arc(t[1], t[3], 0, TAU, t[5] + 1, t[2], t[4], true)
 	_others(item)
 
 
@@ -110,7 +159,17 @@ func _by_shapes(item: Node2D) -> void:
 			"shade":
 				shapes.flush()
 				D.gradient_quad(item, t[1], t[2], t[3])
+			"gem":
+				D.gem(shapes, t[1], t[2], t[3], t[4])
+				if t[5] != "":
+					D.text(item, t[1].get_center(), t[5], 16, Color8(16, 19, 31), "center", "middle", true, null, shapes)
+			"tail": shapes.tail(t[1], t[3], t[4], t[5], t[2], t[6])
+			"disc": shapes.disc(t[1], t[3], t[2])
+			"ring": shapes.ring(t[1], t[3], t[2], t[4], t[5])
 	shapes.flush()
+	if not keys.is_empty():
+		for black in [false, true]:
+			keyboard.draw(item, black)
 	_others(item)
 
 
@@ -166,6 +225,42 @@ func _page(page: int, rng: RandomNumberGenerator) -> void:
 					at + Vector2(rng.randf_range(60, 200), up), at + Vector2(rng.randf_range(60, 200), 0)]), color, Color(color, 0.1)])
 
 
+func _note_page(page: int, rng: RandomNumberGenerator) -> void:
+	## Notes with their names and tails, many over each other; then the markers on a neck.
+	things.clear()
+	pads.clear()
+	kept.hide()
+	for i in 90:
+		var color := Color(rng.randf(), rng.randf(), rng.randf())
+		var at := Vector2(rng.randf_range(0, SIZE.x), rng.randf_range(250, SIZE.y))
+		match [["gem"], ["tail"], ["disc", "ring"], ["gem", "tail", "gem", "disc"]][page % 4][i % [1, 1, 2, 4][page % 4]]:
+			"gem":
+				var size := Vector2(rng.randf_range(2.0 if i % 5 == 0 else 14.0, 260.0), rng.randf_range(5.0, 34.0))
+				if i % 9 == 0:
+					size.x = rng.randf_range(2.0, 9.0)
+				things.append(["gem", Rect2(at - size / 2.0, size), color, rng.randi_range(2, 11), [1.0, rng.randf()][i % 2], ["", "A#", "12"][i % 3] if size.x > 30.0 else ""])
+			"tail":
+				var half := rng.randf_range(1.0, 30.0)
+				things.append(["tail", at, color, at + Vector2(rng.randf_range(-90, 90), -rng.randf_range(1.0, 300.0)), half, half * rng.randf_range(0.3, 1.0), i % 3 == 0])
+			"disc":
+				things.append(["disc", at, Color(color, [1.0, rng.randf()][i % 2]), rng.randf_range(2.0, 24.0)])
+			"ring":
+				things.append(["ring", at, Color(color, [1.0, rng.randf()][i % 2]), rng.randf_range(6.0, 30.0), [2.0, 3.0][i % 2], [31, 35][i / 2 % 2]])
+
+
+func _key_page(page: int, rng: RandomNumberGenerator) -> void:
+	things.clear()
+	var low := rng.randi_range(21, 60)
+	var where := Rect2(rng.randf_range(0, 200), rng.randf_range(200, 500), rng.randf_range(400, 1000), rng.randf_range(80, 220))
+	keys = Instruments.keyboard_geometry(low, low + rng.randi_range(12, 87 - (low - 21))).map(func(k: Dictionary) -> Array:
+		return [k["midi"], k["black"], Rect2(where.position + Vector2(k["x"] * where.size.x + 1.0, 0), Vector2(k["w"] * where.size.x - 2.0,
+			where.size.y * (0.62 if k["black"] else 1.0))), Color(rng.randf(), rng.randf(), rng.randf()), [0.0, 0.0, rng.randf()][rng.randi() % 3]])
+	keyboard.begin([page], func() -> Array: return keys)
+	for k in keys:
+		if k[4] > 0.0:
+			keyboard.light(k[0], k[3], k[4])
+
+
 func _go() -> void:
 	var views := [_view(_by_engine), _view(_by_shapes)]
 	views[1].add_child(kept)
@@ -174,11 +269,15 @@ func _go() -> void:
 	rng.seed = 3
 	var bad := 0
 	var most := 0
-	for page in PAGES + PAD_PAGES:
+	for page in PAGES + PAD_PAGES + NOTE_PAGES + KEY_PAGES:
 		if page < PAGES:
 			_page(page, rng)
-		else:
+		elif page < PAGES + PAD_PAGES:
 			_pad_page(page, rng)
+		elif page < PAGES + PAD_PAGES + NOTE_PAGES:
+			_note_page(page, rng)
+		else:
+			_key_page(page, rng)
 		for view in views:
 			view.get_child(1).queue_redraw()
 		for i in 3:
@@ -200,5 +299,5 @@ func _go() -> void:
 			print("page %d: %d" % [page, here])
 			a.save_png("user://engine-%d.png" % page)
 			b.save_png("user://shapes-%d.png" % page)
-	print("shapes: %d values of %d pixels differ by more than 2 of 255 (at most by %d)" % [bad, SIZE.x * SIZE.y * (PAGES + PAD_PAGES), most])
+	print("shapes: %d values of %d pixels differ by more than 2 of 255 (at most by %d)" % [bad, SIZE.x * SIZE.y * (PAGES + PAD_PAGES + NOTE_PAGES + KEY_PAGES), most])
 	quit(int(bad > FEW))
