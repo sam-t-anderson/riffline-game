@@ -1,4 +1,5 @@
 """Where the trained models run (devices.py), with a stand-in for PyTorch: the tests don't have the real one."""
+import subprocess
 import sys
 import types
 
@@ -33,6 +34,24 @@ def test_only_what_was_tried_on_a_macs_graphics_runs_there(torch):
     torch.there = {"mps"}
     assert devices.on_best(lambda device: device, "it") == "cpu"
     assert devices.on_best(lambda device: device, "it", mac=True) == "mps" and torch.freed == ["mps"]
+
+
+def test_pytorch_is_loaded_before_the_lyrics_model():
+    """The other way round, the first model on an NVIDIA card ends the program (devices.before_ctranslate2). In a program
+    of its own, where nothing is loaded yet."""
+    code = ("import sys, types; from riffline.engine import devices, lyrics, pipeline\n"
+            "order = []\n"
+            "pipeline.before_ctranslate2 = lambda: order.append('torch')\n"
+            "lyrics.transcriber_available = lambda: order.append('faster-whisper')\n"
+            "import numpy, soundfile, tempfile, pathlib\n"
+            "at = pathlib.Path(tempfile.mkdtemp())\n"
+            "tone = numpy.sin(numpy.arange(22050 * 4) * 0.06) * (numpy.arange(22050 * 4) % 11025 < 6000)\n"
+            "soundfile.write(at / 'x.wav', tone, 22050)\n"
+            "pipeline.analyze(at / 'x.wav', at / 'out', pipeline.Options(separation='none', beats='builtin', chords='builtin',\n"
+            "    transcription='builtin', write_audio=False))\n"
+            "print(order[:2])")
+    said = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=300)
+    assert said.stdout.strip().endswith("['torch', 'faster-whisper']"), said.stdout + said.stderr
 
 
 def test_the_processor_takes_over_when_the_card_cant(torch, capsys):

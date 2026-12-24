@@ -6,7 +6,6 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
-from importlib import import_module
 from pathlib import Path
 from typing import Callable
 
@@ -18,6 +17,7 @@ from .analysis import (detect_key, difficulty_levels, find_bars, make_sections, 
 from .chords import ChordSegment, bass_per_beat, choose_guitar_tuning, recognise_chords, voice_guitar, voice_keys
 from .decode import Writer, load_audio, read_tags, write_ogg
 from . import drum_model, padkit
+from .devices import before_ctranslate2
 from .drums import DrumHit, refine_times, transcribe_drums
 from .files import write_json
 from .fretting import assign_frets, infer_tuning
@@ -286,8 +286,8 @@ def _analyze(path: str | Path, out_dir: str | Path, options: Options | None, pro
     # them: it's done beside them.
     singing = None
     if "vocals" in options.instruments:
-        if options.transcribe_lyrics and lyrics_mod.transcriber_available():
-            helpers.run("faster-whisper", False, import_module, "faster_whisper")  # (here: two threads loading libraries can trip over each other)
+        before_ctranslate2()
+        lyrics_mod.transcriber_available()  # (loads it here: two threads loading libraries can trip over each other)
         singing = aside.submit(_vocals, path, tags, options, source_for("vocals"), offset_cents, duration, playing, helpers)
 
     # --- Beats ---------------------------------------------------------------------

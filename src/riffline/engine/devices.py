@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib.util
 import sys
 from typing import Callable, TypeVar
 
@@ -34,6 +35,14 @@ def on_best(run: Callable[[str], T], what: str, mac: bool = False) -> T:
         finally:
             free(device)
     return run("cpu")
+
+
+def before_ctranslate2() -> None:
+    """Call this before faster-whisper is looked for, in a program that runs other models too. Its CTranslate2 brings one
+    file of NVIDIA's cuDNN along without the others, and Windows hands PyTorch that one if it's loaded first: the first
+    model on the card then ends the whole program, without an exception to catch. PyTorch loads its own as it's imported."""
+    if importlib.util.find_spec("torch"):
+        import torch  # noqa: F401
 
 
 def free(device: str) -> None:
