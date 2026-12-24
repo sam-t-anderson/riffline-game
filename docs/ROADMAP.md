@@ -63,7 +63,8 @@
 - [x] Plain-text lyrics placed by the words the model hears, not spread evenly; on 29 real songs 90% of the words are
       within a second (27% before)
 - [x] Rap told from singing by how fast the words come, too; the song's language found when its beginning isn't clear
-- [ ] Rap held on steady notes told from singing (two of nine hip-hop songs have none heard)
+- [x] Rap held on steady notes: the two hip-hop songs with none heard are rapped in tune, on the song's own notes, so a
+      tune is what they get
 - [x] Lyrics heard in the vocals (faster-whisper "small", bundled in the full analyser)
 - [x] More lessons: strumming, roots and fifths, reading rhythms (keys, drums, pads),
       a first drum fill

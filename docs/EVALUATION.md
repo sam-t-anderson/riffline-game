@@ -223,7 +223,16 @@ quite the same every time: one song had 49% within 0.3 s in one run and 90% in a
   and fewer than 0.8 a second aren't a song's words but, say, a line that names who wrote them, so they say nothing.
 
 By song, rap is heard for 0 to 77% of the words. Two French songs have none: their phrases hold their pitch as long as
-singing does (85 to 86% of the time), so nothing that goes by how a pitch is held can tell them from it. Tried, and not kept:
+singing does (85 to 86% of the time). **That's right**, it turned out: they're rapped on notes. Their held pitches are
+within 2 cents of the song's own tuning and in its scale 99% of the time, more in tune than any of the 20 sung songs here;
+in an ordinary verse they're 41 cents off and in the scale 56% of the time, as good as anywhere. So there's a tune to
+follow, and it's charted as one. Without them, the rap heard in the other seven is 74.7% of the words (by phrase).
+
+Tried, and not kept:
+
+* **Out of tune, so rap:** a phrase may hold its pitch longer in a song whose held pitches don't sit on the notes. In
+  songs it wasn't chosen on, 7 points more of the rap and 3 more of the singing mistaken: plenty of singers, and half the
+  solo ones, aren't that close to the notes either.
 
 * **Letting a phrase hold its pitch longer and still be rap** in every song (+0.05 to +0.2): rap words heard 51 → 57 to
   74% (by phrase), but of 40 solo singers (vocadito) and Follow You, 6 to 15 rather than 5 had some of their singing taken
