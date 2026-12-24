@@ -12,6 +12,7 @@ import json
 import os
 import shutil
 import subprocess
+from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -160,13 +161,44 @@ def _load_sndfile(path: Path, sr: int, channels: int) -> np.ndarray:
     return data.astype(np.float32)
 
 
+class Writer:
+    """Writes sound files while something else goes on. Each takes a core a second or more for every minute of song, so
+    several are written at once, and nobody waits for them before the end:
+
+        with Writer() as files:
+            files.write(path, audio, sr)
+            ...
+            files.finish()
+    """
+
+    def __init__(self, at_once: int = 4) -> None:
+        self._pool = ThreadPoolExecutor(at_once, thread_name_prefix="writing")
+        self._files: list[Future] = []
+
+    def write(self, path: str | Path, audio: np.ndarray, sr: int) -> None:
+        """Like `write_ogg`, some time before `finish` returns. `audio` mustn't change until then."""
+        self._files.append(self._pool.submit(write_ogg, path, audio, sr))
+
+    def finish(self) -> None:
+        """Wait for all of them. What went wrong with one goes wrong here."""
+        for file in self._files:
+            file.result()
+        self._files.clear()
+
+    def __enter__(self) -> Writer:
+        return self
+
+    def __exit__(self, *problem) -> None:
+        self._pool.shutdown(wait=True, cancel_futures=True)  # (after a problem elsewhere, the rest isn't written)
+
+
 def write_ogg(path: str | Path, audio: np.ndarray, sr: int, quality: float = 0.6) -> None:
     """Write (channels, samples) float audio as Ogg Vorbis, which every Chromium plays."""
     import soundfile as sf
 
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    audio = np.clip(np.asarray(audio, dtype=np.float32), -1.0, 1.0)
+    audio = np.asarray(audio, dtype=np.float32)
     if audio.ndim == 1:
         audio = audio[None, :]
     frames = audio.T
@@ -174,4 +206,4 @@ def write_ogg(path: str | Path, audio: np.ndarray, sr: int, quality: float = 0.6
     with sf.SoundFile(str(path), "w", samplerate=sr, channels=frames.shape[1],
                       format="OGG", subtype="VORBIS", compression_level=1.0 - quality) as f:
         for start in range(0, len(frames), block):
-            f.write(frames[start:start + block])
+            f.write(np.clip(frames[start:start + block], -1.0, 1.0))  # (a block at a time: several files are written at once)
