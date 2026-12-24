@@ -30,3 +30,4 @@ godot/addons/riffline_midi/android/
 godot/android/
 godot/addons/riffline_midi/apple/
 src/riffline/engine/drums.pt.partial
+web/dist/

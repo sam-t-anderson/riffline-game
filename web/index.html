@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Riffline</title>
+<meta name="claude:search" content="A showcase page for Riffline, a rhythm game for real instruments with a neon note highway, in the style of Guitar Hero or Rock Band. Visitors play a short drum or bass demo with the keyboard or touch, browse screenshots and read what the game does.">
+<style>
+@font-face{font-family:Disp;src:url(fonts/BarlowCondensed-ExtraBoldItalic.ttf)}
+@font-face{font-family:Cond;src:url(fonts/BarlowCondensed-Bold.ttf)}
+@font-face{font-family:Body;src:url(fonts/Barlow-Regular.ttf);font-weight:400}
+@font-face{font-family:Body;src:url(fonts/Barlow-SemiBold.ttf);font-weight:600}
+:root{color-scheme:dark;--bg:#0a0814;--top:#1e1234;--surface:#18132a;--hi:#281f44;--line:#463a6e;--text:#f6f2ff;--muted:#a59ac8;--pink:#ff4081;--coral:#ff7a45;--cyan:#38d8ff;--gold:#ffc446;--good:#7cf2c0}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(1200px 700px at 50% -100px,var(--top),var(--bg) 70%) var(--bg);background-repeat:no-repeat;color:var(--text);font:400 17px/1.55 Body,system-ui,sans-serif}
+main{max-width:1040px;margin:0 auto;padding:0 20px}
+section{padding:44px 0}
+h2{font:36px/1.1 Disp,sans-serif;text-transform:uppercase;margin:0 0 16px}
+button,.btn{font:20px Cond,sans-serif;color:var(--text);background:var(--hi);border:1px solid var(--line);border-radius:9px;padding:9px 22px;transform:skewX(-9deg);cursor:pointer;text-decoration:none;display:inline-block}
+button:hover,.btn:hover{border-color:var(--pink);box-shadow:0 0 14px #ff408055}
+button:focus-visible,a:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+.primary{background:linear-gradient(var(--pink) 50%,var(--coral));border-color:var(--pink);box-shadow:0 0 18px #ff408066}
+button[aria-pressed=true]{border-color:var(--pink);background:#5c2250}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<style>
+header{text-align:center;padding:64px 0 16px}
+h1{font:clamp(72px,17vw,160px)/.9 Disp,sans-serif;margin:0;text-shadow:0 0 14px var(--pink),0 0 40px #ff408099}
+h1+i{display:block;width:min(440px,80%);height:8px;margin:12px auto;background:linear-gradient(90deg,var(--pink),var(--coral));transform:skewX(-35deg)}
+header p{font:clamp(18px,3.4vw,24px) Cond,sans-serif;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:8px 0 24px}
+header .btn{margin:6px}
+</style>
+<header>
+<h1>RIFFLINE</h1><i></i>
+<p>A rhythm game for your real instruments</p>
+<a class="btn primary" href="#play">Play the demo</a> <a class="btn" href="#shots">See the game</a>
+</header>
+
+<style>
+#play .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
+#play .gap{flex:1}
+#stage{position:relative;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#0a0814}
+canvas{display:block;width:100%;height:min(70vh,560px);min-height:380px;touch-action:none}
+#over{position:absolute;inset:0;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;background:#0a0814cc;text-align:center;padding:20px}
+#over[hidden]{display:none}
+#over b{font:44px/1.1 Disp,sans-serif}
+#over span{color:var(--muted)}
+</style>
+<section id="play">
+<h2>Try the highway</h2>
+<p>This is a small browser version of the game, using its built-in demo song, <b>First Light</b>. Hit each note as it reaches the line with <b>D F J K</b>, or tap the lanes. The full game listens to your actual instrument.</p>
+<div class="bar">
+<button id="drums" aria-pressed="true">Drums</button><button id="bass" aria-pressed="false">Bass</button>
+<span class="gap"></span>
+<button id="easy" aria-pressed="true">Easy</button><button id="full" aria-pressed="false">Full</button>
+<button id="stop">Stop</button>
+</div>
+<div id="stage"><canvas id="c" aria-label="Note highway"></canvas>
+<div id="over"><b id="head">First Light</b><span id="sub">D minor · 99 BPM · 43 seconds · sound on</span><button class="primary" id="go">Play</button><button id="watch">Watch it play itself</button></div></div>
+</section>
+
+<style>
+.gal{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:14px;padding-bottom:10px}
+figure{flex:0 0 min(780px,100%);min-width:0;margin:0;scroll-snap-align:center}
+figure img{width:100%;border-radius:12px;border:1px solid var(--line);display:block}
+figcaption{color:var(--muted);padding-top:8px}
+.nav{display:flex;gap:10px;justify-content:center;margin-top:8px}
+</style>
+<section id="shots">
+<h2>In the game</h2>
+<div class="gal" id="gal" tabindex="0">
+<figure><img src="img/play-guitar.jpg" alt="Guitar note highway with one lane per string" loading="lazy"><figcaption>Guitar, Names view: which note on which string, and the chord coming next.</figcaption></figure>
+<figure><img src="img/play-drums.jpg" alt="Drum view with lanes fanning out to each drum and cymbal" loading="lazy"><figcaption>Drums: every piece sits at the end of its own lane.</figcaption></figure>
+<figure><img src="img/play-keys.jpg" alt="Keyboard view with notes falling onto the keys" loading="lazy"><figcaption>Keys: notes coloured by hand.</figcaption></figure>
+<figure><img src="img/menu.jpg" alt="Riffline title screen" loading="lazy"><figcaption>The title screen.</figcaption></figure>
+<figure><img src="img/songs.jpg" alt="Song list" loading="lazy"><figcaption>The song list.</figcaption></figure>
+<figure><img src="img/results.jpg" alt="Results screen with timing chart and bar-by-bar score" loading="lazy"><figcaption>After a song: your timing, and how each bar went.</figcaption></figure>
+<figure><img src="img/practice.jpg" alt="Today's practice screen" loading="lazy"><figcaption>Today's practice.</figcaption></figure>
+</div>
+<div class="nav"><button id="prev" aria-label="Previous screenshot">‹ Prev</button><button id="next" aria-label="Next screenshot">Next ›</button></div>
+</section>
+
+<style>
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:14px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px 20px;border-top:3px solid var(--c)}
+.card h3{font:24px/1.15 Cond,sans-serif;margin:0 0 6px;color:var(--c)}
+.card p{margin:0}
+</style>
+<section>
+<h2>Bring your own song</h2>
+<div class="grid">
+<div class="card" style="--c:var(--pink)"><h3>1. Drop in a file</h3><p>MP3, FLAC, WAV, M4A and more. Songs stay on your machine.</p></div>
+<div class="card" style="--c:var(--gold)"><h3>2. It gets charted</h3><p>Riffline works out key, tempo, tuning, chords and each instrument's notes. MIDI files, Guitar Pro tabs and scores work too.</p></div>
+<div class="card" style="--c:var(--cyan)"><h3>3. Play for real</h3><p>Notes scroll down onto a picture of your instrument while you play along.</p></div>
+</div>
+</section>
+<section>
+<h2>Play what you own</h2>
+<div class="grid">
+<div class="card" style="--c:#f05a5a"><h3>Guitar and bass</h3><p>Electric or acoustic through an audio interface, including 7 and 8 strings, ukulele and 5 or 6 string bass.</p></div>
+<div class="card" style="--c:#3ab6f0"><h3>Keys and drums</h3><p>Keyboards, electronic kits and pad controllers over USB MIDI.</p></div>
+<div class="card" style="--c:#a874f0"><h3>Your voice</h3><p>Sing into any microphone, with lyrics you supply and harmony parts.</p></div>
+<div class="card" style="--c:#78c84a"><h3>Practice tools</h3><p>Slow down without changing pitch, loop hard bars, wait mode and guided walkthroughs.</p></div>
+<div class="card" style="--c:var(--coral)"><h3>Band mode</h3><p>Two to four players on one computer, each on their own instrument.</p></div>
+<div class="card" style="--c:var(--good)"><h3>Levels hands can play</h3><p>From Easy upward, never asking for more than two hands and a foot can do.</p></div>
+</div>
+</section>
+
+<style>footer{color:var(--muted);text-align:center;padding:30px 0 60px;font-size:15px;border-top:1px solid var(--line)}footer a{color:var(--cyan)}</style>
+<footer>Riffline is a working title, in development. Built with Godot and a Python analysis engine. MIT licence, © 2026 The Riffline contributors.<br>Fonts: Barlow, under the <a href="fonts/OFL.txt">SIL Open Font License</a>.</footer>
+</main>
+
+<script>
+const $=i=>document.getElementById(i), cv=$('c'), g=cv.getContext('2d');
+const KITS={drums:{names:['Hi-hat','Snare','Kick','Crash'],col:['#f0a838','#f05a5a','#3ab6f0','#a874f0']},
+ bass:{names:['D string','A string','D string','G string'],col:['#f05a5a','#f0a838','#78c84a','#3ab6f0']}};
+const KEYS=['KeyD','KeyF','KeyJ','KeyK'], AHEAD=2.2;
+let part='drums',level=1,chart,buf,ac,src,t0=0,state='idle',auto=false,notes=[],score,streak,best,hits,done,msg,flash=[0,0,0,0],W,H,run=0;
+const assets=Promise.all([fetch('chart.json').then(r=>r.json()),fetch('demo.mp3').then(r=>r.arrayBuffer())]);
+assets.then(([c])=>{chart=c;reset();draw()}).catch(()=>{$('sub').textContent='The demo could not load. Reload the page to try again.'});
+
+function reset(){notes=chart?chart[part].filter(n=>n[2]<=level).map(n=>({t:n[0],l:n[1],hit:0})):[];score=streak=best=hits=done=0;msg=null}
+function time(){return state==='play'?ac.currentTime-t0:-1}
+async function start(watch){
+ const me=++run;
+ try{
+  ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+  await ac.resume();
+  const [c,a]=await assets; chart=c; buf=buf||await ac.decodeAudioData(a.slice(0));
+ }catch(e){$('sub').textContent='Sound could not start in this browser.';return}
+ if(me!==run)return;
+ halt(); auto=watch; reset();
+ src=ac.createBufferSource(); src.buffer=buf; src.connect(ac.destination);
+ t0=ac.currentTime+0.4; src.start(t0); state='play'; $('over').hidden=true;
+ $('stage').scrollIntoView({block:'nearest'}); requestAnimationFrame(loop);
+}
+function halt(){if(src){try{src.stop()}catch(e){}src=null}state='idle'}
+function end(finished){
+ halt(); run++;
+ $('head').textContent=finished?(auto?'That is the idea':Math.round(100*hits/Math.max(1,notes.length))+'% hit'):'First Light';
+ $('sub').textContent=finished&&!auto?`${score.toLocaleString()} points · best streak ${best}`:'D minor · 99 BPM · 43 seconds · sound on';
+ $('go').textContent=finished?'Play again':'Play'; $('over').hidden=false; reset(); draw();
+}
+function judge(text,color){msg={text,color,at:time()}}
+function score1(n,d){n.hit=1;hits++;streak++;best=Math.max(best,streak);
+ const [name,pts,col]=d<.05?['PERFECT',100,'#7cf2c0']:d<.09?['GREAT',70,'#6ecdff']:['GOOD',40,'#ffc446'];
+ score+=pts*Math.min(4,1+Math.floor(streak/10));judge(name,col)}
+function hit(l){
+ flash[l]=performance.now(); if(state!=='play'||auto){draw();return}
+ const t=time();let m,md=.14;
+ for(const n of notes){const d=Math.abs(n.t-t);if(!n.hit&&n.l===l&&d<md){m=n;md=d}}
+ if(m)score1(m,md);else streak=0;
+}
+function loop(){
+ if(state!=='play')return;
+ const t=time();
+ for(const n of notes){
+  if(n.hit)continue;
+  if(auto&&t>=n.t){score1(n,0);flash[n.l]=performance.now()}
+  else if(t>n.t+.14){n.hit=-1;streak=0;judge('MISS','#ff6e6e')}
+ }
+ draw();
+ if(t>chart.dur)end(true);else requestAnimationFrame(loop);
+}
+function size(){const r=cv.getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1);W=r.width;H=r.height;cv.width=W*d;cv.height=H*d;g.setTransform(d,0,0,d,0,0)}
+// perspective: z 0 is the hit line, 1 the horizon end
+const HY=()=>H-70;
+function proj(x,z){const s=1/(1+2.6*z),far=1/3.6,y=56+(HY()-56)*(s-far)/(1-far),half=Math.min(W*.47,380)*s;return[W/2+(x/4*2-1)*half,y,s]}
+function poly(p,fill){g.beginPath();p.forEach((q,i)=>i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]));g.closePath();g.fillStyle=fill;g.fill()}
+function text(s,x,y,px,col,font='Disp'){g.font=`${px}px ${font},sans-serif`;g.fillStyle=col;g.fillText(s,x,y)}
+function draw(){
+ if(!W)return; const t=Math.max(0,time()),k=KITS[part],now=performance.now();
+ g.clearRect(0,0,W,H); g.textAlign='center'; g.textBaseline='middle';
+ poly([proj(0,0),proj(4,0),proj(4,1),proj(0,1)],'#161228');
+ for(let i=0;i<4;i++){const on=Math.max(0,1-(now-flash[i])/220);
+  poly([proj(i,0),proj(i+1,0),proj(i+1,1),proj(i,1)],k.col[i]+(on>0?'55':'14'))}
+ g.lineWidth=1;g.strokeStyle='#463a6e';
+ for(let i=0;i<=4;i++){const a=proj(i,0),b=proj(i,1);g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke()}
+ if(chart)for(const b of chart.beats){const z=(b-t)/AHEAD;if(z<0||z>1)continue;const a=proj(0,z),c=proj(4,z);
+  g.strokeStyle=chart.downbeats.includes(b)?'#a59ac866':'#a59ac828';g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(c[0],c[1]);g.stroke()}
+ const hy=HY();g.fillStyle='#f6f2ff';g.fillRect(proj(0,0)[0],hy-2,proj(4,0)[0]-proj(0,0)[0],4);
+ for(let i=0;i<4;i++){const [x]=proj(i+.5,0);g.strokeStyle=k.col[i];g.lineWidth=3;g.beginPath();g.arc(x,hy,15,0,7);g.stroke();
+  text(k.names[i],x,hy+30,15,k.col[i],'Cond');text('DFJK'[i],x,hy+50,14,'#a59ac8','Cond')}
+ for(let j=notes.length-1;j>=0;j--){const n=notes[j],z=(n.t-t)/AHEAD;if(n.hit>0||z>1||z<-.04)continue;
+  const [x,y,s]=proj(n.l+.5,z),w=Math.min(W*.47,380)*.34*s,h=20*s;
+  g.globalAlpha=n.hit<0?.3:1;g.fillStyle=k.col[n.l];g.shadowColor=k.col[n.l];g.shadowBlur=12*s;
+  g.beginPath();g.roundRect?g.roundRect(x-w/2,y-h/2,w,h,h/2):g.rect(x-w/2,y-h/2,w,h);g.fill();g.shadowBlur=0;g.globalAlpha=1}
+ if(chart){g.textAlign='left';text((score||0).toLocaleString(),14,26,32,'#f6f2ff');
+  if(streak>1)text('STREAK '+streak,14,50,16,'#38d8ff','Cond');
+  g.textAlign='right';const c=[...chart.chords].reverse().find(c=>c[0]<=t+.05);if(c&&state==='play')text(c[1],W-14,26,30,'#ffc446');g.textAlign='center';
+  g.fillStyle='#ff4081';g.fillRect(0,0,W*Math.min(1,t/chart.dur),4)}
+ if(msg&&time()-msg.at<.45)text(msg.text,W/2,hy-70,38,msg.color);
+}
+function pick(a,b){$(a).setAttribute('aria-pressed',true);$(b).setAttribute('aria-pressed',false);if(state==='play')end(false);else{run++;reset();draw()}}
+$('drums').onclick=()=>{part='drums';pick('drums','bass')};
+$('bass').onclick=()=>{part='bass';pick('bass','drums')};
+$('easy').onclick=()=>{level=1;pick('easy','full')};
+$('full').onclick=()=>{level=4;pick('full','easy')};
+$('go').onclick=()=>start(false);$('watch').onclick=()=>start(true);$('stop').onclick=()=>end(false);
+addEventListener('keydown',e=>{const l=KEYS.indexOf(e.code);if(l<0||e.repeat||e.ctrlKey||e.metaKey)return;hit(l)});
+cv.addEventListener('pointerdown',e=>{const r=cv.getBoundingClientRect(),h=Math.min(W*.47,380),l=Math.floor(((e.clientX-r.left)-(W/2-h))/(h/2));hit(Math.max(0,Math.min(3,l)))});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='play')end(false)});
+const step=d=>{const el=$('gal'),f=el.children,w=f[0].offsetWidth+14,i=Math.max(0,Math.min(f.length-1,Math.round(el.scrollLeft/w)+d));f[i].scrollIntoView({behavior:'smooth',block:'nearest',inline:'center'})};
+$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
+$('gal').addEventListener('keydown',e=>{if(e.key==='ArrowLeft'){e.preventDefault();step(-1)}if(e.key==='ArrowRight'){e.preventDefault();step(1)}});
+new ResizeObserver(()=>{size();draw()}).observe(cv);
+document.fonts.ready.then(draw);
+</script>
+</body>
+</html>
