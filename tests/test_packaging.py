@@ -108,5 +108,22 @@ def test_what_the_build_leaves_out(tmp_path):
     ufunc.mkdir(parents=True)
     for name in ("tbbpool.cpython-314-x86_64-linux-gnu.so", "workqueue.cpython-314-x86_64-linux-gnu.so"):
         (ufunc / name).write_bytes(b"")
+    compiled = tmp_path / "_internal" / "librosa" / "util" / "__pycache__"
+    compiled.mkdir(parents=True)
+    for name in ("utils._localmax-1175.py314.1.nbc", "utils._localmax-1175.py314.nbi", "utils.cpython-314.pyc"):
+        (compiled / name).write_bytes(b"")
     script("build_engine").drop_strays(tmp_path)
     assert [p.name.split(".")[0] for p in ufunc.iterdir()] == ["workqueue"]
+    assert [p.suffix for p in compiled.iterdir()] == [".pyc"]
+
+
+def test_a_download_does_not_say_whose_computer_made_it(tmp_path):
+    packer = script("package_engine")
+    engine, home = tmp_path / "engine", Path("C:/Users/somebody") if sys.platform == "win32" else Path("/home/somebody")
+    (engine / "_internal").mkdir(parents=True)
+    (engine / ("riffline-engine.exe" if sys.platform == "win32" else "riffline-engine")).write_bytes(b"a program")
+    packer.package(engine, tmp_path / "out", version="9.9", home=home)
+    for said in (str(home / "a" / "b.py").encode(), home.as_posix().encode(), str(home).encode("utf-16-le")):
+        (engine / "_internal" / "compiled.nbc").write_bytes(b"\0\1" + said + b"\0")
+        with pytest.raises(SystemExit, match="compiled.nbc"):
+            packer.package(engine, tmp_path / "out", version="9.9", home=home)

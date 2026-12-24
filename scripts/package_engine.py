@@ -84,7 +84,14 @@ def theirs(engine: Path, look_up=on_pypi) -> tuple[list[dict], str]:
     return packages, "\n\n".join(parts)
 
 
-def package(engine: Path, out: Path, gpu: str = "", version: str = "", look_up=on_pypi) -> dict:
+def tells_whose(files: list[Path], home: Path) -> list[Path]:
+    """The files that name `home`, the user folder of whoever built this: nobody else's business."""
+    ways = {text.encode(code) for text in (str(home), home.as_posix(), str(home).replace("\\", "\\\\"))
+            for code in ("utf-8", "utf-16-le")}
+    return [f for f in files if (data := f.read_bytes()) and any(way in data for way in ways)]
+
+
+def package(engine: Path, out: Path, gpu: str = "", version: str = "", look_up=on_pypi, home: Path | None = None) -> dict:
     """Zips `engine` into `out` and adds it to out/manifest.json. Returns its entry."""
     if not version:
         from riffline import __version__ as version  # noqa: N811
@@ -98,6 +105,9 @@ def package(engine: Path, out: Path, gpu: str = "", version: str = "", look_up=o
         raise SystemExit(f"NVIDIA's, and not to be published: {', '.join(strays)} (build_engine.py drop_strays)")
     if len(ours) < len(files) and not gpu:
         raise SystemExit("this build has NVIDIA's libraries: say --gpu nvidia")
+    named = [f.relative_to(engine).as_posix() for f in tells_whose(ours, home or Path.home())]
+    if named:
+        raise SystemExit(f"this computer's user folder is named in: {', '.join(named[:5])} (build_engine.py drop_strays)")
     out.mkdir(parents=True, exist_ok=True)
     name = f"riffline-engine-{version}-{platform_name()}" + (f"-{gpu}" if gpu else "") + ".zip"
     zipped = out / name

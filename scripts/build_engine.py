@@ -95,9 +95,12 @@ def pyinstaller_args(full: bool, work: Path, dist: Path) -> list[str]:
 def drop_strays(out: Path) -> None:
     """Without the two NVIDIA files other packages bring along: nothing here uses them (CTranslate2 runs on the
     processor; PyTorch finds cuDNN in NVIDIA's own package), and what's published holds nothing of NVIDIA's
-    (scripts/package_engine.py). Nor numba's part for Intel's TBB, a library that isn't here: numba does without."""
-    for stray in ("ctranslate2/cudnn64_9.dll", "torch/lib/nvToolsExt64_1.dll", "numba/np/ufunc/tbbpool.*"):
-        for path in (out / "_internal").glob(stray):
+    (scripts/package_engine.py). Nor numba's part for Intel's TBB, a library that isn't here: numba does without. Nor
+    what numba compiled on this computer and left beside librosa: it says where that was (in whose user folder), and
+    the analyser never looks there (src/riffline/engine/compiled.py)."""
+    for stray in ("ctranslate2/cudnn64_9.dll", "torch/lib/nvToolsExt64_1.dll", "numba/np/ufunc/tbbpool.*",
+                  "**/__pycache__/*.nb[ic]"):
+        for path in list((out / "_internal").glob(stray)):
             path.unlink()
 
 
