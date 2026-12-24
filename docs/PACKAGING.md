@@ -65,9 +65,9 @@ finished `Riffline-<version>-macos-arm64.zip` stays attached to the run for five
   processor runs nothing without a seal.
 * **ffmpeg is made there,** from its own source, since nobody offers one for Macs without its GPL parts.
 * **Packed with `ditto`,** which keeps the links between libraries and what may be run.
-* **Tried on macOS 14, 15 and the newest GitHub has** (`scripts/try_mac.sh`), on machines with nothing of ours: it checks
+* **Tried on macOS 15 and the newest GitHub has** (`scripts/try_mac.sh`), on machines with nothing of ours: it checks
   itself, importing a song included, and takes a picture of every screen in a window. Not tried: a real microphone, an
-  audio interface or a MIDI instrument.
+  audio interface or a MIDI instrument, and macOS 14, which GitHub has no machines for any more.
 * **macOS holds it back the first time.** Without an Apple account ($99 a year) the app can't be signed with a name and
   looked over by Apple. Whoever downloads it has to allow it in System Settings > Privacy & Security; the read-me beside
   the app says how.
