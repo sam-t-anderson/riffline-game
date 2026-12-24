@@ -4,6 +4,7 @@
 extends Control
 
 const D := preload("res://scripts/draw.gd")
+const Shapes := preload("res://scripts/shapes.gd")
 
 const BEAMS := [  # [where it hangs (0..1 across), swing (radians), speed, colour, width]
 	[0.18, 0.22, 0.11, Color8(255, 64, 129), 0.20],
@@ -22,9 +23,11 @@ var heat_goal := 0.0  ## while playing: 0..1, up with the multiplier; the lights
 var beat := 0.0  ## while playing: 1 on the beat, falling away after it
 var heat := 0.0
 var _dust: Array = []
+var _shapes := Shapes.new()
 
 
 func _ready() -> void:
+	material = Shapes.material()
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var rng := RandomNumberGenerator.new()
@@ -64,17 +67,19 @@ func _draw() -> void:
 		var end := top + dir * length
 		var col: Color = b[3]
 		var a := 0.085 * lit
-		draw_polygon(PackedVector2Array([top - side * 6.0, top + side * 6.0, end + side * spread, end - side * spread]),
-			PackedColorArray([Color(col, a * 1.6), Color(col, a * 1.6), Color(col, 0.0), Color(col, 0.0)]))
-		draw_polygon(PackedVector2Array([top - side * 2.0, top + side * 2.0, end + side * spread * 0.4, end - side * spread * 0.4]),
-			PackedColorArray([Color(col, a * 1.4), Color(col, a * 1.4), Color(col, 0.0), Color(col, 0.0)]))
+		for beam in [[6.0, spread, 1.6], [2.0, spread * 0.4, 1.4]]:
+			var strong := Color(col, a * beam[2])
+			D.shaded(self, PackedVector2Array([top - side * beam[0], top + side * beam[0], end + side * beam[1], end - side * beam[1]]),
+				strong, strong, Color(col, 0.0), Color(col, 0.0))
 		draw_circle(top + dir * 8.0, 26.0 + 10.0 * beat * heat, Color(col, 0.10 * lit))
 	# Dust in the light.
+	_shapes.begin(self)
 	for d in _dust:
 		var x: float = fposmod(d[0] + sin(t * 0.1 + d[4]) * 0.02, 1.0) * w
 		var y: float = fposmod(d[1] - t * d[3], 1.0) * h
 		var twinkle := 0.5 + 0.5 * sin(t * 1.3 + d[4])
-		draw_circle(Vector2(x, y), d[2], Color(1, 1, 1, (0.05 + 0.1 * twinkle) * intensity))
+		_shapes.dot(Vector2(x, y), d[2], Color(1, 1, 1, (0.05 + 0.1 * twinkle) * intensity))
+	_shapes.flush()
 	# A floor glow and a vignette to frame it.
 	D.gradient_rect(self, Rect2(0, h * 0.78, w, h * 0.22), Color(D.ACCENT, 0.0), Color(D.ACCENT, 0.05 * intensity + 0.07 * heat + 0.05 * beat * heat))
 	var edge := Color(0, 0, 0, 0.55)

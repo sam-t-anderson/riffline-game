@@ -109,6 +109,7 @@ func _all() -> void:
 	await _damage_told()
 	await _left_over()
 	await _input_gone()
+	await _pads_redrawn()
 	await _daily()
 	await _computer_asks()
 	await _without_mouse()
@@ -1833,6 +1834,33 @@ func _away() -> void:
 	await _wait(0.1)
 	check(main.current.select_id == "demo" and s["last_song"] == "demo", "the song list opens on the song chosen last")
 	main.show_menu()
+
+
+func _pads_redrawn() -> void:
+	## The pads' names stay as they were drawn until one changes; all of them are drawn again when they move.
+	var pads: Control = load("res://scripts/pads.gd").new()
+	root.add_child(pads)
+	var drawn := [0]
+	for name in pads.get_children():
+		name.draw.connect(func(): drawn[0] += 1)
+	var side := [40.0]
+	var show := func(names: Array) -> int:
+		drawn[0] = 0
+		for picture in 3:
+			pads.begin([side[0]], func(at: Vector2i) -> Rect2: return Rect2(Vector2(at.x, 7 - at.y) * side[0], Vector2(36, 36)), 5)
+			for i in 64:
+				pads.light(i, Color.RED, picture / 3.0, false)
+				pads.label(i, names[i % names.size()], 15, Color.WHITE)
+			pads.done()
+			await process_frame
+		return drawn[0]
+	check(await show.call(["A", "B"]) == 64, "every pad's name is drawn")
+	check(await show.call(["A", "B"]) == 0, "...and stays while only its light changes")
+	check(await show.call(["A", "C"]) == 32, "a pad with another name is drawn again")
+	side[0] = 50.0
+	check(await show.call(["A", "C"]) == 64, "all of them are when they move")
+	pads.queue_free()
+	await process_frame
 
 
 func _daily() -> void:
