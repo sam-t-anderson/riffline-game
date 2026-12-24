@@ -11,6 +11,8 @@ const FanGeometry := preload("res://scripts/fan_geometry.gd")
 const Songs := preload("res://scripts/songs.gd")
 const StageFx := preload("res://scripts/stage_fx.gd")
 const Words := preload("res://scripts/words.gd")
+const Shapes := preload("res://scripts/shapes.gd")
+const Pads := preload("res://scripts/pads.gd")
 
 ## Set by the play screen every frame.
 var scene := {}
@@ -28,6 +30,17 @@ var _lookahead := 2.4
 var _score_shown := 0.0
 var _level_shown := 1
 var _level_since := 9.0
+
+var _shapes := Shapes.new()  ## circles and lines, many at a time
+var _pads: Pads  ## the 64 pads, where there are any
+var _pads_shown := false
+var _fan: FanGeometry  ## as long as nothing it depends on changes
+var _fan_for := []
+var _fan_bands := {}  ## the lanes' faint light: points, triangles, colours, and what the colours are for
+
+
+func _init() -> void:
+	material = Shapes.material()
 
 
 # ---- layouts ------------------------------------------------------------------------------
@@ -220,8 +233,8 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	if scene.is_empty() or layout.is_empty():
 		return
-	var w := size.x
-	var h := size.y
+	_shapes.begin(self)
+	_pads_shown = false
 	if layout["kind"] == "kit":
 		_draw_kit(drum_area())
 	elif layout["kind"] == "fan":
@@ -241,6 +254,8 @@ func _draw() -> void:
 	if not scene.get("no_hud", false):
 		_draw_hud()
 		_draw_callout()
+	if _pads and _pads.visible != _pads_shown:
+		_pads.visible = _pads_shown
 
 
 func hud_height() -> float:
@@ -356,13 +371,14 @@ func _draw_highway() -> void:
 	for u in edges:
 		if u <= 0.001 or u >= 0.999:
 			continue
-		draw_polyline_colors(PackedVector2Array([Vector2(px(u, 0), py(0)), Vector2(px(u, 1), py(1))]),
-			PackedColorArray([Color(1, 1, 1, 0.16), Color(1, 1, 1, 0.02)]), 1.0, true)
+		_shapes.line(Vector2(px(u, 0), py(0)), Vector2(px(u, 1), py(1)), Color(1, 1, 1, 0.16), 1.0, 1.0, 0.125)
 	# Rails along both sides, lit in the accent colour.
 	for u in [0.0, 1.0]:
-		var rail := PackedVector2Array([Vector2(px(u, 0), py(0)), Vector2(px(u, 1), py(1))])
-		draw_polyline_colors(rail, PackedColorArray([Color(D.ACCENT, 0.22), Color(D.ACCENT, 0.0)]), 9.0, true)
-		draw_polyline_colors(rail, PackedColorArray([Color(D.ACCENT, 0.9), Color(D.ACCENT, 0.05)]), 2.0, true)
+		var near := Vector2(px(u, 0), py(0))
+		var far := Vector2(px(u, 1), py(1))
+		_shapes.line(near, far, Color(D.ACCENT, 0.22), 9.0, 1.0, 0.0)
+		_shapes.line(near, far, Color(D.ACCENT, 0.9), 2.0, 1.0, 0.05 / 0.9)
+	_shapes.flush()
 	if scene["loop"] != Vector2.ZERO:
 		var z0 := maxf(0.0, depth(scene["loop"].x - now))
 		var z1 := minf(1.0, depth(scene["loop"].y - now))
@@ -429,6 +445,7 @@ func _draw_highway() -> void:
 		for li in by_lane:
 			var parts: Array = by_lane[li]
 			if li == -1:  # kick bar: flat too, right across the road
+				_shapes.flush()
 				var bar_h := maxf(4.0, 12.0 * sc)
 				var bar := Rect2(px(0.02, z), y - bar_h / 2.0, px(0.98, z) - px(0.02, z), bar_h)
 				D.box(self, bar, Color(D.mix(color_of(parts[0]), D.BG, 0.06), fade), int(bar_h / 2.0),
@@ -438,7 +455,7 @@ func _draw_highway() -> void:
 				continue
 			var lane: Dictionary = layout["lanes"][li]
 			if kind == "drums":
-				D.note_disc(self, _lane_disc(lane, z), color_of(parts[0]), fade, t.has("open"))
+				D.note_disc(_shapes, _lane_disc(lane, z), color_of(parts[0]), fade, t.has("open"))
 				continue
 			var cx := px(lane["x"] + lane["w"] / 2.0, z)
 			var gw := maxf(8.0, lane["w"] * _width * sc * (0.9 if kind == "keys" else 0.8))
@@ -463,17 +480,20 @@ func _draw_highway() -> void:
 					maxi(11, int(16 * sc + 6)), Color(D.GOLD, fade), "center", "bottom", D.display(), 0.6)
 			min_x = minf(min_x, rect.position.x)
 		if t["kind"] == "chord" and min_x < INF:
+			_shapes.flush()
 			D.text(self, Vector2(px(0, z) - 14, y), t["label"], maxi(12, int(16 * sc + 8)), D.mix(D.ROAD, D.TEXT, fade),
 				"right", "middle", true)
 
+	_shapes.flush()
 	var pulse := 1.0
 	if scene["waiting"]:
 		pulse = 0.6 + 0.4 * absf(fmod(Time.get_ticks_msec() / 250.0, 2.0) - 1.0)
 	D.glow_line(self, Vector2(px(0, 0), _hit_y), Vector2(px(1, 0), _hit_y), Color(1, 1, 1, 0.95 * pulse), 3.0, 1.3)
 	if kind == "drums":
 		for lane in layout["lanes"]:
-			D.fill_ellipse(self, _lane_disc(lane, 0.0), Color(D.BG, 0.85))
-			D.note_target(self, _lane_disc(lane, 0.0), lane["color"], 0.6)
+			_shapes.fill(_lane_disc(lane, 0.0), Color(D.BG, 0.85))
+			D.note_target(_shapes, _lane_disc(lane, 0.0), lane["color"], 0.6)
+		_shapes.flush()
 	elif kind == "strings":
 		for lane in layout["lanes"]:
 			var at := Vector2(px(lane["x"] + lane["w"] / 2.0, 0), _hit_y)
@@ -509,7 +529,7 @@ func _draw_bursts_on_line() -> void:
 					Vector2(x + half * 0.55, top), Vector2(x + half, _hit_y)]),
 					PackedColorArray([Color(b["color"], 0.38 * k), Color(b["color"], 0.0), Color(b["color"], 0.0),
 						Color(b["color"], 0.38 * k)]))
-			D.hit_effect(self, Rect2(px(spot[0], 0) - r, _hit_y - r * 0.75, r * 2.0, r * 1.5), b["color"],
+			D.hit_effect(self, _shapes, Rect2(px(spot[0], 0) - r, _hit_y - r * 0.75, r * 2.0, r * 1.5), b["color"],
 				b["judgement"], age)
 	_draw_judgement(Vector2(_cx, _hit_y - 110))
 
@@ -763,8 +783,7 @@ func _keyboard(rect: Rect2) -> void:
 func _pad_grid(rect: Rect2) -> void:
 	var grid := minf(rect.size.y - 8, rect.size.x * 0.5)
 	var cell := grid / 8.0
-	var ox := rect.position.x + (rect.size.x - grid) / 2.0
-	var oy := rect.position.y + 4
+	var corner := Vector2(rect.position.x + (rect.size.x - grid) / 2.0, rect.position.y + 4)
 	var glow := _lane_glow()
 	var pad_lane := {}
 	var first_pad := {}
@@ -777,20 +796,29 @@ func _pad_grid(rect: Rect2) -> void:
 				pad_lane[pos] = lane
 			if not first_pad.has(lane):
 				first_pad[lane] = pos
-	for row in 8:
-		for col in 8:
-			var r := Rect2(ox + col * cell + 2, oy + (7 - row) * cell + 2, cell - 4, cell - 4)
-			var pos := Vector2i(col, row)
-			var lane: String = pad_lane.get(pos, "")
-			var main: bool = lane != "" and first_pad.get(lane) == pos
-			var color: Color = Instruments.drum_lane(lane)["color"] if lane != "" else D.LINE
-			var amount := (0.35 if main else 0.12) if lane != "" else 0.0
-			if main and glow.has(lane):
-				amount = 0.3 + 0.7 * glow[lane][0]
-			D.pad(self, r, color, amount, lane != "" and _pressed_recently(lane), 5)
-			if main and cell > 26:
-				D.text(self, r.get_center(), Instruments.drum_name(lane).to_upper(), maxi(11, int(cell / 3.8)),
-					Color8(16, 12, 24) if glow.has(lane) else D.TEXT, "center", "middle", false, D.condensed())
+	var pads := _the_pads()
+	pads.begin([rect, TranslationServer.get_locale()], func(at: Vector2i) -> Rect2:
+		return Rect2(corner + Vector2(at.x, 7 - at.y) * cell + Vector2(2, 2), Vector2(cell - 4, cell - 4)), 5)
+	for i in Pads.COUNT:
+		var pos := Vector2i(i % 8, i / 8)
+		var lane: String = pad_lane.get(pos, "")
+		var main: bool = lane != "" and first_pad.get(lane) == pos
+		var amount := (0.35 if main else 0.12) if lane != "" else 0.0
+		if main and glow.has(lane):
+			amount = 0.3 + 0.7 * glow[lane][0]
+		pads.light(i, Instruments.drum_lane(lane)["color"] if lane != "" else D.LINE, amount, lane != "" and _pressed_recently(lane))
+		pads.label(i, Instruments.drum_name(lane).to_upper() if main and cell > 26 else "", maxi(11, int(cell / 3.8)),
+			Color8(16, 12, 24) if glow.has(lane) else D.TEXT)
+	pads.done()
+	pads.paint(self)
+
+
+func _the_pads() -> Pads:
+	if _pads == null:
+		_pads = Pads.new()
+		_pads.show_behind_parent = true
+		add_child(_pads)
+	return _pads
 
 
 ## Lanes-style drums: each lane funnels into its piece on a kit drawing.
@@ -850,6 +878,7 @@ func _lanes_kit(rect: Rect2) -> void:
 			var tint := D.mix(RIM, lane["color"], 0.35 + 0.25 * lit)
 			_shell(head, shell_h, tint)
 			_drum(head, key, glow, 0.0)
+		_shapes.flush()
 		var dark := kind in ["tom", "snare", "floor"]
 		D.text(self, Vector2(cx, label_y), str(lane["label"]).to_upper(), 15, Color8(16, 12, 24) if dark else D.TEXT,
 			"center", "middle", false, D.condensed())
@@ -925,7 +954,8 @@ func _draw_kit(rect: Rect2) -> void:
 	notes.sort_custom(func(a, b): return a[0] > b[0])
 	for n in notes:
 		var m: Array = Instruments.kit_map[n[1]]
-		D.note_disc(self, kv.disc(m[0], n[0], m[2] * _kit_note_size(n[1])), Instruments.drum_lane(n[1])["color"], n[2], n[3])
+		D.note_disc(_shapes, kv.disc(m[0], n[0], m[2] * _kit_note_size(n[1])), Instruments.drum_lane(n[1])["color"], n[2], n[3])
+	_shapes.flush()
 	for piece in order:
 		_drum_name(kv.disc(Instruments.kit_map[piece][0], Instruments.kit_map[piece][1], Instruments.kit_map[piece][2]), piece)
 	var now_usec := Time.get_ticks_usec()
@@ -937,7 +967,7 @@ func _draw_kit(rect: Rect2) -> void:
 			var rim: float = m[1] + m[2]
 			_lane_flash(PackedVector2Array([kv.point(m[0] - half, rim), kv.point(m[0] + half, rim)]),
 				PackedVector2Array([kv.point(m[0] - half, rim + 0.7), kv.point(m[0] + half, rim + 0.7)]), b, age)
-			D.hit_effect(self, kv.disc(m[0], m[1], m[2]), b["color"], b["judgement"], age)
+			D.hit_effect(self, _shapes, kv.disc(m[0], m[1], m[2]), b["color"], b["judgement"], age)
 	_draw_judgement(Vector2(kv.cx, rect.position.y + rect.size.y * 0.3))
 	_drum_footer(rect, kv.cx)
 
@@ -952,8 +982,10 @@ func _kit_hardware(kv, glow: Dictionary) -> void:
 			[Vector2(0.72, 0.34), Vector2(0.72, 0.20)]]:
 		_kit_line(kv, seg[0], seg[1], 7.0)
 	for leg in [Vector2(0.30, 0.34), Vector2(0.72, 0.34), Vector2(0.06, 0.04), Vector2(0.96, 0.05)]:
-		D.fill_ellipse(self, kv.disc(leg.x, leg.y, 0.014), Color8(34, 36, 44))
+		_shapes.fill(kv.disc(leg.x, leg.y, 0.014), Color8(34, 36, 44))
+	_shapes.flush()
 	var module := Rect2(kv.point(0.015, 0.2), kv.point(0.15, 0.08) - kv.point(0.015, 0.2))
+	module = module.abs()  # (mirrored, it's measured from the right)
 	D.box(self, module, Color8(30, 32, 40), 4, HARDWARE, 2)
 	D.box(self, Rect2(module.position + module.size * Vector2(0.1, 0.15), module.size * Vector2(0.5, 0.4)), Color8(60, 90, 140), 2)
 	for pedal in [[0.17, "hihat"], [0.52, "kick"]]:  # footboards: ribbed steel, lit when the foot plays
@@ -990,33 +1022,32 @@ func drum_area() -> Rect2:
 
 
 func _draw_fan(rect: Rect2) -> void:
-	FanGeometry.mirrored = layout.get("lefty", false)
-	var fan := FanGeometry.new(rect, scene["lookahead"])
+	var fan := _fan_in(rect, scene["lookahead"])
 	var now: float = scene["now"]
 	var look: float = scene["lookahead"]
 	var glow := _lane_glow()
 	# Lanes: wedges that fade in towards their piece, with beat lines across them.
+	_draw_bands(glow)
+	for piece in Instruments.kit_map:
+		var lit: float = glow[piece][0] if glow.has(piece) else 0.0
+		for side in [-1.0, 1.0]:
+			_shapes.line(fan.across(piece, side, fan.spawn[piece]), fan.across(piece, side, fan.gate(piece)),
+				Color(Instruments.drum_lane(piece)["color"], 0.4 + 0.4 * lit), 1.5, 0.0)
 	var beats := _beats_between(now, now + look)
 	for piece in Instruments.kit_map:
 		var color: Color = Instruments.drum_lane(piece)["color"]
-		var lit: float = glow[piece][0] if glow.has(piece) else 0.0
-		var gate := fan.arc(piece, fan.gate(piece))
-		var top := fan.arc(piece, fan.spawn[piece])
-		D.band(self, gate, top, Color(D.ROAD, 0.85), Color(D.ROAD, 0.25))
-		D.band(self, gate, top, Color(color, 0.13 + 0.15 * lit), Color(color, 0.02))
-		for side in [0, gate.size() - 1]:
-			draw_polyline_colors(PackedVector2Array([top[side], gate[side]]),
-				PackedColorArray([Color(color, 0.0), Color(color, 0.4 + 0.4 * lit)]), 1.5, true)
+		var gate := fan.gate(piece)
+		var half := fan.lane_half_angle(piece)
 		for beat in beats:
 			var dt: float = beat - now
 			if dt <= 0.0 or dt >= look:
 				continue
 			var dist := fan.distance_at(piece, dt)
-			if dist > fan.gate(piece):
+			if dist > gate:
 				continue  # under the drum
 			var strong: bool = scene["downbeats"].has(beat)
-			draw_polyline(fan.arc(piece, dist), Color(color, (0.3 if strong else 0.13) * minf(1.0, (look - dt) * 2.0)),
-				2.0 if strong else 1.0, true)
+			_shapes.arc(fan.apex, fan.angle[piece], half, dist, Color(color, (0.3 if strong else 0.13) * minf(1.0, (look - dt) * 2.0)),
+				2.0 if strong else 1.0)
 	for piece in Instruments.kit_map:
 		_fan_piece(fan, piece, glow)
 	# Notes, far ones first.
@@ -1038,8 +1069,9 @@ func _draw_fan(rect: Rect2) -> void:
 	for n in notes:
 		var c := fan.along(n[1], n[2])
 		var r: float = fan.size[n[1]] * NOTE_SIZE * n[2] / fan.reach[n[1]]  # grows as it comes
-		D.note_disc(self, Rect2(c.x - r, c.y - r * FanGeometry.SQUASH, r * 2.0, r * 2.0 * FanGeometry.SQUASH),
+		D.note_disc(_shapes, Rect2(c.x - r, c.y - r * FanGeometry.SQUASH, r * 2.0, r * 2.0 * FanGeometry.SQUASH),
 			Instruments.drum_lane(n[1])["color"], n[3], n[4])
+	_shapes.flush()
 	for piece in Instruments.kit_map:
 		_drum_name(fan.disc(piece), piece)
 	var now_usec := Time.get_ticks_usec()
@@ -1048,9 +1080,53 @@ func _draw_fan(rect: Rect2) -> void:
 			var age: float = (now_usec - b["born"]) / 1e6
 			var gate := fan.gate(b["key"])
 			_lane_flash(fan.arc(b["key"], gate), fan.arc(b["key"], lerpf(gate, fan.spawn[b["key"]], 0.45)), b, age)
-			D.hit_effect(self, fan.disc(b["key"]), b["color"], b["judgement"], age)
+			D.hit_effect(self, _shapes, fan.disc(b["key"]), b["color"], b["judgement"], age)
 	_draw_judgement(Vector2(fan.apex.x, rect.position.y + rect.size.y * 0.36))
 	_drum_footer(rect, fan.apex.x)
+
+
+func _fan_in(rect: Rect2, look: float) -> FanGeometry:
+	## Where everything is: worked out again only when the window, the kit or the speed changes.
+	FanGeometry.mirrored = layout.get("lefty", false)
+	var now_for := [rect, look, FanGeometry.mirrored, Instruments.kit_map.hash()]
+	if _fan_for != now_for:
+		_fan_for = now_for
+		_fan = FanGeometry.new(rect, look)
+		_fan_bands = {}
+	return _fan
+
+
+func _draw_bands(glow: Dictionary) -> void:
+	## Every lane's road and the light on it, as one shape.
+	var lits := []
+	for piece in Instruments.kit_map:
+		lits.append(glow[piece][0] if glow.has(piece) else 0.0)
+		lits.append(Instruments.drum_lane(piece)["color"])
+	if _fan_bands.is_empty():
+		var points := PackedVector2Array()
+		var triangles := PackedInt32Array()
+		for piece in Instruments.kit_map:
+			for layer in 2:
+				var n := points.size()
+				points.append_array(_fan.arc(piece, _fan.gate(piece)))
+				points.append_array(_fan.arc(piece, _fan.spawn[piece]))
+				for i in range(n + 1, n + 13):
+					triangles.append_array([i - 1, i + 12, i, i + 12, i + 13, i])
+		_fan_bands = {"points": points, "triangles": triangles, "colors": PackedColorArray(), "for": []}
+	if _fan_bands["for"] != lits:
+		var colors := PackedColorArray()
+		var i := 0
+		for piece in Instruments.kit_map:
+			var color: Color = lits[i + 1]
+			for c in [Color(D.ROAD, 0.85), Color(D.ROAD, 0.25), Color(color, 0.13 + 0.15 * lits[i]), Color(color, 0.02)]:
+				var end := PackedColorArray()
+				end.resize(13)
+				end.fill(c)
+				colors.append_array(end)
+			i += 2
+		_fan_bands["colors"] = colors
+		_fan_bands["for"] = lits
+	RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), _fan_bands["triangles"], _fan_bands["points"], _fan_bands["colors"])
 
 
 func _fan_piece(fan: FanGeometry, piece: String, glow: Dictionary) -> void:
@@ -1074,19 +1150,19 @@ func _drum(outer: Rect2, piece: String, glow: Dictionary, note := NOTE_SIZE) -> 
 	var next: bool = glow.has(piece) and glow[piece][1]
 	var pressed := _pressed_recently(piece)
 	if next or pressed:
-		D.fill_ellipse(self, _scaled(outer, 1.22), Color(color, 0.16 + (0.2 if pressed else 0.0)))
-	D.fill_ellipse(self, outer.grow(3), Color(0, 0, 0, 0.45))
+		_shapes.fill(_scaled(outer, 1.22), Color(color, 0.16 + (0.2 if pressed else 0.0)))
+	_shapes.fill(outer.grow(3), Color(0, 0, 0, 0.45))
 	var edge: Color = Color.WHITE if pressed else Color(color, 0.7 + 0.3 * lit)
 	if shape == "cymbal":
-		D.fill_ellipse(self, outer, D.mix(CYMBAL, color, 0.35 * lit))
-		D.stroke_ellipse(self, _scaled(outer, 0.84), Color(D.BG, 0.22), 1.5)
+		_shapes.fill(outer, D.mix(CYMBAL, color, 0.35 * lit))
+		_shapes.stroke(_scaled(outer, 0.84), Color(D.BG, 0.22), 1.5)
 	else:
-		D.fill_ellipse(self, outer, RIM)
+		_shapes.fill(outer, RIM)
 		# Drum heads are pale; the bass drum's is dark.
-		D.fill_ellipse(self, _scaled(outer, 0.86), D.mix(HEAD if shape == "drum" else Color8(84, 76, 104), color, 0.10 + 0.3 * lit))
-	D.stroke_ellipse(self, outer, edge, 4.0 if pressed else (3.0 if next else 2.0))
+		_shapes.fill(_scaled(outer, 0.86), D.mix(HEAD if shape == "drum" else Color8(84, 76, 104), color, 0.10 + 0.3 * lit))
+	_shapes.stroke(outer, edge, 4.0 if pressed else (3.0 if next else 2.0))
 	if note > 0.0:
-		D.note_target(self, _scaled(outer, note), D.mix(color, D.BG, 0.35 if shape == "drum" else 0.0), lit)
+		D.note_target(_shapes, _scaled(outer, note), D.mix(color, D.BG, 0.35 if shape == "drum" else 0.0), lit)
 
 
 func _drum_name(outer: Rect2, piece: String) -> void:
@@ -1218,7 +1294,7 @@ func _draw_vocals() -> void:
 	for b in scene["bursts"]:
 		if b.has("midi"):
 			var c := Vector2(now_x, y_of.call(float(b["midi"])))
-			D.hit_effect(self, Rect2(c - Vector2(row * 1.4, row * 1.4), Vector2(row * 2.8, row * 2.8)), b["color"],
+			D.hit_effect(self, _shapes, Rect2(c - Vector2(row * 1.4, row * 1.4), Vector2(row * 2.8, row * 2.8)), b["color"],
 				b["judgement"], (now_usec - b["born"]) / 1e6)
 	_draw_judgement(Vector2(now_x + 90, area.position.y + 34))
 	_draw_lyrics(Rect2(40, area.end.y + 18, w - 80, h - area.end.y - 60), now)
@@ -1369,7 +1445,7 @@ static func make_pad_layout(kit: Dictionary, mode: String, flats: bool) -> Dicti
 	return l
 
 
-func pad_rect(rect: Rect2, cell: Vector2i) -> Rect2:
+func pad_rect(cell: Vector2i, rect: Rect2) -> Rect2:
 	## A pad's square on screen (row 0 at the bottom, like the controller).
 	var side := minf(rect.size.y - 24.0, rect.size.x * 0.62)
 	var origin := Vector2(rect.get_center().x - side / 2.0, rect.position.y + (rect.size.y - side) / 2.0)
@@ -1380,7 +1456,7 @@ func pad_rect(rect: Rect2, cell: Vector2i) -> Rect2:
 func pad_at(rect: Rect2, point: Vector2) -> Vector2i:
 	for row in 8:
 		for col in 8:
-			if pad_rect(rect, Vector2i(col, row)).has_point(point):
+			if pad_rect(Vector2i(col, row), rect).has_point(point):
 				return Vector2i(col, row)
 	return Vector2i(-1, -1)
 
@@ -1388,26 +1464,28 @@ func pad_at(rect: Rect2, point: Vector2) -> Vector2i:
 func _draw_padkit(rect: Rect2) -> void:
 	var grid: Array = scene.get("pad_grid", [])
 	var now_usec := Time.get_ticks_usec()
-	for row in 8:
-		for col in 8:
-			var cell := Vector2i(col, row)
-			var r := pad_rect(rect, cell)
-			var lit: Color = grid[row * 8 + col] if grid.size() == 64 else Color.BLACK
-			var sound: Dictionary = layout["by_cell"].get(cell, {})
-			var strength := minf(1.0, lit.get_luminance() * 1.8 + 0.3 * float(lit != Color.BLACK))
-			var peak := maxf(maxf(lit.r, lit.g), maxf(lit.b, 0.001))
-			var hue := Color(lit.r / peak, lit.g / peak, lit.b / peak)  # the light's colour at full brightness
-			var pressed: bool = not sound.is_empty() and now_usec - scene["pressed_lanes"].get(sound["id"], -10000000) < 150000
-			D.pad(self, r, hue, strength, pressed, 8)
-			if not sound.is_empty():
-				draw_rect(Rect2(r.position.x + 8, r.end.y - 8, r.size.x - 16, 3), Color(sound["color"]))
-				D.text(self, r.get_center(), Songs.pad_label(sound), 15 if r.size.x > 60 else 11,
-					Color8(16, 12, 24) if strength > 0.6 and hue.get_luminance() > 0.45 else D.TEXT, "center", "middle", false,
-					D.condensed())
+	var by_cell: Dictionary = layout["by_cell"]
+	var pads := _the_pads()
+	_pads_shown = true  # (behind all the rest)
+	pads.begin([rect, TranslationServer.get_locale()], pad_rect.bind(rect), 8)
+	var px_size := 15 if pad_rect(Vector2i.ZERO, rect).size.x > 60 else 11
+	for i in Pads.COUNT:
+		var lit: Color = grid[i] if grid.size() == Pads.COUNT else Color.BLACK
+		var sound: Dictionary = by_cell.get(Vector2i(i % 8, i / 8), {})
+		var strength := minf(1.0, lit.get_luminance() * 1.8 + 0.3 * float(lit != Color.BLACK))
+		var peak := maxf(maxf(lit.r, lit.g), maxf(lit.b, 0.001))
+		var hue := Color(lit.r / peak, lit.g / peak, lit.b / peak)  # the light's colour at full brightness
+		if sound.is_empty():
+			pads.light(i, hue, strength, false)
+			pads.label(i, "", px_size, D.TEXT)
+		else:
+			pads.light(i, hue, strength, now_usec - scene["pressed_lanes"].get(sound["id"], -10000000) < 150000, Color(sound["color"]))
+			pads.label(i, Songs.pad_label(sound), px_size, Color8(16, 12, 24) if strength > 0.6 and hue.get_luminance() > 0.45 else D.TEXT)
+	pads.done()
 	for b in scene["bursts"]:
 		var cell: Vector2i = layout["cells"].get(b["key"], Vector2i(-1, -1))
 		if cell.x >= 0:
-			D.hit_effect(self, pad_rect(rect, cell), b["color"], b["judgement"], (now_usec - b["born"]) / 1e6)
+			D.hit_effect(self, _shapes, pad_rect(cell, rect), b["color"], b["judgement"], (now_usec - b["born"]) / 1e6)
 	_draw_judgement(Vector2(rect.get_center().x, rect.position.y + 18))
 	if scene["mode"] == "names":
 		var groups := _next_groups(3)

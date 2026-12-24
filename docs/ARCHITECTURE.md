@@ -391,7 +391,9 @@ knows what's due, so it asks "did *this* just start?". `string_input.gd` does it
 Tune asks the same about the string it's waiting for.
 
 * `string_ear.gd` finds attacks by how much that's new appears all over the spectrum at once, 200 times a second, and
-  measures every note's level just before and after each, so that what was ringing can be taken off.
+  measures every note's level just before and after each, so that what was ringing can be taken off. It looks at 21 ms
+  at a time, and a low string takes longer than that to swing once: so on a bass an attack also has to bring something
+  that wasn't there at any moment of the string's last swing.
 * `note_check.gd` turns that into nine signs for a note or chord that's due: how much of what's new are its overtones,
   next to the notes beside it and to the likeliest of all, whether its own pitch is there or only a relative's, and so
   on. Small decision trees weigh them up (`note_check_weights.gd`, learned from real recordings by
@@ -401,6 +403,13 @@ Tune asks the same about the string it's waiting for.
 * A fret beside the right one sounds much like it. So if there's a clear pitch, and that's likelier still, it isn't a hit.
 * Beside that, a string that sounds alone is known by its pitch, sooner still, and a pitch that moves without an attack
   is a hammer-on, pull-off or slide. One attack is never two hits.
+* The same note or chord again brings little that's new, since the string was sounding already. Then it goes by what's
+  heard: that note, clearer than the frets beside it, and nothing else that's new. In fast 16th notes the 128 ms hold
+  two plucks, so there's a third look at only 60 ms.
+* A sound card that can't keep up leaves moments out. The string goes on from elsewhere in its swing, and the click sounds
+  like an attack. Two signs give it away: a corner in the sound far sharper than any near it, and nothing new after it
+  (`StringEar.jump`, `fresh`). For a note plucked again there's a third: a pluck changes how the sound is made up, and in a
+  string that only goes on everything fades alike (`changed`).
 
 It takes about 5% of one processor core on a desktop PC.
 
@@ -415,14 +424,19 @@ A microphone hears the song too, with the part that's being played in it. But th
 
 * **Whether, and how late:** `loopback.gd` compares a piece of the song with the microphone three times a second, by the
   timing in each part of the spectrum and not the loudness (GCC-PHAT). All the comparisons together have one sharp peak,
-  right to a fraction of a millisecond, and with headphones or a cable none. Two of the last four comparisons have to
-  show the same place each by itself: one sound in a quiet microphone that happens to match one in the song gives a peak
-  so sharp that it stays the highest of the sum for seconds. Until it's sure (two to four seconds)
-  `room.gd` guesses: by when what's new in the song is new in the microphone, in each part of the spectrum on its own.
+  right to a fraction of a millisecond, and with headphones or a cable none. (It's looked for halfway between two samples
+  as well: a delay that ends there would be a third lower at both, and a chord the song repeats could win.) Two of the last
+  sixteen comparisons have to show the same place each by itself: one sound in a quiet microphone that happens to match
+  one in the song gives a peak so sharp that it stays the highest of the sum for seconds. Until it's sure (two to four
+  seconds, up to ten or so beside somebody singing or in a room that echoes) `room.gd` guesses: by when what's new in the
+  song is new in the microphone, in each part of the spectrum on its own.
 * **How strongly, at each place in the spectrum** (`room.gd`): out of 150 moments of the last ten seconds in which the
   song sounded there, those where the microphone had least next to it are the song alone. Two limits keep the player out of
   that: a room has no high peaks, and loudspeakers bring back the whole song, not only the bass line somebody is playing
-  along with.
+  along with. A place the song hasn't been at for ten seconds gets what's usual nearby. (Keeping what was last known
+  there does as much against the song's own singer, but costs a real one who follows the tune twice as many notes.) Four
+  moments are enough for a first idea (more than ten later on), so the count-in's clicks already say something about the
+  room before the first note.
 
 That much, and a margin, is taken off: from the spectrum a voice is looked for in, and from what an attack brought on a
 guitar. There a note also has to be at least half the player's own. With headphones or a cable nothing comes back, so
@@ -438,6 +452,10 @@ the player's own voice against the song's, then 0.28 s, the loudspeakers. So the
 and goes along with a change of 8 ms or more, as long as the delay is one the game found itself. When a while of song
 goes by with no loudspeakers heard (headphones, a cable), a delay it found beside them is set aside
 (`Calibration.set_aside`): otherwise every note would be judged that much early.
+
+The test player's strings and voice go through a buffer that holds more than the silent audio driver takes at once (4096
+samples). Its first one held 4095, so a sample was missing every 93 ms, and each of those clicks in a ringing string could
+pass for a pluck.
 
 The test plays beside loudspeakers (`playtest.gd`, `guitar-late` and the like) hold the song back exactly 100 ms on its
 way to the microphone. They used to keep whatever more the first moments left, up to one buffer (93 ms), for the whole
@@ -610,15 +628,28 @@ clock time a chunk turns up can be tens of milliseconds out.
 `godot/scripts/draw.gd` holds the palette (near-black violet stage, magenta-to-coral for the
 main action, cyan and gold accents), the Barlow fonts (Barlow Condensed ExtraBold Italic for
 the logo, headings, scores and judgements) and drawing helpers (glowing text and lines,
-gradients, gems and pads). Drum notes are flat, matte circles (`note_disc`) that land on the
-outline drawn on their drum (`note_target`): no highlights or reflections. Circles and strips are
-cached shapes the engine stretches, because building them point by point every frame is
-slow in script. `ui.gd` turns them into the theme every screen uses:
+gradients and gems). Drum notes are flat, matte circles (`note_disc`) that land on the
+outline drawn on their drum (`note_target`): no highlights or reflections. `ui.gd` turns them into the theme
+every screen uses:
 slanted buttons that light up on hover and focus, glass panels, pill toggles and matching
 pop-up windows. `backdrop.gd` is the stage behind every screen (spotlight beams, dust, a
 vignette), dimmed while playing and still with "Reduce motion". While you play it follows
 `stage_fx.gd`: the beams rise with the multiplier and swell on the beat (never more than three
 times a second), and callouts mark multipliers, streaks and a full combo.
+
+**Many at a time.** The Compatibility renderer sends only rectangles and shapes of up to four points together. For every
+circle, smooth line, polygon or rounded box, the graphics driver makes a new shape in every picture, which is what kept
+phones busy on the drum and pad screens (400 to 550 draw calls a picture; now 60 to 105, in a third to a sixth of the time).
+So, where there are many:
+* `shapes.gd` draws circles and smooth lines from two shapes that are made once; a shader (`shapes.gdshader`) puts
+  them in place. Call `flush()` before drawing anything else over them.
+* `pads.gd` draws a controller's 64 pads as one shape that's made once for their size; the same shader
+  colours them. Their names are only drawn again when they change.
+* `draw.gd`'s `shaded()` draws a quad with a colour at each corner as two shapes of four points.
+
+They must look exactly like the engine's own shapes: `tests/check_shapes.gd` compares both, pixel by pixel (GitHub runs
+it too). `tests/measure_drawing.gd` says how long a picture takes on each screen, and what of it is the stage, the
+playfield, the scripts and the graphics driver. Both need a window.
 
 ### Instruments of different sizes
 * **Keyboards**: 25, 32, 37, 49, 61, 76 or 88 keys. The highway always shows the

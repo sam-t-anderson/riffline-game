@@ -109,6 +109,7 @@ func _all() -> void:
 	await _damage_told()
 	await _left_over()
 	await _input_gone()
+	await _pads_redrawn()
 	await _daily()
 	await _computer_asks()
 	await _without_mouse()
@@ -126,6 +127,7 @@ func _all() -> void:
 	await _older_review()
 	await _newest_review()
 	await _lost_sound()
+	await _whole_sound()
 	await _away()
 	await _delay_put_right()
 
@@ -1834,6 +1836,33 @@ func _away() -> void:
 	main.show_menu()
 
 
+func _pads_redrawn() -> void:
+	## The pads' names stay as they were drawn until one changes; all of them are drawn again when they move.
+	var pads: Control = load("res://scripts/pads.gd").new()
+	root.add_child(pads)
+	var drawn := [0]
+	for name in pads.get_children():
+		name.draw.connect(func(): drawn[0] += 1)
+	var side := [40.0]
+	var show := func(names: Array) -> int:
+		drawn[0] = 0
+		for picture in 3:
+			pads.begin([side[0]], func(at: Vector2i) -> Rect2: return Rect2(Vector2(at.x, 7 - at.y) * side[0], Vector2(36, 36)), 5)
+			for i in 64:
+				pads.light(i, Color.RED, picture / 3.0, false)
+				pads.label(i, names[i % names.size()], 15, Color.WHITE)
+			pads.done()
+			await process_frame
+		return drawn[0]
+	check(await show.call(["A", "B"]) == 64, "every pad's name is drawn")
+	check(await show.call(["A", "B"]) == 0, "...and stays while only its light changes")
+	check(await show.call(["A", "C"]) == 32, "a pad with another name is drawn again")
+	side[0] = 50.0
+	check(await show.call(["A", "C"]) == 64, "all of them are when they move")
+	pads.queue_free()
+	await process_frame
+
+
 func _daily() -> void:
 	var hard: Dictionary = main.scores.data["trouble"].get("mine|drums", {})
 	check(not hard.is_empty() and hard["end"] > hard["start"], "a run leaves its hardest bars behind")
@@ -1994,6 +2023,33 @@ func _newest_review() -> void:
 	plugin.free()
 	check(not inputs.any(func(i): return i in ["midi-drums", "midi-other"]), "band mode's players start with inputs that can be told apart (%s)" % [inputs])
 	main.show_menu()
+
+
+func _whole_sound() -> void:
+	## What the test player plays reaches the game whole: a single sample missing is a click, and a click in a string that
+	## rings is one more pluck.
+	var live: Node = main.live_audio
+	var player: AudioStreamGeneratorPlayback = live.start_virtual(load("res://scripts/playtest.gd").BUFFER_SECONDS)
+	var most: float = live.mix_rate * 0.01
+	var heard := [0, 0, INF]  # samples, short gaps (up to a hundredth of a second), samples since the last sound
+	live.on_sound = func(buf, _at, _song):
+		for v: Vector2 in buf:
+			if v.x > 0.1:
+				heard[1] += int(heard[2] > 0 and heard[2] < most)
+				heard[2] = 0
+			else:
+				heard[2] += 1
+		heard[0] += buf.size()
+	var until := Time.get_ticks_msec() + 1000
+	while Time.get_ticks_msec() < until:
+		var steady := PackedVector2Array()
+		steady.resize(player.get_frames_available())
+		steady.fill(Vector2(0.5, 0.5))
+		player.push_buffer(steady)
+		await process_frame
+	check(heard[0] > live.mix_rate * 0.4 and heard[2] < INF and heard[1] == 0, "the test player's sound has no clicks (%d in %d samples)" % [heard[1], heard[0]])
+	live.on_sound = Callable()
+	live.stop()
 
 
 func _lost_sound() -> void:

@@ -10,7 +10,7 @@ extends Control
 const SongFolders := preload("res://scripts/song_folders.gd")
 const Unspoken := preload("res://scripts/unspoken.gd")
 const QuietPlayer := preload("res://scripts/quiet_player.gd")
-const LISTENER := 2  # the same as in src/riffline/engine/voices.py (a test compares them)
+const LISTENER := 3  # the same as in src/riffline/engine/voices.py (a test compares them)
 const D := preload("res://scripts/draw.gd")
 const UI := preload("res://scripts/ui.gd")
 const Songs := preload("res://scripts/songs.gd")

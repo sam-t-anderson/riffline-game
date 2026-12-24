@@ -30,7 +30,7 @@ SECOND = 0.34  # a second voice explains at least this much of what the first do
 SURE = 0.42  # ...and this much over a whole stretch of singing together
 QUIET = 0.08  # of the loud parts: below this nobody is singing
 NEAREST, FURTHEST = 2.4, 9.6  # semitones between the two voices (an octave apart, a voice sounds like its own echo)
-LISTENER = 2  # goes up when the tune comes out better than before, so the game can offer to listen again
+LISTENER = 3  # goes up when the tune or the rap comes out better than before, so the game can offer to listen again
 SUNG = 0.72  # a pitch that explains this much of what the best one does is being sung
 SHORTEST = 0.16  # seconds, of a harmony note
 TOGETHER = 0.6  # seconds the voices sing together at least, for it to be a harmony
@@ -266,7 +266,10 @@ def add_to_song(folder, again: bool = False) -> dict | None:
         return None
     y = load_audio(folder / stem, SR, 1)[0]
     lead, harmony, followed = listen(y, SR, float(chart.get("reference", {}).get("offsetCents", 0.0)))
-    said = syllables_said(track.get("heard", []), [str(w.get("text", "")) for w in track.get("lyrics", [])])
+    lines: dict = {}
+    for w in track.get("lyrics", []):
+        lines.setdefault(w.get("line", 0), (w["t"], []))[1].append(str(w.get("text", "")))
+    said = syllables_said(track.get("heard", []), list(lines.values()))
     lead, spoken = transcribe_speech(y, SR, lead, followed, said)
     lead, harmony = join_slides(lead), join_slides(harmony)
     mix = folder / str(audio.get("mix") or "mix.ogg")

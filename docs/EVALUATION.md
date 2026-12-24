@@ -193,7 +193,8 @@ quite the same every time: one song had 49% within 0.3 s in one run and 90% in a
   solo singers, 5 of 40 still have some of their singing taken for rap, 1.1% of all their time (0.9 before). Chosen on half the songs and measured on the other half, over
   and over, a rule like this finds about 10 points more of the rap (by phrase), with 2 more of the singing mistaken. The
   one kept is the most careful of those that did well. When nobody listens (the lyrics have times), all the song's words
-  count nine tenths, as that's how many are heard: 46.1 and 6.5%.
+  count nine tenths, as that's how many are heard: 46.1 and 6.5%. They do, too, when the model makes out fewer than that;
+  and fewer than 0.8 a second aren't a song's words but, say, a line that names who wrote them, so they say nothing.
 
 By song, rap is heard for 0 to 77% of the words. Two French songs have none: their phrases hold their pitch as long as
 singing does (85 to 86% of the time), so nothing that goes by how a pitch is held can tell them from it. Tried, and not kept:
@@ -307,6 +308,32 @@ of its loudness as the game has it, 46% of the guitar chords, 19% of the single 
 It has a price where the player plays exactly what's on the recording, since then the two are hard to tell apart. With the
 recordings' own guitarists, bassists and singers as the players and the loudspeakers 6 dB down, 92% of the chords count (98%
 before), 79% of the single notes (79%), 59% of the bass notes (46%) and 88% of the sung ones on Easy (69%).
+
+A low string used to sound like a new pluck at every swing (238 false attacks for 125 plucks of a clean synthesized bass, now 8).
+In lines of such notes with known mistakes 7 of 303 wrong notes and 2 of 221 skipped ones counted, and now none does; with
+a less regular tone, down to a low B, 10 of 297 and 4 of 244, now 7 and 2, for 10 fewer right ones of 3,299. On the
+separated basses of two real songs 520 of 606 notes count as before, and a semitone off 57 of 584 (62 before).
+
+The same note again used to be heard only when it had faded or came harder. Synthesized strings, with known mistakes put
+in between:
+
+| | Bass before | Bass now | Guitar before | Guitar now | Chords before | Chords now |
+|---|---|---|---|---|---|---|
+| 16th notes at 120 | 210 of 276 | 273 | 260 of 276 | 276 | 250 of 273 | 273 |
+| ...with accents | 171 of 276 | 274 | 221 of 276 | 273 | 220 of 273 | 273 |
+| 16th notes at 180 | 225 of 417 | 371 | 351 of 417 | 403 | 318 of 413 | 395 |
+
+Wrong notes among them count about as often as before (over seven such patterns 30 of 152 on the bass, 28 before; 33 and 31
+on the guitar; 39 of 155 chords, 37 before). Of the skipped ones no single note counts, and 10 of 109 chords (7 before). On the two real songs' basses 560 of 606 now count (520 before), and a semitone off 64 of 584 (57).
+
+With a moment of sound missing four to eight times a second, as from a sound card that can't keep up, 12 of 143 skipped
+notes count (24 before) and 14 of 157 wrong ones (16), and 1,970 of 2,004 right ones (1,952).
+
+**The first seconds, and pitches that come back.** Beside loudspeakers the test play in which nobody sings still had 5 to 8
+of 40 sung notes counted. Two or three came before the game knew the room, and the others where the song reached a note it
+hadn't had for ten seconds, for which nothing was known any more. Judged again from what the microphone got in eight such
+plays, 3 of 320 notes count (57 before). In four of the late singer's, whose voice comes back with the song's own, 116 of
+136 notes count (118 before), and beside loudspeakers in time or with headphones all of them, as before.
 
 The rooms are calculated, not recorded, and all of them are small. Nobody has tried it at home yet.
 

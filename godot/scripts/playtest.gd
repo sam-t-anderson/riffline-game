@@ -44,10 +44,11 @@ const SKILLS := {
 	"bad": {"label": "mostly misses", "bias": 0.03, "spread": 0.08, "miss": 0.8, "wrong": 0.1, "extra": 0.15, "chord_spread": 0.03},
 	"silent": {"label": "nobody playing", "bias": 0.0, "spread": 0.0, "miss": 1.0, "wrong": 0.0, "extra": 0.0, "chord_spread": 0.0},
 }
-const BUFFER_SECONDS := 0.05
-const ROOM_BUFFER := 0.15  ## beside loudspeakers the microphone mustn't have gaps: there, one chunk of sound more...
-const ROOM_DELAY := 0.285  ## how late the song comes back there, all told
-const ROOM_LATER := 0.093  ## ...which is this long
+## The bot's strings and voice mustn't have gaps: a click in a ringing string is heard as a new one. The silent audio
+## driver takes 4096 samples at once, and a buffer that's any shorter than 93 ms holds 4095.
+const BUFFER_SECONDS := 0.15
+const BUFFER_LATER := 0.143  ## how much later than it's written something sounds
+const ROOM_DELAY := 0.285  ## how late the song comes back beside loudspeakers, all told
 const ROOM := 0.25  ## how loud the loudspeakers are in the microphone
 const VOICE_AHEAD := 0.15  ## a voice is scheduled this far ahead, so it can start at an exact sample
 ## Pieces that are later than the rest of the instrument, in seconds (e.g. a slow cymbal pad).
@@ -160,7 +161,7 @@ func _play(name: String, skill_name: String) -> void:
 	# After the screen change: leaving Settings re-applies the input settings (the real microphone).
 	if play_as in ["guitar", "bass", "vocals"]:
 		var room := name.ends_with("-room") or name.ends_with("-late")
-		_playback = main.live_audio.start_virtual(ROOM_BUFFER if room else BUFFER_SECONDS)
+		_playback = main.live_audio.start_virtual(BUFFER_SECONDS)
 		main.live_audio.gate = 0.004
 		_voices.clear()
 		_sample = 0
@@ -214,7 +215,7 @@ func _play(name: String, skill_name: String) -> void:
 		else:
 			_prepare_plucks(targets, play_as == "bass")
 		# The generator is topped up every frame, so a new string sounds about one buffer later.
-		lead = BUFFER_SECONDS + (ROOM_LATER if _loudspeakers else 0.0)
+		lead = BUFFER_LATER
 	events.sort_custom(func(a, b): return a[0] < b[0])
 	var fired := {}  # target id -> actual song-time offset of the first press
 	var frame_ms: Array = []
@@ -434,7 +435,7 @@ func _tune(instrument: String) -> void:
 	screen.start()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(key)
-	var lead := BUFFER_SECONDS if _playback else 0.0
+	var lead := BUFFER_LATER if _playback else 0.0
 	var seen := 0
 	var events: Array = []  # [time, input, wrong]
 	var missed := 0
@@ -491,7 +492,7 @@ func _tune(instrument: String) -> void:
 func _tune_alone(instrument: String) -> void:
 	## Tune by itself, beside loudspeakers. What it finds has to be when the microphone hears each peep, as Tune would time it
 	## if a player struck with it.
-	_playback = main.live_audio.start_virtual(ROOM_BUFFER)
+	_playback = main.live_audio.start_virtual(BUFFER_SECONDS)
 	main.live_audio.gate = 0.004
 	_voices.clear()
 	_sample = 0

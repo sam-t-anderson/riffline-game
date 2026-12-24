@@ -448,13 +448,22 @@ def words_heard(lines: list[Line]) -> list[list]:
     return [[round(t, 2), w] for line in lines for w, t in zip(line.words, line.word_times) if t is not None]
 
 
-def syllables_said(heard: list[list], words: list[str]) -> int:
-    """How many syllables are heard in a song's vocals: those of the words heard or, when nobody listened, about as
-    many as would be heard of all its words."""
-    counted = [w for _, w in heard] or words
-    text = " ".join(counted)
-    english, japanese = texts.is_english(text), bool(texts.KANA.search(text))
-    return round(sum(texts.syllables(word, english, japanese) for word in counted) * (1.0 if heard else HEARS))
+def syllables_said(heard: list[list], lines: list[tuple[float | None, list[str]]]) -> int:
+    """How many syllables are heard in a song's vocals: those of the words heard or, if it's more (nobody listened, or
+    the model made out little of them), about as many as would be heard of all its words. `lines`: (when, its words); of
+    several at the same moment only the first is sung, the others are its translations."""
+    words, before = [], None
+    for t, line in lines:
+        if t is None or t != before:
+            words += line
+        before = t
+
+    def count(said: list[str]) -> int:
+        text = " ".join(said)
+        english, japanese = texts.is_english(text), bool(texts.KANA.search(text))
+        return sum(texts.syllables(word, english, japanese) for word in said)
+
+    return max(count([w for _, w in heard]), round(count(words) * HEARS))
 
 
 def is_timed(track: dict) -> bool:

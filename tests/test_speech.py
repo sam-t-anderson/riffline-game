@@ -6,6 +6,7 @@ from riffline.engine import lyrics
 from riffline.engine.notes import VOICE_HOP, VOICE_SR, Note, transcribe_vocals
 from riffline.engine.pipeline import Options, Words, find_words, vocals_track
 from riffline.engine.speech import transcribe_speech
+from riffline.engine.voices import LISTENER
 from test_vocals import SR, sung
 
 
@@ -67,7 +68,8 @@ def test_how_fast_the_words_come_tells_too():
     assert found(0) == {"quick"}, "without words, it goes by the sound alone"
     assert found(15) == {"quick"}, "nor do three syllables a second change anything"
     assert found(30) == {"slow", "quick"}, "a song full of words is rap"
-    assert found(5) == set(), "one with few is sung"
+    assert found(6) == set(), "one with few is sung"
+    assert found(1) == {"quick"}, "one syllable isn't all that's said: a line that names the writer, or hardly any was heard"
     steady = 60.0 + np.maximum(0.0, at - 0.42) * 40.0
     assert found(30, steady) == set(), "however many words there are, a tune is a tune"
 
@@ -106,7 +108,11 @@ def test_lyrics_line_up_with_rapped_syllables(tmp_path):
     track = vocals_track([], found, 6.0, syllables)
     assert track["source"] == "speech" and track["notes"] == [] and track["spoken"] == syllables
     assert found.said() == 4, "four syllables, and it would hear nine in ten of them"
-    assert Words(found.lines, "provided", [[1.0, "one"], [1.2, "banana"]]).said() == 4, "what was heard counts, if anything was"
+    assert track["listener"] == LISTENER, "nothing to hear better, with nothing sung either"
+    assert Words(found.lines, "provided", [[1.0, "one"], [1.2, "banana"], [2.0, "banana"]]).said() == 7, "what was heard counts"
+    assert Words(found.lines, "provided", [[1.0, "one"]]).said() == 4, "...unless it's little of what there is"
+    twice = lyrics.parse("[00:01.00]un dos tres\n[00:01.00]one two three\n[00:04.00]cuatro\n[00:04.00]four")
+    assert Words(twice, "lrc file").said() == 4, "five syllables: a translation isn't sung"
     assert [(w["text"], w["t"]) for w in track["lyrics"]] == [("one", 1.0), ("two", 1.25), ("three", 1.5), ("four", 4.0)]
     melody_only = vocals_track([Note(1.0, 0.5, 60)], Words(), 6.0)
     assert "spoken" not in melody_only
