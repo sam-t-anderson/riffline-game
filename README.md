@@ -289,6 +289,7 @@ python scripts/screenshots.py shots/   # render every screen to PNG, no window o
 python scripts/make_demo_song.py out/  # the synthesized demo song, with ground truth
 ```
 
+* [web/](web): the showcase page, with a small demo to play in the browser; [pages.yml](.github/workflows/pages.yml) puts it online
 * [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the engine and game work
 * [docs/CHART_FORMAT.md](docs/CHART_FORMAT.md): the `chart.json` format
 * [docs/ROADMAP.md](docs/ROADMAP.md): what's done and what's next

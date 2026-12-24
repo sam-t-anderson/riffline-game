@@ -1,0 +1,48 @@
+# Puts the showcase page (web/) online: https://sam-t-anderson.github.io/riffline-game. When a release comes out, when the
+# page or its pictures change on main, and by hand (Actions > Web page > Run workflow).
+name: Web page
+
+on:
+  release:
+    types: [published]
+  push:
+    branches: [main]
+    paths:
+      - "web/**"
+      - "docs/screenshots/**"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  page:
+    name: The page
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.online.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg > /dev/null
+      - run: python3 web/build.py
+      - name: Everything it offers to download is there
+        run: |
+          for at in $(grep -o 'https://[^"]*/releases/download/[^"]*' web/dist/index.html | sort -u); do
+            curl -fsSIL -o /dev/null "$at" && echo "ok   $at" || { echo "FAIL $at"; missing=1; }
+          done
+          [ -z "$missing" ]
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: web/dist
+      - uses: actions/deploy-pages@v5
+        id: online
