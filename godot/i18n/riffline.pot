@@ -5022,7 +5022,7 @@ msgstr ""
 
 #: screens/settings_screen.gd
 #, c-format
-msgid "Download the song analyser for your graphics card (%s): about a third faster"
+msgid "Download the song analyser for your graphics card (%s): about twice as fast"
 msgstr ""
 
 #: screens/settings_screen.gd

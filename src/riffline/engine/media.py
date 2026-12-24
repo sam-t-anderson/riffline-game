@@ -16,7 +16,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .decode import find_ffmpeg, load_audio, write_ogg
+from .decode import Writer, find_ffmpeg, load_audio, write_ogg
 from .files import write_json
 
 
@@ -75,13 +75,15 @@ def attach_audio(folder: str | Path, audio: str | Path, progress=None) -> dict:
     if abs(duration - expected) > max(2.0, expected * 0.02):
         raise RuntimeError(f"This recording is {duration:.0f} s long but the chart is for {expected:.0f} s: "
                            "is it the same version of the song?")
-    write_ogg(folder / "mix.ogg", stereo, OUTPUT_SR)
     stems: dict[str, np.ndarray] = {}
-    if demucs_available():
-        report("Separating instruments", 0.2)
-        stems = _separate_cached(stereo, None)
-        for name, data in stems.items():
-            write_ogg(folder / "stems" / f"{name}.ogg", data, OUTPUT_SR)
+    with Writer() as files:
+        files.write(folder / "mix.ogg", stereo, OUTPUT_SR)
+        if demucs_available():
+            report("Separating instruments", 0.2)
+            stems = _separate_cached(stereo, None)
+            for name, data in stems.items():
+                files.write(folder / "stems" / f"{name}.ogg", data, OUTPUT_SR)
+        files.finish()
     chart = json.loads(chart_path.read_text(encoding="utf-8"))  # (separating takes minutes: the game can have changed it)
     chart["audio"] = {"mix": "mix.ogg", "stems": {name: f"stems/{name}.ogg" for name in stems}}
     if stems:

@@ -23,6 +23,8 @@ from pathlib import Path
 
 import numpy as np
 
+from .devices import on_best
+
 
 # ---- stand-ins for torchaudio and pydub ---------------------------------------------------------
 
@@ -133,16 +135,16 @@ def beat_this_available() -> bool:
         return False
 
 
-@functools.lru_cache(maxsize=1)
-def _beat_model():
+@functools.lru_cache(maxsize=2)
+def _beat_model(device: str = "cpu"):
     from beat_this.inference import Audio2Beats
 
-    return Audio2Beats(checkpoint_path="final0", device="cpu", dbn=False)
+    return Audio2Beats(checkpoint_path="final0", device=device, dbn=False)
 
 
 def track_beats_neural(y: np.ndarray, sr: int) -> tuple[np.ndarray, np.ndarray]:
     """Beat and downbeat times from Beat This! (mono audio)."""
-    beats, downbeats = _beat_model()(y.astype(np.float64), sr)
+    beats, downbeats = on_best(lambda device: _beat_model(device)(y.astype(np.float64), sr), "finding the beat")
     return np.asarray(beats, dtype=float), np.asarray(downbeats, dtype=float)
 
 
@@ -236,8 +238,14 @@ def transcribe_piano(y: np.ndarray, sr: int, midi_range: tuple[int, int] = (21, 
     model = _piano_model()
     audio = y if sr == model.fs else soxr.resample(y, sr, model.fs)
     audio = np.asarray(audio, dtype=np.float32).reshape(-1, 1)
-    with torch.no_grad():
-        events = model.transcribe(torch.from_numpy(audio), discardSecondHalf=False)
+
+    def listen(device: str) -> list:
+        try:
+            with torch.no_grad():
+                return model.to(device).transcribe(torch.from_numpy(audio).to(device), discardSecondHalf=False)
+        finally:
+            model.to("cpu")
+    events = on_best(listen, "hearing the piano")
     notes = [Note(float(e.start), float(e.end - e.start), int(e.pitch), float(min(1.0, e.velocity / 127.0)))
              for e in events if e.pitch > 0 and midi_range[0] <= e.pitch <= midi_range[1]]
     notes.sort(key=lambda n: (n.t, n.midi))

@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 import soundfile as sf
 
-from riffline.engine.decode import find_ffmpeg, load_audio, write_ogg
+from riffline.engine.decode import Writer, find_ffmpeg, load_audio, write_ogg
 
 ffmpeg = find_ffmpeg()
 needs_ffmpeg = pytest.mark.skipif(ffmpeg is None, reason="ffmpeg not installed")
@@ -92,3 +92,21 @@ def test_write_ogg_roundtrip(tmp_path):
     write_ogg(tmp_path / "x.ogg", audio, 44100)
     data, sr = sf.read(str(tmp_path / "x.ogg"))
     assert sr == 44100 and data.shape[1] == 2
+
+
+def test_files_written_while_something_else_goes_on(tmp_path):
+    """The same files as one after another; what goes wrong with one is known at the end, and stops the rest."""
+    tone = 0.25 * np.sin(2 * np.pi * 220 * np.arange(44100) / 44100, dtype=np.float32)
+    songs = {f"{i}.ogg": np.stack([tone, tone * i / 6]) for i in range(6)}
+    with Writer() as files:
+        for name, audio in songs.items():
+            files.write(tmp_path / "at once" / name, audio, 44100)
+        files.finish()
+    for name, audio in songs.items():
+        write_ogg(tmp_path / name, audio, 44100)
+        assert np.array_equal(sf.read(tmp_path / name)[0], sf.read(tmp_path / "at once" / name)[0])
+    (tmp_path / "in the way").write_text("a file, not a folder")
+    with pytest.raises(OSError):
+        with Writer() as files:
+            files.write(tmp_path / "in the way" / "x.ogg", tone, 44100)
+            files.finish()
