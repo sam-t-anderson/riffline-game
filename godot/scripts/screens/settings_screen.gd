@@ -342,7 +342,7 @@ func _offer_download() -> void:
 		var gpu := str(build.get("gpu", "")) != ""
 		if _there_already(build) or not (gpu or main.importer.engine_info.is_empty() or EngineDownload.outdated(engine)):
 			continue  # (there already, or not better than the one that's there)
-		var b := UI.button((tr("Download the song analyser for your graphics card (%s): about a third faster") if gpu
+		var b := UI.button((tr("Download the song analyser for your graphics card (%s): about twice as fast") if gpu
 			else tr("Download the song analyser (%s)")) % _size(EngineDownload.size_of(build)), fetch.start.bind(build), not gpu, Vector2(0, 44))
 		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		b.disabled = fetch.busy()

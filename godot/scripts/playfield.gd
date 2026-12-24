@@ -13,6 +13,8 @@ const StageFx := preload("res://scripts/stage_fx.gd")
 const Words := preload("res://scripts/words.gd")
 const Shapes := preload("res://scripts/shapes.gd")
 const Pads := preload("res://scripts/pads.gd")
+const Keys := preload("res://scripts/keys.gd")
+const Layer := preload("res://scripts/layer.gd")
 
 ## Set by the play screen every frame.
 var scene := {}
@@ -32,6 +34,14 @@ var _level_shown := 1
 var _level_since := 9.0
 
 var _shapes := Shapes.new()  ## circles and lines, many at a time
+# What's drawn on controls of its own, back to front. The highway itself is drawn between the first two.
+var _road := Layer.new()  ## the straight road (behind the rest)
+var _still := Layer.new()  ## the instrument under it: what doesn't change
+var _lit := Layer.new()  ## the next notes on it
+var _names := Layer.new()  ## what's written on its keys
+var _hud := Layer.new()  ## the score and the rest along the top
+var _top := Layer.new()  ## what comes over everything
+var _keys := Keys.new()
 var _pads: Pads  ## the 64 pads, where there are any
 var _pads_shown := false
 var _fan: FanGeometry  ## as long as nothing it depends on changes
@@ -41,6 +51,9 @@ var _fan_bands := {}  ## the lanes' faint light: points, triangles, colours, and
 
 func _init() -> void:
 	material = Shapes.material()
+	_road.show_behind_parent = true
+	for layer: Layer in [_road, _still, _lit, _names, _hud, _top]:
+		add_child(layer)
 
 
 # ---- layouts ------------------------------------------------------------------------------
@@ -250,12 +263,23 @@ func _draw() -> void:
 			_draw_instrument(instrument_rect())
 		_draw_highway()
 		if not drums_first:
-			_draw_instrument(instrument_rect())
+			_layer_instrument()
 	if not scene.get("no_hud", false):
-		_draw_hud()
-		_draw_callout()
+		if not layered():
+			_draw_progress(self, _shapes)
+			_shapes.flush()
+		_hud.keep(_hud_says(), _draw_hud)
+		if scene.get("meter", -1.0) >= 0.0 or not scene.get("callout", {}).is_empty():
+			_top.always(_draw_top)
+	for layer: Layer in [_road, _still, _lit, _names, _hud, _top]:
+		layer.done()
 	if _pads and _pads.visible != _pads_shown:
 		_pads.visible = _pads_shown
+
+
+func layered() -> bool:
+	## Whether the instrument is on layers over the highway (the drums are under it, or are the highway).
+	return layout["kind"] in ["strings", "frets", "keys"]
 
 
 func hud_height() -> float:
@@ -343,10 +367,9 @@ func _beats_between(start: float, end: float) -> Array:
 	return beats.slice(beats.bsearch(start, true), beats.bsearch(end, false))
 
 
-func _draw_highway() -> void:
-	var now: float = scene["now"]
+func _draw_road(on: CanvasItem, shapes: Shapes) -> void:
 	# The road fades into the dark towards the far end.
-	D.gradient_quad(self, pquad(0, 1, 0, 1), Color(D.ROAD, 0.96), Color(D.ROAD, 0.35))
+	D.gradient_quad(on, pquad(0, 1, 0, 1), Color(D.ROAD, 0.96), Color(D.ROAD, 0.35))
 	var kind: String = layout["kind"]
 	for lane in layout["lanes"]:
 		var near: Color
@@ -362,7 +385,7 @@ func _draw_highway() -> void:
 			far = Color(lane["color"], 0.02)
 		else:
 			continue
-		D.gradient_quad(self, pquad(lane["x"], lane["x"] + lane["w"], 0, 1), near, far)
+		D.gradient_quad(on, pquad(lane["x"], lane["x"] + lane["w"], 0, 1), near, far)
 	var edges := {}
 	for lane in layout["lanes"]:
 		if not (kind == "keys" and lane.get("dark", false)):
@@ -371,19 +394,28 @@ func _draw_highway() -> void:
 	for u in edges:
 		if u <= 0.001 or u >= 0.999:
 			continue
-		_shapes.line(Vector2(px(u, 0), py(0)), Vector2(px(u, 1), py(1)), Color(1, 1, 1, 0.16), 1.0, 1.0, 0.125)
+		shapes.line(Vector2(px(u, 0), py(0)), Vector2(px(u, 1), py(1)), Color(1, 1, 1, 0.16), 1.0, 1.0, 0.125)
 	# Rails along both sides, lit in the accent colour.
 	for u in [0.0, 1.0]:
 		var near := Vector2(px(u, 0), py(0))
 		var far := Vector2(px(u, 1), py(1))
-		_shapes.line(near, far, Color(D.ACCENT, 0.22), 9.0, 1.0, 0.0)
-		_shapes.line(near, far, Color(D.ACCENT, 0.9), 2.0, 1.0, 0.05 / 0.9)
-	_shapes.flush()
+		shapes.line(near, far, Color(D.ACCENT, 0.22), 9.0, 1.0, 0.0)
+		shapes.line(near, far, Color(D.ACCENT, 0.9), 2.0, 1.0, 0.05 / 0.9)
+	shapes.flush()
+
+
+func _draw_highway() -> void:
+	var now: float = scene["now"]
+	var kind: String = layout["kind"]
+	if layered():
+		_road.keep([layout, _cx, _width, _p, _hit_y, _top_y], _draw_road)
+	else:
+		_draw_road(self, _shapes)
 	if scene["loop"] != Vector2.ZERO:
 		var z0 := maxf(0.0, depth(scene["loop"].x - now))
 		var z1 := minf(1.0, depth(scene["loop"].y - now))
 		if z1 > 0.0 and z0 < 1.0:
-			draw_colored_polygon(pquad(0, 1, z0, z1), Color(D.GOOD, 0.06))
+			D.gradient_quad(self, pquad(0, 1, z0, z1), Color(D.GOOD, 0.06), Color(D.GOOD, 0.06))
 	for b in _beats_between(now, now + _lookahead):
 		var z := depth(b - now)
 		if z >= 0.0 and z <= 1.0:
@@ -410,13 +442,9 @@ func _draw_highway() -> void:
 			var z0 := maxf(0.0, depth(t["t"] - now))
 			var z1 := minf(1.0, depth(t["t"] + t["d"] - now))
 			if z1 > z0 and py(z0) - py(z1) >= 1.0:  # under a pixel tall: nothing to draw (and no valid polygon)
-				var half: float = lane["w"] * 0.11
-				var held: bool = t["state"] == "hit"
-				var c := color_of(part)
-				D.gradient_quad(self, pquad(u - half * 2.2, u + half * 2.2, z0, z1), Color(c, 0.22 if held else 0.1),
-					Color(c, 0.02))
-				D.gradient_quad(self, pquad(u - half, u + half, z0, z1), D.mix(D.ROAD, c, 0.85 if held else 0.55),
-					D.mix(D.ROAD, c, 0.3))
+				var half: float = lane["w"] * 0.11 * _width
+				_shapes.tail(Vector2(px(u, z0), py(z0)), Vector2(px(u, z1), py(z1)), half * scale_at(z0), half * scale_at(z1),
+					color_of(part), t["state"] == "hit")
 	var order := range(visible.size() - 1, -1, -1)  # gems, far to near
 	if layout["kick_bar"]:  # full-width kick bars go under everything else
 		var kick_first := func(i: int) -> bool: return lane_of(visible[i]["parts"][0]) == -1
@@ -436,11 +464,14 @@ func _draw_highway() -> void:
 		var y := py(z)
 		var fade := 0.25 if t["state"] == "missed" else minf(1.0, (1.0 - z) * 6.0)
 		var by_lane := {}
-		for part in t["parts"]:
-			var li := lane_of(part)
-			if not by_lane.has(li):
-				by_lane[li] = []
-			by_lane[li].append(part)
+		if t["parts"].size() == 1:
+			by_lane[lane_of(t["parts"][0])] = t["parts"]
+		else:
+			for part in t["parts"]:
+				var li := lane_of(part)
+				if not by_lane.has(li):
+					by_lane[li] = []
+				by_lane[li].append(part)
 		var min_x := INF
 		for li in by_lane:
 			var parts: Array = by_lane[li]
@@ -462,10 +493,11 @@ func _draw_highway() -> void:
 			var gh := maxf(9.0, 26.0 * sc)
 			var rect := Rect2(cx - gw / 2.0, y - gh / 2.0, gw, gh)
 			var radius := int(6 * sc) + 2
-			parts.sort_custom(func(a, b): return a["string"] < b["string"] if a["string"] >= 0 else a["midi"] < b["midi"])
 			if parts.size() == 1:
-				D.gem(self, rect, color_of(parts[0]), radius, fade)
+				D.gem(_shapes, rect, color_of(parts[0]), radius, fade)
 			else:  # strings sharing a fret: one gem striped in each string's colour
+				parts.sort_custom(func(a, b): return a["string"] < b["string"] if a["string"] >= 0 else a["midi"] < b["midi"])
+				_shapes.flush()
 				D.box(self, rect.grow(1.5), Color(D.BG, 0.9 * fade), radius + 1)
 				var stripe := rect.size.x / parts.size()
 				for k in parts.size():
@@ -474,15 +506,16 @@ func _draw_highway() -> void:
 				D.box(self, rect, Color(0, 0, 0, 0), radius, Color(D.mix(color_of(parts[0]), D.BG, 0.45), fade), 2)
 			var label := text_of(parts[0]) if parts.size() == 1 else ""
 			if label != "" and gh > 12.0:
-				D.text(self, rect.get_center(), label, maxi(10, int(15 * sc + 4)), Color8(16, 19, 31), "center", "middle", true)
+				D.text(self, rect.get_center(), label, maxi(10, int(15 * sc + 4)), Color8(16, 19, 31), "center", "middle", true,
+					null, _shapes)
 			if t.has("tech") and parts.size() == 1:  # h, p, / \, b½...: how the note is played
+				_shapes.flush()
 				D.glow_text(self, Vector2(rect.get_center().x, rect.position.y - 1), str(t.get("mark", "")),
 					maxi(11, int(16 * sc + 6)), Color(D.GOLD, fade), "center", "bottom", D.display(), 0.6)
 			min_x = minf(min_x, rect.position.x)
 		if t["kind"] == "chord" and min_x < INF:
-			_shapes.flush()
 			D.text(self, Vector2(px(0, z) - 14, y), t["label"], maxi(12, int(16 * sc + 8)), D.mix(D.ROAD, D.TEXT, fade),
-				"right", "middle", true)
+				"right", "middle", true, null, _shapes)
 
 	_shapes.flush()
 	var pulse := 1.0
@@ -497,9 +530,10 @@ func _draw_highway() -> void:
 	elif kind == "strings":
 		for lane in layout["lanes"]:
 			var at := Vector2(px(lane["x"] + lane["w"] / 2.0, 0), _hit_y)
-			draw_circle(at, 22.0, Color(lane["color"], 0.10))
-			draw_arc(at, 13.0, 0, TAU, 36, Color(lane["color"], 0.95), 3.0, true)
-			draw_circle(at, 5.0, Color(lane["color"], 0.9), true, -1.0, true)
+			_shapes.dot(at, 22.0, Color(lane["color"], 0.10))
+			_shapes.ring(at, 13.0, Color(lane["color"], 0.95), 3.0, 35)
+			_shapes.disc(at, 5.0, Color(lane["color"], 0.9))
+		_shapes.flush()
 	_draw_bursts_on_line()
 	if scene["waiting"]:
 		D.text(self, Vector2(_cx, _hit_y - 64), tr("Waiting for you: play the highlighted note"), 16, D.TEXT, "center", "top", true)
@@ -525,10 +559,8 @@ func _draw_bursts_on_line() -> void:
 				var half := maxf(r * 0.9, spot[1] * _width * 0.42)
 				var x := px(spot[0], 0)
 				var top := _hit_y - 190.0 * (0.6 + 0.4 * k)
-				draw_polygon(PackedVector2Array([Vector2(x - half, _hit_y), Vector2(x - half * 0.55, top),
-					Vector2(x + half * 0.55, top), Vector2(x + half, _hit_y)]),
-					PackedColorArray([Color(b["color"], 0.38 * k), Color(b["color"], 0.0), Color(b["color"], 0.0),
-						Color(b["color"], 0.38 * k)]))
+				D.gradient_quad(self, PackedVector2Array([Vector2(x - half, _hit_y), Vector2(x - half * 0.55, top),
+					Vector2(x + half * 0.55, top), Vector2(x + half, _hit_y)]), Color(b["color"], 0.38 * k), Color(b["color"], 0.0))
 			D.hit_effect(self, _shapes, Rect2(px(spot[0], 0) - r, _hit_y - r * 0.75, r * 2.0, r * 1.5), b["color"],
 				b["judgement"], age)
 	_draw_judgement(Vector2(_cx, _hit_y - 110))
@@ -565,16 +597,36 @@ func _pressed_recently(lane: String) -> bool:
 
 
 func _draw_instrument(rect: Rect2) -> void:
+	## The drums, under the highway's end.
 	if scene["mode"] == "names":
-		_names_panel(rect)
-	elif layout["kind"] == "frets":
-		_neck(rect)
-	elif layout["kind"] == "keys":
-		_keyboard(rect)
+		_names_panel(self, _shapes, _coming())
 	elif scene["play_as"] == "pads":
 		_pad_grid(rect)
 	else:
 		_lanes_kit(rect)
+
+
+func _layer_instrument() -> void:
+	## The others, over it: what stays the same is drawn once, and only what's lit every time.
+	var lit := Callable()
+	var place := [layout, instrument_rect(), _cx, _width]
+	if scene["mode"] == "names":
+		var coming := _coming()
+		_still.keep(place + [coming], _names_panel.bind(coming))
+	elif layout["kind"] == "frets":
+		_still.keep(place, _neck)
+		lit = _neck_lit
+	elif layout["kind"] == "keys":
+		_still.keep(place, _key_bed)
+		_names.keep(place + [scene.get("key_labels", false)], _key_names)
+		lit = _keyboard
+	var progress: bool = not scene.get("no_hud", false)
+	if lit.is_valid() or progress:
+		_lit.always(func(on: Layer, shapes: Shapes) -> void:
+			if lit.is_valid():
+				lit.call(on, shapes)
+			if progress:
+				_draw_progress(on, shapes))
 
 
 func _group_text(group: Array) -> Array:
@@ -598,8 +650,12 @@ func _group_text(group: Array) -> Array:
 func _next_groups(count: int) -> Array:
 	var now: float = scene["now"]
 	var groups := []
-	for t in _visible(now - 0.15, now + 30.0):
-		if t["state"] != "pending" or t["t"] < now - 0.15:
+	var targets: Array = scene["targets"]
+	for i in range(targets.bsearch_custom(now - 0.15, func(t, time) -> bool: return t["t"] < time), targets.size()):
+		var t: Dictionary = targets[i]
+		if t["t"] > now + 30.0:
+			break
+		if t["state"] != "pending":
 			continue
 		if not groups.is_empty() and absf(groups[-1][0]["t"] - t["t"]) < 0.03:
 			groups[-1].append(t)
@@ -610,7 +666,17 @@ func _next_groups(count: int) -> Array:
 	return groups
 
 
-func _names_panel(rect: Rect2) -> void:
+func _coming() -> Array:
+	## What to play next, in words: [its name, more about it, whether it's soon, the names of the ones after it]; or nothing.
+	var groups := _next_groups(4)
+	if groups.is_empty():
+		return []
+	var first := _group_text(groups[0])
+	return [first[0], first[1], groups[0][0]["t"] - scene["now"] < 0.6, groups.slice(1).map(func(g: Array) -> String: return _group_text(g)[0])]
+
+
+func _names_panel(on: CanvasItem, _on_shapes: Shapes, coming: Array) -> void:
+	var rect := instrument_rect()
 	if layout["kind"] == "strings" or layout["kind"] == "drums":
 		for lane in layout["lanes"]:
 			# Narrow lanes (band mode's side-by-side panels) get a shorter name that fits.
@@ -618,166 +684,201 @@ func _names_panel(rect: Rect2) -> void:
 			var label: String = lane["label"]
 			if D.font(true).get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x > room - 4.0:
 				label = lane.get("short", label.left(4))
-			D.text(self, Vector2(px(lane["x"] + lane["w"] / 2.0, 0), rect.position.y + 8), label, 13, lane["color"],
+			D.text(on, Vector2(px(lane["x"] + lane["w"] / 2.0, 0), rect.position.y + 8), label, 13, lane["color"],
 				"center", "top", true)
 		if layout["kick_bar"]:
-			D.text(self, Vector2(_cx, rect.position.y + 28), tr("Kick = the bar across the lanes"), 13,
+			D.text(on, Vector2(_cx, rect.position.y + 28), tr("Kick = the bar across the lanes"), 13,
 				Instruments.drum_lane("kick")["color"], "center")
-	var groups := _next_groups(4)
 	var cy := rect.position.y + rect.size.y * 0.55
 	var cx := rect.get_center().x
-	if groups.is_empty():
-		D.text(self, Vector2(cx, cy), tr("No more notes"), 20, D.MUTED, "center", "middle", true)
+	if coming.is_empty():
+		D.text(on, Vector2(cx, cy), tr("No more notes"), 20, D.MUTED, "center", "middle", true)
 		return
-	var first := _group_text(groups[0])
-	var soon: bool = groups[0][0]["t"] - scene["now"] < 0.6
-	D.text(self, Vector2(cx, cy - 26), tr("NEXT"), 15, Color(D.ACCENT, 0.9), "center", "middle", false, D.condensed())
-	D.glow_text(self, Vector2(cx, cy + 4), first[0], 40, D.TEXT if soon else Color(D.TEXT, 0.7), "center", "middle",
+	var soon: bool = coming[2]
+	D.text(on, Vector2(cx, cy - 26), tr("NEXT"), 15, Color(D.ACCENT, 0.9), "center", "middle", false, D.condensed())
+	D.glow_text(on, Vector2(cx, cy + 4), coming[0], 40, D.TEXT if soon else Color(D.TEXT, 0.7), "center", "middle",
 		D.display(), 0.9 if soon else 0.3, D.ACCENT)
-	D.text(self, Vector2(cx, cy + 36), first[1], 17, Color(D.TEXT, 0.8), "center", "middle")
-	var later := []
-	for g in groups.slice(1):
-		later.append(_group_text(g)[0])
+	D.text(on, Vector2(cx, cy + 36), coming[1], 17, Color(D.TEXT, 0.8), "center", "middle")
+	var later: Array = coming[3]
 	if not later.is_empty():
-		D.text(self, Vector2(cx, cy + 62), _then(later, "    ·    ", 16, size.x - 20.0), 16, D.MUTED, "center", "middle", false,
+		D.text(on, Vector2(cx, cy + 62), _then(later, "    ·    ", 16, size.x - 20.0), 16, D.MUTED, "center", "middle", false,
 			D.condensed())
 
 
-func _neck(rect: Rect2) -> void:
-	## A fretboard: dark rosewood, an ivory nut, nickel frets, pearl inlays, strings in their
-	## colours, and lit markers where the next notes are fretted.
+func _neck_top() -> float:
+	return instrument_rect().position.y + 8
+
+
+func _neck_bottom() -> float:
+	return instrument_rect().end.y - 26
+
+
+func _fret_x(i: int) -> float:
+	## The middle of a fret on the neck.
+	return px(layout["lanes"][i]["x"] + layout["lanes"][i]["w"] / 2.0, 0)
+
+
+func _string_y(i: int) -> float:
+	var n: int = layout["tuning"]["strings"].size()
+	return _neck_top() + ((n - 1 - i) + 0.5) * ((_neck_bottom() - _neck_top()) / n)
+
+
+func _neck(on: CanvasItem, shapes: Shapes) -> void:
+	## A fretboard: dark rosewood, an ivory nut, nickel frets, pearl inlays, and strings in their colours.
 	var tuning: Dictionary = layout["tuning"]
 	var strings: Array = tuning["strings"]
 	var n := strings.size()
 	var extra := int(tuning.get("low_extra", 0))
 	var lanes: Array = layout["lanes"]
-	var top := rect.position.y + 8
-	var bottom := rect.end.y - 26
+	var top := _neck_top()
+	var bottom := _neck_bottom()
 	var x0 := px(0, 0)
 	var x1 := px(1, 0)
 	var lane_x := func(i: int) -> float: return px(lanes[i]["x"], 0) if i < lanes.size() else x1
-	var lane_cx := func(i: int) -> float: return px(lanes[i]["x"] + lanes[i]["w"] / 2.0, 0)
-	var string_y := func(i: int) -> float: return top + ((n - 1 - i) + 0.5) * ((bottom - top) / n)
 	var wood := Rect2(x0, top, x1 - x0, bottom - top)
-	D.box(self, wood.grow(4), Color(0, 0, 0, 0.5), 8)
-	D.gradient_rect(self, wood, Color8(58, 38, 30), Color8(28, 18, 16))
-	draw_rect(Rect2(x0, top, lane_x.call(1) - x0, bottom - top), Color(0, 0, 0, 0.35))  # open strings: off the board
-	draw_line(Vector2(x0, top), Vector2(x1, top), Color8(214, 196, 160), 2.0)  # binding
-	draw_line(Vector2(x0, bottom), Vector2(x1, bottom), Color8(214, 196, 160), 2.0)
+	D.box(on, wood.grow(4), Color(0, 0, 0, 0.5), 8)
+	D.gradient_rect(on, wood, Color8(58, 38, 30), Color8(28, 18, 16))
+	on.draw_rect(Rect2(x0, top, lane_x.call(1) - x0, bottom - top), Color(0, 0, 0, 0.35))  # open strings: off the board
+	on.draw_line(Vector2(x0, top), Vector2(x1, top), Color8(214, 196, 160), 2.0)  # binding
+	on.draw_line(Vector2(x0, bottom), Vector2(x1, bottom), Color8(214, 196, 160), 2.0)
 	for i in lanes.size():
 		var fret := int(lanes[i]["label"])
-		var cx: float = lane_cx.call(i)
+		var cx: float = _fret_x(i)
 		var cy := (top + bottom) / 2.0
 		var pearl := Color8(236, 230, 214)
 		if fret in [3, 5, 7, 9, 15, 17, 19, 21]:
-			draw_circle(Vector2(cx, cy), 9.0, Color(pearl, 0.12))
-			draw_circle(Vector2(cx, cy), 5.5, pearl, true, -1.0, true)
+			shapes.dot(Vector2(cx, cy), 9.0, Color(pearl, 0.12))
+			shapes.disc(Vector2(cx, cy), 5.5, pearl)
 		elif fret == 12 or fret == 24:
 			for dy in [-(bottom - top) / 4.0, (bottom - top) / 4.0]:
-				draw_circle(Vector2(cx, cy + dy), 9.0, Color(pearl, 0.12))
-				draw_circle(Vector2(cx, cy + dy), 5.5, pearl, true, -1.0, true)
+				shapes.dot(Vector2(cx, cy + dy), 9.0, Color(pearl, 0.12))
+				shapes.disc(Vector2(cx, cy + dy), 5.5, pearl)
+	shapes.flush()
 	for i in range(1, lanes.size() + 1):
 		var x: float = lane_x.call(i)
 		if i == 1:  # the nut
-			D.gradient_rect(self, Rect2(x - 4, top, 7, bottom - top), Color8(250, 244, 226), Color8(196, 186, 160), true)
+			D.gradient_rect(on, Rect2(x - 4, top, 7, bottom - top), Color8(250, 244, 226), Color8(196, 186, 160), true)
 		else:  # a nickel fret: light, with a dark edge
-			draw_line(Vector2(x - 1, top), Vector2(x - 1, bottom), Color8(70, 70, 78), 1.0)
-			draw_line(Vector2(x, top), Vector2(x, bottom), Color8(196, 200, 210), 2.0)
+			on.draw_line(Vector2(x - 1, top), Vector2(x - 1, bottom), Color8(70, 70, 78), 1.0)
+			on.draw_line(Vector2(x, top), Vector2(x, bottom), Color8(196, 200, 210), 2.0)
 	for i in n:
-		var sy: float = string_y.call(i)
+		var sy: float = _string_y(i)
 		var sc := Instruments.string_color(i, extra)
 		var thick := maxf(1.2, 1.0 + (n - i) * 0.45)
-		draw_line(Vector2(x0, sy + 1.5), Vector2(x1, sy + 1.5), Color(0, 0, 0, 0.35), thick)  # its shadow
-		draw_line(Vector2(x0, sy), Vector2(x1, sy), D.mix(Color8(200, 200, 210), sc, 0.55), thick, true)
-		D.text(self, Vector2(x0 - 12, sy), Instruments.string_name(tuning, i, layout["flats"]), 16, sc, "right",
+		on.draw_line(Vector2(x0, sy + 1.5), Vector2(x1, sy + 1.5), Color(0, 0, 0, 0.35), thick)  # its shadow
+		on.draw_line(Vector2(x0, sy), Vector2(x1, sy), D.mix(Color8(200, 200, 210), sc, 0.55), thick, true)
+		D.text(on, Vector2(x0 - 12, sy), Instruments.string_name(tuning, i, layout["flats"]), 16, sc, "right",
 			"middle", false, D.condensed())
 	for i in lanes.size():
-		D.text(self, Vector2(lane_cx.call(i), bottom + 6), lanes[i]["label"], 14, D.MUTED, "center", "top", false,
+		D.text(on, Vector2(_fret_x(i), bottom + 6), lanes[i]["label"], 14, D.MUTED, "center", "top", false,
 			D.condensed())
 	if tuning.has("capo"):  # a capo clamped over the nut: everything counts from here
 		var bar := Rect2(lane_x.call(1) - 11, top - 7, 17, bottom - top + 14)
-		D.box(self, bar, Color8(58, 54, 74), 7, Color8(150, 144, 176), 2)
-		D.text(self, Vector2(x0 - 8, bottom + 6), tr("CAPO %d") % int(tuning["capo"]), 16, D.GOLD, "right", "top", false, D.condensed())
+		D.box(on, bar, Color8(58, 54, 74), 7, Color8(150, 144, 176), 2)
+		D.text(on, Vector2(x0 - 8, bottom + 6), tr("CAPO %d") % int(tuning["capo"]), 16, D.GOLD, "right", "top", false, D.condensed())
+
+
+func _neck_lit(on: CanvasItem, shapes: Shapes) -> void:
+	## Markers where the next notes are fretted.
+	var frets: int = layout["lanes"].size()
+	var extra := int(layout["tuning"].get("low_extra", 0))
 	for entry in _upcoming():
 		var target: Dictionary = entry[0]
+		var lit: float = entry[1]
+		var radius := 12.0 if entry[2] else 9.0
 		for p in target["parts"]:
-			if p["string"] < 0 or p["fret"] < 0 or p["fret"] >= lanes.size():
+			if p["string"] < 0 or p["fret"] < 0 or p["fret"] >= frets:
 				continue
-			var c := Vector2(lane_cx.call(p["fret"]), string_y.call(p["string"]))
+			var c := Vector2(_fret_x(p["fret"]), _string_y(p["string"]))
 			var sc := Instruments.string_color(p["string"], extra)
-			var lit: float = entry[1]
-			var radius := 12.0 if entry[2] else 9.0
 			if entry[2]:
-				draw_circle(c, radius + 9.0, Color(sc, 0.18 * lit))
+				shapes.dot(c, radius + 9.0, Color(sc, 0.18 * lit))
 			if p["fret"] == 0:
-				draw_arc(c, radius, 0, TAU, 32, Color(sc, lit), 3.0, true)
+				shapes.ring(c, radius, Color(sc, lit), 3.0, 31)
 			else:
-				draw_circle(c, radius, D.mix(Color8(28, 18, 16), sc, lit), true, -1.0, true)
-				D.text(self, c, str(p["fret"]), 14, Color8(16, 12, 24), "center", "middle", false, D.display())
+				shapes.disc(c, radius, D.mix(Color8(28, 18, 16), sc, lit))
+				D.text(on, c, str(p["fret"]), 14, Color8(16, 12, 24), "center", "middle", false, D.display(), shapes)
 			if entry[2]:
-				draw_arc(c, radius + 3.5, 0, TAU, 32, Color(1, 1, 1, 0.9), 2.0, true)
+				shapes.ring(c, radius + 3.5, Color(1, 1, 1, 0.9), 2.0, 31)
 		if target["kind"] == "chord" and entry[2]:
-			D.glow_text(self, Vector2(x1 + 18, (top + bottom) / 2.0), target["label"], 30, D.TEXT, "left", "middle",
+			shapes.flush()
+			D.glow_text(on, Vector2(px(1, 0) + 18, (_neck_top() + _neck_bottom()) / 2.0), target["label"], 30, D.TEXT, "left", "middle",
 				D.display(), 0.7, D.ACCENT)
+	shapes.flush()
 
 
-func _keyboard(rect: Rect2) -> void:
-	## Keys that look like keys: white ones lit from above, glossy black ones, a felt strip,
-	## and the next notes glowing in their hand's colour.
+func _key_top() -> float:
+	return instrument_rect().position.y + 4
+
+
+func _key_length(black: bool) -> float:
+	return (instrument_rect().size.y - 10) * (0.62 if black else 1.0)
+
+
+func _key_places() -> Array:
+	## For keys.gd: [midi, black, where] of each.
 	var kr: Vector2i = layout["key_range"]
-	var keys := Instruments.keyboard_geometry(kr.x, kr.y)
-	var top := rect.position.y + 4
-	var bottom := rect.end.y - 6
+	return Instruments.keyboard_geometry(kr.x, kr.y).map(func(k: Dictionary) -> Array:
+		var x := px(k["x"], 0)
+		return [k["midi"], k["black"], Rect2(x + 1, _key_top(), px(k["x"] + k["w"], 0) - x - 2, _key_length(k["black"]))])
+
+
+func _key_bed(on: CanvasItem, _on_shapes: Shapes) -> void:
+	## What the keys lie in, and a felt strip.
+	var bed := Rect2(px(0, 0) - 6, _key_top() - 8, px(1, 0) - px(0, 0) + 12, _key_length(false) + 14)
+	D.box(on, bed, Color8(14, 10, 22), 8, Color(D.LINE, 0.8), 1)
+	on.draw_rect(Rect2(bed.position.x + 4, _key_top() - 4, bed.size.x - 8, 4), Color8(150, 24, 52))
+
+
+func _keyboard(on: CanvasItem, _on_shapes: Shapes) -> void:
+	## Keys that look like keys: white ones lit from above, glossy black ones, and the next notes glowing in their
+	## hand's colour.
+	var upcoming := _upcoming()
 	var lit := {}
-	for entry in _upcoming():
+	for entry in upcoming:
 		for p in entry[0]["parts"]:
 			if not lit.has(p["midi"]) or lit[p["midi"]][0] < entry[1]:
 				lit[p["midi"]] = [entry[1], color_of(p)]
+	_keys.begin([layout, instrument_rect(), _cx, _width], _key_places)
+	for midi in lit:
+		_keys.light(midi, lit[midi][1], lit[midi][0])
 	var now_usec := Time.get_ticks_usec()
-	var bed := Rect2(px(0, 0) - 6, top - 8, px(1, 0) - px(0, 0) + 12, bottom - top + 14)
-	D.box(self, bed, Color8(14, 10, 22), 8, Color(D.LINE, 0.8), 1)
-	draw_rect(Rect2(bed.position.x + 4, top - 4, bed.size.x - 8, 4), Color8(150, 24, 52))  # the felt
+	var pressed := []
+	for midi in scene["pressed"]:
+		if now_usec - scene["pressed"][midi] < 250000 and _keys.has(midi):
+			pressed.append(midi)
 	for black in [false, true]:
-		for k in keys:
-			if k["black"] != black:
-				continue
-			var x := px(k["x"], 0)
-			var w := px(k["x"] + k["w"], 0) - x
-			var h := (bottom - top) * (0.62 if black else 1.0)
-			var r := Rect2(x + 1, top, w - 2, h)
-			var glow: float = lit[k["midi"]][0] if lit.has(k["midi"]) else 0.0
-			var tint: Color = lit[k["midi"]][1] if lit.has(k["midi"]) else Color.WHITE
-			var pressed: bool = now_usec - scene["pressed"].get(k["midi"], -10000000) < 250000
-			if black:
-				D.gradient_rect(self, r, D.mix(Color8(40, 38, 48), tint, glow * 0.85), D.mix(Color8(10, 10, 14), tint, glow * 0.6))
-				draw_rect(Rect2(r.position.x + 2, r.position.y + 2, r.size.x - 4, r.size.y * 0.1), Color(1, 1, 1, 0.12))
-			else:
-				D.gradient_rect(self, r, D.mix(Color8(252, 252, 250), tint, glow * 0.8), D.mix(Color8(214, 214, 222), tint, glow * 0.9))
-				draw_line(Vector2(r.end.x, r.position.y), Vector2(r.end.x, r.end.y), Color(0, 0, 0, 0.25), 1.0)
-				draw_rect(Rect2(r.position.x, r.end.y - 5, r.size.x, 5), Color(0, 0, 0, 0.12))
-			if glow > 0.5:
-				draw_rect(Rect2(r.position.x, r.position.y, r.size.x, 3), Color(tint, glow))
-			if pressed:
-				D.box(self, Rect2(r.position.x + 1, r.position.y + h * 0.55, r.size.x - 2, h * 0.42), Color(D.ACCENT2, 0.85), 3)
-				draw_rect(Rect2(r.position.x - 2, r.position.y - 10, r.size.x + 4, 8), Color(D.ACCENT2, 0.35))
-			if scene.get("key_labels", false):
-				var name := Instruments.pc_name(k["midi"], layout["flats"])
-				if black:
-					D.text(self, Vector2(x + w / 2.0, top + h - 5), name, clampi(int(w * 0.5), 7, 11), Color8(225, 228, 240),
-						"center", "bottom", true)
-				else:
-					if k["midi"] % 12 == 0:
-						name += str(k["midi"] / 12 - 1)
-					D.text(self, Vector2(x + w / 2.0, bottom - 8), name, clampi(int(w * 0.38), 8, 14), Color8(60, 62, 74),
-						"center", "bottom", true)
-			elif not black and k["midi"] % 12 == 0:
-				D.text(self, Vector2(x + w / 2.0, bottom - 8), "C%d" % (k["midi"] / 12 - 1), 12, Color8(110, 104, 130),
-					"center", "bottom", false, D.condensed())
-	for entry in _upcoming():
+		_keys.draw(on, black)
+		for midi in pressed:
+			if Instruments.is_black(midi) == black:
+				var r: Rect2 = _keys.place(midi)
+				D.box(on, Rect2(r.position.x + 1, r.position.y + r.size.y * 0.55, r.size.x - 2, r.size.y * 0.42), Color(D.ACCENT2, 0.85), 3)
+				on.draw_rect(Rect2(r.position.x - 2, r.position.y - 10, r.size.x + 4, 8), Color(D.ACCENT2, 0.35))
+	for entry in upcoming:
 		if entry[2] and entry[0]["kind"] == "chord":
-			D.glow_text(self, Vector2(px(1, 0) + 18, top + 26), entry[0]["label"], 30, D.TEXT, "left", "middle",
+			D.glow_text(on, Vector2(px(1, 0) + 18, _key_top() + 26), entry[0]["label"], 30, D.TEXT, "left", "middle",
 				D.display(), 0.7, D.ACCENT)
 			break
+
+
+func _key_names(on: CanvasItem, _on_shapes: Shapes) -> void:
+	## Every key's note, or just where each octave starts.
+	var bottom := _key_top() + _key_length(false)
+	for place in _key_places():
+		var midi: int = place[0]
+		var r: Rect2 = place[2]
+		var x := r.get_center().x
+		var w := r.size.x + 2.0
+		if scene.get("key_labels", false):
+			var name := Instruments.pc_name(midi, layout["flats"])
+			if place[1]:
+				D.text(on, Vector2(x, r.end.y - 5), name, clampi(int(w * 0.5), 7, 11), Color8(225, 228, 240), "center", "bottom", true)
+			else:
+				if midi % 12 == 0:
+					name += str(midi / 12 - 1)
+				D.text(on, Vector2(x, bottom - 8), name, clampi(int(w * 0.38), 8, 14), Color8(60, 62, 74), "center", "bottom", true)
+		elif not place[1] and midi % 12 == 0:
+			D.text(on, Vector2(x, bottom - 8), "C%d" % (midi / 12 - 1), 12, Color8(110, 104, 130), "center", "bottom", false, D.condensed())
 
 
 func _pad_grid(rect: Rect2) -> void:
@@ -1254,6 +1355,7 @@ func _draw_vocals() -> void:
 		if x1 - x0 < 2.0:
 			continue
 		if t["kind"] == "spoken":
+			_shapes.flush()
 			_draw_rapped(t, Rect2(x0, area.position.y + area.size.y * 0.22, x1 - x0, area.size.y * 0.56), x_of.call(t0), now)
 			continue
 		var r := Rect2(x0, y_of.call(m) - row * 0.38, x1 - x0, row * 0.76)
@@ -1263,15 +1365,18 @@ func _draw_vocals() -> void:
 		elif t["state"] == "missed":
 			base = D.LINE
 		var coming := clampf(1.0 - (t0 - now) / 1.0, 0.0, 1.0) if t["state"] == "pending" else 0.0
-		D.gem(self, r, base, int(minf(8.0, r.size.y * 0.5)), 0.65 + 0.35 * coming if t["state"] != "missed" else 0.5)
+		D.gem(_shapes, r, base, int(minf(8.0, r.size.y * 0.5)), 0.65 + 0.35 * coming if t["state"] != "missed" else 0.5)
 		var sung: float = t.get("sung", 0.0)
 		if sung > 0.0 and t["state"] == "pending":  # how much has been sung in tune so far
 			var fill := clampf(sung / maxf(float(t["d"]), 0.01), 0.0, 1.0)
+			_shapes.flush()
 			D.box(self, Rect2(r.position, Vector2(maxf(r.size.y, r.size.x * fill), r.size.y)), D.judgement_color("perfect"), 6)
 		if t.has("vib") or t.has("from") or t.has("to"):
+			_shapes.flush()
 			_draw_manner(t, area, x_of, y_of, base if t["state"] != "missed" else D.LINE)
 		if scene["mode"] == "names" and r.size.x > 40 and row > 14:
-			D.text(self, r.position + Vector2(8, r.size.y / 2.0), t["label"], 12, D.BG, "left", "middle", true)
+			D.text(self, r.position + Vector2(8, r.size.y / 2.0), t["label"], 12, D.BG, "left", "middle", true, null, _shapes)
+	_shapes.flush()
 	D.glow_line(self, Vector2(now_x, area.position.y + 4), Vector2(now_x, area.end.y - 4), Color(1, 1, 1, 0.9), 2.0, 1.2)
 	# The voice: a trail behind the line, the dot on it.
 	var trail: Array = scene.get("voice", [])
@@ -1288,8 +1393,9 @@ func _draw_vocals() -> void:
 	if not trail.is_empty() and not is_nan(trail[-1][1]):
 		var dot := Vector2(now_x, clampf(y_of.call(trail[-1][1]), area.position.y, area.end.y))
 		var on: bool = scene.get("voice_on", false)
-		draw_circle(dot, 18.0, Color(D.judgement_color("perfect") if on else D.ACCENT, 0.22))
-		draw_circle(dot, 9.0, D.judgement_color("perfect") if on else D.TEXT, true, -1.0, true)
+		_shapes.dot(dot, 18.0, Color(D.judgement_color("perfect") if on else D.ACCENT, 0.22))
+		_shapes.disc(dot, 9.0, D.judgement_color("perfect") if on else D.TEXT)
+		_shapes.flush()
 	var now_usec := Time.get_ticks_usec()
 	for b in scene["bursts"]:
 		if b.has("midi"):
@@ -1513,68 +1619,90 @@ func _animate_hud(delta: float) -> void:
 	_level_since += delta
 
 
-func _draw_hud() -> void:
-	var w := size.x
+func _draw_progress(on: CanvasItem, shapes: Shapes) -> void:
+	## Along the top: magenta to coral, a lit head, the sections as ticks.
 	var duration: float = scene["duration"]
-	# Progress along the top: magenta to coral, a lit head, the sections as ticks.
-	var bar := Rect2(14, 8, w - 28, 5)
-	D.box(self, bar, Color(D.SURFACE_HI, 0.9), 3)
+	var bar := Rect2(14, 8, size.x - 28, 5)
+	D.box(on, bar, Color(D.SURFACE_HI, 0.9), 3)
 	var frac := clampf(scene["now"] / duration, 0.0, 1.0) if duration > 0 else 0.0
 	if frac > 0.0:
 		var done := Rect2(bar.position, Vector2(bar.size.x * frac, bar.size.y))
-		D.gradient_rect(self, done, D.ACCENT, D.mix(D.ACCENT, D.ACCENT_WARM, frac), true)
-		draw_circle(Vector2(done.end.x, bar.get_center().y), 5.0, Color.WHITE)
-		draw_circle(Vector2(done.end.x, bar.get_center().y), 11.0, Color(D.ACCENT, 0.3))
+		D.gradient_rect(on, done, D.ACCENT, D.mix(D.ACCENT, D.ACCENT_WARM, frac), true)
+		shapes.dot(Vector2(done.end.x, bar.get_center().y), 5.0, Color.WHITE)
+		shapes.dot(Vector2(done.end.x, bar.get_center().y), 11.0, Color(D.ACCENT, 0.3))
+		shapes.flush()
 	if scene["loop"] != Vector2.ZERO:
 		var a: float = bar.position.x + bar.size.x * scene["loop"].x / duration
 		var b: float = bar.position.x + bar.size.x * scene["loop"].y / duration
-		D.box(self, Rect2(a, bar.position.y - 3, b - a, bar.size.y + 6), Color(0, 0, 0, 0), 4, D.GOOD, 2)
+		D.box(on, Rect2(a, bar.position.y - 3, b - a, bar.size.y + 6), Color(0, 0, 0, 0), 4, D.GOOD, 2)
 	for sec in scene["sections"]:
 		var x: float = bar.position.x + bar.size.x * sec["start"] / duration
-		draw_line(Vector2(x, bar.position.y - 2), Vector2(x, bar.end.y + 2), Color(D.TEXT, 0.45), 1.0)
+		on.draw_line(Vector2(x, bar.position.y - 2), Vector2(x, bar.end.y + 2), Color(D.TEXT, 0.45), 1.0)
+
+
+func _section_now() -> Array:
+	## Where in the song: its name, and how bright (brighter as it starts).
+	for sec in scene["sections"]:
+		if scene["now"] >= sec["start"] and scene["now"] < sec["end"]:
+			return [str(sec["name"]), 0.6 + 0.4 * clampf(1.0 - (scene["now"] - float(sec["start"]) - 1.0) / 1.0, 0.0, 1.0)]
+	return []
+
+
+func _hud_says() -> Array:
+	## All that _draw_hud goes by: it's drawn again when one of these changes.
+	var stats: Dictionary = scene["stats"]
+	return [size.x, roundi(_score_shown), scene.get("ahead"), int(scene["multiplier"]), D.ease_out(_level_since / 0.3), stats["streak"],
+		stats["best_streak"], scene["title"], _section_now(), roundi(scene["accuracy"] * 100.0), int(maxf(0.0, scene["now"])), scene["duration"],
+		roundi(scene["speed"] * 100.0)]
+
+
+func _draw_hud(on: CanvasItem, _on_shapes: Shapes) -> void:
+	var w := size.x
 	var stats: Dictionary = scene["stats"]
 	var narrow := w < 520.0  # band mode with three or four players: only what fits
 	# Left: the score, the multiplier badge, the streak.
-	D.glow_text(self, Vector2(20, 22), _thousands(roundi(_score_shown)), 38, D.TEXT, "left", "top", D.display(), 0.6, D.ACCENT)
+	D.glow_text(on, Vector2(20, 22), _thousands(roundi(_score_shown)), 38, D.TEXT, "left", "top", D.display(), 0.6, D.ACCENT)
 	if scene.get("ahead") != null:  # against your best run at this moment
 		var after := 34.0 + D.display().get_string_size(_thousands(roundi(_score_shown)), HORIZONTAL_ALIGNMENT_LEFT, -1, 38).x
 		var ahead := int(scene["ahead"])
-		D.text(self, Vector2(after, 24), tr("LEVEL") if ahead == 0 else ("+" if ahead > 0 else "−") + _thousands(absi(ahead)), 19,
+		D.text(on, Vector2(after, 24), tr("LEVEL") if ahead == 0 else ("+" if ahead > 0 else "−") + _thousands(absi(ahead)), 19,
 			D.GOOD if ahead >= 0 else D.ACCENT_WARM, "left", "top", false, D.display())
-		D.text(self, Vector2(after, 45), tr("VS YOUR BEST"), 12, D.MUTED, "left", "top", false, D.condensed())
+		D.text(on, Vector2(after, 45), tr("VS YOUR BEST"), 12, D.MUTED, "left", "top", false, D.condensed())
 	var level: int = clampi(int(scene["multiplier"]), 1, 4)
 	var badge := Rect2(22, 66, 46, 24)
 	var bc: Color = D.MULTIPLIER_COLORS[level]
 	badge = badge.grow(7.0 * (1.0 - D.ease_out(_level_since / 0.3)))
-	D.box(self, badge, Color(bc, 0.2), 12, bc, 2)
+	D.box(on, badge, Color(bc, 0.2), 12, bc, 2)
 	if level >= 2:
-		D.box(self, badge.grow(4), Color(bc, 0.12), 16)
-	D.text(self, badge.get_center(), "×%d" % level, 18, D.TEXT, "center", "middle", false, D.display())
-	D.text(self, Vector2(badge.end.x + 10, badge.get_center().y), tr("STREAK %d") % stats["streak"] if narrow
+		D.box(on, badge.grow(4), Color(bc, 0.12), 16)
+	D.text(on, badge.get_center(), "×%d" % level, 18, D.TEXT, "center", "middle", false, D.display())
+	D.text(on, Vector2(badge.end.x + 10, badge.get_center().y), tr("STREAK %d") % stats["streak"] if narrow
 		else tr("STREAK %d   ·   BEST %d") % [stats["streak"], stats["best_streak"]],
 		15, D.MUTED, "left", "middle", false, D.condensed())
-	if scene.get("meter", -1.0) >= 0.0:
-		_draw_meter(Rect2(22, 100, 190, 10), scene["meter"])
 	# Middle: what's playing.
-	D.text(self, Vector2(w / 2.0, 22), str(scene["title"]).to_upper(), 17, Color(D.TEXT, 0.85), "center", "top", false,
+	D.text(on, Vector2(w / 2.0, 22), str(scene["title"]).to_upper(), 17, Color(D.TEXT, 0.85), "center", "top", false,
 		D.condensed())
-	for sec in scene["sections"]:  # where in the song: brighter as a section starts
-		if scene["now"] >= sec["start"] and scene["now"] < sec["end"]:
-			var fresh := clampf(1.0 - (scene["now"] - float(sec["start"]) - 1.0) / 1.0, 0.0, 1.0)
-			D.text(self, Vector2(w / 2.0, 45), Words.section(str(sec["name"])).to_upper(), 15, Color(D.ACCENT2, 0.6 + 0.4 * fresh), "center",
-				"top", false, D.condensed())
-			break
+	var section := _section_now()
+	if not section.is_empty():
+		D.text(on, Vector2(w / 2.0, 45), Words.section(section[0]).to_upper(), 15, Color(D.ACCENT2, section[1]), "center", "top", false,
+			D.condensed())
 	# Right: accuracy and time.
-	D.glow_text(self, Vector2(w - 76, 22), "%d%%" % roundi(scene["accuracy"] * 100.0), 36, D.TEXT, "right", "top",
+	D.glow_text(on, Vector2(w - 76, 22), "%d%%" % roundi(scene["accuracy"] * 100.0), 36, D.TEXT, "right", "top",
 		D.display(), 0.5, D.ACCENT2)
-	var clock := "%s / %s" % [_mmss(scene["now"]), _mmss(duration)]
+	var clock := "%s / %s" % [_mmss(scene["now"]), _mmss(scene["duration"])]
 	if not narrow:
 		clock += tr("   ·   SPEED %d%%") % roundi(scene["speed"] * 100.0)
-	D.text(self, Vector2(w - 76, 66), clock,
+	D.text(on, Vector2(w - 76, 66), clock,
 		15, D.MUTED, "right", "top", false, D.condensed())
 
 
-func _draw_callout() -> void:
+func _draw_top(on: CanvasItem, _on_shapes: Shapes) -> void:
+	if scene.get("meter", -1.0) >= 0.0:
+		_draw_meter(on, Rect2(22, 100, 190, 10), scene["meter"])
+	_draw_callout(on)
+
+
+func _draw_callout(on: CanvasItem) -> void:
 	## "50 IN A ROW", "x3", "FULL COMBO": lands big, settles, then fades, under the title.
 	var callout: Dictionary = scene.get("callout", {})
 	if callout.is_empty():
@@ -1589,26 +1717,26 @@ func _draw_callout() -> void:
 	var tint: Color = callout["color"]
 	# A soft dark strip behind it, so it reads over the notes, fading out to both sides.
 	var dark := Color(D.BG, 0.72 * alpha)
-	D.gradient_rect(self, Rect2(at.x - half, at.y - 26, half, 52), Color(D.BG, 0.0), dark, true)
-	D.gradient_rect(self, Rect2(at.x, at.y - 26, half, 52), dark, Color(D.BG, 0.0), true)
-	D.glow_text(self, at, callout["text"], px_size, Color(D.mix(tint, Color.WHITE, 0.35), alpha), "center", "middle",
+	D.gradient_rect(on, Rect2(at.x - half, at.y - 26, half, 52), Color(D.BG, 0.0), dark, true)
+	D.gradient_rect(on, Rect2(at.x, at.y - 26, half, 52), dark, Color(D.BG, 0.0), true)
+	D.glow_text(on, at, callout["text"], px_size, Color(D.mix(tint, Color.WHITE, 0.35), alpha), "center", "middle",
 		D.display(), 1.5, Color(tint, 1.0))
 
 
-func _draw_meter(r: Rect2, health: float) -> void:
+func _draw_meter(on: CanvasItem, r: Rect2, health: float) -> void:
 	## The fail meter: red when nearly empty, amber in the middle, green when full.
 	var low := health < 0.25
 	var red: Color = D.judgement_color("miss")
 	var amber: Color = D.judgement_color("good")
-	D.box(self, r.grow(2.0), Color(D.SURFACE_HI, 0.9), 6, Color(D.LINE, 0.8), 1)
+	D.box(on, r.grow(2.0), Color(D.SURFACE_HI, 0.9), 6, Color(D.LINE, 0.8), 1)
 	var color: Color = red.lerp(amber, clampf(health / 0.5, 0.0, 1.0)) if health <= 0.5 \
 		else amber.lerp(D.GOOD, (health - 0.5) / 0.5)
 	if health > 0.0:
-		D.box(self, Rect2(r.position, Vector2(maxf(r.size.y, r.size.x * health), r.size.y)), color, 5)
+		D.box(on, Rect2(r.position, Vector2(maxf(r.size.y, r.size.x * health), r.size.y)), color, 5)
 	if low:  # a pulsing red edge
 		var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 1000.0 * TAU * 2.0)
-		draw_rect(r.grow(3.0), Color(red, 0.4 + 0.6 * pulse), false, 2.0)
-		D.text(self, Vector2(r.end.x + 10, r.get_center().y), tr("LOW"), 12, red, "left", "middle", true)
+		on.draw_rect(r.grow(3.0), Color(red, 0.4 + 0.6 * pulse), false, 2.0)
+		D.text(on, Vector2(r.end.x + 10, r.get_center().y), tr("LOW"), 12, red, "left", "middle", true)
 
 
 static func _mmss(t: float) -> String:

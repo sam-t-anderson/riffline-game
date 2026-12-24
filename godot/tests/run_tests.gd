@@ -22,6 +22,7 @@ const PadLights := preload("res://scripts/pad_lights.gd")
 const LedOut := preload("res://scripts/led_out.gd")
 const SongMedia := preload("res://scripts/song_media.gd")
 const Playfield := preload("res://scripts/playfield.gd")
+const Layer := preload("res://scripts/layer.gd")
 const DeviceScale := preload("res://scripts/device_scale.gd")
 const StageFx := preload("res://scripts/stage_fx.gd")
 const Setlists := preload("res://scripts/setlists.gd")
@@ -91,6 +92,7 @@ func _initialize() -> void:
 	test_step_passing()
 	test_fan()
 	test_visible_notes()
+	test_layers()
 	test_device_scale()
 	test_even_volume()
 	test_count_in()
@@ -623,7 +625,34 @@ func test_visible_notes() -> void:
 	check(field._visible(105.0, 105.01).has(notes[1000]), "a six-second note is still there five seconds in")
 	field.scene["targets"] = [{"t": 0.0, "d": 30.0}]
 	check(field._visible(29.0, 31.0).size() == 1, "a new list of notes is measured again")
+	field.scene = {"now": 10.0, "targets": []}
+	for i in 60:  # (two notes at a time, and some have been played)
+		field.scene["targets"].append({"t": 9.0 + (i / 2) * 0.5, "d": 0.1, "state": "hit" if i / 2 == 3 else "pending", "label": str(i)})
+	var next: Array = field._next_groups(4).map(func(g: Array) -> String: return "+".join(g.map(func(t: Dictionary) -> String: return t["label"])))
+	check(next == ["4+5", "8+9", "10+11", "12+13"], "the next notes: together where they sound together, without the ones played")
+	field.scene["targets"] = [{"t": 45.0, "d": 0.1, "state": "pending", "label": "far off"}]
+	check(field._next_groups(4).is_empty(), "nothing to announce when the next note is over half a minute away")
 	field.free()
+
+
+func test_layers() -> void:
+	## A part of the picture is drawn again when what it depends on has changed, and only then.
+	var Look := load("res://scripts/draw.gd")
+	var layer := Layer.new()
+	var paint := func(_on: Control, _shapes: RefCounted, _name: String) -> void: pass
+	var drawn := func(what: Array, name: String) -> String:
+		layer.keep(what, paint.bind(name))
+		layer.done()
+		return layer._paint.get_bound_arguments()[0]
+	check(drawn.call([1, {"a": 2}], "first") == "first" and layer.visible, "a layer is drawn")
+	check(drawn.call([1, {"a": 2}], "the same") == "first", "and kept while it would look the same")
+	check(drawn.call([1, {"a": 3}], "changed") == "changed", "and drawn again when something it depends on changes")
+	Look.high_contrast = not Look.high_contrast
+	check(drawn.call([1, {"a": 3}], "other colours") == "other colours", "or the colours do")
+	Look.high_contrast = not Look.high_contrast
+	layer.done()
+	check(not layer.visible, "a layer nobody asked for is hidden")
+	layer.free()
 
 
 func test_progress() -> void:

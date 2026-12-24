@@ -126,7 +126,8 @@ static var on_text := Callable()  ## tests: called with everything written on th
 
 
 static func text(ci: CanvasItem, pos: Vector2, s: String, size: int, color: Color, align := "left",
-		valign := "top", bold := false, f: Font = null) -> void:
+		valign := "top", bold := false, f: Font = null, over: Shapes = null) -> void:
+	## `over`: it goes on top of what these have been given so far (they draw it, when it's time).
 	if f == null:
 		f = font(bold)
 	var w := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
@@ -142,7 +143,10 @@ static func text(ci: CanvasItem, pos: Vector2, s: String, size: int, color: Colo
 		y = pos.y + (ascent - descent) / 2.0
 	elif valign == "bottom":
 		y = pos.y - descent
-	ci.draw_string(f, Vector2(x, y), s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
+	if over:
+		over.words(Rect2(x, y - ascent, w, ascent + descent).grow(2.0), f, Vector2(x, y), s, size, color)
+	else:
+		ci.draw_string(f, Vector2(x, y), s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
 	if on_text.is_valid():
 		on_text.call(ci, s, Rect2(x, y - ascent, w, ascent + descent))
 
@@ -204,12 +208,10 @@ static func glow_line(ci: CanvasItem, a: Vector2, b: Vector2, color: Color, widt
 	ci.draw_line(a, b, color, width, true)
 
 
-static func gem(ci: CanvasItem, rect: Rect2, color: Color, radius: int, fade := 1.0) -> void:
+static func gem(shapes: Shapes, rect: Rect2, color: Color, radius: int, fade := 1.0) -> void:
 	## A note on a highway: flat and matte like the drums' circles (note_disc). One solid colour
 	## inside a darker edge of the same colour, no highlights, and a thin dark gap round it.
-	var rim := clampf(rect.size.y * 0.13, 1.5, 3.5)
-	box(ci, rect.grow(1.5), Color(BG, 0.9 * fade), radius + 1)
-	box(ci, rect, Color(mix(color, BG, 0.06), fade), radius, Color(mix(color, BG, 0.45), fade), roundi(rim))
+	shapes.gem(rect, color, radius, roundi(clampf(rect.size.y * 0.13, 1.5, 3.5)), fade)
 
 
 static func band(ci: CanvasItem, near: PackedVector2Array, far: PackedVector2Array, near_color: Color,

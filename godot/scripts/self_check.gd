@@ -148,15 +148,24 @@ func _on_a_phone(midi: bool) -> void:
 	var play: Control = main.show_play(Songs.load_song("res://songs/demo", "builtin"), "drums")
 	main.transport.seek(0.0)
 	main.transport.play()
+	# The song's time has to go with the sound that's made. That can fall behind the clock itself: a simulated phone draws
+	# with the same processor that makes its sound, and loses up to an eighth of it.
+	var counter := AudioEffectCapture.new()
+	AudioServer.add_bus_effect(0, counter)
+	var made := func() -> float: return (counter.get_pushed_frames() + counter.get_discarded_frames()) / AudioServer.get_mix_rate()
 	await get_tree().create_timer(1.0).timeout
 	var frames := Engine.get_frames_drawn()
 	var from: float = main.transport.now()
+	var sound: float = made.call()
 	var since := Time.get_ticks_usec()  # (a timer runs behind on a phone too slow to draw)
 	await get_tree().create_timer(3.0).timeout
 	var took := (Time.get_ticks_usec() - since) / 1e6
 	var moved: float = main.transport.now() - from
-	check("playing the demo", play.targets.size() > 0 and absf(moved - took) < 0.3, "%d drum notes, %.2f s of the song in %.2f s, %d pictures a second" % [
-		play.targets.size(), moved, took, roundi((Engine.get_frames_drawn() - frames) / took)])
+	sound = made.call() - sound
+	AudioServer.remove_bus_effect(0, AudioServer.get_bus_effect_count(0) - 1)
+	check("playing the demo", play.targets.size() > 0 and absf(moved - sound) < 0.3 and sound > took * 0.8,
+		"%d drum notes, %.2f s of the song and %.2f s of sound in %.2f s, %d pictures a second" % [
+		play.targets.size(), moved, sound, took, roundi((Engine.get_frames_drawn() - frames) / took)])
 	RenderingServer.render_loop_enabled = false  # how long the game itself works on a picture, whatever draws it
 	await get_tree().create_timer(2.5).timeout
 	check("the game's own work", true, "at most %.1f ms a picture on drums" % (Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0))

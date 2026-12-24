@@ -5059,8 +5059,8 @@ msgstr "楽曲解析ツールをダウンロード中：%s / %s"
 
 #: screens/settings_screen.gd
 #, c-format
-msgid "Download the song analyser for your graphics card (%s): about a third faster"
-msgstr "GPU版の楽曲解析ツールをダウンロード（%s）：約3割高速"
+msgid "Download the song analyser for your graphics card (%s): about twice as fast"
+msgstr "GPU版の楽曲解析ツールをダウンロード（%s）：約2倍の速さ"
 
 #: screens/settings_screen.gd
 #, c-format

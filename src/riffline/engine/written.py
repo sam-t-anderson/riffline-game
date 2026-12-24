@@ -459,7 +459,7 @@ def make_song(path: str | Path, out_dir: str | Path, use: dict[str, list[int]] |
     from . import band
     from .analysis import detect_key, make_sections
     from .chords import recognise_chords
-    from .decode import write_ogg
+    from .decode import Writer, write_ogg
     from .loudness import measure
     from .structure import structure_sections
 
@@ -543,9 +543,11 @@ def make_song(path: str | Path, out_dir: str | Path, use: dict[str, list[int]] |
 
     report("Writing audio", 0.75)
     out_dir.mkdir(parents=True, exist_ok=True)
-    write_ogg(out_dir / "mix.ogg", mix, band.SR)
-    for name, y in stems.items():
-        write_ogg(out_dir / "stems" / f"{name}.ogg", y, band.SR)
+    with Writer() as files:
+        files.write(out_dir / "mix.ogg", mix, band.SR)
+        for name, y in stems.items():
+            files.write(out_dir / "stems" / f"{name}.ogg", y, band.SR)
+        files.finish()
     loudness = measure(mix, band.SR)
     if loudness:
         chart["audio"]["loudness"] = loudness
