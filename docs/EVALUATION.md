@@ -308,6 +308,11 @@ It has a price where the player plays exactly what's on the recording, since the
 recordings' own guitarists, bassists and singers as the players and the loudspeakers 6 dB down, 92% of the chords count (98%
 before), 79% of the single notes (79%), 59% of the bass notes (46%) and 88% of the sung ones on Easy (69%).
 
+A low string used to sound like a new pluck at every swing (238 false attacks for 125 plucks of a clean synthesized bass, now 8).
+In lines of such notes with known mistakes 7 of 303 wrong notes and 2 of 221 skipped ones counted, and now none does; with
+a less regular tone, down to a low B, 10 of 297 and 4 of 244, now 7 and 2, for 10 fewer right ones of 3,299. On the
+separated basses of two real songs 520 of 606 notes count as before, and a semitone off 57 of 584 (62 before).
+
 The rooms are calculated, not recorded, and all of them are small. Nobody has tried it at home yet.
 
 `scripts/measure_ears.py` does all this again (its loudspeakers play the demo song, or any other that's been analysed), and

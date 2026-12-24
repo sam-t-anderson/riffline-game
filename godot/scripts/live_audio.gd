@@ -377,6 +377,7 @@ func listen_with(with: RefCounted) -> void:
 	ear = with
 	ear.gate = threshold
 	ear.begin = _written
+	ear.swing = 1.0 / lowest_hz()
 	ear.start(mix_rate)
 	ear.room.begin_with(_rooms.get(_room_of(ear), {}))
 	_follow_the_song()
