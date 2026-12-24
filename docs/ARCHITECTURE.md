@@ -626,15 +626,28 @@ clock time a chunk turns up can be tens of milliseconds out.
 `godot/scripts/draw.gd` holds the palette (near-black violet stage, magenta-to-coral for the
 main action, cyan and gold accents), the Barlow fonts (Barlow Condensed ExtraBold Italic for
 the logo, headings, scores and judgements) and drawing helpers (glowing text and lines,
-gradients, gems and pads). Drum notes are flat, matte circles (`note_disc`) that land on the
-outline drawn on their drum (`note_target`): no highlights or reflections. Circles and strips are
-cached shapes the engine stretches, because building them point by point every frame is
-slow in script. `ui.gd` turns them into the theme every screen uses:
+gradients and gems). Drum notes are flat, matte circles (`note_disc`) that land on the
+outline drawn on their drum (`note_target`): no highlights or reflections. `ui.gd` turns them into the theme
+every screen uses:
 slanted buttons that light up on hover and focus, glass panels, pill toggles and matching
 pop-up windows. `backdrop.gd` is the stage behind every screen (spotlight beams, dust, a
 vignette), dimmed while playing and still with "Reduce motion". While you play it follows
 `stage_fx.gd`: the beams rise with the multiplier and swell on the beat (never more than three
 times a second), and callouts mark multipliers, streaks and a full combo.
+
+**Many at a time.** The Compatibility renderer sends only rectangles and shapes of up to four points together. For every
+circle, smooth line, polygon or rounded box, the graphics driver makes a new shape in every picture, which is what kept
+phones busy on the drum and pad screens (400 to 550 draw calls a picture; now 60 to 105, in a third to a sixth of the time).
+So, where there are many:
+* `shapes.gd` draws circles and smooth lines from two shapes that are made once; a shader (`shapes.gdshader`) puts
+  them in place. Call `flush()` before drawing anything else over them.
+* `pads.gd` draws a controller's 64 pads as one shape that's made once for their size; the same shader
+  colours them. Their names are only drawn again when they change.
+* `draw.gd`'s `shaded()` draws a quad with a colour at each corner as two shapes of four points.
+
+They must look exactly like the engine's own shapes: `tests/check_shapes.gd` compares both, pixel by pixel (GitHub runs
+it too). `tests/measure_drawing.gd` says how long a picture takes on each screen, and what of it is the stage, the
+playfield, the scripts and the graphics driver. Both need a window.
 
 ### Instruments of different sizes
 * **Keyboards**: 25, 32, 37, 49, 61, 76 or 88 keys. The highway always shows the

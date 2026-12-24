@@ -36,6 +36,7 @@ const FONT_BOLD := preload("res://assets/fonts/Barlow-Bold.ttf")
 const FONT_CONDENSED := preload("res://assets/fonts/BarlowCondensed-Bold.ttf")
 const FONT_DISPLAY := preload("res://assets/fonts/BarlowCondensed-ExtraBoldItalic.ttf")
 const Words := preload("res://scripts/words.gd")
+const Shapes := preload("res://scripts/shapes.gd")
 
 ## Menus in a language Barlow hasn't the letters for: Noto Sans, as heavy and as narrow as the Barlow it stands in for
 ## (see set_fallbacks). Only for such a language: a fallback font makes every line as tall as its own (Godot takes the
@@ -95,8 +96,6 @@ static func set_contrast(on: bool) -> void:
 	LINE = Color8(168, 152, 225) if on else LINE_USUAL
 	MULTIPLIER_COLORS = [MUTED, MUTED, ACCENT2, GOLD, ACCENT]
 static var _box: StyleBoxFlat
-static var _circles := {}  ## unit circles by number of points
-static var _fans := {}  ## triangle indices for filling them
 static var _strips := {}  ## triangle indices for band(), by length
 
 
@@ -178,14 +177,24 @@ static func glow_text(ci: CanvasItem, pos: Vector2, s: String, size: int, color:
 
 static func gradient_quad(ci: CanvasItem, pts: PackedVector2Array, near: Color, far: Color) -> void:
 	## A quad (near edge first: pts[0], pts[3]; far edge: pts[1], pts[2]) shaded from near to far.
-	ci.draw_polygon(pts, PackedColorArray([near, far, far, near]))
+	shaded(ci, pts, near, far, far, near)
+
+
+static func shaded(ci: CanvasItem, p: PackedVector2Array, a: Color, b: Color, c: Color, d: Color) -> void:
+	## A quad (not one that folds inwards) with a colour at each corner: draw_polygon's picture, cut into triangles where
+	## it cuts them, but drawn in one go with others like it (draw_polygon has the graphics driver make a new shape for
+	## each, every time). Both have four points, the last one twice: another number would start a new batch.
+	ci.draw_primitive(PackedVector2Array([p[0], p[1], p[3], p[3]]), PackedColorArray([a, b, d, d]), PackedVector2Array())
+	ci.draw_primitive(PackedVector2Array([p[1], p[2], p[3], p[3]]), PackedColorArray([b, c, d, d]), PackedVector2Array())
 
 
 static func gradient_rect(ci: CanvasItem, rect: Rect2, top: Color, bottom: Color, horizontal := false) -> void:
 	var p := PackedVector2Array([rect.position, Vector2(rect.end.x, rect.position.y), rect.end,
 		Vector2(rect.position.x, rect.end.y)])
-	var c := PackedColorArray([top, bottom, bottom, top]) if horizontal else PackedColorArray([top, top, bottom, bottom])
-	ci.draw_polygon(p, c)
+	if horizontal:
+		shaded(ci, p, top, bottom, bottom, top)
+	else:
+		shaded(ci, p, top, top, bottom, bottom)
 
 
 static func glow_line(ci: CanvasItem, a: Vector2, b: Vector2, color: Color, width := 2.0, glow := 1.0) -> void:
@@ -228,73 +237,21 @@ static func band(ci: CanvasItem, near: PackedVector2Array, far: PackedVector2Arr
 	RenderingServer.canvas_item_add_triangle_array(ci.get_canvas_item(), indices, pts, colors)
 
 
-static func note_disc(ci: CanvasItem, rect: Rect2, color: Color, fade := 1.0, open := false) -> void:
+static func note_disc(shapes: Shapes, rect: Rect2, color: Color, fade := 1.0, open := false) -> void:
 	## A drum note: a flat, matte circle (an ellipse where the floor is tilted). One solid colour
 	## inside a darker edge of the same colour, with no highlights, so it never looks like glass or
 	## metal; a thin dark gap round it keeps quick notes apart where they overlap. `open`: a ring, for
 	## an open hi-hat.
-	fill_ellipse(ci, rect.grow(maxf(1.5, rect.size.x * 0.03)), Color(BG, 0.9 * fade))
-	fill_ellipse(ci, rect, Color(mix(color, BG, 0.45), fade))
-	fill_ellipse(ci, Rect2(rect.get_center() - rect.size * 0.41, rect.size * 0.82), Color(mix(color, BG, 0.06), fade))
+	shapes.fill(rect.grow(maxf(1.5, rect.size.x * 0.03)), Color(BG, 0.9 * fade))
+	shapes.fill(rect, Color(mix(color, BG, 0.45), fade))
+	shapes.fill(Rect2(rect.get_center() - rect.size * 0.41, rect.size * 0.82), Color(mix(color, BG, 0.06), fade))
 	if open:
-		fill_ellipse(ci, Rect2(rect.get_center() - rect.size * 0.24, rect.size * 0.48), Color(mix(BG, color, 0.1), fade))
+		shapes.fill(Rect2(rect.get_center() - rect.size * 0.24, rect.size * 0.48), Color(mix(BG, color, 0.1), fade))
 
 
-static func note_target(ci: CanvasItem, rect: Rect2, color: Color, lit := 0.0) -> void:
+static func note_target(shapes: Shapes, rect: Rect2, color: Color, lit := 0.0) -> void:
 	## Where a drum note lands: an outline it fills exactly, at the moment to play it.
-	stroke_ellipse(ci, rect, Color(color, 0.55 + 0.45 * lit), 2.0 + lit)
-
-
-static func pad(ci: CanvasItem, rect: Rect2, color: Color, lit: float, pressed := false, radius := 8) -> void:
-	## A silicone pad: a dark well and the pad, matte, lit in `color` by `lit` (0..1).
-	box(ci, rect.grow(2), Color(0, 0, 0, 0.5), radius + 2)
-	if lit > 0.05:
-		box(ci, rect.grow(rect.size.x * 0.14), Color(color, 0.2 * lit), radius + 8)
-	var body := mix(Color8(30, 26, 46), color, lit)
-	box(ci, rect, mix(body, Color.BLACK, 0.3), radius)
-	box(ci, Rect2(rect.position, Vector2(rect.size.x, rect.size.y * 0.9)), body, radius)
-	box(ci, rect, Color(0, 0, 0, 0), radius, Color.WHITE if pressed else Color(mix(body, Color.WHITE, 0.4), 0.7), 3 if pressed else 1)
-
-
-static func ellipse(rect: Rect2, segments := 0) -> PackedVector2Array:
-	## Points around an ellipse; enough of them that big ones stay round.
-	return _ring(rect, segments, false)
-
-
-static func _ring(rect: Rect2, segments: int, closed: bool) -> PackedVector2Array:
-	## The unit circle (made once per size) stretched into `rect` by the engine: several drawn
-	## every frame for each drum, so building them point by point in script is too slow on phones.
-	if segments <= 0:
-		segments = snappedi(clampi(int((rect.size.x + rect.size.y) * 0.3), 12, 96), 4)  # within 0.1 px of round
-	var key := segments * 2 + int(closed)
-	if not _circles.has(key):
-		var pts := PackedVector2Array()
-		for i in segments + int(closed):
-			pts.append(Vector2.from_angle(TAU * (i % segments) / segments))
-		_circles[key] = pts
-	return Transform2D(Vector2(rect.size.x / 2.0, 0), Vector2(0, rect.size.y / 2.0), rect.get_center()) \
-		* (_circles[key] as PackedVector2Array)
-
-
-static func fill_ellipse(ci: CanvasItem, rect: Rect2, color: Color) -> void:
-	if rect.size.x < 1.0 or rect.size.y < 1.0:
-		return
-	var pts := _ring(rect, 0, false)
-	var n := pts.size()
-	if not _fans.has(n):  # ready-made triangles: draw_colored_polygon would work them out every time
-		var made := PackedInt32Array()
-		for i in range(1, n - 1):
-			made.append_array(PackedInt32Array([0, i, i + 1]))
-		_fans[n] = made
-	RenderingServer.canvas_item_add_triangle_array(ci.get_canvas_item(), _fans[n], pts, PackedColorArray([color]))
-	if color.a > 0.25:
-		ci.draw_polyline(_ring(rect, 0, true), color, 1.0, true)  # an anti-aliased edge: polygons alone are jagged
-
-
-static func stroke_ellipse(ci: CanvasItem, rect: Rect2, color: Color, width := 2.0) -> void:
-	if rect.size.x < 1.0 or rect.size.y < 1.0:
-		return
-	ci.draw_polyline(_ring(rect, 0, true), color, width, true)
+	shapes.stroke(rect, Color(color, 0.55 + 0.45 * lit), 2.0 + lit)
 
 
 static func box(ci: CanvasItem, rect: Rect2, color: Color, radius := 6, border := Color(0, 0, 0, 0),
@@ -336,7 +293,7 @@ static func ease_out(t: float) -> float:
 	return 1.0 - (1.0 - c) * (1.0 - c) * (1.0 - c)
 
 
-static func hit_effect(ci: CanvasItem, shape: Rect2, color: Color, judgement: String, age: float) -> void:
+static func hit_effect(ci: CanvasItem, shapes: Shapes, shape: Rect2, color: Color, judgement: String, age: float) -> void:
 	## What a hit looks like, around `shape` (a note's or a drum's ellipse): a soft
 	## flash, a crisp ring that eases outwards and thins, and sparks for the best hits.
 	## A miss gets a short red pulse instead. `age` is seconds since the hit.
@@ -348,19 +305,21 @@ static func hit_effect(ci: CanvasItem, shape: Rect2, color: Color, judgement: St
 	var r := shape.size / 2.0
 	if judgement == "miss":
 		var pulse := Color(Color8(255, 110, 110), 0.55 * (1.0 - t))
-		stroke_ellipse(ci, Rect2(c - r * 1.05, r * 2.1), pulse, 3.0)
+		shapes.stroke(Rect2(c - r * 1.05, r * 2.1), pulse, 3.0)
+		shapes.flush()
 		return
 	var best := judgement == "perfect"
 	var tint := color.lerp(Color.WHITE, 0.35 if best else 0.1)
 	# Flash: two soft layers that fade fast.
 	var flash := 1.0 - ease_out(t * 2.2)
 	if flash > 0.0:
-		fill_ellipse(ci, Rect2(c - r * 1.25, r * 2.5), Color(tint, 0.18 * flash))
-		fill_ellipse(ci, Rect2(c - r * 0.85, r * 1.7), Color(tint, 0.3 * flash))
+		shapes.fill(Rect2(c - r * 1.25, r * 2.5), Color(tint, 0.18 * flash))
+		shapes.fill(Rect2(c - r * 0.85, r * 1.7), Color(tint, 0.3 * flash))
 	# Ring.
 	var grow := 1.0 + ease_out(t) * minf(0.9 if best else 0.6, 34.0 / maxf(1.0, r.x))
 	var ring := Rect2(c - r * grow, r * 2.0 * grow)
-	stroke_ellipse(ci, ring, Color(tint, 1.0 - t), lerpf(5.0 if best else 3.5, 1.0, t))
+	shapes.stroke(ring, Color(tint, 1.0 - t), lerpf(5.0 if best else 3.5, 1.0, t))
+	shapes.flush()
 	# Sparks: thrown outwards at uneven angles and speeds, burning out as they go.
 	if judgement != "good":
 		var reach := ease_out(t)
