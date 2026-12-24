@@ -126,6 +126,7 @@ func _all() -> void:
 	await _older_review()
 	await _newest_review()
 	await _lost_sound()
+	await _whole_sound()
 	await _away()
 	await _delay_put_right()
 
@@ -1994,6 +1995,30 @@ func _newest_review() -> void:
 	plugin.free()
 	check(not inputs.any(func(i): return i in ["midi-drums", "midi-other"]), "band mode's players start with inputs that can be told apart (%s)" % [inputs])
 	main.show_menu()
+
+
+func _whole_sound() -> void:
+	## What the test player plays reaches the game whole: a single sample missing is a click, and a click in a string that
+	## rings is one more pluck.
+	var live: Node = main.live_audio
+	var player: AudioStreamGeneratorPlayback = live.start_virtual(load("res://scripts/playtest.gd").BUFFER_SECONDS)
+	var alone := [0, 0, 0.0, 0.0]  # samples, those missing by themselves, the last two
+	live.on_sound = func(buf, _at, _song):
+		for v: Vector2 in buf:
+			alone[1] += int(v.x > 0.1 and alone[3] < 0.1 and alone[2] > 0.1)
+			alone[2] = alone[3]
+			alone[3] = v.x
+		alone[0] += buf.size()
+	var until := Time.get_ticks_msec() + 1000
+	while Time.get_ticks_msec() < until:
+		var steady := PackedVector2Array()
+		steady.resize(player.get_frames_available())
+		steady.fill(Vector2(0.5, 0.5))
+		player.push_buffer(steady)
+		await process_frame
+	check(alone[0] > live.mix_rate * 0.4 and alone[3] > 0.1 and alone[1] == 0, "the test player's sound has no clicks (%d in %d samples)" % [alone[1], alone[0]])
+	live.on_sound = Callable()
+	live.stop()
 
 
 func _lost_sound() -> void:

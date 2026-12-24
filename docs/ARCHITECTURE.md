@@ -391,7 +391,9 @@ knows what's due, so it asks "did *this* just start?". `string_input.gd` does it
 Tune asks the same about the string it's waiting for.
 
 * `string_ear.gd` finds attacks by how much that's new appears all over the spectrum at once, 200 times a second, and
-  measures every note's level just before and after each, so that what was ringing can be taken off.
+  measures every note's level just before and after each, so that what was ringing can be taken off. It looks at 21 ms
+  at a time, and a low string takes longer than that to swing once: so on a bass an attack also has to bring something
+  that wasn't there at any moment of the string's last swing.
 * `note_check.gd` turns that into nine signs for a note or chord that's due: how much of what's new are its overtones,
   next to the notes beside it and to the likeliest of all, whether its own pitch is there or only a relative's, and so
   on. Small decision trees weigh them up (`note_check_weights.gd`, learned from real recordings by
@@ -438,6 +440,10 @@ the player's own voice against the song's, then 0.28 s, the loudspeakers. So the
 and goes along with a change of 8 ms or more, as long as the delay is one the game found itself. When a while of song
 goes by with no loudspeakers heard (headphones, a cable), a delay it found beside them is set aside
 (`Calibration.set_aside`): otherwise every note would be judged that much early.
+
+The test player's strings and voice go through a buffer that holds more than the silent audio driver takes at once (4096
+samples). Its first one held 4095, so a sample was missing every 93 ms, and each of those clicks in a ringing string could
+pass for a pluck.
 
 The test plays beside loudspeakers (`playtest.gd`, `guitar-late` and the like) hold the song back exactly 100 ms on its
 way to the microphone. They used to keep whatever more the first moments left, up to one buffer (93 ms), for the whole

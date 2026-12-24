@@ -38,6 +38,7 @@ const Harmony := preload("res://scripts/harmony.gd")
 const GuideTone := preload("res://scripts/guide_tone.gd")
 const Passage := preload("res://scripts/passage.gd")
 const NoteCheck := preload("res://scripts/note_check.gd")
+const StringEar := preload("res://scripts/string_ear.gd")
 const PartSound := preload("res://scripts/part_sound.gd")
 const ByEar := preload("res://scripts/by_ear.gd")
 const MidiExport := preload("res://scripts/midi_export.gd")
@@ -1227,6 +1228,31 @@ func test_string_ears() -> void:
 	events = range(8).map(func(i): return [0.5 + i * 0.3, line[i], 0.5, 0.2])
 	var low := range(8).map(func(i): return Targets._target(events[i][0], 0.3, "note", [Targets._part(line[i], 0, 0)], "", ""))
 	check(_judged(_played(events, 3.5, true), "bass", low, [28, 33, 38, 43]).count(true) >= 7, "a bass down to its open E")
+	# A low D swings 37 times a second, slower than the ear looks: each swing mustn't sound like one more pluck.
+	var plucked := []
+	for i in 4:
+		plucked.append(0.3 + i * 0.6)
+	var ringing := PackedFloat32Array()
+	ringing.resize(44100 * 3)
+	for at in plucked:
+		var d := _pluck(36.71, 44100.0, 0.9)
+		for i in mini(d.size(), ringing.size() - int(at * 44100)):
+			ringing[int(at * 44100) + i] += d[i] * 0.15 * minf(1.0, i / 130.0) * minf(1.0, (d.size() - i) / 900.0)
+	var live: Node = load("res://scripts/live_audio.gd").new()
+	live.profile = "bass"
+	live.mix_rate = 44100.0
+	live._ring.resize(live.RING)
+	live.listen_for([26, 33, 38, 43])
+	var ear := StringEar.new()
+	live.listen_with(ear)
+	var heard := {}
+	for from in range(0, ringing.size() - 735, 735):
+		live.hear(PackedVector2Array(Array(ringing.slice(from, from + 735)).map(func(v): return Vector2(v, v))), int((from + 735) / 44.1 * 1e3))
+		for attack in ear.attacks:
+			heard[snappedf(ear.sample_of(attack) / 44100.0, 0.01)] = true
+	live.free()
+	check(plucked.all(func(at): return heard.keys().any(func(h): return absf(h - at) < 0.03)) and heard.size() <= 5,
+		"a low string that rings on is plucked 4 times, not at every swing (%d heard)" % heard.size())
 	var noise := PackedFloat32Array()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5  # (of 16 notes, bursts of noise hit 2 on average and never more than 4)
