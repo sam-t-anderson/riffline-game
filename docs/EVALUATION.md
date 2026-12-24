@@ -89,8 +89,8 @@ references sit an octave from the sounding bass; the any-octave score is the one
 
 On BabySlakh the drum model found under a third of the hi-hats. Its hi-hat thresholds (0.7, chosen when it was
 trained, on drum recordings) were too strict for the fainter hi-hats in drums separated from a full mix: what it
-called a hi-hat was mostly right (precision 74), but it missed most (recall 30). The thresholds are now 0.4 at most
-(`drum_model.HIHAT_THRESHOLD`). Hi-hat F1, the drum model's hits taken from each song's separated drums (the same as
+called a hi-hat was mostly right (precision 74), but it missed most (recall 30). The thresholds went down to 0.4 (0.5
+since real mixes were measured, below). Hi-hat F1, the drum model's hits taken from each song's separated drums (the same as
 the whole analysis gives: 37.6 both ways, before):
 
 | Hi-hat threshold | BabySlakh (19 with hi-hats) | precision | recall | ±140 ms (the game's) | demo song |
@@ -105,8 +105,34 @@ the whole analysis gives: 37.6 both ways, before):
 Chosen on one half of BabySlakh and scored on the other, the best threshold was 0.25 or 0.3 both ways (35.6 → 65.2
 and 39.8 → 63.8). 0.4 is the more careful choice: most of the gain, a little more precision, and the demo song's
 clean mix (where the extra hits are wrong ones) gives up 2 rather than 4. Kick, snare, toms and cymbals don't change.
-Not measured here: real mixes (STAR Drums, Tiny AAM weren't on the machine). Retraining the model on full mixes
-would need its training data again.
+Retraining the model on full mixes would need its training data again.
+
+### Hi-hats and cymbals in real mixes (December 2026)
+
+STAR Drums' preview has four songs whose other instruments are real recordings, Tiny AAM 20 songs put together from
+sampled instruments (19 with drums). In both, most of what was wrong with the cymbals was one mistake: the model takes a
+ride for a hi-hat. A song whose drummer keeps time on the ride had hundreds of hi-hats nobody plays, and next to no ride.
+
+Two things tell them apart, and only over a passage, not hit by hit: how much the model thinks of a ride at all, and
+how the sound over 7 kHz rings on until the next hit. Now (`drum_model.tell_rides`), where over three seconds both speak
+for a ride, the hi-hats there are one. F1 within 50 ms, from the drums separated out of each mix:
+
+| | STAR hi-hat | STAR cymbals | Tiny AAM hi-hat | Tiny AAM cymbals |
+|---|---|---|---|---|
+| hi-hats from 0.4 (before) | 76.3 | 56.4 | 68.5 | 31.5 |
+| hi-hats from 0.5 | 78.2 | 56.4 | 70.7 | 31.5 |
+| 0.4, and rides told | 75.8 | 55.0 | 79.3 | 44.7 |
+| **0.5, and rides told** | **78.0** | **58.8** | **80.7** | **46.4** |
+| 0.5, by the model alone | 76.1 | 54.5 | 77.0 | 44.1 |
+
+* **No song got worse** in its hi-hats, and one in its cymbals (88 → 86); eight of Tiny AAM's 19 gained 5 points or more.
+* **How sure this is.** The settings were chosen with both sets in view, and a wide range around them does about as well.
+  Settings chosen on Tiny AAM alone go further (hi-hat 81.6, cymbals 56.3) but spoil the one STAR song with a ride in it
+  (cymbals over the four songs 56.4 → 41.5): real drums have open hi-hats that ring as well. The ones kept are the most
+  that helps both.
+* **0.5 rather than 0.4** costs BabySlakh's hi-hats (62.3 → 57.9, rides not told; it wasn't on the machine any more) and
+  the demo song's gain one. BabySlakh is played by a sampler from MIDI; the real mixes decided.
+* **Still weak:** crashes among other cymbals, and a hi-hat and a ride played at once.
 
 ### Whole imports with the full analyser (December 2026)
 
