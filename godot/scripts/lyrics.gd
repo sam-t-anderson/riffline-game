@@ -1,6 +1,8 @@
 ## Lyrics as they're written: which words have a space between them, and which way the line runs.
 extends RefCounted
 
+const Words := preload("res://scripts/words.gd")
+
 
 static func spaced(before: String, after: String) -> bool:
 	## Japanese and Chinese are written without spaces. (The analyser splits them the same way: engine/text.py.)
@@ -12,6 +14,12 @@ static func line(words: Array) -> String:
 	for w in words:
 		out += (" " if out != "" and spaced(out, w) else "") + str(w)
 	return out
+
+
+static func saved(times: String) -> String:
+	## What to tell the player once the analyser has lined new lyrics up (`times`: engine/lyrics.py attach).
+	return Words.t("Lyrics saved. The words weren't recognised in the singing, so they're spread evenly over it.") if times == "spread" \
+		else Words.t("Lyrics saved.")
 
 
 static func right_to_left(text: String) -> bool:

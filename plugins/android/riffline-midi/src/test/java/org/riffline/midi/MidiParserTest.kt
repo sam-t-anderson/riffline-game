@@ -5,7 +5,11 @@ import org.junit.Test
 
 class MidiParserTest {
     private val events = mutableListOf<Triple<Boolean, Int, Int>>()
-    private val parser = MidiParser { on, note, velocity -> events.add(Triple(on, note, velocity)) }
+    private val channels = mutableListOf<Int>()
+    private val parser = MidiParser { on, note, velocity, channel ->
+        events.add(Triple(on, note, velocity))
+        channels.add(channel)
+    }
 
     private fun feed(vararg bytes: Int) = parser.feed(ByteArray(bytes.size) { bytes[it].toByte() })
 
@@ -19,6 +23,8 @@ class MidiParserTest {
     fun anyChannelPlays() {
         feed(0x99, 36, 127) // channel 10, where e-kits usually send
         assertEquals(listOf(Triple(true, 36, 127)), events)
+        feed(0x80, 60, 0)
+        assertEquals(listOf(10, 1), channels) // which band mode goes by
     }
 
     @Test

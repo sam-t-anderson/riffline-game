@@ -14,7 +14,7 @@ const TUNING := {"id!": "", "strings!": [0.0], "name": "", "capo?": 0.0, "named?
 const PITCHED := {"notes": [NOTE], "chords": [CHORD], "tuning?": TUNING, "range?": [0.0], "source?": ""}
 const DRUMS := {"notes": [{"t!": 0.0, "piece!": "", "vel": 0.8, "diff": 1, "midi?": 0.0, "own?": true}], "source?": ""}
 const VOCALS := {"notes": [NOTE], "harmony?": [NOTE], "spoken?": [{"t!": 0.0, "d!": 0.0, "vel": 0.7}],
-	"lyrics?": [{"t!": 0.0, "text!": "", "d": 0.2, "line": 0}], "voices?": 0.0, "listener?": 0.0, "lyricsSource?": "", "source?": ""}
+	"lyrics?": [{"t!": 0.0, "text!": "", "d": 0.2, "line": 0}], "voices?": 0.0, "listener?": 0.0, "lyricsSource?": "", "lyricsTimed?": false, "source?": ""}
 const TRACKS := {"guitar": PITCHED, "bass": PITCHED, "keys": PITCHED, "drums": DRUMS, "vocals": VOCALS}
 const DRUM_MIDI := {"kick": 36, "snare": 38, "hihat": 42, "hihat-open": 46, "hihat-pedal": 44, "tom1": 48, "tom2": 45, "tom3": 43, "crash": 49, "ride": 51}
 const PADS := {"notes!": [{"t!": 0.0, "pad!": "", "diff": 1}], "sounds!": [{"id!": "", "file!": "", "pad!": [0.0], "group": "", "key": "", "label": "",

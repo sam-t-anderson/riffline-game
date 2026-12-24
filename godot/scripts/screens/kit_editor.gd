@@ -148,7 +148,7 @@ func _plan_input(event: InputEvent) -> void:
 	if down and event.pressed:
 		var piece := piece_at(event.position)
 		if piece != "":
-			selected = piece
+			_choose(piece)
 			_dragging = piece
 			_update()
 	elif down and not event.pressed:
@@ -158,8 +158,14 @@ func _plan_input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 		var piece := piece_at(event.position)
 		if piece != "":
-			selected = piece
+			_choose(piece)
 			_resize(1.06 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / 1.06)
+
+
+func _choose(piece: String) -> void:
+	if piece != selected:
+		_carrying = false  # (the one that was being moved is put down where it is)
+	selected = piece
 
 
 func _keys(event: InputEvent) -> bool:
@@ -184,7 +190,7 @@ func _keys(event: InputEvent) -> bool:
 	if event.is_action_pressed("ui_page_up") or event.is_action_pressed("ui_page_down") or pad in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER]:
 		var order: Array = working.keys()
 		var step := -1 if event.is_action_pressed("ui_page_up") or pad == JOY_BUTTON_LEFT_SHOULDER else 1
-		selected = order[posmod(order.find(selected) + step, order.size())]
+		_choose(order[posmod(order.find(selected) + step, order.size())])
 		_update()
 		return true
 	if event is InputEventKey and event.pressed and event.keycode in [KEY_PLUS, KEY_EQUAL, KEY_KP_ADD, KEY_MINUS, KEY_KP_SUBTRACT]:

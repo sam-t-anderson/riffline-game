@@ -166,15 +166,23 @@ static func by_octaves(track: Dictionary, beats: Array, start: float, end: float
 			if not fits.call(n):
 				stuck[snappedf(float(n["t"]), 0.01)] = true
 		var can := chosen.filter(func(n): return fits.call(n) and not stuck.has(snappedf(float(n["t"]), 0.01)))
+		var were := can.map(func(n): return [n["midi"], n.get("string"), n.get("fret")])
 		for n in can:
 			n["midi"] = int(n["midi"]) + 12 * octaves
-		moved += can.size()
 		var left := Fretting.place(can, strings, HIGHEST_FRET) if kind == "notes" and not strings.is_empty() else []
-		for n in can:
-			if left.has(n):  # no string free for it up there
-				n["midi"] = int(n["midi"]) - 12 * octaves
-				moved -= 1
+		for n in left:  # no string free for it up there: its chord stays too
+			stuck[snappedf(float(n["t"]), 0.01)] = true
+		for i in can.size():
+			var n: Dictionary = can[i]
+			if stuck.has(snappedf(float(n["t"]), 0.01)):
+				n["midi"] = were[i][0]
+				for k in 2:
+					if were[i][k + 1] != null:
+						n[["string", "fret"][k]] = were[i][k + 1]
+					else:
+						n.erase(["string", "fret"][k])
 				continue
+			moved += 1
 			n.erase("alt")  # (the game finds it again in other tunings)
 			if n.get("tech", "") == "harmonic":
 				n.erase("tech")

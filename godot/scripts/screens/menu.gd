@@ -64,7 +64,7 @@ func _place() -> void:
 
 func _intro() -> void:
 	## The menu slides in from the left, one button after another.
-	if main.settings.data.get("reduce_motion", false) or not main.screenshot_dir.is_empty():
+	if main.less_motion() or not main.screenshot_dir.is_empty():
 		return
 	var k := 0
 	for b in _buttons:
@@ -106,7 +106,7 @@ func _status_chips() -> Array:
 func _draw() -> void:
 	var w := size.x
 	var h := size.y
-	var t := 0.0 if main.settings.data.get("reduce_motion", false) or not main.screenshot_dir.is_empty() \
+	var t := 0.0 if main.less_motion() or not main.screenshot_dir.is_empty() \
 		else Time.get_ticks_msec() / 1000.0
 	_draw_highway(Rect2(w * 0.5, 0, w * 0.5, h), t)
 	# The logo: RIFFLINE in Barlow Condensed ExtraBold Italic, lit from within, with a

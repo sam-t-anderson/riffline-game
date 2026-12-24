@@ -158,7 +158,9 @@ python scripts/package_engine.py --engine dist-gpu/riffline-engine --gpu nvidia 
 
 and put everything in `downloads/` (the zips, `manifest.json` and `nvidia-terms.txt`) where `EngineDownload.SOURCE`
 points: the release `analyser-<version>` of github.com/sam-t-anderson/riffline-game. (Only `manifest.json` says what the
-game offers: leave a build out of it and it isn't offered.) The game fetches 32 MB at a time, goes on from the last
+game offers: leave a build out of it and it isn't offered.) `package_engine.py` ends with the manifest's own SHA-256: that
+goes into `EngineDownload.MANIFEST`, and a game accepts no other manifest. So a published manifest never changes: an
+analyser that's newer gets a release of its own, and the game's next version points there. The game fetches 32 MB at a time, goes on from the last
 whole piece after a dropped connection, checks the SHA-256 in the manifest and unpacks into the computer's own app data
 (`%LOCALAPPDATA%\Riffline\riffline-engine` on Windows, not the roaming profile), where the importer looks. A build for the
 graphics card goes before an analyser that came with the game, while it's of the release that game goes with

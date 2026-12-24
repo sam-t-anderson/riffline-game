@@ -161,6 +161,8 @@ the recording's own tuning:
 | 3 | 56 | 48.5 (at most 67) | 79.2 | |
 | 4 | 14 | 40.6 (at most 50) | 80.2 | |
 
+"Right" is counted while anybody sings: notes found in the silences between aren't in it.
+
 By pair, both voices are found 57.6% of the time for soprano and alto, 52.0 alto and tenor, 37.3 soprano and tenor,
 23.0 tenor and bass, 10.1 alto and bass, 0.3 soprano and bass. A second voice has to be within a sixth of the tune
 (the earlier change, so that overtones aren't taken for a singer), so voices further apart aren't found together,

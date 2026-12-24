@@ -31,7 +31,7 @@ msgstr "Безупречно"
 
 #: achievements.gd
 msgid "Every note of a song Perfect."
-msgstr "Все ноты песни — «Идеально»."
+msgstr "Все ноты песни — «Идеал»."
 
 #: achievements.gd
 #: instruments.gd
@@ -550,12 +550,20 @@ msgid "Stopped. It goes on from there next time."
 msgstr "Остановлено. В следующий раз продолжится отсюда."
 
 #: engine_download.gd
+msgid "The download wasn't right, so it was thrown away. Try again."
+msgstr "Файл загрузился с ошибкой и был удалён. Попробуй ещё раз."
+
+#: engine_download.gd
 msgid "There's no song analyser to download for this computer yet."
 msgstr "Для этого компьютера анализатора песен пока нет."
 
 #: engine_download.gd
 msgid "The download stopped. It goes on from there next time."
 msgstr "Загрузка прервалась. В следующий раз продолжится отсюда."
+
+#: engine_download.gd
+msgid "Something else changed the download, maybe another Riffline that's open. Close that one and try again."
+msgstr "Что-то изменило загружаемый файл: возможно, открыт ещё один Riffline. Закрой его и попробуй ещё раз."
 
 #: engine_download.gd
 msgid "Couldn't save the download: is the disk full?"
@@ -574,8 +582,8 @@ msgid "Couldn't read the download."
 msgstr "Не удалось прочитать загруженный файл."
 
 #: engine_download.gd
-msgid "The download wasn't right, so it was thrown away. Try again."
-msgstr "Файл загрузился с ошибкой и был удалён. Попробуй ещё раз."
+msgid "The new song analyser doesn't start on this computer, so the one that was there stays."
+msgstr "Новый анализатор песен не запускается на этом компьютере, поэтому остаётся прежний."
 
 #: engine_download.gd
 msgid "The song analyser that's there is in use. Close what uses it and try again."
@@ -1475,6 +1483,14 @@ msgstr "Разучить: %s"
 msgid "A guided walkthrough of this song."
 msgstr "Пошаговый разбор этой песни."
 
+#: lyrics.gd
+msgid "Lyrics saved. The words weren't recognised in the singing, so they're spread evenly over it."
+msgstr "Текст сохранён. Слова в пении распознать не удалось, поэтому они распределены по нему равномерно."
+
+#: lyrics.gd
+msgid "Lyrics saved."
+msgstr "Текст сохранён."
+
 #: main.gd
 msgid "Those notes don't fit this recording. Is it the same song, and the same version of it?"
 msgstr "Эти ноты не подходят к этой записи. Это точно та же песня и та же её версия?"
@@ -1492,10 +1508,6 @@ msgstr "Аудиовход отключился."
 #: main.gd
 msgid "Your audio input is back."
 msgstr "Аудиовход снова на связи."
-
-#: main.gd
-msgid "Riffline isn't allowed to use the microphone. You can change that in the phone's settings, under Apps."
-msgstr "Riffline не разрешено использовать микрофон. Это можно изменить в настройках телефона, в разделе «Приложения»."
 
 #: main.gd
 #: screens/achievements.gd
@@ -1554,10 +1566,6 @@ msgid "Riffline can't import those. It takes audio, MIDI files, Guitar Pro tabs 
 msgstr "Riffline не умеет такое импортировать. Подходят аудио, MIDI-файлы, табы Guitar Pro и партитуры MusicXML."
 
 #: main.gd
-msgid "Riffline's song analyser isn't set up on this computer yet. See \"Importing songs\" in the README, or set its command in Settings."
-msgstr "Анализатор песен Riffline на этом компьютере ещё не настроен. Смотри «Importing songs» в README или укажи его команду в настройках."
-
-#: main.gd
 #: screens/library.gd
 #, c-format
 msgid "Importing %d song. Keep playing while it works."
@@ -1565,6 +1573,14 @@ msgid_plural "Importing %d songs. Keep playing while it works."
 msgstr[0] "Импортируется %d песня. Можно играть дальше."
 msgstr[1] "Импортируются %d песни. Можно играть дальше."
 msgstr[2] "Импортируется %d песен. Можно играть дальше."
+
+#: main.gd
+msgid "Riffline's song analyser isn't set up on this computer yet. See \"Importing songs\" in the README, or set its command in Settings."
+msgstr "Анализатор песен Riffline на этом компьютере ещё не настроен. Смотри «Importing songs» в README или укажи его команду в настройках."
+
+#: main.gd
+msgid "Riffline isn't allowed to use the microphone. You can change that in the phone's settings, under Apps."
+msgstr "Riffline не разрешено использовать микрофон. Это можно изменить в настройках телефона, в разделе «Приложения»."
 
 #: main.gd
 #, c-format
@@ -2176,6 +2192,7 @@ msgstr "%s   пропущено"
 
 #: screens/calibrate.gd
 #: screens/play/results.gd
+#: screens/settings_screen.gd
 msgid "Try again"
 msgstr "Ещё раз"
 
@@ -2479,12 +2496,12 @@ msgid "Where you are in the song"
 msgstr "Место в песне"
 
 #: screens/editor.gd
-msgid "This chart was changed since the fixes that weren't saved, so those were set aside."
-msgstr "После тех несохранённых правок ноты успели измениться, поэтому правки отложены."
-
-#: screens/editor.gd
 msgid "There are fixes to this chart that weren't saved last time. Go on with them?"
 msgstr "С прошлого раза остались несохранённые правки этих нот. Продолжить с ними?"
+
+#: screens/editor.gd
+msgid "There are fixes to this chart that weren't saved last time, but its notes were changed after that. Go on with the fixes, without what was changed after them?"
+msgstr "С прошлого раза остались несохранённые правки этих нот, но после них ноты изменились. Продолжить с правками, без того, что изменилось позже?"
 
 #: screens/editor.gd
 msgid "Go on with them"
@@ -2708,6 +2725,10 @@ msgstr "%s и выше"
 #: screens/editor.gd
 msgid "Not played"
 msgstr "Не играется"
+
+#: screens/editor.gd
+msgid "rapped"
+msgstr "рэп"
 
 #: screens/editor.gd
 msgid "Make it sung"
@@ -3122,7 +3143,7 @@ msgstr "%s  ·  %d BPM"
 
 #: screens/library.gd
 msgid "No song is shown. Try another choice under Show."
-msgstr "Нет подходящих песен. Выбери в «Показать» что-нибудь другое."
+msgstr "Нет подходящих песен. Выбери в «Вид» что-нибудь другое."
 
 #: screens/library.gd
 msgid "On this device, add songs made by Riffline on a computer: there, Copy songs to a folder… (a cloud folder works); here, Add songs from a folder…, or Get songs from a computer… over Wi-Fi."
@@ -3660,10 +3681,6 @@ msgid "Lining up the lyrics…"
 msgstr "Совмещаю текст с песней…"
 
 #: screens/library.gd
-msgid "Lyrics saved."
-msgstr "Текст сохранён."
-
-#: screens/library.gd
 msgid "Couldn't add those lyrics: "
 msgstr "Не удалось добавить этот текст: "
 
@@ -4110,7 +4127,7 @@ msgstr "Песня окончена: %d%%, оценка %s."
 #: screens/play/results.gd
 #, c-format
 msgid "Perfect %d   Great %d   Good %d   Missed %d"
-msgstr "Идеально %d   Отлично %d   Хорошо %d   Мимо %d"
+msgstr "Идеал %d   Отлично %d   Хорошо %d   Мимо %d"
 
 #: screens/play/results.gd
 #, c-format

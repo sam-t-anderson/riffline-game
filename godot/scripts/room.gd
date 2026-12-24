@@ -41,7 +41,8 @@ var _exactly := NAN  ## `late` in seconds, once it's known and not guessed
 var _from_before := false  ## some of that is from the last song, and stays until there's something newer
 var _moment := 0
 var _next := 0  ## the place to measure next
-var _energies: Array = []  ## [of the microphone, of what isn't the song] lately
+var _energies: Array = []  ## [of the microphone, of what isn't the song] lately, while the song sounded
+var _latest: Array = []  ## the same for the last moments, whether it sounded or not
 var _looks := 0
 
 
@@ -161,6 +162,9 @@ func look(mic: PackedFloat32Array, song: PackedFloat32Array) -> PackedFloat32Arr
 		song_heard = song_heard or counts
 		if keeping:
 			_shares[k * MOMENTS + _moment] = heard / v if counts else -1.0
+	_latest.append(Vector2(all, rest))
+	if _latest.size() > _per_second / _every:  # a second
+		_latest.pop_front()
 	if not song_heard:  # paused, the results, a break: nothing about the room in that (and the next moment overwrites it)
 		return left
 	_energies.append(Vector2(all, rest))
@@ -173,10 +177,14 @@ func look(mic: PackedFloat32Array, song: PackedFloat32Array) -> PackedFloat32Arr
 
 
 func own(looks: int) -> float:
-	## Of what the microphone heard in the latest looks, the share that isn't the song.
+	## Of what the microphone heard in the latest looks (a second at most), the share that isn't the song.
+	return _share_of(_latest.slice(-maxi(1, looks / _every)))
+
+
+static func _share_of(energies: Array) -> float:
 	var sum := Vector2(1e-12, 1e-12)
-	for i in range(maxi(0, _energies.size() - maxi(1, looks / _every)), _energies.size()):
-		sum += _energies[i]
+	for e in energies:
+		sum += e
 	return sum.y / sum.x
 
 
@@ -266,4 +274,4 @@ func _find_limits() -> void:
 	for b in BANDS:
 		_limits[b] = minf(_limits[b], most)
 	if not _from_before or _looks > _per_second * 5.0:
-		comes_back = own(_looks) < 0.97 and not _silent
+		comes_back = _share_of(_energies) < 0.97 and not _silent

@@ -6,10 +6,10 @@ package org.riffline.midi
  * Handles running status (repeated notes without repeated status bytes, which
  * many keyboards send), real-time bytes such as clock and active sensing that can
  * appear between any two bytes, system exclusive blocks, and messages split
- * across several reads. Note-on with velocity 0 means note-off. Channels are
- * ignored: any channel plays.
+ * across several reads. Note-on with velocity 0 means note-off. Any channel
+ * plays; `channel` (1 to 16) says which it was.
  */
-class MidiParser(private val onNote: (on: Boolean, note: Int, velocity: Int) -> Unit) {
+class MidiParser(private val onNote: (on: Boolean, note: Int, velocity: Int, channel: Int) -> Unit) {
     private var status = 0
     private val data = IntArray(2)
     private var count = 0
@@ -42,9 +42,10 @@ class MidiParser(private val onNote: (on: Boolean, note: Int, velocity: Int) -> 
     }
 
     private fun dispatch() {
+        val channel = (status and 0x0F) + 1
         when (status and 0xF0) {
-            0x90 -> onNote(data[1] > 0, data[0], data[1])
-            0x80 -> onNote(false, data[0], data[1])
+            0x90 -> onNote(data[1] > 0, data[0], data[1], channel)
+            0x80 -> onNote(false, data[0], data[1], channel)
         }
     }
 }

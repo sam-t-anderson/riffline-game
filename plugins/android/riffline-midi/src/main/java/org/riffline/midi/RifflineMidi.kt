@@ -22,8 +22,8 @@ import java.util.concurrent.ConcurrentHashMap
  * USB and Bluetooth MIDI input for Riffline on Android, where Godot has no MIDI
  * input of its own. Appears in GDScript as the engine singleton "RifflineMidi":
  *
- *   signal note_on(midi: int, velocity: int)
- *   signal note_off(midi: int)
+ *   signal note_on(midi: int, velocity: int, channel: int, device: String)
+ *   signal note_off(midi: int, channel: int, device: String)
  *   signal devices_changed
  *   func get_devices() -> PackedStringArray
  *   func send_to(match: String, data: PackedByteArray) -> bool   (Launchpad lights)
@@ -55,8 +55,8 @@ class RifflineMidi(godot: Godot) : GodotPlugin(godot) {
     override fun getPluginName() = "RifflineMidi"
 
     override fun getPluginSignals(): Set<SignalInfo> = setOf(
-        SignalInfo("note_on", Int::class.javaObjectType, Int::class.javaObjectType),
-        SignalInfo("note_off", Int::class.javaObjectType),
+        SignalInfo("note_on", Int::class.javaObjectType, Int::class.javaObjectType, Int::class.javaObjectType, String::class.java),
+        SignalInfo("note_off", Int::class.javaObjectType, Int::class.javaObjectType, String::class.java),
         SignalInfo("devices_changed"),
     )
 
@@ -100,9 +100,11 @@ class RifflineMidi(godot: Godot) : GodotPlugin(godot) {
         if (info.outputPortCount == 0 || open.containsKey(info.id)) return
         manager?.openDevice(info, { device ->
             if (device == null) return@openDevice
+            val name = nameOf(info)
+            val play = { on: Boolean, note: Int, velocity: Int, channel: Int -> onNote(on, note, velocity, channel, name) }
             // One parser per port: running status belongs to a single byte stream.
             val ports = (0 until info.outputPortCount).mapNotNull { index ->
-                device.openOutputPort(index)?.also { it.connect(Receiver(MidiParser(::onNote))) }
+                device.openOutputPort(index)?.also { it.connect(Receiver(MidiParser(play))) }
             }
             // The device's own input port, for sending to it (lights on a Launchpad). Launchpads
             // have a "DAW" and a "MIDI" port; their lights in Programmer mode belong on "MIDI".
@@ -111,7 +113,7 @@ class RifflineMidi(godot: Godot) : GodotPlugin(godot) {
                 ?: inputs.lastOrNull { !it.name.contains("daw", ignoreCase = true) }
                 ?: inputs.firstOrNull()
             val input = pick?.let { device.openInputPort(it.portNumber) }
-            open[info.id] = OpenDevice(device, ports, nameOf(info), input)
+            open[info.id] = OpenDevice(device, ports, name, input)
             emitOnGodotThread("devices_changed")
         }, handler)
     }
@@ -124,8 +126,8 @@ class RifflineMidi(godot: Godot) : GodotPlugin(godot) {
         emitOnGodotThread("devices_changed")
     }
 
-    private fun onNote(on: Boolean, note: Int, velocity: Int) {
-        if (on) emitOnGodotThread("note_on", note, velocity) else emitOnGodotThread("note_off", note)
+    private fun onNote(on: Boolean, note: Int, velocity: Int, channel: Int, device: String) {
+        if (on) emitOnGodotThread("note_on", note, velocity, channel, device) else emitOnGodotThread("note_off", note, channel, device)
     }
 
     private fun emitOnGodotThread(signal: String, vararg args: Any) {

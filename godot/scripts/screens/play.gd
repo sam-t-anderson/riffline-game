@@ -208,6 +208,7 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	by_ear.stop()  # (what the game played itself isn't logged as the player's)
 	listening.leave()
 	tone.leave()
 	main.live_audio.on_sound = Callable()
@@ -314,7 +315,8 @@ func _press_pad(cell: Vector2i, velocity: float, t: float) -> void:
 		_stray(t, posmod(int(str(sound["id"]).substr(1)), 12) if pad_kit.has("by_cell") else sound["id"])
 
 
-func restart_from(t: float) -> void:
+func restart_from(t: float, go := true) -> void:
+	## `go`: false while the pause menu is open; the song goes on from there when it closes.
 	waiting = false
 	if follow and t <= 0.0 and follow.steps.size() > 1:  # back to the level it starts on
 		_log_run(false)
@@ -334,7 +336,8 @@ func restart_from(t: float) -> void:
 		if meter:
 			meter.reset()
 	main.transport.seek(t - lead)
-	main.transport.play()
+	if go:
+		main.transport.play()
 
 
 func _lead_in() -> float:
@@ -386,11 +389,15 @@ func _delay(input_id := "") -> float:
 	return Calibration.delay_seconds(main.settings.data, play_as, input_id) * main.transport.speed
 
 
+func _midi_delay(input_id := "") -> float:
+	return Calibration.delay_seconds(main.settings.data, Calibration.by_midi(main.settings.data, play_as), input_id) * main.transport.speed
+
+
 func _on_note(midi: int, _velocity: float, on: bool, time_usec: int, source: String) -> void:
 	if listening.on:
 		return
 	if not on:
-		listening.take.release(midi, _song_time(time_usec) - _delay())
+		listening.take.release(midi, _song_time(time_usec) - _midi_delay())
 	if not on or paused:
 		return
 	var t := _song_time(time_usec)
@@ -410,7 +417,7 @@ func _on_note(midi: int, _velocity: float, on: bool, time_usec: int, source: Str
 			if judge.drum(lane, t).is_empty():
 				_stray(t, lane)
 	else:
-		t -= _delay(str(midi))
+		t -= _midi_delay(str(midi))
 		if taps:
 			taps.key(midi, _velocity, source)
 		listening.keep_note(midi, _velocity, t)
@@ -637,11 +644,6 @@ func _unhandled_input(event: InputEvent) -> void:
 				judge.reset(t)
 				listening.take.rewind(t)
 				main.transport.seek(t)
-
-
-func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_GO_BACK_REQUEST:  # Android back button
-		toggle_pause()
 
 
 # ---- per frame -------------------------------------------------------------------------------
@@ -934,6 +936,8 @@ func on_input_lost() -> void:
 
 func _on_devices_changed() -> void:
 	## A MIDI instrument unplugged mid-song pauses it rather than counting misses.
+	if led:
+		led.follow(main.importer.engine, main.input_hub.devices(), main.input_hub.midi_plugin())
 	var n: int = main.input_hub.devices().size()
 	if n < _devices and play_as in ["keys", "drums", "pads"] and not paused and not listening.on and main.transport.playing:
 		_pause_note = tr("Your MIDI instrument was disconnected. Plug it back in, then resume.")
@@ -1083,11 +1087,12 @@ func _set_difficulty(value: int) -> void:
 	listening.restarted(0.0)  # (what it kept is about the old notes)
 	var wait := judge.wait_mode
 	rebuild()
+	by_ear.new_notes()
 	tone.update()
 	judge.wait_mode = wait
 	judge.reset(main.transport.now())
 	if loop != Vector2.ZERO:  # (else this pass's notes before now would count as missed)
-		restart_from(loop.x)
+		restart_from(loop.x, not paused)
 
 
 func _quit() -> void:

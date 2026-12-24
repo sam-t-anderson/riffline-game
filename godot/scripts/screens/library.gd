@@ -1063,7 +1063,8 @@ func _edit_lyrics(song: Dictionary) -> void:
 				ProjectSettings.globalize_path(tmp)]
 			var code := OS.execute(engine[0], PackedStringArray(args), out, true)
 			var last: String = "".join(out).strip_edges().split("\n")[-1].trim_prefix("error: ")
-			host.job_done.call_deferred(worker, tr("Lyrics saved.") if code == 0 else
+			var result: Variant = JSON.parse_string(last) if code == 0 and last.begins_with("{") else {}
+			host.job_done.call_deferred(worker, Lyrics.saved(str(result.get("times", "")) if result is Dictionary else "") if code == 0 else
 				tr("Couldn't add those lyrics: ") + Importer.readable_error(last), folder.get_file())))
 	add_child(dialog)
 	dialog.popup_centered()

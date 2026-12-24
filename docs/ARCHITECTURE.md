@@ -533,9 +533,11 @@ and so does moving more than the tune does). `guide_tone.gd` sings a part as one
 `lyrics.py` matches plain text with the words the speech model hears in the vocals and takes their times. Both are in
 order, so it's the best way through: longer words count for more, a word heard nearly right for less, and words heard one
 after the other as they're written for more again. A match with no other near it is chance and left out. If the rest
-isn't one and a half times what the same words give in the opposite order, the text isn't what was heard. The words in
-between go on as many unmatched words if that's what was heard there, else over the notes; without the model, all of
-them go over the notes. What was heard stays in the chart (`heard`), so correcting a word keeps the timing.
+isn't one and a half times what the same words give in the opposite order, the text isn't what was heard (unless three
+fifths of it was heard: a song can be one line over and over). The words in between go on as many unmatched words if
+that's what was heard there, else over the notes, as far as there are about as many as they need; without the model, all
+of them go over the notes, and the player is told so. What was heard stays in the chart (`heard`), so correcting a word
+keeps the timing. Lyrics that came with times (`lyricsTimed`) keep those when a word is corrected (`corrected`).
 
 ### Words in any alphabet
 `text.py` is for what comes from other programs. A lyrics file that isn't UTF-8 is read in the old code page that makes

@@ -44,7 +44,8 @@ adb logcat -c; adb shell monkey -p $app -c android.intent.category.LAUNCHER 1 > 
 adb exec-out screencap -p > "$out/opens.png"; echo "== opens"; report opens
 adb shell pidof $app > /dev/null || { echo "FAIL opens: it closed"; failed=1; }
 
-yes_you_may & run checks-itself 150 --self-check=user://check.json --self-check-midi; wait
+yes_you_may > "$out/asked.txt" & run checks-itself 150 --self-check=user://check.json --self-check-midi; wait
+cat "$out/asked.txt"; grep -q "told yes" "$out/asked.txt" || { echo "FAIL: nobody could say yes to the microphone"; failed=1; }
 report checks-itself 40
 grep -q "FakePads: lights: f0 00 20 29 02 0d 0e 01 f7" "$out/checks-itself-log.txt" || { echo "FAIL: the Launchpad got no lights"; failed=1; }
 adb uninstall org.riffline.fakepiano > /dev/null  # it would play along with the bot

@@ -21,6 +21,56 @@ const DRAFT := "chart.draft.json"  ## fixes not saved yet (screens/editor.gd)
 const AUDIO_FILES := ["mix.ogg", "stems/"]
 
 
+const FIXED := ["tracks", "tempo", "sections", "pads", "levels"]  ## what the editor changes in a chart
+const WORDS := ["lyrics", "lyricsSource", "lyricsTimed", "heard"]  ## ...but for these in the vocals: the analyser lines them up
+
+
+static func with_fixes(now: Dictionary, fixed: Dictionary) -> Dictionary:
+	## A chart as it is now, with the notes, beat and sections from another copy of it: what else has changed in the
+	## meantime (its title, its background, its lyrics) stays.
+	var out := now.duplicate()
+	for key in FIXED:
+		out.erase(key)
+		if fixed.has(key):
+			out[key] = fixed[key]
+	for part in now["tracks"]:
+		if not fixed["tracks"].has(part):  # (the editor never takes a part away: it came since)
+			fixed["tracks"][part] = now["tracks"][part]
+	if now["tracks"].has("vocals"):
+		for key in WORDS:
+			fixed["tracks"]["vocals"].erase(key)
+			if now["tracks"]["vocals"].has(key):
+				fixed["tracks"]["vocals"][key] = now["tracks"]["vocals"][key]
+	return out
+
+
+static func stamp(chart: Dictionary) -> String:
+	## Says whether a chart's notes, beat or sections have changed (however its numbers are written in the file).
+	var sum := 0
+	for key in FIXED:
+		if key != "levels":
+			sum = _mixed(sum, chart.get(key))
+	return "%x" % sum
+
+
+static func _mixed(sum: int, value: Variant) -> int:
+	match typeof(value):
+		TYPE_DICTIONARY:
+			var keys: Array = value.keys()
+			keys.sort()
+			for key in keys:
+				if not key in WORDS:
+					sum = _mixed(sum * 31 + hash(str(key)), value[key])
+			return sum * 31 + 1
+		TYPE_ARRAY:
+			for item in value:
+				sum = _mixed(sum, item)
+			return sum * 31 + 2
+		TYPE_FLOAT, TYPE_INT, TYPE_BOOL:
+			return sum * 31 + roundi(float(value) * 10000.0)
+	return sum * 31 + hash(str(value))
+
+
 static func save_chart(song: Dictionary) -> bool:
 	return Songs.write_chart(song["folder"], song["chart"])
 
@@ -114,6 +164,7 @@ static func without_lyrics(chart_bytes: PackedByteArray) -> PackedByteArray:
 		return chart_bytes
 	chart["tracks"]["vocals"].erase("lyrics")
 	chart["tracks"]["vocals"].erase("lyricsSource")
+	chart["tracks"]["vocals"].erase("lyricsTimed")
 	chart["tracks"]["vocals"].erase("heard")  # (the words the analyser heard, kept for lining lyrics up)
 	return JSON.stringify(chart, " ").to_utf8_buffer()
 

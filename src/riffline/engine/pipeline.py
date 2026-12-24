@@ -136,8 +136,9 @@ def vocals_track(vnotes: list[Note], audio_path: Path, tags: dict, options: Opti
         if (vnotes or spoken) and options.transcribe_lyrics and vocal_signal is not None and lyrics_mod.transcriber_available():
             listened = (helpers or Helpers()).run("faster-whisper", False, lyrics_mod.transcribe, vocal_signal, ANALYSIS_SR) or []
             heard = lyrics_mod.words_heard(listened)
-            if not lines:
+            if not lines and listened:  # (else there's nothing to go by, and it's listened for again when somebody gives some)
                 lines, source = listened, lyrics_mod.HEARD
+    given = bool(lines) and source != lyrics_mod.HEARD and all(line.t is not None for line in lines)
     # Every sung note is in every difficulty: easier levels forgive pitch instead of dropping notes.
     notes = [note_dict(n) for n in vnotes]
     words = lyrics_mod.align(lines, notes + list(spoken), duration, heard)
@@ -145,6 +146,8 @@ def vocals_track(vnotes: list[Note], audio_path: Path, tags: dict, options: Opti
         return None
     track = {"instrument": "vocals", "source": "pyin" if notes else ("speech" if spoken else "lyrics only"),
              "notes": notes, "lyrics": words, "lyricsSource": source}
+    if words and given:
+        track["lyricsTimed"] = True
     if heard:
         track["heard"] = heard
     if spoken:

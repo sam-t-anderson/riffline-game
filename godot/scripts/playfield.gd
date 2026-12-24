@@ -119,7 +119,7 @@ static func _layout(play_as: String, mode: String, targets: Array, tuning: Dicti
 		for i in strings.size():
 			l["lanes"].append({"x": float(i) / strings.size(), "w": 1.0 / strings.size(),
 				"label": Words.t("%s string") % Instruments.string_name(tuning, i, flats),
-				"color": Instruments.string_color(i, int(tuning.get("low_extra", 0)))})
+				"short": Instruments.string_name(tuning, i, flats), "color": Instruments.string_color(i, int(tuning.get("low_extra", 0)))})
 		return l
 	var highest := 12
 	for t in targets:
@@ -597,7 +597,7 @@ func _names_panel(rect: Rect2) -> void:
 			var room: float = px(lane["x"] + lane["w"], 0) - px(lane["x"], 0)
 			var label: String = lane["label"]
 			if D.font(true).get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x > room - 4.0:
-				label = label.replace(" string", "").left(4)
+				label = lane.get("short", label.left(4))
 			D.text(self, Vector2(px(lane["x"] + lane["w"] / 2.0, 0), rect.position.y + 8), label, 13, lane["color"],
 				"center", "top", true)
 		if layout["kick_bar"]:

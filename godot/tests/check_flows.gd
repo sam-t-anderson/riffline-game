@@ -1,6 +1,7 @@
 ## Walks through the real game the way a player does, with MIDI notes coming in at the input hub:
 ## choosing what's next hands-free, today's practice from start to finish, songs from the index.
 ##   godot --headless --audio-driver Dummy --path godot --script res://tests/check_flows.gd
+## (-- --only=_bin after it for one part by itself)
 extends SceneTree
 
 const NoteCues := preload("res://scripts/note_cues.gd")
@@ -71,6 +72,24 @@ func _run() -> void:
 	main.settings.data.merge({"onboarded": true, "play_as": "drums", "reduce_motion": true, "previews": false,
 		"fail_mode": "off", "seen_hint": {"drums": true, "keys": true}}, true)
 	AudioServer.set_bus_mute(0, true)
+	var only := ""
+	for arg in OS.get_cmdline_user_args():
+		only = arg.trim_prefix("--only=") if arg.begins_with("--only=") else only
+	if only == "":
+		await _all()
+	else:
+		await call(only)
+	main.queue_free()
+	await process_frame
+	for name in ["mine/chart.original.json", "mine/chart.json", "mine/chart.json.bak", "mine", "song-index.json", ".removed", ""]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(Songs.library_override.path_join(name)))
+	_over = true
+	watcher.wait_to_finish()
+	print("flows: %d passed, %d failed" % [passed, failed])
+	quit(0 if failed == 0 else 1)
+
+
+func _all() -> void:
 	await _songs()
 	await _taps()
 	await _hands_free()
@@ -105,16 +124,10 @@ func _run() -> void:
 	await _analyser_download()
 	await _review_fixes()
 	await _older_review()
+	await _newest_review()
+	await _lost_sound()
 	await _away()
 	await _delay_put_right()
-	main.queue_free()
-	await process_frame
-	for name in ["mine/chart.original.json", "mine/chart.json", "mine/chart.json.bak", "mine", "song-index.json", ".removed", ""]:
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(Songs.library_override.path_join(name)))
-	_over = true
-	watcher.wait_to_finish()
-	print("flows: %d passed, %d failed" % [passed, failed])
-	quit(0 if failed == 0 else 1)
 
 
 func _wait(seconds: float) -> void:
@@ -1357,15 +1370,18 @@ func _older_review() -> void:
 	check(not editor.dirty, "Whole bars without known bars: nothing happens, nothing to save")
 	main.show_menu()
 	await _wait(0.05)
-	# Fixes kept from before the chart was changed by other means are set aside, not put over it.
+	# Fixes kept from before the chart's notes were changed by other means: it's asked which of the two is wanted.
 	var mine := _mine()
 	var folder := str(mine["folder"])
 	FileAccess.open(folder.path_join("chart.draft.json"), FileAccess.WRITE).store_string(FileAccess.get_file_as_string(folder.path_join("chart.json")))
 	FileAccess.open(folder.path_join("chart.draft.base"), FileAccess.WRITE).store_string("1 1")
 	main.show_editor(mine, "drums")
 	await _wait(0.2)
-	check(not FileAccess.file_exists(folder.path_join("chart.draft.json")) and "changed since" in main._toast_label.text,
-		"fixes not saved, from before the chart was changed since, are set aside")
+	var which := _window()
+	check(which != null and "changed after that" in which.dialog_text and FileAccess.file_exists(folder.path_join("chart.draft.json")),
+		"fixes not saved, from before the chart's notes were changed: it says so, and asks")
+	which.hide()
+	which.get_cancel_button().pressed.emit()
 	main.show_menu()
 	await _wait(0.05)
 	# Android's Back button goes back, as Esc does, instead of closing the game.
@@ -1549,7 +1565,7 @@ func _analyser_download() -> void:
 	## The song analyser as a download, from a little server of this test's own: in pieces, again after a dropped piece,
 	## on from where it stopped, checked, and found by the importer.
 	var fetch: Node = main.engine_download
-	var here := ProjectSettings.globalize_path("user://download-test")
+	var here := ProjectSettings.globalize_path("user://download-test-%d" % OS.get_process_id())
 	Songs.remove_tree(here)
 	DirAccess.make_dir_recursive_absolute(here)
 	var zip_path := here.path_join("engine.zip")
@@ -1632,11 +1648,20 @@ func _analyser_download() -> void:
 			serve.call()
 			await process_frame
 	var was := [fetch.source, fetch.piece, fetch.install_override, fetch.also_from, fetch.terms_accepted, main.settings.data["nvidia_terms"]]
+	fetch.tries_out = false  # (they aren't programs)
 	fetch.source = "http://127.0.0.1:%d" % port
 	fetch.piece = 1024 * 1024
 	fetch.install_override = here.path_join("riffline-engine")
 	fetch.list()
 	await serving.call(func(): return fetch.state != "listing")
+	check(fetch.state == "failed" and fetch.builds.is_empty() and "wasn't right" in fetch.said, "the analyser's download: a list that isn't the one this game knows offers nothing")
+	main.show_settings()  # (which asks by itself)
+	await serving.call(func(): return fetch.state != "listing")
+	await _wait(0.05)
+	fetch.manifest_sum = fetch._sha256(files["/manifest.json"])
+	_find_button(main.current._fetching, "Try again").pressed.emit()
+	await serving.call(func(): return fetch.state != "listing")
+	main.show_menu()
 	check(fetch.builds.size() == 1 and fetch.builds[0]["file"] == "engine.zip", "the analyser's download: the build for this computer (%s)" % [fetch.builds])
 	fetch.start(fetch.builds[0])
 	await serving.call(func(): return fetch.got >= 2 * 1024 * 1024 or fetch.state != "fetching")
@@ -1645,7 +1670,14 @@ func _analyser_download() -> void:
 	check(fetch.state == "" and stopped_at >= 2 * 1024 * 1024 and stopped_at < data.size(), "...in pieces, a dropped one asked for again, and it can be stopped (%s, %d of %d, %s)" % [fetch.state, stopped_at, data.size(), served])
 	fetch.start(fetch.builds[0])
 	check(fetch.got == stopped_at, "...going on from where it stopped")
+	var leftovers := [here.path_join("riffline-engine.new-1"), here.path_join("riffline-engine.new-2")]
+	for folder in leftovers:
+		DirAccess.make_dir_recursive_absolute(folder)
+	fetch._write_note(leftovers[1], {})  # (another Riffline is unpacking into this one right now)
 	await serving.call(func(): return fetch.state in ["done", "failed"], 30.0)
+	check(not DirAccess.dir_exists_absolute(leftovers[0]) and DirAccess.dir_exists_absolute(leftovers[1]),
+		"what a closed game had half unpacked goes, not what another is unpacking")
+	Songs.remove_tree(leftovers[1])
 	var exe_there := FileAccess.get_file_as_string(fetch.install_dir().path_join(exe)) == "not really an analyser"
 	check(fetch.state == "done" and exe_there and FileAccess.get_file_as_bytes(fetch.install_dir().path_join("lib/weights.bin")) == weights
 		and not FileAccess.file_exists(here.path_join("engine.zip.part")), "...checked, and unpacked where the game looks for it (%s)" % fetch.said)
@@ -1657,6 +1689,35 @@ func _analyser_download() -> void:
 	fetch.start(fetch.builds[0])
 	await serving.call(func(): return fetch.state in ["done", "failed"], 30.0)
 	check(fetch.state == "failed" and "wasn't right" in fetch.said and exe_there, "a download that isn't what was meant is thrown away, the one there kept (%s: %s)" % [fetch.state, fetch.said])
+	# Another Riffline adds to the same file: the piece isn't put in the wrong place.
+	files["/engine.zip"] = data
+	fetch.state = ""
+	fetch.start(fetch.builds[0])
+	await serving.call(func(): return fetch.got >= 1024 * 1024 or fetch.state != "fetching")
+	var part := FileAccess.open(here.path_join("engine.zip.part"), FileAccess.READ_WRITE)
+	part.seek_end()
+	part.store_8(1)
+	part.close()
+	await serving.call(func(): return fetch.state in ["done", "failed"], 30.0)
+	check(fetch.state == "failed" and "another Riffline" in fetch.said, "two games fetching it at once: this one stops and says so (%s)" % fetch.said)
+	DirAccess.remove_absolute(here.path_join("engine.zip.part"))
+	# A new one that doesn't start doesn't take the place of the one that's there; Stop stays the same button meanwhile.
+	fetch.tries_out = true
+	fetch.state = ""
+	fetch.said = ""
+	main.show_settings()
+	await _wait(0.05)
+	fetch.start(fetch.builds[0])
+	await _wait(0.05)
+	var stop := _find_button(main.current._fetching, "Stop")
+	stop.grab_focus()
+	await serving.call(func(): return fetch.got >= 2 * 1024 * 1024 or fetch.state != "fetching")
+	check(is_instance_valid(stop) and stop.has_focus() and main.current._bar.value > 0.4, "the Stop button keeps the focus while the download goes on")
+	await serving.call(func(): return fetch.state in ["done", "failed"], 30.0)
+	check(fetch.state == "failed" and "stays" in fetch.said and FileAccess.file_exists(fetch.install_dir().path_join(exe))
+		and DirAccess.get_directories_at(here) == PackedStringArray(["riffline-engine"]), "a new analyser that doesn't start leaves the one there in place (%s)" % fetch.said)
+	main.show_menu()
+	fetch.tries_out = false
 	# The build for a graphics card: NVIDIA's terms first, then its packages from where NVIDIA has them.
 	files["/engine.zip"] = data
 	Songs.remove_tree(fetch.install_dir())
@@ -1697,7 +1758,20 @@ func _analyser_download() -> void:
 		"...accepted: the build and NVIDIA's libraries are put together, its licence beside them (%s, %s)" % [fetch.state, fetch.said])
 	check(main.settings.data["nvidia_terms"] == gpu["terms"]["sha256"] and main.importer.bundled_engine_paths()[0] == fetch.install_dir().path_join(exe),
 		"...remembered, and used before an analyser that came with the game")
+	var before_that: Array = main.importer.engine
+	var known: Dictionary = main.importer.engine_info
+	main.importer.engine = [fetch.install_dir().path_join(exe)]
+	main.importer.engine_info = {"version": "0.1.0"}
+	check(not fetch.outdated(main.importer.engine), "...and not called old")
 	fetch.source = "http://127.0.0.1:1/a-newer-release"
+	main.show_settings()
+	await serving.call(func(): return not fetch.busy())  # (nobody answers: at once on Linux, after two seconds on Windows)
+	fetch.builds = [{"platform": fetch.platform(), "gpu": "", "file": "engine.zip", "size": 1, "sha256": "newer"}]
+	fetch._tell("", "")
+	check(main.current._worth_asking() and fetch.outdated(main.importer.engine) and main.current._fetching.get_children().any(func(c): return c is Button and "Download the song analyser" in c.text),
+		"a newer game offers the analyser that goes with it")
+	main.importer.engine = before_that
+	main.importer.engine_info = known
 	check(main.importer.bundled_engine_paths()[0] != fetch.install_dir().path_join(exe), "...but not once the game is newer than the download")
 	main.show_menu()
 	server.stop()
@@ -1719,6 +1793,8 @@ func _analyser_download() -> void:
 	check(fetch.state == "failed", "...and is given up when nothing comes (%s)" % fetch.state)
 	fetch._http.timeout = patience
 	quiet.stop()
+	fetch.manifest_sum = fetch.MANIFEST
+	fetch.tries_out = true
 	fetch.source = was[0]
 	fetch.piece = was[1]
 	fetch.install_override = was[2]
@@ -1796,3 +1872,168 @@ func _daily() -> void:
 		"steps": [{"kind": "song", "song": "deleted", "title": "Gone", "difficulty": 2, "why": ""}]}
 	main.start_daily_step(0)
 	check(main.settings.data["daily"]["done"] == [true] and main.daily_step == -1, "a song that's gone is skipped")
+
+
+func _newest_review() -> void:
+	## What a review of the batches before found.
+	var demo := Songs.load_song("res://songs/demo", "builtin")
+	var s: Dictionary = main.settings.data
+	# Another difficulty, chosen in the pause menu while a loop is set: the song waits until the menu closes.
+	var play: Control = main.show_play(demo, "drums")
+	await _wait(0.3)
+	play.loop = Vector2(2.0, 6.0)
+	play.toggle_pause()
+	play._set_difficulty(1)
+	await _wait(0.1)
+	check(play.paused and not main.transport.playing, "another difficulty in the pause menu, with a loop: the song doesn't start behind the menu")
+	# Listen, then play, on another difficulty: that one's bars, and what the game plays still isn't the player's.
+	play.loop = Vector2.ZERO
+	play._close_overlay()
+	play.paused = false
+	play.by_ear.start(0)
+	var bars: Array = play.by_ear._bars.duplicate(true)
+	play._set_difficulty(3)
+	check(play.by_ear._bars != bars, "listen, then play goes by the notes of a difficulty chosen meanwhile")
+	play.judge.autoplay(play.loop.y)
+	play._played_seconds = 30.0
+	var runs: Dictionary = main.scores.data["history"].duplicate(true)
+	var by_game: int = play.judge.stats["perfect"]
+	main.show_menu()
+	await _wait(0.05)
+	check(by_game > 0 and main.scores.data["history"] == runs, "leaving while the game plays the part: that's no run of the player's")
+	# Bars on a kit that's being moved about: choosing another drum puts the first one down.
+	var kit: Control = main.show_kit_editor()
+	await _wait(0.05)
+	kit._carrying = true
+	kit._choose(kit.working.keys().filter(func(p): return p != kit.selected)[0])
+	check(not kit._carrying, "the kit layout: choosing another drum puts down the one being moved")
+	# Back on a phone.
+	play = main.show_play(demo, "drums")
+	await _wait(0.2)
+	main._notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	check(play.paused and main.current == play, "a phone's Back pauses a song, once")
+	main.show_band(demo)
+	await _wait(0.05)
+	main._notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	await _wait(0.05)
+	check(main.current.get_script().resource_path == main.LibraryScreen, "...goes back from choosing the band's players")
+	main.show_editor(_mine(), "drums")
+	await _wait(0.05)
+	main._notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	await _wait(0.05)
+	check(main.current.get_script().resource_path == main.LibraryScreen, "...and from the chart editor")
+	# Lyrics that came while the chart was open in the editor are still there after saving it.
+	main.show_editor(_mine(), "drums")
+	await _wait(0.05)
+	var editor: Control = main.current
+	var folder := String(editor.song["folder"])
+	var meanwhile: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(folder.path_join("chart.json")))
+	var untouched := FileAccess.get_file_as_string(folder.path_join("chart.json"))
+	meanwhile["tracks"]["vocals"]["lyrics"] = [{"t": 1.0, "d": 0.5, "text": "meanwhile", "line": 0}]
+	meanwhile["song"]["title"] = "Another title"
+	FileAccess.open(folder.path_join("chart.json"), FileAccess.WRITE).store_string(JSON.stringify(meanwhile))
+	var count: int = editor._track()["notes"].size()
+	editor._remember()
+	editor._track()["notes"].remove_at(0)
+	editor._changed()
+	editor._save()
+	var saved: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(folder.path_join("chart.json")))
+	check(saved["tracks"]["vocals"]["lyrics"].map(func(w): return w["text"]) == ["meanwhile"] and saved["song"]["title"] == "Another title"
+		and saved["tracks"]["drums"]["notes"].size() == count - 1, "saving a chart keeps the lyrics and title it was given meanwhile")
+	FileAccess.open(folder.path_join("chart.json"), FileAccess.WRITE).store_string(untouched)
+	main.show_menu()
+	# Less motion and more contrast are two choices: making one keeps the other as the computer has it.
+	var look := [s["reduce_motion"], s["high_contrast"], s["follow_system"]]
+	s.merge({"reduce_motion": false, "high_contrast": false, "follow_system": true}, true)
+	main.pretend_system = {"motion": true, "contrast": true}
+	main.chosen_look("reduce_motion", false)
+	check(not main.less_motion() and main.more_contrast(), "turning motion back on leaves the contrast the computer asks for")
+	main.pretend_system = {}
+	s.merge({"reduce_motion": look[0], "high_contrast": look[1], "follow_system": look[2]}, true)
+	main.apply_look_and_sound()
+	# Songs added while the analyser is being looked for: when there's none, that's said.
+	main._toast_label.text = ""
+	main.importer._queue.append("some-song.mp3")
+	main.importer.engine_checked.emit({})
+	main.importer._queue.clear()
+	check("isn't set up" in main._toast_label.text, "songs wait for an analyser that isn't there: it says so")
+	# The wrong command in Settings can open a program that never ends: another command is tried at once.
+	var finder: Node = load("res://scripts/importer.gd").new()
+	root.add_child(finder)
+	finder.custom_command = "ping -n 90 127.0.0.1" if OS.get_name() == "Windows" else "sleep 90"
+	finder.check_engine()
+	await _until(func(): return finder._probe_pid > 0)
+	var endless: int = finder._probe_pid
+	finder.custom_command = ""
+	finder.check_engine()
+	await _until(func(): return finder._probe_pid != endless)
+	check(endless > 0 and finder._probe_pid != endless and not OS.is_process_running(endless), "a command that never answers is given up for another one")
+	finder.queue_free()
+	# Deleting a part's last note in the chart editor doesn't have every chord in the song played.
+	var chords: Dictionary = Songs.full(_mine()).duplicate(true)
+	chords["chart"]["tracks"]["guitar"] = {"instrument": "guitar", "notes": [{"t": 1.0, "d": 0.5, "midi": 45, "string": 1, "fret": 0}],
+		"chords": [{"t": 0.0, "d": 2.0, "name": "C", "root": "C", "quality": "maj"}]}
+	main.show_editor(chords, "guitar")
+	await _wait(0.05)
+	var row: Control = main.current._note_row(main.current._track()["notes"][0])
+	main.current.add_child(row)
+	_find_button(row, "Delete").pressed.emit()
+	check(main.current._track()["notes"].is_empty() and Songs.strummed(main.current._track()).is_empty(), "deleting a part's last note leaves its chords unplayed")
+	main.current.dirty = false
+	main.show_menu()
+	# A phone's plugin that doesn't say which instrument a note is from: band mode offers only what works.
+	var hub: Node = main.input_hub
+	var plugin: Object = load(get_script().resource_path.get_base_dir().path_join("fake_midi.gd")).new()  # (the finished game has no tests in it)
+	hub.plugin_midi = true
+	hub._plugin = plugin
+	main.show_band(demo)
+	await _wait(0.05)
+	var inputs: Array = main.current.players.map(func(p): return p["input"])
+	hub.plugin_midi = false
+	hub._plugin = null
+	plugin.free()
+	check(not inputs.any(func(i): return i in ["midi-drums", "midi-other"]), "band mode's players start with inputs that can be told apart (%s)" % [inputs])
+	main.show_menu()
+
+
+func _lost_sound() -> void:
+	## The game stands still for longer than the microphone's buffer: what comes after is still heard at its own time.
+	var live: Node = main.live_audio
+	var Live: GDScript = live.get_script()
+	live.start_virtual()
+	var frames := [0]
+	live.on_sound = func(buf, _at, _song): frames[0] += buf.size()
+	await _wait(0.3)
+	frames[0] = 0
+	var since := Time.get_ticks_usec()
+	await _wait(0.2)
+	OS.delay_msec(1200)
+	await _wait(0.3)
+	var heard: float = frames[0] / live.mix_rate
+	var real := (Time.get_ticks_usec() - since) / 1e6
+	check(live._lost[0] > 0 and absf(heard - real) < 0.3, "sound missed while the game stood still leaves its gap (%.2f s of %.2f)" % [heard, real])
+	live.on_sound = Callable()
+	live.stop()
+	# A phone that asks first: nothing is heard until the answer; allowed later, in its settings, the microphone starts then.
+	Live.pretend_refused = true
+	var told := [0]
+	var refused := func(): told[0] += 1
+	live.not_allowed.connect(refused)
+	live.start()
+	check(live._deaf and live.asking(), "a phone's player is asked whether the game may listen")
+	main.settings.data["seen_hint"]["vocals"] = true
+	var tune: Control = main.show_calibration("vocals")
+	await _wait(0.05)
+	tune.start_alone()
+	await _wait(0.2)
+	check(tune._player.stream_paused, "...and Tune waits for the answer before it plays its peeps")
+	live._on_answer(Live.MAY_LISTEN, false)
+	live.not_allowed.disconnect(refused)
+	await _wait(0.1)
+	check(told[0] == 1 and not live.asking() and live._deaf and not tune._player.stream_paused, "...no: that's said, and nothing waits any longer")
+	Live.pretend_refused = false
+	live._notification(Node.NOTIFICATION_APPLICATION_RESUMED)
+	check(live.active and not live._deaf, "...allowed in the phone's settings after all: it listens when the game is back in front")
+	live.stop()
+	main.settings.data["audio_input"] = false
+	main.show_menu()

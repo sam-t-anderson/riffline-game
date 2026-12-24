@@ -35,6 +35,14 @@ func bar_at(t: float) -> int:
 	return 0
 
 
+func new_notes() -> void:
+	## Another difficulty: new notes, and a judge that has counted nothing yet.
+	if on:
+		_bars = BarStrip.measure(play.song, play.targets)
+		if phase == "listen":
+			_stats = play.judge.stats.duplicate(true)
+
+
 func start(from_bar := 0) -> bool:
 	## False when the song's bars aren't known.
 	_bars = BarStrip.measure(play.song, play.targets)

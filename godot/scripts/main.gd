@@ -196,6 +196,9 @@ func _ready() -> void:
 		tr("Couldn't use those notes: %s") % message))
 	importer.remembers = settings.persist
 	importer.left_over.connect(_offer_left_over)
+	importer.engine_checked.connect(func(info):
+		if info.is_empty() and importer.waiting() > 0:  # (they were added while it was being looked for)
+			_no_analyser())
 	importer.check_engine()
 	live_audio.input_lost.connect(func():
 		if current and current.has_method("on_input_lost"):
@@ -203,8 +206,7 @@ func _ready() -> void:
 		else:
 			notify(tr("Your audio input was disconnected."), 6.0))
 	live_audio.input_back.connect(func(): notify(tr("Your audio input is back.")))
-	live_audio.not_allowed.connect(func():
-		notify(tr("Riffline isn't allowed to use the microphone. You can change that in the phone's settings, under Apps."), 8.0))
+	live_audio.not_allowed.connect(no_microphone)
 	get_window().files_dropped.connect(_on_files_dropped)
 	if settings.data["onboarded"]:
 		show_menu()
@@ -227,12 +229,30 @@ func system_asks(what: String) -> bool:
 	return said == 1  # (0: no; -1: it can't tell)
 
 
+func less_motion() -> bool:
+	## Windows' "animation effects" off is followed while it asks, not kept as the player's choice.
+	return settings.data["reduce_motion"] or (settings.data["follow_system"] and system_asks("motion"))
+
+
+func more_contrast() -> bool:
+	## The same for a contrast theme.
+	return settings.data["high_contrast"] or (settings.data["follow_system"] and system_asks("contrast"))
+
+
+func chosen_look(what: String, on: bool) -> void:
+	## The player has chosen one of the two: the computer isn't followed any more, and the other stays as it is now.
+	var now := {"reduce_motion": less_motion(), "high_contrast": more_contrast()}
+	now[what] = on
+	settings.data.merge(now, true)
+	settings.data["follow_system"] = false
+	apply_look_and_sound()
+
+
 func apply_look_and_sound() -> void:
 	## Colour-blind colours, volumes, UI size and the window (called at start and from Settings).
 	var s: Dictionary = settings.data
-	# Windows' "animation effects" off, or a contrast theme on: followed while it asks, not kept as the player's choice
-	var motion: bool = s["reduce_motion"] or (s["follow_system"] and system_asks("motion"))
-	var contrast: bool = s["high_contrast"] or (s["follow_system"] and system_asks("contrast"))
+	var motion := less_motion()
+	var contrast := more_contrast()
 	if D.high_contrast != contrast:
 		D.set_contrast(contrast)
 		theme = UI.make_theme()
@@ -329,9 +349,12 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _go_back() -> void:
-	## Gamepad B: what Back, Cancel or Esc would do on this screen.
-	if current.has_method("toggle_pause"):
+	## Gamepad B, and Back on a phone: what Back, Cancel or Esc would do on this screen.
+	if current.has_method("toggle_pause") and current.get("state") in [null, "playing"]:  # (band mode chooses its players first)
 		current.call("toggle_pause")
+		return
+	if current.has_method("go_back"):
+		current.call("go_back")
 		return
 	for b in current.find_children("*", "BaseButton", true, false):
 		if b is Button and b.is_visible_in_tree() and b.text in [tr("Back"), tr("Cancel"), tr("Quit to songs"), tr("Back to songs")]:
@@ -414,7 +437,7 @@ func _show(screen: Control) -> Control:
 	screen.set("main", self)
 	add_child(screen)
 	_fit(screen)
-	if screenshot_dir.is_empty() and not settings.data.get("reduce_motion", false):
+	if screenshot_dir.is_empty() and not less_motion():
 		# Each screen fades in and settles up into place.
 		screen.modulate.a = 0.0
 		var top := screen.position.y
@@ -630,9 +653,18 @@ func import_files(files: PackedStringArray) -> void:
 	if added == 0:
 		notify(tr("Riffline can't import those. It takes audio, MIDI files, Guitar Pro tabs and MusicXML scores."))
 	elif importer.engine.is_empty() and not importer.searching():
-		notify(tr("Riffline's song analyser isn't set up on this computer yet. See \"Importing songs\" in the README, or set its command in Settings."), 8.0)
+		_no_analyser()
 	else:
 		notify(tr_n("Importing %d song. Keep playing while it works.", "Importing %d songs. Keep playing while it works.", added) % added)
+
+
+func _no_analyser() -> void:
+	notify(tr("Riffline's song analyser isn't set up on this computer yet. See \"Importing songs\" in the README, or set its command in Settings."), 8.0)
+
+
+func no_microphone() -> void:
+	## The player told the phone not to let the game listen.
+	notify(tr("Riffline isn't allowed to use the microphone. You can change that in the phone's settings, under Apps."), 8.0)
 
 
 func _on_import_progress(file: String, fraction: float, stage: String, waiting: int) -> void:
@@ -960,8 +992,7 @@ func _notification(what: int) -> void:
 		current.call("pause_away")  # another window in front, or a phone call: the song waits
 	if what in [NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_APPLICATION_PAUSED]:  # (a phone may end a paused game any time)
 		keep_all()
-	if what == NOTIFICATION_WM_GO_BACK_REQUEST and current and not current.has_method("toggle_pause"):  # Android's Back
-		# (the play screen pauses itself); on the menu it leaves the game, as Back does on a phone
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST and current:  # Android's Back; on the menu it leaves the game, as it does on a phone
 		if current.get_script() and current.get_script().resource_path == "res://scripts/screens/menu.gd":
 			keep_all()
 			get_tree().quit()

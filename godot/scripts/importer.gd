@@ -44,6 +44,9 @@ var _out := ""  ## the folder the song being imported goes into
 var _pid := -1
 var _probe: Thread  ## looks for the engine...
 var _probe_pid := -1  ## ...and the program it's asking
+var _probe_since := 0  ## (ms)
+var _ended := -1  ## the program that was told to stop, so it's told once
+const ASKING := 120000  ## ms a program gets to say whether it's the analyser: the wrong command may open one that never ends
 var _closing := false
 var remembers := false  ## writes down what's being imported (not in tests and for screenshots)
 var _written_down := 0  ## when (ms)
@@ -174,7 +177,7 @@ static func split_command(text: String) -> Array:
 
 func _find_engine() -> Array:
 	for command in _candidates():
-		if _closing:
+		if _closing or _probe_again:
 			break
 		for line in _ask(command, ["info", "--json"]):
 			if not line.begins_with("{"):
@@ -190,6 +193,7 @@ func _ask(command: Array, args: Array) -> Array:
 	var pipe := OS.execute_with_pipe(command[0], PackedStringArray(command.slice(1) + args))
 	if pipe.is_empty():
 		return []
+	_probe_since = Time.get_ticks_msec()
 	_probe_pid = pipe["pid"]
 	var drain := Thread.new()
 	drain.start(_tail_lines.bind(pipe["stderr"]))
@@ -261,7 +265,15 @@ func _write_down() -> void:
 		SafeFile.write(waiting_file, JSON.stringify({"files": files, "folder": _out.get_file()}))
 
 
+func waiting() -> int:
+	## How many files wait to be imported.
+	return _queue.size()
+
+
 func _process(_delta: float) -> void:
+	if _probe_pid > 0 and _probe_pid != _ended and (_probe_again or Time.get_ticks_msec() - _probe_since > ASKING):
+		_ended = _probe_pid
+		OS.kill(_ended)
 	if busy and Time.get_ticks_msec() - _written_down > still_here * 1000.0:
 		_write_down()
 

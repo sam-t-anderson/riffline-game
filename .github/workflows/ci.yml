@@ -39,13 +39,20 @@ jobs:
           unzip -q godot.zip
           mv Godot_v4.8-stable_linux.x86_64 godot-bin
       - run: ./godot-bin --headless --path godot --import
-      - run: ./godot-bin --headless --path godot --script res://tests/run_tests.gd
+      - name: Unit tests (a script error ends a test without failing it, so it's looked for)
+        run: |
+          set -o pipefail
+          ./godot-bin --headless --path godot --script res://tests/run_tests.gd 2>&1 | tee unit.txt
+          ! grep "SCRIPT ERROR" unit.txt
       - name: Every screen at desktop, tablet and phone sizes
         run: |
           ./godot-bin --headless --audio-driver Dummy --path godot --script res://tests/check_layout.gd
           ./godot-bin --headless --audio-driver Dummy --path godot --script res://tests/check_layout.gd -- --language=xx
       - name: Walk through the game as a player would
-        run: ./godot-bin --headless --audio-driver Dummy --path godot --script res://tests/check_flows.gd
+        run: |
+          set -o pipefail
+          ./godot-bin --headless --audio-driver Dummy --path godot --script res://tests/check_flows.gd 2>&1 | tee flows.txt
+          ! grep "SCRIPT ERROR" flows.txt
       - name: Damaged charts, settings and scores
         run: |
           XDG_DATA_HOME=$(mktemp -d) ./godot-bin --headless --audio-driver Dummy --path godot --script res://tests/check_damage.gd -- --charts=120 --starts=15 > damage.txt 2>&1

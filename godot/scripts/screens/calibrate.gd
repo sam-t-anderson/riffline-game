@@ -11,6 +11,7 @@ const QuietPlayer := preload("res://scripts/quiet_player.gd")
 const Unspoken := preload("res://scripts/unspoken.gd")
 const D := preload("res://scripts/draw.gd")
 const UI := preload("res://scripts/ui.gd")
+const Words := preload("res://scripts/words.gd")
 const Instruments := preload("res://scripts/instruments.gd")
 const Calibration := preload("res://scripts/calibration.gd")
 const StringEar := preload("res://scripts/string_ear.gd")
@@ -191,6 +192,11 @@ func start_alone() -> void:
 
 
 func _wait_for_peeps() -> void:
+	_player.stream_paused = main.live_audio.asking()  # (the phone wants to know first whether the game may listen)
+	if _player.stream_paused:
+		return
+	if main.live_audio.ear != _ear:  # it was allowed, or plugged in again: the microphone has started afresh
+		main.live_audio.listen_with(_ear)
 	var late: float = main.live_audio.late()
 	if _player.playing and (is_nan(late) or clock() < peep_at(6)):
 		return
@@ -418,7 +424,7 @@ func _show_intro() -> void:
 	box.add_child(UI.label((tr("Notes fall down a track in time with a click. Play each one as it reaches the line, "
 		+ "on the click. Every %s is played %d times, then you move to the next; anything that isn't heard "
 		+ "comes round again. The game then knows how late your %s reaches it, and corrects for it."))
-		% [what, Calibration.READINGS, name.to_lower()], 16, D.MUTED, false, true))
+		% [what, Calibration.READINGS, Words.in_sentence(name)], 16, D.MUTED, false, true))
 	box.add_child(UI.label(tr("%d to play · about %s") % [inputs.size(),
 		tr("%d min") % ceili(minutes) if minutes >= 1.0 else tr("%d seconds") % ceili(minutes * 60.0)], 16, D.TEXT, true))
 	if instrument in ["guitar", "bass"]:
@@ -470,7 +476,7 @@ func _show_results() -> void:
 	elif result["count"] == 0:
 		box.add_child(UI.label(tr("Nothing was heard"), 28, D.TEXT, true))
 		box.add_child(UI.label(tr("Check that your %s is connected (Settings shows what's found) and try again.")
-			% name.to_lower(), 16, D.MUTED, false, true))
+			% Words.in_sentence(name), 16, D.MUTED, false, true))
 	else:
 		var subject: String = {"keys": tr("Your keys reach the game %d ms late"), "drums": tr("Your drums reach the game %d ms late"),
 			"pads": tr("Your pads reach the game %d ms late"), "guitar": tr("Your guitar reaches the game %d ms late"),

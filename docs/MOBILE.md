@@ -44,12 +44,16 @@ Godot has no MIDI input on iOS or Android, so Riffline brings its own, in
 isn't available:
 
 ```
-signal note_on(midi: int, velocity: int)   # 1..127, any channel
-signal note_off(midi: int)
+signal note_on(midi: int, velocity: int, channel: int, device: String)   # 1..127, 1..16
+signal note_off(midi: int, channel: int, device: String)
 signal devices_changed                     # plugged in or out
 func get_devices() -> PackedStringArray
 func send_to(match: String, data: PackedByteArray) -> bool   # Launchpad lights
 ```
+
+`channel` and `device` let band mode give each player their own instrument. Only
+Android's half sends them so far; without them (iOS) band mode offers "Any MIDI
+instrument" alone.
 
 `send_to` sends whole MIDI messages (SysEx included) to the first device whose
 name contains one of the `|`-separated words in `match`. `led_out.gd` uses it

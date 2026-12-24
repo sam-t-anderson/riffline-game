@@ -550,12 +550,20 @@ msgid "Stopped. It goes on from there next time."
 msgstr "Arrêté. La prochaine fois, ça reprend de là."
 
 #: engine_download.gd
+msgid "The download wasn't right, so it was thrown away. Try again."
+msgstr "Le téléchargement n'était pas correct, il a donc été supprimé. Réessaie."
+
+#: engine_download.gd
 msgid "There's no song analyser to download for this computer yet."
 msgstr "Il n'y a pas encore d'analyseur de morceaux à télécharger pour cet ordinateur."
 
 #: engine_download.gd
 msgid "The download stopped. It goes on from there next time."
 msgstr "Le téléchargement s'est arrêté. La prochaine fois, il reprend de là."
+
+#: engine_download.gd
+msgid "Something else changed the download, maybe another Riffline that's open. Close that one and try again."
+msgstr "Autre chose a modifié le téléchargement, peut-être un autre Riffline ouvert. Ferme-le et réessaie."
 
 #: engine_download.gd
 msgid "Couldn't save the download: is the disk full?"
@@ -574,8 +582,8 @@ msgid "Couldn't read the download."
 msgstr "Impossible de lire le téléchargement."
 
 #: engine_download.gd
-msgid "The download wasn't right, so it was thrown away. Try again."
-msgstr "Le téléchargement n'était pas correct, il a donc été supprimé. Réessaie."
+msgid "The new song analyser doesn't start on this computer, so the one that was there stays."
+msgstr "Le nouvel analyseur de morceaux ne démarre pas sur cet ordinateur : l'ancien reste donc en place."
 
 #: engine_download.gd
 msgid "The song analyser that's there is in use. Close what uses it and try again."
@@ -1475,6 +1483,14 @@ msgstr "Apprendre : %s"
 msgid "A guided walkthrough of this song."
 msgstr "Un parcours guidé de ce morceau."
 
+#: lyrics.gd
+msgid "Lyrics saved. The words weren't recognised in the singing, so they're spread evenly over it."
+msgstr "Paroles enregistrées. Les mots n'ont pas été reconnus dans le chant, ils y sont donc répartis régulièrement."
+
+#: lyrics.gd
+msgid "Lyrics saved."
+msgstr "Paroles enregistrées."
+
 #: main.gd
 msgid "Those notes don't fit this recording. Is it the same song, and the same version of it?"
 msgstr "Ces notes ne correspondent pas à cet enregistrement. Est-ce le même morceau, et la même version ?"
@@ -1492,10 +1508,6 @@ msgstr "Ton entrée audio a été déconnectée."
 #: main.gd
 msgid "Your audio input is back."
 msgstr "Ton entrée audio est de retour."
-
-#: main.gd
-msgid "Riffline isn't allowed to use the microphone. You can change that in the phone's settings, under Apps."
-msgstr "Riffline n'a pas le droit d'utiliser le micro. Tu peux changer cela dans les réglages du téléphone, sous Applis."
 
 #: main.gd
 #: screens/achievements.gd
@@ -1554,16 +1566,20 @@ msgid "Riffline can't import those. It takes audio, MIDI files, Guitar Pro tabs 
 msgstr "Riffline ne peut pas importer ces fichiers. Il prend l'audio, les fichiers MIDI, les tablatures Guitar Pro et les partitions MusicXML."
 
 #: main.gd
-msgid "Riffline's song analyser isn't set up on this computer yet. See \"Importing songs\" in the README, or set its command in Settings."
-msgstr "L'analyseur de morceaux de Riffline n'est pas encore installé sur cet ordinateur. Vois « Importing songs » dans le README, ou indique sa commande dans les Réglages."
-
-#: main.gd
 #: screens/library.gd
 #, c-format
 msgid "Importing %d song. Keep playing while it works."
 msgid_plural "Importing %d songs. Keep playing while it works."
 msgstr[0] "Importation de %d morceau. Continue à jouer pendant ce temps."
 msgstr[1] "Importation de %d morceaux. Continue à jouer pendant ce temps."
+
+#: main.gd
+msgid "Riffline's song analyser isn't set up on this computer yet. See \"Importing songs\" in the README, or set its command in Settings."
+msgstr "L'analyseur de morceaux de Riffline n'est pas encore installé sur cet ordinateur. Vois « Importing songs » dans le README, ou indique sa commande dans les Réglages."
+
+#: main.gd
+msgid "Riffline isn't allowed to use the microphone. You can change that in the phone's settings, under Apps."
+msgstr "Riffline n'a pas le droit d'utiliser le micro. Tu peux changer cela dans les réglages du téléphone, sous Applis."
 
 #: main.gd
 #, c-format
@@ -2174,6 +2190,7 @@ msgstr "%s   sauté"
 
 #: screens/calibrate.gd
 #: screens/play/results.gd
+#: screens/settings_screen.gd
 msgid "Try again"
 msgstr "Réessayer"
 
@@ -2475,12 +2492,12 @@ msgid "Where you are in the song"
 msgstr "Où tu en es dans le morceau"
 
 #: screens/editor.gd
-msgid "This chart was changed since the fixes that weren't saved, so those were set aside."
-msgstr "Les notes ont changé depuis les corrections non enregistrées, elles ont donc été mises de côté."
-
-#: screens/editor.gd
 msgid "There are fixes to this chart that weren't saved last time. Go on with them?"
 msgstr "Il y a des corrections de ces notes qui n'ont pas été enregistrées la dernière fois. Les reprendre ?"
+
+#: screens/editor.gd
+msgid "There are fixes to this chart that weren't saved last time, but its notes were changed after that. Go on with the fixes, without what was changed after them?"
+msgstr "Il y a des corrections de ces notes qui n'ont pas été enregistrées la dernière fois, mais les notes ont été modifiées depuis. Reprendre les corrections, sans ce qui a été modifié ensuite ?"
 
 #: screens/editor.gd
 msgid "Go on with them"
@@ -2704,6 +2721,10 @@ msgstr "Depuis %s"
 #: screens/editor.gd
 msgid "Not played"
 msgstr "Non joué"
+
+#: screens/editor.gd
+msgid "rapped"
+msgstr "rappé"
 
 #: screens/editor.gd
 msgid "Make it sung"
@@ -3115,7 +3136,7 @@ msgstr "%s  ·  %d BPM"
 
 #: screens/library.gd
 msgid "No song is shown. Try another choice under Show."
-msgstr "Aucun morceau n'est affiché. Essaie un autre choix sous Afficher."
+msgstr "Aucun morceau n'est affiché. Essaie un autre choix sous Voir."
 
 #: screens/library.gd
 msgid "On this device, add songs made by Riffline on a computer: there, Copy songs to a folder… (a cloud folder works); here, Add songs from a folder…, or Get songs from a computer… over Wi-Fi."
@@ -3649,10 +3670,6 @@ msgstr "Paroles"
 #: screens/library.gd
 msgid "Lining up the lyrics…"
 msgstr "Alignement des paroles…"
-
-#: screens/library.gd
-msgid "Lyrics saved."
-msgstr "Paroles enregistrées."
 
 #: screens/library.gd
 msgid "Couldn't add those lyrics: "
