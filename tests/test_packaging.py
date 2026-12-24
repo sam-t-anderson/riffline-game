@@ -103,6 +103,48 @@ Version References:
     assert check.EVERYWHERE.match("libstdc++.so.6") and not check.EVERYWHERE.match("libcrypto.so.3")
 
 
+def test_what_a_mac_library_needs():
+    check = script("check_mac_build")
+    said = """
+Load command 9
+      cmd LC_BUILD_VERSION
+  cmdsize 32
+ platform 1
+    minos 13.3
+      sdk 15.0
+   ntools 1
+Load command 12
+          cmd LC_LOAD_DYLIB
+      cmdsize 56
+         name @rpath/libc++.1.dylib (offset 24)
+   time stamp 2 Wed Dec 31 16:00:02 1969
+Load command 13
+          cmd LC_LOAD_DYLIB
+      cmdsize 88
+         name /opt/homebrew/opt/x/lib/libx.1.dylib (offset 24)
+Load command 14
+          cmd LC_LOAD_DYLIB
+      cmdsize 56
+         name /usr/lib/libSystem.B.dylib (offset 24)
+"""
+    seen = check.read_macho(said)
+    assert seen == {"macos": "13.3", "needs": ["@rpath/libc++.1.dylib", "/opt/homebrew/opt/x/lib/libx.1.dylib", "/usr/lib/libSystem.B.dylib"]}
+    old = "      cmd LC_VERSION_MIN_MACOSX\n  cmdsize 16\n  version 10.9\n      sdk 10.9\n"
+    assert check.read_macho(old)["macos"] == "10.9" and check.number("10.9") < check.number("13.3") < check.number("14")
+    fine = {Path("a.dylib"): {**seen, "needs": seen["needs"][::2], "arm64": True}}
+    assert check.problems(fine, {"libc++.1.dylib"}, "14.0") == []
+    wrong = check.problems({Path("a.dylib"): {**seen, "arm64": False}}, set(), "13.0")
+    assert len(wrong) == 4 and "processors" in wrong[0] and "13.3" in wrong[1] and "libc++" in wrong[2] and "homebrew" in wrong[3]
+
+
+def test_the_mac_games_read_me(tmp_path):
+    package_game = script("package_game")
+    package_game.add_read_me(tmp_path / "Riffline.app", "darwin")
+    text = (tmp_path / "READ ME.txt").read_text(encoding="utf-8")
+    assert "open Riffline.app" in text and "Open Anyway" in text and f"macOS {package_game.oldest_mac()} or later" in text
+    assert "{" not in text and "Windows" not in text and "riffline-engine" not in text
+
+
 def test_what_the_build_leaves_out(tmp_path):
     ufunc = tmp_path / "_internal" / "numba" / "np" / "ufunc"
     ufunc.mkdir(parents=True)
