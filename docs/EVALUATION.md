@@ -313,6 +313,27 @@ In lines of such notes with known mistakes 7 of 303 wrong notes and 2 of 221 ski
 a less regular tone, down to a low B, 10 of 297 and 4 of 244, now 7 and 2, for 10 fewer right ones of 3,299. On the
 separated basses of two real songs 520 of 606 notes count as before, and a semitone off 57 of 584 (62 before).
 
+The same note again used to be heard only when it had faded or came harder. Synthesized strings, with known mistakes put
+in between:
+
+| | Bass before | Bass now | Guitar before | Guitar now | Chords before | Chords now |
+|---|---|---|---|---|---|---|
+| 16th notes at 120 | 210 of 276 | 273 | 260 of 276 | 276 | 250 of 273 | 273 |
+| ...with accents | 171 of 276 | 274 | 221 of 276 | 273 | 220 of 273 | 273 |
+| 16th notes at 180 | 225 of 417 | 371 | 351 of 417 | 403 | 318 of 413 | 395 |
+
+Wrong notes among them count about as often as before (over seven such patterns 30 of 152 on the bass, 28 before; 33 and 31
+on the guitar; 39 of 155 chords, 37 before). Of the skipped ones no single note counts, and 10 of 109 chords (7 before). On the two real songs' basses 560 of 606 now count (520 before), and a semitone off 64 of 584 (57).
+
+With a moment of sound missing four to eight times a second, as from a sound card that can't keep up, 12 of 143 skipped
+notes count (24 before) and 14 of 157 wrong ones (16), and 1,970 of 2,004 right ones (1,952).
+
+**The first seconds, and pitches that come back.** Beside loudspeakers the test play in which nobody sings still had 5 to 8
+of 40 sung notes counted. Two or three came before the game knew the room, and the others where the song reached a note it
+hadn't had for ten seconds, for which nothing was known any more. Judged again from what the microphone got in eight such
+plays, 3 of 320 notes count (57 before). In four of the late singer's, whose voice comes back with the song's own, 116 of
+136 notes count (118 before), and beside loudspeakers in time or with headphones all of them, as before.
+
 The rooms are calculated, not recorded, and all of them are small. Nobody has tried it at home yet.
 
 `scripts/measure_ears.py` does all this again (its loudspeakers play the demo song, or any other that's been analysed), and

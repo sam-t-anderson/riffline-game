@@ -122,6 +122,7 @@ func _initialize() -> void:
 	test_passages()
 	test_by_ear()
 	test_string_ears()
+	test_room()
 	test_home_ears()
 	test_loopback()
 	test_open_hats()
@@ -1026,6 +1027,46 @@ static func _mixed(a: PackedFloat32Array, b: PackedFloat32Array, loud: float, la
 	return out
 
 
+func test_room() -> void:
+	## What comes back from the loudspeakers is known where the song hasn't been for a while, and from its first seconds.
+	var looks := func(room: RefCounted, seconds: float, at: Array) -> float:  # the song alone, late and softer; how much of it is left
+		var most := 0.0
+		for i in int(seconds * 30.0):
+			var song := PackedFloat32Array()
+			song.resize(512)
+			for k in 512:
+				song[k] = 1e-7
+			if i % 15 < 12:
+				for k in at:
+					song[k] = 0.1 * (0.7 + 0.3 * sin(i * 0.9 + k))
+			_songs_of_room.append(song)
+			var mic := PackedFloat32Array()
+			mic.resize(512)
+			var then: PackedFloat32Array = _songs_of_room[-4] if _songs_of_room.size() > 3 else song
+			var all := 1e-12
+			for k in 512:
+				mic[k] = then[k] * 0.4 * (1.3 if k % 3 == 0 else 0.8)
+				all += mic[k] * mic[k]
+			var left: PackedFloat32Array = room.look(mic, song)
+			if i > seconds * 15.0 and all > 1e-6:
+				var rest := 0.0
+				for v in left:
+					rest += v
+				most = maxf(most, rest / all)
+		return most
+	var room: RefCounted = load("res://scripts/room.gd").new(30.0, 1, 512, 10.8, 3.0)
+	_songs_of_room = []
+	var clicks := range(5, 500)
+	looks.call(room, 2.0, clicks)
+	check(looks.call(room, 1.0, [41, 82, 123]) < 0.1, "a song's first note isn't the singer: the count-in has told how the room is")
+	looks.call(room, 14.0, [41, 82, 123, 200, 300])
+	looks.call(room, 14.0, [55, 110, 165, 200, 300])
+	check(looks.call(room, 0.6, [41, 82, 123]) < 0.1, "nor is a note that hasn't come for 14 seconds")
+
+
+var _songs_of_room: Array = []
+
+
 func test_home_ears() -> void:
 	## At home: the song out of loudspeakers beside the microphone, and sound cards that give very little.
 	var rate := 44100.0
@@ -1253,6 +1294,44 @@ func test_string_ears() -> void:
 	live.free()
 	check(plucked.all(func(at): return heard.keys().any(func(h): return absf(h - at) < 0.03)) and heard.size() <= 5,
 		"a low string that rings on is plucked 4 times, not at every swing (%d heard)" % heard.size())
+	# One string plucked again and again, softer than before: what still rings leaves little that's new.
+	var again := range(24).map(func(i): return [0.5 + i * 0.11, 45, 0.11, [0.2, 0.1, 0.1, 0.1][i % 4]])
+	var repeated := func(up: int, kept: Callable) -> Array:
+		return again.filter(kept).map(func(e): return Targets._target(e[0], 0.1, "note", [Targets._part(e[1] + up, 0, 0)], "", ""))
+	var every := func(_e): return true
+	var fast := _played(again, 3.8, false)
+	var got: Array = _judged(fast, "guitar", repeated.call(0, every), ChordShapes.STANDARD)
+	check(got.count(true) >= 22, "one note 9 times a second, some softer: %d of 24 heard" % got.count(true))
+	got = _judged(fast, "guitar", repeated.call(1, every), ChordShapes.STANDARD)
+	check(got.count(true) <= 3, "...but not a fret too high: %d of 24 count" % got.count(true))
+	var shapes := []
+	events = []
+	for i in 16:
+		for k in chords[0].size():
+			events.append([0.5 + i * 0.125 + k * 0.006, chords[0][k], 0.125, 0.1 if i % 4 == 0 else 0.05])
+		shapes.append(Targets._target(0.5 + i * 0.125, 0.12, "chord", chords[0].map(func(m): return Targets._part(m, 0, 0)), "", ""))
+	got = _judged(_played(events, 3.2, false), "guitar", shapes, ChordShapes.STANDARD)
+	check(got.count(true) >= 14, "one chord 8 times a second, some softer: %d of 16 heard" % got.count(true))
+	# A sound card that can't keep up leaves moments out: the string goes on from elsewhere in its swing, with a click.
+	for play_as in ["bass", "guitar"]:
+		var rings := [[0.3, 33 if play_as == "bass" else 45, 5.0, 0.2]]
+		var torn := _played(rings, 5.5, play_as == "bass")
+		var spots := range(12).map(func(i): return 0.8 + i * 0.35)
+		for i in 12:
+			var lost := int(44100 * (0.003 + 0.0007 * i))
+			for at in range(int(spots[i] * 44100), torn.size() - lost):
+				torn[at] = torn[at + lost]
+		var none := spots.map(func(at): return Targets._target(at, 0.2, "note", [Targets._part(rings[0][1], 0, 0)], "", ""))
+		got = _judged(torn, play_as, none, [28, 33, 38, 43] if play_as == "bass" else ChordShapes.STANDARD)
+		check(got.count(true) <= 1, "a %s note that rings on through 12 lost moments isn't played again (%d count)" % [play_as, got.count(true)])
+	# The strings of a strum can count as several attacks. The last of them is looked at after the next strum has counted.
+	var hears = load("res://scripts/string_input.gd").new("guitar")
+	hears._count(1.0)
+	hears._count(1.09)
+	check(hears._has_counted(1.02) and hears._has_counted(1.1) and not hears._has_counted(1.2), "an attack that has counted doesn't count again after the next one")
+	hears.ear.start(44100.0)
+	hears.ear._first = 44100 * 2  # (two seconds of sound later)
+	check(not hears._has_counted(1.02), "...but it does the next time round in a loop, even of one note")
 	var noise := PackedFloat32Array()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5  # (of 16 notes, bursts of noise hit 2 on average and never more than 4)
