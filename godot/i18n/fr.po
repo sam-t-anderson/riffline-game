@@ -5076,8 +5076,8 @@ msgstr "Téléchargement de l'analyseur de morceaux : %s sur %s"
 
 #: screens/settings_screen.gd
 #, c-format
-msgid "Download the song analyser for your graphics card (%s): about a third faster"
-msgstr "Télécharger l'analyseur de morceaux pour ta carte graphique (%s) : environ un tiers plus rapide"
+msgid "Download the song analyser for your graphics card (%s): about twice as fast"
+msgstr "Télécharger l'analyseur de morceaux pour ta carte graphique (%s) : environ deux fois plus rapide"
 
 #: screens/settings_screen.gd
 #, c-format
