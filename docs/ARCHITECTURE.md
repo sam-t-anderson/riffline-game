@@ -403,6 +403,13 @@ Tune asks the same about the string it's waiting for.
 * A fret beside the right one sounds much like it. So if there's a clear pitch, and that's likelier still, it isn't a hit.
 * Beside that, a string that sounds alone is known by its pitch, sooner still, and a pitch that moves without an attack
   is a hammer-on, pull-off or slide. One attack is never two hits.
+* The same note or chord again brings little that's new, since the string was sounding already. Then it goes by what's
+  heard: that note, clearer than the frets beside it, and nothing else that's new. In fast 16th notes the 128 ms hold
+  two plucks, so there's a third look at only 60 ms.
+* A sound card that can't keep up leaves moments out. The string goes on from elsewhere in its swing, and the click sounds
+  like an attack. Two signs give it away: a corner in the sound far sharper than any near it, and nothing new after it
+  (`StringEar.jump`, `fresh`). For a note plucked again there's a third: a pluck changes how the sound is made up, and in a
+  string that only goes on everything fades alike (`changed`).
 
 It takes about 5% of one processor core on a desktop PC.
 
@@ -424,7 +431,10 @@ A microphone hears the song too, with the part that's being played in it. But th
 * **How strongly, at each place in the spectrum** (`room.gd`): out of 150 moments of the last ten seconds in which the
   song sounded there, those where the microphone had least next to it are the song alone. Two limits keep the player out of
   that: a room has no high peaks, and loudspeakers bring back the whole song, not only the bass line somebody is playing
-  along with.
+  along with. A place the song hasn't been at for ten seconds gets what's usual nearby. (Keeping what was last known
+  there does as much against the song's own singer, but costs a real one who follows the tune twice as many notes.) Four
+  moments are enough for a first idea (more than ten later on), so the count-in's clicks already say something about the
+  room before the first note.
 
 That much, and a margin, is taken off: from the spectrum a voice is looked for in, and from what an attack brought on a
 guitar. There a note also has to be at least half the player's own. With headphones or a cable nothing comes back, so

@@ -22,7 +22,15 @@ const NEED := 0.55
 const FAR := 0.35  ## ...and how much likelier at the very edge of being on time: it may be the one before
 const OWN := 0.5  ## beside loudspeakers: how much of a note has to be more than the song's own
 const SAME := 0.05  ## seconds: attacks this close are one
+const RECENT := 1.0  ## seconds an attack that counted is remembered
 const SURE := 0.8  ## clarity of a pitch that counts as known
+const JUMP := 4.0  ## how much sharper a corner the sound has where some of it was lost than anywhere near (a pluck: 1 to 3)...
+const FRESH := 0.1  ## ...and how much of what sounds after that is new, at most, when nothing was plucked there
+const CORNER := 1.3  ## the same for a note that's plucked again, which brings little that's new: a slight corner...
+const EVEN := 0.05  ## ...in a sound that otherwise just fades (string_ear.gd) is lost sound too
+const ELSE := 0.02  ## how much of another note may seem new when one that's sounding is plucked again
+const LEAD := 1.05  ## how much clearer it has to sound than the frets beside it
+const AGAIN := 0.95  ## how likely it is then that it was
 
 var play_as: String
 var ear := StringEar.new()
@@ -31,7 +39,7 @@ var _brought_by := Vector2i(-1, -1)  ## ...which that was: [its sample, whether 
 var _looked := {}  ## attacks (their sample) that had their first look
 var _done := -1  ## attacks up to this sample are dealt with
 var _early_hits := {}  ## attacks after that one already counted on their first look
-var _counted := -INF  ## song time of the latest attack that was a hit
+var _counted := PackedVector2Array()  ## the latest attacks that were hits (a strum is several, and the next may count before the last of them is looked at): song time, and sound heard by then
 var _onset_usec := -1  ## the latest attack heard...
 var _onset_t := NAN  ## ...and its song time, fixed once its pitch is known
 var _pitch := -1  ## the pitch heard now (rounded), for notes played without an attack...
@@ -57,9 +65,9 @@ func listen(live: Node, judge, settings: Dictionary, now: float, speed: float, s
 	var known: bool = heard["clarity"] >= SURE and not is_nan(heard["midi"])
 	if onset >= 0 and is_nan(_onset_t) and (known or heard["chroma"].max() > 0.0):
 		_onset_t = float(song_time.call(onset)) - Calibration.audio_delay_seconds(settings, play_as, heard["midi"] if known else NAN) * speed
-	if not is_nan(_onset_t) and absf(_onset_t - _counted) > SAME and _is_own(live, onset, roundi(heard["midi"]) if known else -1, judge, _onset_t):
+	if not is_nan(_onset_t) and not _has_counted(_onset_t) and _is_own(live, onset, roundi(heard["midi"]) if known else -1, judge, _onset_t):
 		if not judge.audio(arriving, _onset_t, heard["midi"], heard["clarity"], heard["chroma"]).is_empty():
-			_counted = _onset_t
+			_count(_onset_t)
 	if live.ear != ear:
 		live.listen_with(ear)
 		_looked.clear()
@@ -77,6 +85,75 @@ func listen(live: Node, judge, settings: Dictionary, now: float, speed: float, s
 	if known and not is_nan(_pitch_t) and not (ear.room.comes_back and ear.room.own(10) < OWN):
 		judge.legato(_pitch_t, heard["midi"], heard["clarity"])
 	return heard
+
+
+func _has_counted(at: float) -> bool:
+	for hit in _counted:
+		if absf(at - hit.x) <= SAME and _is_recent(hit):
+			return true
+	return false
+
+
+func _is_recent(hit: Vector2) -> bool:
+	return absf(ear.heard() / ear.rate - hit.y) < RECENT  # (in a loop the same song time comes again)
+
+
+func _count(at: float) -> void:
+	var lately := PackedVector2Array([Vector2(at, ear.heard() / ear.rate)])
+	for hit in _counted:
+		if _is_recent(hit):
+			lately.append(hit)
+	_counted = lately
+
+
+func _again(brought: Dictionary, every: PackedFloat32Array, clear: int) -> int:
+	## The note that's sounding, when it has been plucked once more, or -1. What was there before leaves little of it that's
+	## new. So it goes by what's heard, as long as no other note is new: by its pitch or, where plucks follow each other
+	## too fast for a clear one, by which note's overtones are the strongest.
+	if clear < 0:
+		var sounding := NoteCheck.all_strings(brought["all"])
+		var most := 0
+		for i in sounding.size():
+			if sounding[i] > sounding[most]:
+				most = i
+		clear = NoteCheck.LOWEST + most
+		if not _stands_out(sounding, clear, [clear]):
+			return -1
+	return clear if _nothing_else(every, [clear]) else -1
+
+
+func _strummed_again(brought: Dictionary, every: PackedFloat32Array, pitches: Array) -> bool:
+	## The same for a chord: all of it sounds, and no other note is new.
+	var sounding := NoteCheck.all_strings(brought["all"])
+	return pitches.all(func(midi): return _stands_out(sounding, midi, pitches)) and _nothing_else(every, pitches)
+
+
+func _is(midi: int, pitches: Array, judge) -> bool:
+	return midi >= 0 and pitches.size() == 1 and (pitches[0] == midi or judge.octave_lenient and posmod(midi - pitches[0], 12) == 0)
+
+
+func _stands_out(sounding: PackedFloat32Array, midi: int, among: Array) -> bool:
+	## Whether this note sounds clearer than the frets beside it (but for those that are `among` the ones meant).
+	var i := midi - NoteCheck.LOWEST
+	if i < 0 or i >= sounding.size():
+		return false
+	for beside in [i - 1, i + 1]:
+		if beside >= 0 and beside < sounding.size() and not among.has(NoteCheck.LOWEST + beside) and sounding[i] < sounding[beside] * LEAD:
+			return false
+	return true
+
+
+func _nothing_else(every: PackedFloat32Array, pitches: Array) -> bool:
+	## Whether nothing is newer than these notes, apart from what shares overtones with them.
+	var it := 0.0
+	var other := 0.0
+	for i in every.size():
+		var midi := NoteCheck.LOWEST + i
+		if pitches.has(midi):
+			it = maxf(it, every[i])
+		elif not pitches.any(func(p): return posmod(midi - int(p), 12) in [0, 5, 7]):
+			other = maxf(other, every[i])
+	return other <= it + ELSE
 
 
 func _what(attack: Array, early: bool) -> Dictionary:
@@ -120,8 +197,13 @@ func _look_at(attack: Array, clear: int, live: Node, judge, settings: Dictionary
 	var due: Array = judge.due(time - Calibration.delay_seconds(settings, play_as) * speed)
 	if due.is_empty():
 		return
+	var jump := ear.jump(attack)
+	if jump >= JUMP and ear.fresh(attack) < FRESH:
+		return
+	var plucked := jump < JUMP and (jump < CORNER or ear.changed(attack) >= EVEN)
 	var brought := _what(attack, early)
 	var every := NoteCheck.all_strings(brought["new"])
+	var again := _again(brought, every, clear) if plucked else -1
 	# The pitch that's heard, when there's a clear one: a fret beside the one that's due sounds much like it, but then
 	# this is likelier still.
 	var instead := NoteCheck.likely(brought, [clear], every, early, play_as == "bass") if clear >= 0 else 0.0
@@ -134,6 +216,8 @@ func _look_at(attack: Array, clear: int, live: Node, judge, settings: Dictionary
 		if judge.octave_lenient and kind == "note":
 			for octave in [-12, 12]:
 				likely = maxf(likely, NoteCheck.likely(brought, [pitches[0] + octave], every, early, play_as == "bass"))
+		if _is(again, pitches, judge) or kind == "chord" and plucked and _strummed_again(brought, every, pitches):
+			likely = maxf(likely, AGAIN)
 		if kind == "note" and instead > likely and clear != pitches[0] and not (judge.octave_lenient and posmod(clear - pitches[0], 12) == 0):
 			continue
 		var played_at: float = time - Calibration.audio_delay_seconds(settings, play_as, float(pitches[0])) * speed
@@ -143,12 +227,21 @@ func _look_at(attack: Array, clear: int, live: Node, judge, settings: Dictionary
 		if likely >= minf(0.97, (NEED_EARLY if early else NEED) + FAR * off) and likely > most + (0.0 if best.is_empty() else 0.25):
 			best = target
 			most = likely
+	if best.is_empty() and not early and plucked:  # in 16th notes that long a look holds two plucks
+		var short := ear.brought(attack, EARLY)
+		every = NoteCheck.all_strings(short["new"])
+		again = _again(short, every, -1)
+		for target in due:
+			var pitches: Array = target["parts"].map(func(p): return int(p["midi"]))
+			if (_is(again, pitches, judge) or pitches.size() > 1 and _strummed_again(short, every, pitches)) and not (ear.room.comes_back and NoteCheck.own(short, pitches) < OWN):
+				best = target
+				break
 	if best.is_empty():
 		return
 	var at: float = time - Calibration.audio_delay_seconds(settings, play_as, float(best["parts"][0]["midi"])) * speed
-	if absf(at - _counted) <= SAME:  # it has been heard as that already
+	if _has_counted(at):  # it has been heard as that already
 		return
-	_counted = at
+	_count(at)
 	if early:
 		_early_hits[id] = true  # (its own later look isn't needed; an earlier attack's still is)
 	else:

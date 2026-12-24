@@ -19,6 +19,7 @@ const LOWEST := 23  ## the notes whose levels are measured: B0 (a five-string ba
 const HIGHEST := 100  ## ...to E7
 const COVER := 2.0  ## see room.gd
 const GAP := 0.006  ## seconds left out on either side of an attack
+const SOON := 0.06  ## seconds of sound on either side of an attack that are compared
 const LEAST := 0.012  ## how much new an attack has at least, beside what's usual...
 const IN_SWING := 0.004  ## ...and next to a low string's whole last swing
 
@@ -45,6 +46,9 @@ var _new: Array = []  ## how much new each hop had, the last second and a half..
 var _in_swing: Array = []  ## ...and how much of it wasn't there at any moment of the string's last swing either
 var _peak := 0.0  ## the loudest lately
 var _usual := 0.0
+var _compared := -1  ## the attack whose before and after were compared last...
+var _fresh := 0.0  ## ...and what fresh()...
+var _changed := 0.0  ## ...and changed() say about it
 
 
 func start(mix_rate: float) -> void:
@@ -63,6 +67,7 @@ func start(mix_rate: float) -> void:
 	_new.clear()
 	_in_swing.clear()
 	attacks.clear()
+	_compared = -1
 	_peak = 0.0
 	_usual = 0.0
 
@@ -199,6 +204,62 @@ func _cut(sound: PackedFloat32Array, hop: int) -> PackedFloat32Array:
 
 func ready_for(attack: Array, seconds: float) -> bool:
 	return heard() >= int(attack[0]) + int((seconds + GAP) * rate) + 2
+
+
+func jump(attack: Array) -> float:
+	## How much sharper the sharpest corner around an attack is than those a moment before and after it.
+	var from := maxi(2, int(attack[0]) - _hop - _first)
+	var to := mini(_x.size(), int(attack[0]) + 3 * _hop - _first)
+	var at := -1
+	var most := 0.0
+	for i in range(from, to):
+		var corner := absf(_x[i] - 2.0 * _x[i - 1] + _x[i - 2])
+		if corner > most:
+			most = corner
+			at = i
+	var other := 1e-6
+	for i in range(maxi(2, at - 40), mini(_x.size(), at + 41)):
+		if absi(i - at) > 5:
+			other = maxf(other, absf(_x[i] - 2.0 * _x[i - 1] + _x[i - 2]))
+	return most / other
+
+
+func fresh(attack: Array) -> float:
+	## Of what sounds right after an attack, the share that didn't sound right before it. A pluck puts something into a
+	## string. Where the sound card has lost a moment of sound, the string just goes on from another point of its swing.
+	_compare(attack)
+	return _fresh
+
+
+func changed(attack: Array) -> float:
+	## How much the sound is another one after it, however loud: 0 when all of it fades alike, 1 when nothing stays.
+	_compare(attack)
+	return _changed
+
+
+func _compare(attack: Array) -> void:
+	if attack[0] == _compared:
+		return
+	_compared = attack[0]
+	var n := int(SOON * rate) / 2 * 2
+	var gap := int(GAP * rate)
+	var after: PackedFloat32Array = _levels(int(attack[0]) + gap - _first, n, 0)[0]
+	var before: PackedFloat32Array = _levels(int(attack[0]) - gap - n - _first, n, 0)[0]
+	var now := 1e-9
+	var was := 1e-9
+	for i in after.size():
+		now += after[i]
+		was += before[i]
+	var more := 0.0
+	var other := 0.0
+	var both := 1e-9
+	for i in after.size():
+		var faded := before[i] * now / was
+		more += maxf(0.0, after[i] - before[i])
+		other += absf(after[i] - faded)
+		both += maxf(after[i], faded)
+	_fresh = more / now
+	_changed = other / both
 
 
 func brought(attack: Array, seconds: float) -> Dictionary:

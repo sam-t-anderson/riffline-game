@@ -11,7 +11,7 @@ Rules, per instrument:
   perfect  every note recognised (95% for heard instruments: CI's virtual machines are noisy), not failed
   good     at least 90% recognised; skipped or wrong notes credited at most once (a stray can land)
   bad      with the fail meter on, the song is failed before the end
-  silent   nobody plays (but the song may come out of loudspeakers): at most one note in five counts, while it gets to know the room
+  silent   nobody plays (but the song may come out of loudspeakers): at most one note in ten counts
 
 --slow, for a simulated phone: where the game gets under 20 pictures a second, the bot's own notes are too late to
 judge anything by, so a good run only has to have a third of them recognised. Everything else counts as usual.
@@ -73,7 +73,7 @@ def problems(report: dict, slow: bool = False) -> list[str]:
             timing = r.get("timing_ms", {})
             if name.endswith("-late") and timing.get("n", 0) >= 10 and abs(timing["mean"]) > 40.0:
                 out.append(f"{key}: notes judged {timing['mean']:+.0f} ms off on average: the delay found isn't the room's")
-        if skill == "silent" and credited > 0.2 * c["intended_misses"]:
+        if skill == "silent" and credited > 0.1 * c["intended_misses"]:
             out.append(f"{key}: {credited} notes counted although nobody played")
         if skill == "bad" and r.get("fail_mode", "off") != "off" and not r["failed"]:
             out.append(f"{key}: a mostly-missing run got through with failing on")

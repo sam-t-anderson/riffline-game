@@ -9,7 +9,10 @@ extends RefCounted
 const LATEST := 0.6  ## seconds the song may take to come back (wireless loudspeakers are slow)
 const TAIL := 0.7  ## what a room keeps of a sound a thirtieth of a second later
 const MOMENTS := 150  ## how many moments the room is measured by
-const SHARE := 0.25  ## in this many of them the microphone has the song alone, or nearly
+const ENOUGH := 10  ## a place is known by more of them than this...
+const FIRST := 3  ## ...or this at the start of a song: the clicks before it say more than nothing
+const SHARE := 0.25  ## in this many of them the microphone has the song alone, or nearly...
+const EARLY := 0.5  ## ...and in this many of the first few: clicks are too short to be compared well, and hardly anybody sings yet
 const PEAK := 4.0  ## how much more (energy) may come back at one place in the spectrum than at most places near it...
 const EVEN := 3.0  ## ...and than in most of the spectrum
 const NEAR := 2  ## parts on either side that are near
@@ -36,6 +39,7 @@ var _usual := PackedFloat32Array()  ## the song's energy at each place, on avera
 var _shares := PackedFloat32Array()  ## microphone to song, MOMENTS for each place; -1 where the song didn't sound
 var _measured := PackedFloat32Array()  ## `back` before there's a limit to it; -1 where it isn't known
 var _limits := PackedFloat32Array()  ## for each part
+var _typical := PackedFloat32Array()  ## ...and what comes back in most places near it: for a pitch the song hasn't had lately
 var _silent := false  ## there are no loudspeakers: nothing is taken off
 var _exactly := NAN  ## `late` in seconds, once it's known and not guessed
 var _from_before := false  ## some of that is from the last song, and stays until there's something newer
@@ -62,6 +66,7 @@ func _init(per_second: float, every: int, places: int, hz: float, how_much: floa
 	_shares.resize(places * MOMENTS)
 	_shares.fill(-1.0)
 	_limits.resize(BANDS)
+	_typical.resize(BANDS)
 	_matches.resize(_longest + 1)
 	for side in 2:
 		_was[side].resize(places)
@@ -76,7 +81,7 @@ func known() -> bool:
 
 
 func memory() -> Dictionary:
-	return {"late": late, "measured": _measured, "limits": _limits, "comes back": comes_back, "silent": _silent}
+	return {"late": late, "measured": _measured, "limits": _limits, "typical": _typical, "comes back": comes_back, "silent": _silent}
 
 
 func begin_with(what: Dictionary) -> void:
@@ -86,11 +91,12 @@ func begin_with(what: Dictionary) -> void:
 	late = what["late"]
 	_measured = what["measured"].duplicate()
 	_limits = what["limits"].duplicate()
+	_typical = what["typical"].duplicate()
 	comes_back = what["comes back"]
 	_silent = what["silent"]
 	_from_before = true
 	for k in _places:
-		back[k] = clampf(_measured[k], 0.0, _limits[_band[k]])
+		_take_off(k)
 
 
 func told(loop: RefCounted) -> void:
@@ -240,14 +246,22 @@ func _measure(count: int) -> void:
 		var sorted := _shares.slice(k * MOMENTS, (k + 1) * MOMENTS)
 		sorted.sort()
 		var silent := sorted.bsearch(0.0)
-		if MOMENTS - silent > 10:
-			var now := cover * cover * sorted[silent + int((MOMENTS - silent) * SHARE)]
-			_measured[k] = maxf(now, _measured[k]) if _from_before and MOMENTS - silent < 40 else now
+		var heard := MOMENTS - silent
+		if heard > (ENOUGH if known() else FIRST):
+			var now := cover * cover * sorted[silent + int(heard * (SHARE if heard > ENOUGH else EARLY))]
+			_measured[k] = maxf(now, _measured[k]) if _from_before and heard < 40 else now
 		elif not _from_before:
 			_measured[k] = -1.0
-		back[k] = clampf(_measured[k], 0.0, _limits[_band[k]])
+		_take_off(k)
 		if _next == 0:
 			_find_limits()
+			for place in _places:
+				_take_off(place)
+
+
+func _take_off(k: int) -> void:
+	var b := _band[k]
+	back[k] = clampf(_measured[k] if _measured[k] >= 0.0 else _typical[b], 0.0, _limits[b])
 
 
 func _find_limits() -> void:
@@ -266,12 +280,14 @@ func _find_limits() -> void:
 		for other in range(maxi(0, b - NEAR), mini(BANDS, b + NEAR + 1)):
 			near.append_array(parts[other])
 		near.sort()
-		_limits[b] = near[near.size() / 2] * PEAK if not near.is_empty() else 0.0
+		_limits[b] = near[near.size() / 2] * PEAK if not near.is_empty() else INF
+		_typical[b] = near[near.size() / 2] if not near.is_empty() else INF
 		if not parts[b].is_empty():
 			middles.append(_limits[b] / PEAK)
 	middles.sort()
 	var most := EVEN * middles[middles.size() * 3 / 10] if not middles.is_empty() else 0.0
 	for b in BANDS:
 		_limits[b] = minf(_limits[b], most)
+		_typical[b] = minf(_typical[b], most / EVEN)  # (nothing is known near it: as everywhere else)
 	if not _from_before or _looks > _per_second * 5.0:
 		comes_back = _share_of(_energies) < 0.97 and not _silent
