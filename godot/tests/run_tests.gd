@@ -307,6 +307,12 @@ func test_kit() -> void:
 		var m: Array = Instruments.KIT_MAP[piece]
 		check(Rect2(0, 74, 1280, 660).encloses(kv.disc(m[0], m[1], m[2])), "%s fully on screen" % piece)
 		check(is_equal_approx(kv.depth_of(piece, 10.0, 10.0), m[1]), "%s note lands on time" % piece)
+	var right_handed := kv.disc(0.2, 0.1, 0.08)
+	KitGeometry.mirrored = true
+	var left_handed := kv.disc(0.2, 0.1, 0.08)
+	KitGeometry.mirrored = false
+	check(is_equal_approx(left_handed.size.x, right_handed.size.x) and is_equal_approx(left_handed.get_center().x, 1280.0 - right_handed.get_center().x),
+		"a left-handed kit's drums are as wide, on the other side (%s, %s)" % [right_handed, left_handed])
 
 
 func test_midi_plugin_contract() -> void:
@@ -1146,6 +1152,9 @@ func test_loopback() -> void:
 	var late := int(0.1234 * rate)
 	var found: RefCounted = find.call(_mixed(mine, song, 0.3, late))
 	check(absf(found.seconds - 0.1234) < 0.001, "somebody sings beside loudspeakers: they're %.1f ms late" % (found.seconds * 1000.0))
+	var between := (5440.0 + 4.0) / rate  # eight of these samples make one of the compared: this ends halfway between two
+	found = find.call(_mixed(mine, song, 0.03, 5444))
+	check(absf(found.seconds - between) < 0.001, "...far quieter than the singer, too: %.1f ms" % (found.seconds * 1000.0))
 	var none: RefCounted = find.call(mine)
 	check(is_nan(none.seconds) and none.height < 8.0, "with headphones there's nothing to find")
 	var once := PackedFloat32Array()  # a quiet microphone, and a single sound in it that happens to be like one in the song

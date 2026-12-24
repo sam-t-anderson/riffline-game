@@ -86,9 +86,11 @@ def theirs(engine: Path, look_up=on_pypi) -> tuple[list[dict], str]:
 
 def tells_whose(files: list[Path], home: Path) -> list[Path]:
     """The files that name `home`, the user folder of whoever built this: nobody else's business."""
-    ways = {text.encode(code) for text in (str(home), home.as_posix(), str(home).replace("\\", "\\\\"))
+    if home.name.lower() in ("", "root"):  # nobody's name, and in many programs
+        return []
+    ways = {text.encode(code).lower() for text in (str(home), home.as_posix(), str(home).replace("\\", "\\\\"))
             for code in ("utf-8", "utf-16-le")}
-    return [f for f in files if (data := f.read_bytes()) and any(way in data for way in ways)]
+    return [f for f in files if (data := f.read_bytes().lower()) and any(way in data for way in ways)]  # (bytes: only a to z change)
 
 
 def package(engine: Path, out: Path, gpu: str = "", version: str = "", look_up=on_pypi, home: Path | None = None) -> dict:

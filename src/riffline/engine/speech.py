@@ -24,6 +24,7 @@ HELD, FASTER = 0.6, 0.12  # singing holds still this much of the time, at 5 syll
 # With so many syllables of the words for each second there's a voice, HELD goes up (or down) by so much. Little by
 # little: the words aren't heard quite the same every time.
 WORDS, MORE = (2.0, 3.0, 4.0), (-0.2, 0.0, 0.1)
+FEWEST = 0.8  # no real song has fewer words than that (1.0 to 5.7 in 29 of them): most of them weren't heard, or aren't known
 HELD_SONG = 0.75  # ...but a song that holds its pitch this much of the time, all in all, is sung, however many words it has
 RARELY = 0.08  # less than this share of a song spoken: it's a sung song, with a shout or two
 KEEP_NOTE = 0.25  # a steady note this long inside a spoken phrase stays a sung note
@@ -111,9 +112,9 @@ def _still(pitch: np.ndarray) -> np.ndarray:
 
 
 def _wordiness(said: int, seconds: float, held: float) -> float:
-    """What to add to HELD in a song with `said` syllables in its words and so many seconds of voice (0: its words
-    aren't known)."""
-    if said <= 0 or seconds <= 0:
+    """What to add to HELD in a song with `said` syllables in its words and so many seconds of voice (0, or too few to be
+    all of them: its words aren't known)."""
+    if seconds <= 0 or said < FEWEST * seconds:
         return 0.0
     more = float(np.interp(said / seconds, WORDS, MORE))
     return more if held < HELD_SONG else min(0.0, more)

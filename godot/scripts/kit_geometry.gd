@@ -50,7 +50,7 @@ func disc(u: float, d: float, r: float) -> Rect2:
 	var x1 := x(u + r, d)
 	var y0 := y(d + r)
 	var y1 := y(d - r)
-	return Rect2(x0, y0, maxf(2.0, x1 - x0), maxf(2.0, y1 - y0))
+	return Rect2(minf(x0, x1), y0, maxf(2.0, absf(x1 - x0)), maxf(2.0, y1 - y0))  # (mirrored, x0 is on the right)
 
 
 func depth_of(piece: String, t: float, now: float) -> float:
