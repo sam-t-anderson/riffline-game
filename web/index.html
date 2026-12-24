@@ -116,7 +116,7 @@ figcaption{color:var(--muted);padding-top:8px}
 <section id="get">
 <h2>Get Riffline</h2>
 <p>Free and open source. This is version {{version}}, an early one: expect rough edges.</p>
-<div class="grid">
+<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr))">
 <div class="card" style="--c:var(--cyan)"><h3>Windows</h3><p>Windows 10 or 11. Unpack the zip and start Riffline.exe.</p><p><a class="btn" href="{{files}}/Riffline-{{version}}-windows-x64.zip">Download</a></p><small>About 1.1 GB, with the song analyser. It isn't signed, so Windows warns you the first time: choose More info, then Run anyway.</small></div>
 <div class="card" style="--c:var(--gold)"><h3>Linux</h3><p>From about 2022 on, 64-bit. Unpack it and start Riffline.x86_64.</p><p><a class="btn" href="{{files}}/Riffline-{{version}}-linux-x64.tar.gz">Download</a></p><small>About 1.3 GB, with the song analyser. Not tried on a Steam Deck yet.</small></div>
 <div class="card" style="--c:var(--good)"><h3>Mac</h3><p>Apple silicon (M1 or later). Unpack the zip and open Riffline.</p><p><a class="btn" href="{{files}}/Riffline-{{version}}-macos-arm64.zip">Download</a></p><small>With the song analyser. It isn't signed, so macOS stops it the first time: allow it in System Settings, Privacy and Security.</small></div>
@@ -212,7 +212,7 @@ function draw(){
   shape(1.5,'#0a0814');shape(0,dark(k.col[n.l],.45));shape(-Math.max(1.2,2.6*s),dark(k.col[n.l],.06));g.globalAlpha=1}
  if(chart){g.textAlign='left';text((score||0).toLocaleString(),14,26,32,'#f6f2ff');
   if(streak>1)text('STREAK '+streak,14,50,16,'#38d8ff','Cond');
-  g.textAlign='right';const c=[...chart.chords].reverse().find(c=>c[0]<=t+.05);if(c&&state==='play')text(c[1],W-14,26,30,'#ffc446');g.textAlign='center';
+  g.textAlign='right';const c=[...chart.chords].reverse().find(c=>c[0]<=t+.05);if(c&&state==='play'&&part==='bass')text(c[1],W-14,26,30,'#ffc446');g.textAlign='center';
   g.fillStyle='#ff4081';g.fillRect(0,0,W*Math.min(1,t/chart.dur),4)}
  if(msg&&time()-msg.at<.45)text(msg.text,W/2,hy-70,38,msg.color);
 }
