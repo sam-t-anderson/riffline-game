@@ -641,11 +641,19 @@ times a second), and callouts mark multipliers, streaks and a full combo.
 circle, smooth line, polygon or rounded box, the graphics driver makes a new shape in every picture, which is what kept
 phones busy on the drum and pad screens (400 to 550 draw calls a picture; now 60 to 105, in a third to a sixth of the time).
 So, where there are many:
-* `shapes.gd` draws circles and smooth lines from two shapes that are made once; a shader (`shapes.gdshader`) puts
-  them in place. Call `flush()` before drawing anything else over them.
+* `shapes.gd` draws circles, smooth lines, the highway's notes and the tails of long ones from four shapes that are made
+  once; a shader (`shapes.gdshader`) puts them in place. Call `flush()` before drawing anything else over them. A note's
+  name can wait (`D.text(..., shapes)`): it's drawn when something is about to go over it, or at the end, so that the notes
+  before and after it are still drawn together.
 * `pads.gd` draws a controller's 64 pads as one shape that's made once for their size; the same shader
-  colours them. Their names are only drawn again when they change.
+  colours them. Their names are only drawn again when they change. `keys.gd` does the same with a keyboard's keys, in
+  two shapes: a white key and a black one.
 * `draw.gd`'s `shaded()` draws a quad with a colour at each corner as two shapes of four points.
+
+What stays the same isn't drawn again. The playfield has a few controls over and under it (`layer.gd`): one each for the
+road, the fretboard or keyboard while nothing on it is lit, what's written on the keys, and the score. `keep()` says what
+such a layer depends on, and it's only drawn again when that changes; `always()` is for the rest. Together with the shapes
+above, this takes two thirds off the time a picture takes on the keys screen, and half on the guitar's (without the stage).
 
 They must look exactly like the engine's own shapes: `tests/check_shapes.gd` compares both, pixel by pixel (GitHub runs
 it too). `tests/measure_drawing.gd` says how long a picture takes on each screen, and what of it is the stage, the
