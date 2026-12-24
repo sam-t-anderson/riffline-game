@@ -2057,14 +2057,15 @@ func _whole_sound() -> void:
 			else:
 				heard[2] += 1
 		heard[0] += buf.size()
-	var until := Time.get_ticks_msec() + 1000
-	while Time.get_ticks_msec() < until:
+	# A second of sound, however long a busy machine takes over it (GitHub's Mac once made 0.37 s in a second).
+	var until := Time.get_ticks_msec() + 15000
+	while heard[0] < live.mix_rate and Time.get_ticks_msec() < until:
 		var steady := PackedVector2Array()
 		steady.resize(player.get_frames_available())
 		steady.fill(Vector2(0.5, 0.5))
 		player.push_buffer(steady)
 		await process_frame
-	check(heard[0] > live.mix_rate * 0.4 and heard[2] < INF and heard[1] == 0, "the test player's sound has no clicks (%d in %d samples)" % [heard[1], heard[0]])
+	check(heard[0] >= live.mix_rate and heard[2] < INF and heard[1] == 0, "the test player's sound has no clicks (%d in %d samples)" % [heard[1], heard[0]])
 	live.on_sound = Callable()
 	live.stop()
 
