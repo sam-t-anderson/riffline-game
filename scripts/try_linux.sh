@@ -1,7 +1,7 @@
 #!/bin/bash
 # Try the finished Linux game as somebody who just downloaded it, on whatever Linux this is:
 #
-#     docker run --rm -v "$PWD:/here:ro" archlinux bash /here/scripts/try_linux.sh /here/Riffline-0.1.0-linux-x64.tar.gz /here/song.m4a
+#     docker run --rm -v "$PWD:/here:ro" archlinux bash /here/scripts/try_linux.sh /here/Riffline-0.1.1-linux-x64.tar.gz /here/song.m4a
 #
 # It's unpacked into a folder with an awkward name and checks itself (godot/scripts/self_check.gd): its sounds, fonts
 # and licences, then the song imported, played and saved as an MP3. No display or sound card is needed.
