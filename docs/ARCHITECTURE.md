@@ -415,7 +415,9 @@ A microphone hears the song too, with the part that's being played in it. But th
 
 * **Whether, and how late:** `loopback.gd` compares a piece of the song with the microphone three times a second, by the
   timing in each part of the spectrum and not the loudness (GCC-PHAT). All the comparisons together have one sharp peak,
-  right to a fraction of a millisecond, and with headphones or a cable none. Until it's sure (two to four seconds)
+  right to a fraction of a millisecond, and with headphones or a cable none. Two of the last four comparisons have to
+  show the same place each by itself: one sound in a quiet microphone that happens to match one in the song gives a peak
+  so sharp that it stays the highest of the sum for seconds. Until it's sure (two to four seconds)
   `room.gd` guesses: by when what's new in the song is new in the microphone, in each part of the spectrum on its own.
 * **How strongly, at each place in the spectrum** (`room.gd`): out of 150 moments of the last ten seconds in which the
   song sounded there, those where the microphone had least next to it are the song alone. Two limits keep the player out of
@@ -530,7 +532,8 @@ chosen, all together, by the cheapest way through (thirds are free; notes outsid
 and so does moving more than the tune does). `guide_tone.gd` sings a part as one track along the song.
 
 ### Lyrics without times
-`lyrics.py` matches plain text with the words the speech model hears in the vocals and takes their times. Both are in
+`lyrics.py` matches plain text with the words the speech model hears in the vocals and takes their times. (Which language
+they're in is decided by up to four half minutes of singing, when the first isn't clear.) Both are in
 order, so it's the best way through: longer words count for more, a word heard nearly right for less, and words heard one
 after the other as they're written for more again. A match with no other near it is chance and left out. If the rest
 isn't one and a half times what the same words give in the opposite order, the text isn't what was heard (unless three
@@ -595,7 +598,9 @@ and `band.py` plays it: every note from one made-up sound per pitch, nothing sam
 `engine/speech.py` decides, phrase by phrase, whether the vocals are sung or spoken. Sung notes
 hold their pitch; speech slides through it. So a phrase is spoken when too little of its voiced time is at a
 still pitch (the quicker the syllables, the more is asked for) and it has a clear syllable rhythm; it becomes
-`tracks.vocals.spoken`. A song with less than 8% of it spoken has none: a shout isn't a verse.
+`tracks.vocals.spoken`. How fast the words come in the whole song counts too: with more than three syllables of them for each
+second of voice a phrase may hold its pitch a little longer and still be rap, with fewer it has to glide more. So the
+words are listened for (`pipeline.find_words`) before it's decided for good; without any it goes by the sound alone. A song with less than 8% of it spoken has none: a shout isn't a verse.
 Syllables start where the vowel band gets louder fastest. The game draws them as tall blocks and
 `Judge.speak` scores when each was said, or whether anything was said at all. The microphone side
 (`live_audio.gd`) times syllables by counting samples: sound arrives in uneven chunks, and the

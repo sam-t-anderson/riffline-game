@@ -16,6 +16,8 @@ const FORGET := 0.97  ## what an older comparison still counts for next to the o
 const SURE := 9.0  ## how many times higher than everything else the peak has to be...
 const AGREE := 4  ## ...and how many times in a row in the same place...
 const WITHIN := 0.002  ## ...give or take (seconds)
+const SHOWS := 3.0  ## a comparison by itself shows a place when it stands out there this far (chance: 1)...
+const TWICE := 2  ## ...and so many of the last few have to: one chance match would stay the peak of the sum for seconds
 const FIRST := 0.01  ## seconds before the highest peak in which the direct sound may have come, before the room's echo
 
 var seconds := NAN  ## the delay, once it's sure
@@ -32,6 +34,7 @@ var _sum_r := PackedFloat32Array()  ## all the comparisons, place by place
 var _sum_i := PackedFloat32Array()
 var _task := -1
 var _places: Array = []  ## where the peak was the last few times
+var _latest: Array = []  ## the last few comparisons, each by itself: [real, imaginary]
 
 
 static func find(mic: PackedFloat32Array, song: PackedFloat32Array, rate: float) -> float:
@@ -113,6 +116,10 @@ func _compare(mic: PackedFloat32Array, piece: PackedFloat32Array) -> void:
 	var both := Fourier.turn(mic, piece, SIZE)
 	var re: PackedFloat32Array = both[0]
 	var im: PackedFloat32Array = both[1]
+	var own_r := PackedFloat32Array()
+	var own_i := PackedFloat32Array()
+	own_r.resize(SIZE / 2)
+	own_i.resize(SIZE / 2)
 	for k in range(8, SIZE / 2):  # (under 10 Hz there's only rumble)
 		var m := SIZE - k
 		var mr := re[k] + re[m]
@@ -122,9 +129,14 @@ func _compare(mic: PackedFloat32Array, piece: PackedFloat32Array) -> void:
 		var r := mr * sr + mi * si
 		var i := mi * sr - mr * si
 		var size := sqrt(r * r + i * i) + 1e-9
-		_sum_r[k] = _sum_r[k] * FORGET + r / size
-		_sum_i[k] = _sum_i[k] * FORGET + i / size
+		own_r[k] = r / size
+		own_i[k] = i / size
+		_sum_r[k] = _sum_r[k] * FORGET + own_r[k]
+		_sum_i[k] = _sum_i[k] * FORGET + own_i[k]
 	compared += 1
+	_latest.append([own_r, own_i])
+	if _latest.size() > AGREE:
+		_latest.pop_front()
 	# Back from places in the spectrum to delays. The other half of the spectrum mirrors this one.
 	var full_r := PackedFloat32Array()
 	var full_i := PackedFloat32Array()
@@ -152,4 +164,14 @@ func _compare(mic: PackedFloat32Array, piece: PackedFloat32Array) -> void:
 	if _places.size() > AGREE:
 		_places.pop_front()
 	if height > SURE and _places.size() == AGREE and _places.max() - _places.min() < WITHIN:
-		seconds = _places[-1]
+		if _latest.filter(func(one): return _stands_out(one, best) > SHOWS).size() >= TWICE:
+			seconds = _places[-1]
+
+
+func _stands_out(one: Array, place: int) -> float:
+	## How far a comparison by itself stands out at that place: by chance about 1, up or down.
+	var sum := 0.0
+	for k in range(8, SIZE / 2):
+		var turn := TAU * k * place / SIZE
+		sum += one[0][k] * cos(turn) - one[1][k] * sin(turn)
+	return sum / sqrt((SIZE / 2 - 8) / 2.0)

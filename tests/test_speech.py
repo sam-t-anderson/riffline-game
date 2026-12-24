@@ -3,8 +3,8 @@ import numpy as np
 import pytest
 
 from riffline.engine import lyrics
-from riffline.engine.notes import Note, transcribe_vocals
-from riffline.engine.pipeline import Options, vocals_track
+from riffline.engine.notes import VOICE_HOP, VOICE_SR, Note, transcribe_vocals
+from riffline.engine.pipeline import Options, Words, find_words, vocals_track
 from riffline.engine.speech import transcribe_speech
 from test_vocals import SR, sung
 
@@ -55,6 +55,23 @@ def test_singing_is_never_taken_for_speech(seconds):
     assert kept == notes and found == []
 
 
+def test_how_fast_the_words_come_tells_too():
+    """Two phrases that hold their pitch 60% of the time: the slower one is just sung, the quicker just rapped."""
+    y = spoken(STARTS, 7.0)
+    frames = VOICE_SR / VOICE_HOP
+    at = np.arange(int(7.0 * frames)) / frames % 0.5
+    pitch = 60.0 + np.maximum(0.0, at - 0.28) * 40.0
+
+    def found(said, pitch=pitch):
+        return {"quick" if s["t"] > 3.5 else "slow" for s in transcribe_speech(y, SR, [], pitch, said)[1]}
+    assert found(0) == {"quick"}, "without words, it goes by the sound alone"
+    assert found(15) == {"quick"}, "nor do three syllables a second change anything"
+    assert found(30) == {"slow", "quick"}, "a song full of words is rap"
+    assert found(5) == set(), "one with few is sung"
+    steady = 60.0 + np.maximum(0.0, at - 0.42) * 40.0
+    assert found(30, steady) == set(), "however many words there are, a tune is a tune"
+
+
 def test_a_shout_or_two_does_not_make_a_song_rap():
     song = sung([(67, 0.5), (69, 0.4), (72, 0.9), (69, 0.6)] * 12)
     y = np.concatenate([song, np.zeros(SR), spoken(STARTS[:5], 2.0)])
@@ -85,8 +102,11 @@ def test_lyrics_line_up_with_rapped_syllables(tmp_path):
     words = tmp_path / "song.txt"
     words.write_text("one two three\nfour", encoding="utf-8")
     syllables = [{"t": 1.0 + 0.25 * i, "d": 0.15, "vel": 0.8} for i in range(3)] + [{"t": 4.0, "d": 0.2, "vel": 0.8}]
-    track = vocals_track([], tmp_path / "x.wav", {}, Options(lyrics=str(words)), 6.0, None, [], syllables)
+    found = find_words(tmp_path / "x.wav", {}, Options(lyrics=str(words)))
+    track = vocals_track([], found, 6.0, syllables)
     assert track["source"] == "speech" and track["notes"] == [] and track["spoken"] == syllables
+    assert found.said() == 4, "four syllables, and it would hear nine in ten of them"
+    assert Words(found.lines, "provided", [[1.0, "one"], [1.2, "banana"]]).said() == 4, "what was heard counts, if anything was"
     assert [(w["text"], w["t"]) for w in track["lyrics"]] == [("one", 1.0), ("two", 1.25), ("three", 1.5), ("four", 4.0)]
-    melody_only = vocals_track([Note(1.0, 0.5, 60)], tmp_path / "x.wav", {}, Options(), 6.0, None, [])
+    melody_only = vocals_track([Note(1.0, 0.5, 60)], Words(), 6.0)
     assert "spoken" not in melody_only

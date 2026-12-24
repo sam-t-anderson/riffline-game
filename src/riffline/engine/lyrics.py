@@ -34,6 +34,7 @@ TIMED = ("lrc file", "MIDI file", "sheet music", "Guitar Pro tab")  # sources th
 CLEARLY = 0.6  # with this much of the text heard in order, it's this song, however often its words come back
 BY_CHANCE = 1.5  # this many times the words that match by chance have to match, or what was heard says nothing
 UNTIMED_WORD = 0.45  # seconds, at most, for each word at a line's end that has no time of its own
+HEARS = 0.9  # the share of a song's words that the model hears
 NEAR = 0.25  # seconds a word can be heard from the start of its note
 PHRASE_GAP = 0.6  # seconds of silence between sung notes that ends a phrase
 
@@ -426,7 +427,8 @@ def transcribe(vocals, sr: int) -> list[Line]:
 
     audio = librosa.resample(np.asarray(vocals, dtype=np.float32), orig_sr=sr, target_sr=16000)
     model = WhisperModel("small", device="cpu", compute_type="int8")
-    segments, _ = model.transcribe(audio, word_timestamps=True, vad_filter=True)
+    # Which language it is goes by the first half minute of singing or, when that isn't clear, by up to four.
+    segments, _ = model.transcribe(audio, word_timestamps=True, vad_filter=True, language_detection_segments=4)
     lines = []
     for seg in segments:
         ws = [w for w in (seg.words or []) if w.word.strip()]
@@ -444,6 +446,15 @@ def transcribe(vocals, sr: int) -> list[Line]:
 def words_heard(lines: list[Line]) -> list[list]:
     """What `transcribe` heard as [[time, word], ...], kept in the chart to line other lyrics up with."""
     return [[round(t, 2), w] for line in lines for w, t in zip(line.words, line.word_times) if t is not None]
+
+
+def syllables_said(heard: list[list], words: list[str]) -> int:
+    """How many syllables are heard in a song's vocals: those of the words heard or, when nobody listened, about as
+    many as would be heard of all its words."""
+    counted = [w for _, w in heard] or words
+    text = " ".join(counted)
+    english, japanese = texts.is_english(text), bool(texts.KANA.search(text))
+    return round(sum(texts.syllables(word, english, japanese) for word in counted) * (1.0 if heard else HEARS))
 
 
 def is_timed(track: dict) -> bool:
