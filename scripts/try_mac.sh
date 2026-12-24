@@ -26,6 +26,7 @@ grep -m 3 -i "opengl\|metal\|angle" "$HOME/window.txt" || true
 echo "$(ls "$pictures" | wc -l) pictures"
 if grep -A3 "SCRIPT ERROR" "$HOME/window.txt"; then exit 1; fi
 # As a browser leaves it: what macOS says the first time it's opened (nothing here fails, it's to look at).
+chmod -R u+w "$app"  # (the models are read-only, and couldn't be marked)
 xattr -r -w com.apple.quarantine "0081;$(printf %x "$(date +%s)");Safari;" "$app"
 spctl --status || true
 spctl --assess --type execute -vv "$app" 2>&1 || true
