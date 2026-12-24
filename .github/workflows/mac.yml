@@ -1,0 +1,126 @@
+# Builds the whole game for Macs with an Apple processor: the full song analyser, the game with it inside, packed as
+# players get it, then tried on several versions of macOS. Only by hand: Actions > Mac game > Run workflow.
+# The finished game stays attached to the run for a few days. It's signed for itself only: see docs/PACKAGING.md.
+name: Mac game
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mac-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  MACOSX_DEPLOYMENT_TARGET: "12.0"  # (for what's compiled here; the packages bring their own)
+
+jobs:
+  game:
+    name: The song analyser, and the game with it inside
+    runs-on: macos-latest
+    timeout-minutes: 120
+    env:
+      PYTHONPATH: src
+    steps:
+      - uses: actions/checkout@v7
+      - run: sw_vers && sysctl -n machdep.cpu.brand_string hw.memsize
+      - name: What it's built with
+        run: |
+          pipx install uv > /dev/null
+          uv venv -q --managed-python --python 3.14 "$RUNNER_TEMP/full"
+          uv pip install -q --python "$RUNNER_TEMP/full" --no-deps -r scripts/full-build.txt
+          echo "$RUNNER_TEMP/full/bin" >> "$GITHUB_PATH"
+          echo "HF_HOME=$RUNNER_TEMP/models/hf" >> "$GITHUB_ENV"
+          echo "TORCH_HOME=$RUNNER_TEMP/models/torch" >> "$GITHUB_ENV"
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/models
+          key: models-mac-${{ hashFiles('scripts/fetch_models.py') }}
+      - run: python scripts/fetch_models.py
+      # Nobody offers an LGPL ffmpeg for Macs, so it's made here, from its own source and nothing else.
+      - uses: actions/cache@v4
+        id: ffmpeg
+        with:
+          path: ${{ runner.temp }}/ffmpeg
+          key: ffmpeg-mac-9.1-lgpl
+      - name: Make an LGPL ffmpeg
+        if: steps.ffmpeg.outputs.cache-hit != 'true'
+        run: |
+          curl -fsSL -o ffmpeg.tar.xz https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz
+          mkdir -p "$RUNNER_TEMP/src" && tar -xf ffmpeg.tar.xz -C "$RUNNER_TEMP/src" --strip-components=1 && cd "$RUNNER_TEMP/src"
+          ./configure --prefix=/ --disable-autodetect --disable-doc --disable-ffplay --disable-network --disable-indevs --disable-outdevs > configure.txt || { tail -30 configure.txt; exit 1; }
+          make -j4 > make.txt 2>&1 || { tail -40 make.txt; exit 1; }
+          mkdir -p "$RUNNER_TEMP/ffmpeg/bin" && cp ffmpeg ffprobe "$RUNNER_TEMP/ffmpeg/bin/" && cp COPYING.LGPLv2.1 "$RUNNER_TEMP/ffmpeg/LICENSE.txt"
+      - uses: actions/cache@v4  # (made of exactly these files, it's the same analyser)
+        id: analyser
+        with:
+          path: dist/riffline-engine
+          key: analyser-mac-${{ hashFiles('src/**', 'pyproject.toml', 'scripts/build_engine.py', 'scripts/full-build.txt', 'scripts/collect_licences.py', 'scripts/fetch_models.py', 'godot/songs/demo/*') }}
+      - name: Build the analyser, and try it
+        if: steps.analyser.outputs.cache-hit != 'true'
+        run: python scripts/build_engine.py --full --ffmpeg "$RUNNER_TEMP/ffmpeg/bin/ffmpeg"
+      - uses: actions/cache@v4
+        id: template
+        with:
+          path: ~/Library/Application Support/Godot/export_templates/4.8.stable
+          key: godot-4.8-mac-template
+      - name: Download Godot 4.8 and its template for Macs
+        run: |
+          at=https://github.com/godotengine/godot/releases/download/4.8-stable
+          curl -fsSL -o godot.zip $at/Godot_v4.8-stable_macos.arm64.zip
+          unzip -q godot.zip
+          to="$HOME/Library/Application Support/Godot/export_templates/4.8.stable"
+          if [ "${{ steps.template.outputs.cache-hit }}" != true ]; then
+            curl -fsSL -o templates.tpz $at/Godot_v4.8-stable_export_templates.tpz
+            mkdir -p "$to" && unzip -l templates.tpz | grep -i mac && unzip -q -j templates.tpz "templates/macos*" templates/version.txt -d "$to" && rm templates.tpz
+          fi
+      - run: ./Godot.app/Contents/MacOS/Godot --headless --path godot --import
+      - name: Put the game together; it checks itself
+        run: python scripts/package_game.py --godot "$PWD/Godot.app/Contents/MacOS/Godot" --zip
+      - run: python scripts/check_mac_build.py build/macos
+      - name: Walk through the finished game, and damaged files
+        run: |
+          pack="$PWD/build/macos/Riffline.app/Contents/Resources/Riffline.pck"; godot="$PWD/Godot.app/Contents/MacOS/Godot"
+          mkdir -p t && sed "s#ProjectSettings.globalize_path(\"res://\")#\"$PWD/godot\"#g" godot/tests/check_flows.gd > t/check_flows.gd
+          cp godot/tests/check_damage.gd godot/tests/fake_midi.gd t/
+          (HOME=$(mktemp -d) "$godot" --headless --audio-driver Dummy --main-pack "$pack" --script "$PWD/t/check_damage.gd" -- --charts=120 --starts=15 > damage.txt 2>&1) &
+          HOME=$(mktemp -d) "$godot" --headless --audio-driver Dummy --main-pack "$pack" --script "$PWD/t/check_flows.gd" > flows.txt 2>&1 || { grep -A6 "^FAIL" flows.txt; tail -20 flows.txt; exit 1; }
+          wait; grep "^flows:" flows.txt
+          grep "^damage:" damage.txt || { tail -60 damage.txt; exit 1; }  # (it says so at its end: no such line, and it crashed)
+          if grep -h -m 5 -B 3 -A 12 "SCRIPT ERROR" damage.txt flows.txt; then exit 1; fi
+      - run: |
+          "$RUNNER_TEMP/ffmpeg/bin/ffmpeg" -loglevel error -i godot/songs/demo/mix.ogg -c:a aac -metadata title=Tagged song.m4a
+          mv build/Riffline-*-macos-arm64.zip . && ls -la Riffline-*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Riffline-mac
+          path: |
+            Riffline-*-macos-arm64.zip
+            song.m4a
+          compression-level: 0
+          retention-days: 5
+
+  elsewhere:
+    name: On ${{ matrix.system }}
+    needs: game
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        system: ["macos-15", "macos-latest"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v4
+        with:
+          name: Riffline-mac
+      - run: bash scripts/try_mac.sh Riffline-*-macos-arm64.zip song.m4a
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Riffline-mac-pictures-${{ matrix.system }}
+          path: pictures/
+          if-no-files-found: ignore
+          retention-days: 5
