@@ -5,8 +5,6 @@ name: Mac game
 
 on:
   workflow_dispatch:
-  push:
-    branches: [mac-build]
 
 permissions:
   contents: read
@@ -46,7 +44,7 @@ jobs:
         id: ffmpeg
         with:
           path: ${{ runner.temp }}/ffmpeg
-          key: ffmpeg-mac-9.1-${{ hashFiles('.github/workflows/mac.yml') }}
+          key: ffmpeg-mac-9.1-lgpl
       - name: Make an LGPL ffmpeg
         if: steps.ffmpeg.outputs.cache-hit != 'true'
         run: |

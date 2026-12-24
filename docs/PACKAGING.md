@@ -52,6 +52,26 @@ for five days. The steps are the ones above; what's different on Linux:
 
 On a Steam Deck: unpack it in Desktop Mode, right-click `Riffline.x86_64`, **Add to Steam**.
 
+## A Mac build
+
+GitHub makes this one too, but only when asked: Actions > **Mac game** > Run workflow (`.github/workflows/mac.yml`). The
+finished `Riffline-<version>-macos-arm64.zip` stays attached to the run for five days. What's different on a Mac:
+
+* **Only for Apple processors** (M1 and later), macOS 14 or later: PyTorch has no newer build for Intel ones, and its
+  packages ask for macOS 14. `scripts/check_mac_build.py` reads every program and library in the app and fails if one asks
+  for a newer system, or for a library that is neither in the app nor part of macOS.
+* **One app.** The analyser is inside, in `Riffline.app/Contents/Resources/riffline-engine`. It goes in after Godot has
+  signed the app, which breaks the seal, so the app is signed again, with no name (`codesign --sign -`): a Mac with an Apple
+  processor runs nothing without a seal.
+* **ffmpeg is made there,** from its own source, since nobody offers one for Macs without its GPL parts.
+* **Packed with `ditto`,** which keeps the links between libraries and what may be run.
+* **Tried on macOS 14, 15 and the newest GitHub has** (`scripts/try_mac.sh`), on machines with nothing of ours: it checks
+  itself, importing a song included, and takes a picture of every screen in a window. Not tried: a real microphone, an
+  audio interface or a MIDI instrument.
+* **macOS holds it back the first time.** Without an Apple account ($99 a year) the app can't be signed with a name and
+  looked over by Apple. Whoever downloads it has to allow it in System Settings > Privacy & Security; the read-me beside
+  the app says how.
+
 The version is in `src/riffline/__init__.py`, `pyproject.toml`, `godot/project.godot` and
 `godot/export_presets.cfg`; a test checks that they agree.
 
@@ -135,7 +155,7 @@ ffprobe, the libraries they share and the licence from it, half the size of two 
 the LGPL asks that its libraries can be swapped.
 
 **Verified (December 2026):** both builds on Windows 11, made and checked as above, and the full one on Linux (see *A
-Linux build*). Not yet built or run on macOS.
+Linux build*) and inside its app on macOS (*A Mac build*).
 
 **macOS signing:** the analyser contains its own executables and libraries;
 sign every one of them (`codesign --deep` is not enough for notarization: sign
