@@ -5,7 +5,7 @@
 ## computer's own app data, where the importer finds it (importer.gd bundled_engine_paths). Where the builds are is
 ## SOURCE: a folder (a release on the web) with manifest.json in it (scripts/package_engine.py makes it, and says what
 ## MANIFEST has to be for it):
-##   {"version": "0.1.2", "builds": [{"platform": "windows-x64", "gpu": "", "file": "...zip", "size": 1, "unpacked": 2, "sha256": "..."},
+##   {"version": "0.1.3", "builds": [{"platform": "windows-x64", "gpu": "", "file": "...zip", "size": 1, "unpacked": 2, "sha256": "..."},
 ##     {"platform": "windows-x64", "gpu": "nvidia", ..., "terms": {"file": "nvidia-terms.txt", "size": 1, "sha256": "..."},
 ##      "also": [{"name": "nvidia-cublas 13.4.1.3", "url": "https://files.pythonhosted.org/...whl", "size": 1, "sha256": "..."}, ...]}]}
 ## NVIDIA's libraries aren't in the build: they're NVIDIA's to give out, on its terms. The game shows those (terms_ready),
@@ -18,8 +18,8 @@ const Words := preload("res://scripts/words.gd")
 signal changed  ## the list of builds came, or a download moved on, ended or failed: see `state` and `said`
 signal terms_ready(build: Dictionary, text: String)  ## to be accepted (accept()) before `build` is fetched
 
-const SOURCE := "https://github.com/sam-t-anderson/riffline-game/releases/download/analyser-0.1.2"  ## where the analyser's builds are ("": none to offer)
-const MANIFEST := "5050fd3bbe3f59fa573396b0aabe6c04d4ea679a6071398e7980f6e940fa6e0e"  ## the SHA-256 of the manifest.json there: every other checksum is in it, so nothing can be put in the builds' place
+const SOURCE := "https://github.com/sam-t-anderson/riffline-game/releases/download/analyser-0.1.3"  ## where the analyser's builds are ("": none to offer)
+const MANIFEST := "acc78208381397873e6940f44e2f985627d8d83df4e878a8332cc1dfee4b4534"  ## the SHA-256 of the manifest.json there: every other checksum is in it, so nothing can be put in the builds' place
 const PIECE := 32 * 1024 * 1024  ## bytes asked for at a time
 const TRIES := 4  ## times a piece is asked for before giving up
 const PROGRAMS := ["riffline-engine", "ffmpeg", "ffprobe"]  ## in the download, on Linux and macOS
