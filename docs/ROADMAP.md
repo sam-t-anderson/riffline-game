@@ -63,7 +63,8 @@
 - [x] Plain-text lyrics placed by the words the model hears, not spread evenly; on 29 real songs 90% of the words are
       within a second (27% before)
 - [x] Rap told from singing by how fast the words come, too; the song's language found when its beginning isn't clear
-- [ ] Rap held on steady notes told from singing (two of nine hip-hop songs have none heard)
+- [x] Rap held on steady notes: the two hip-hop songs with none heard are rapped in tune, on the song's own notes, so a
+      tune is what they get
 - [x] Lyrics heard in the vocals (faster-whisper "small", bundled in the full analyser)
 - [x] More lessons: strumming, roots and fifths, reading rhythms (keys, drums, pads),
       a first drum fill
@@ -79,7 +80,8 @@
 - [x] Chords and bars of a guitar alone, measured on all of GuitarSet: good when it strums or picks chords (major/minor
       82-91 %, bar starts 94 %), weakest on jazz and funk voicings (70 %); a lone melody line can't be told
 - [x] Hi-hats in dense mixes: the drum model's hi-hat threshold 0.4, BabySlakh hi-hat F1 37.6 -> 62.3
-- [ ] Cymbals in dense mixes; the hi-hats measured on real mixes (STAR Drums, Tiny AAM)
+- [x] Rides told from hi-hats; both measured in real mixes (STAR Drums, Tiny AAM)
+- [ ] Crashes in dense mixes
 - [x] Low notes leaking into kick detection without separation: a weak low attack whose sound
       doesn't drop into a kick's thud is a note (on the demo: 48 kicks found for 32, now 32 for 32)
 - [x] Faster speed changes: the Godot game changes speed live (pitch-kept); the Python prototype
@@ -96,14 +98,16 @@
 ## 0.3: shipping
 - [x] `riffline-engine`: the analyser as a standalone program (base and full
       builds), found by the Godot game beside its executable; CI builds it for
-      Windows, macOS and Linux. Tested end to end on Windows and Linux
+      Windows, macOS and Linux. Tested end to end on all three
 - [x] Windows build: game, analyser and ffmpeg in one folder or zip; the finished game checks itself
 - [x] A trained model that breaks no longer stops an import: that part is done the built-in way
 - [x] Linux build, Steam Deck included: made on GitHub's machines, tried there on Arch, Debian, Ubuntu and Fedora.
       Still to try: a real Steam Deck, and MIDI and an audio interface on a real Linux computer
-- [ ] The same on macOS; sign and notarize there; sign on Windows
+- [x] Mac build (Apple processors, macOS 14 or later): made and tried on GitHub's machines when asked. Not signed with an
+      Apple account, so macOS has to be told to open it
+- [ ] Sign and notarize on macOS; sign on Windows
 - [x] Offer the full analyser (Demucs + basic-pitch) as an optional download (see above)
-- [x] Bundle ffmpeg (Windows and Linux)
+- [x] Bundle ffmpeg
 - [ ] First-run checks for audio/MIDI permissions (macOS)
 - [x] Achievements (21), shown in the game and set on Steam when GodotSteam is present
 - [x] Visual design: a stage look throughout (Barlow type, slanted glowing buttons, an animated

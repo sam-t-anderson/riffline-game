@@ -65,6 +65,7 @@ func _run() -> void:
 	for kept in [main.settings, main.scores, main.achievements, main.setlists]:
 		kept.persist = false
 	main.engine_download.source = ""  # (the web isn't asked)
+	await _no_analyser_of_its_own()
 	check(OS.get_environment("PYTHON_MANAGER_AUTOMATIC_INSTALL") == "false", "looking for the analyser doesn't make Windows download Python")
 	main.scores.data = load("res://scripts/scores.gd").new().data
 	main.achievements.data = {"unlocked": {}, "instruments": {}}
@@ -707,7 +708,7 @@ func _editor_keys() -> void:
 			var e := InputEventKey.new()
 			e.keycode = code
 			e.pressed = down
-			e.ctrl_pressed = ctrl
+			_with_ctrl(e, ctrl)
 			root.push_input(e, true)
 	main.settings.data["computer_keyboard"] = true
 	main.input_hub.keyboard_enabled = true
@@ -787,6 +788,22 @@ func _play_along(hits: Array, bars: RefCounted) -> void:
 			var d: Array = due.pop_front()
 			main.input_hub.note.emit(d[1], 0.8 if d[2] else 0.0, d[2], Time.get_ticks_usec(), "Bot")
 		await process_frame
+
+
+func _no_analyser_of_its_own() -> void:
+	## This computer may have an analyser (a developer's Python, say). Found in the middle of things, it would take the
+	## place of the pretend ones, so the search the game starts with is ended.
+	var importer: Node = main.importer
+	var ended := -1
+	importer._closing = true
+	while importer.searching():
+		if importer._probe_pid > 0 and importer._probe_pid != ended:
+			ended = importer._probe_pid
+			OS.kill(ended)
+		await process_frame
+	importer._closing = false
+	importer.engine = []
+	importer.engine_info = {}
 
 
 func _until(done: Callable) -> void:
@@ -1252,7 +1269,7 @@ func _bin() -> void:
 		for down in [true, false]:
 			var e := InputEventKey.new()
 			e.keycode = code
-			e.ctrl_pressed = ctrl
+			_with_ctrl(e, ctrl)
 			e.pressed = down
 			root.push_input(e, true)
 	var song: Dictionary = make.call("binned")
@@ -1471,7 +1488,7 @@ func _review_fixes() -> void:
 		var e := InputEventKey.new()
 		e.keycode = KEY_Z
 		e.pressed = down
-		e.ctrl_pressed = true
+		_with_ctrl(e, true)
 		root.push_input(e, true)
 	await _wait(0.05)
 	check(not undone[0], "Ctrl+Z in the chart editor undoes there, not what the message offered")
@@ -2052,6 +2069,14 @@ func _whole_sound() -> void:
 	live.stop()
 
 
+static func _with_ctrl(e: InputEventKey, held: bool) -> void:
+	## The key that goes with a letter: Cmd on a Mac, Ctrl elsewhere.
+	if OS.get_name() == "macOS":
+		e.meta_pressed = held
+	else:
+		e.ctrl_pressed = held
+
+
 func _lost_sound() -> void:
 	## The game stands still for longer than the microphone's buffer: what comes after is still heard at its own time.
 	var live: Node = main.live_audio
@@ -2061,13 +2086,15 @@ func _lost_sound() -> void:
 	live.on_sound = func(buf, _at, _song): frames[0] += buf.size()
 	await _wait(0.3)
 	frames[0] = 0
-	var since := Time.get_ticks_usec()
+	var counter := AudioEffectCapture.new()  # (how much sound there was: without a sound card it can run behind the clock)
+	AudioServer.add_bus_effect(0, counter)
 	await _wait(0.2)
 	OS.delay_msec(1200)
 	await _wait(0.3)
 	var heard: float = frames[0] / live.mix_rate
-	var real := (Time.get_ticks_usec() - since) / 1e6
-	check(live._lost[0] > 0 and absf(heard - real) < 0.3, "sound missed while the game stood still leaves its gap (%.2f s of %.2f)" % [heard, real])
+	var real: float = (counter.get_pushed_frames() + counter.get_discarded_frames()) / live.mix_rate
+	AudioServer.remove_bus_effect(0, AudioServer.get_bus_effect_count(0) - 1)
+	check(live._lost[0] > 0 and real > 0.55 and absf(heard - real) < 0.1, "sound missed while the game stood still leaves its gap (%.2f s of %.2f)" % [heard, real])
 	live.on_sound = Callable()
 	live.stop()
 	# A phone that asks first: nothing is heard until the answer; allowed later, in its settings, the microphone starts then.
