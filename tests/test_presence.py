@@ -1,11 +1,11 @@
-"""Parts nobody plays, and notes that only leaked in from another instrument."""
+"""Parts nobody plays, and notes that only leaked in from another instrument or are still ringing."""
 import numpy as np
 import pytest
 
 from riffline.engine import pipeline
 from riffline.engine.notes import Note
 from riffline.engine.pipeline import Options, analyze
-from riffline.engine.presence import Presence
+from riffline.engine.presence import Presence, Struck
 
 SR = 22050
 
@@ -72,3 +72,61 @@ def test_an_instrumental_has_no_singer(tmp_path, monkeypatch):
     assert chart["analysis"]["separation"].startswith("demucs")
     assert "vocals" not in chart["tracks"] and chart["tracks"]["guitar"]["source"] == "chords"
     assert chart["tracks"]["bass"]["notes"] and chart["tracks"]["drums"]["notes"]
+
+
+def plucked(*notes, seconds=8.0):
+    """(start, midi, dB, seconds until the player stops it) each."""
+    out = np.zeros(int(seconds * SR))
+    for start, midi, db, held in notes:
+        t = np.arange(int(held * SR)) / SR
+        hz = 440.0 * 2 ** ((midi - 69) / 12)
+        sound = sum(np.sin(2 * np.pi * hz * k * t) / k ** 2 for k in range(1, 5)) * np.exp(-t / 1.5) * np.minimum(1, (held - t) / 0.02)
+        a = int(start * SR)
+        out[a: a + len(sound)] += (10 ** (db / 20) * sound)[: len(out) - a]
+    return out
+
+
+def test_only_what_was_struck_in_a_part_is_its_own():
+    piano = plucked((1.0, 52, -12, 2.0), (4.5, 64, -12, 1.0))
+    guitar = plucked((2.0, 57, -12, 3.0), (6.0, 57, -12, 1.5)) + 0.03 * piano  # (some of the piano is left in it)
+    ear = Struck({"guitar": guitar, "keys": piano}, SR)
+    leaked, rings_on = Note(1.0, 1.0, 52, 0.8), Note(3.0, 1.5, 57, 0.8)
+    heard = [leaked, Note(2.0, 1.0, 57, 0.8), rings_on, Note(6.0, 1.0, 57, 0.8), Note(6.0, 0.5, 69, 0.3)]
+    kept = ear.guitar(heard)
+    assert [(n.t, n.midi) for n in kept] == [(2.0, 57), (6.0, 57)]  # (nor the faint octave)
+    assert kept[0].d == pytest.approx(2.5)  # it was one long note
+    # A string that's struck again while it still rings is a new note.
+    again = Struck({"guitar": plucked((2.0, 57, -12, 0.5), (2.5, 57, -12, 2.0)), "keys": piano}, SR)
+    assert len(again.guitar([Note(2.0, 0.5, 57, 0.8), Note(2.5, 1.0, 57, 0.8)])) == 2
+
+
+def test_two_listeners_for_the_keys():
+    """What the piano model misses counts when it's plain to see, and only once when both hear it."""
+    keys = plucked((1.0, 60, -12, 1.5), (3.0, 64, -12, 1.5), (5.0, 67, -40, 1.5))
+    ear = Struck({"keys": keys, "guitar": plucked((6.0, 50, -12, 1.0))}, SR)
+    piano = [Note(1.0, 1.4, 60, 0.6)]
+    others = [Note(1.02, 1.4, 60, 0.6), Note(3.0, 1.4, 64, 0.6), Note(3.5, 0.9, 64, 0.6), Note(5.0, 1.4, 67, 0.6), Note(6.0, 1.0, 50, 0.6)]
+    assert [(n.t, n.midi) for n in ear.keys(piano, others)] == [(1.0, 60), (3.0, 64)]
+    assert ear.keys([], []) == [] and ear.guitar([Note(7.99, 0.2, 60, 0.8), Note(30.0, 0.2, 60, 0.8), Note(1.0, 0.2, 5, 0.8)]) == []
+
+
+@pytest.mark.parametrize("alone", [False, True])
+def test_a_songs_notes_are_checked_against_its_parts(alone, tmp_path, monkeypatch):
+    """Not in a recording of one instrument, which has no others' leftovers in it."""
+    import soundfile as sf
+
+    piano = plucked((1.0, 52, -12, 2.0), (4.5, 64, -12, 1.0)) * (0.03 if alone else 1.0)
+    guitar = plucked((2.0, 57, -12, 3.0), (6.0, 57, -12, 1.5)) + (0.0 if alone else 0.03) * piano
+    stems = {"guitar": guitar, "keys": piano, "drums": plucked((0.5, 30, -30, 0.1))}
+    for name, sound in {**stems, "song": sum(stems.values())}.items():
+        sf.write(tmp_path / f"{name}.wav", sound, SR)
+    monkeypatch.setattr(pipeline, "basic_pitch_available", lambda: True)
+    monkeypatch.setattr(pipeline, "transkun_available", lambda: False)
+    monkeypatch.setattr(pipeline, "transcribe_basic_pitch", lambda *_, **__: [
+        Note(1.0, 1.0, 52, 0.8), Note(2.0, 1.0, 57, 0.8), Note(3.5, 1.0, 57, 0.8), Note(6.0, 1.0, 57, 0.8)])
+    chart = analyze(tmp_path / "song.wav", tmp_path / "out", Options(
+        write_audio=False, beats="builtin", chords="builtin", instruments=("guitar", "keys"),
+        stems={name: str(tmp_path / f"{name}.wav") for name in stems}))
+    assert [n["t"] for n in chart["tracks"]["guitar"]["notes"]] == ([2.0, 3.5, 6.0] if alone else [2.0, 6.0])
+    if not alone:
+        assert [n["midi"] for n in chart["tracks"]["keys"]["notes"]] == [52]
