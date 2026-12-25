@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field, replace
@@ -30,7 +31,7 @@ from .speech import transcribe_speech
 from .voices import LISTENER, listen, note_dict, with_harmony
 from .structure import structure_sections
 from .techniques import detect as detect_techniques
-from .presence import Presence
+from .presence import Presence, Struck
 from .separate import DEMUCS_MODEL, demucs_available, hpss_split, separate_demucs
 from .models import (beat_this_available, chordia_available, recognise_chords_neural, track_beats_neural,
                      transcribe_piano, transkun_available)
@@ -322,6 +323,14 @@ def _analyze(path: str | Path, out_dir: str | Path, options: Options | None, pro
         bass_notes = transcribe_pyin(bass_signal, ANALYSIS_SR, TRANSCRIBE_RANGE["bass"], offset_cents)
         sources["bass"] = "pyin"
     bass_notes = playing.heard("bass", bass_notes)
+
+    @functools.cache
+    def struck() -> Struck | None:
+        """Tells a part's own notes from the others' leftovers, when the song was separated (a recording of one
+        instrument has none, and its notes are heard in the whole of it)."""
+        parts = {name: stem(name) for name in stems if name != "drums" and stem(name) is not None}
+        return Struck(parts, ANALYSIS_SR) if len(parts) > 1 and solo is None else None
+
     # Hammer-ons, pull-offs, slides and bends, from the pitch line and the attacks.
     bass_notes = detect_techniques(bass_notes, bass_signal, ANALYSIS_SR, TRANSCRIBE_RANGE["bass"], offset_cents)
 
@@ -396,6 +405,8 @@ def _analyze(path: str | Path, out_dir: str | Path, options: Options | None, pro
             notes = helpers.run("basic-pitch", options.transcription == "basic-pitch", transcribe_basic_pitch, source_for("guitar"),
                                 ANALYSIS_SR, TRANSCRIBE_RANGE["guitar"], **BASIC_PITCH_SETTINGS["guitar"])
             notes = playing.heard("guitar", notes or [])
+            if notes and struck():
+                notes = struck().guitar(notes)
             sources["guitar"] = "basic-pitch"
         if notes:
             notes = detect_techniques(notes, source_for("guitar"), ANALYSIS_SR, TRANSCRIBE_RANGE["guitar"], offset_cents)
@@ -430,11 +441,18 @@ def _analyze(path: str | Path, out_dir: str | Path, options: Options | None, pro
             # Transkun (piano model): BabySlakh 40 vs 33, Tiny AAM 27 vs 25 onset F1 over basic-pitch.
             notes = helpers.run("transkun", False, transcribe_piano, source_for("keys"), ANALYSIS_SR, TRANSCRIBE_RANGE["keys"])
             keys_source = "transkun"
-        if notes is None and use_basic_pitch and stem("keys") is not None:
-            notes = helpers.run("basic-pitch", options.transcription == "basic-pitch", transcribe_basic_pitch, source_for("keys"),
-                                ANALYSIS_SR, TRANSCRIBE_RANGE["keys"])
+        others = None
+        if use_basic_pitch and stem("keys") is not None and (notes is None or struck()):
+            others = helpers.run("basic-pitch", options.transcription == "basic-pitch", transcribe_basic_pitch, source_for("keys"),
+                                 ANALYSIS_SR, TRANSCRIBE_RANGE["keys"])
+            others = playing.heard("keys", others or [])
+        if notes is None:
             keys_source = "basic-pitch"
         notes = playing.heard("keys", notes or [])
+        if (notes or others) and struck():
+            notes = struck().keys(notes, others or [])
+        else:
+            notes = notes or others or []
         # Pitches stay as played; the game fits them to the player's keyboard size.
         low, high = KEYS_RANGE
         key_notes = []

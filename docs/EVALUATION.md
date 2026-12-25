@@ -80,7 +80,7 @@ Drums, built-in detector → drum model:
 | Tiny AAM (20) | 96.4 → 95.8 | 61.5 → 88.1 | 67.3 → 77.6 | 0 → 68.6 | 35.4 → 26.4 |
 | BabySlakh (20) | 88.5 → 89.3 | 57.2 → 76.6 | 51.7 → 38.5 | 0 → 30.2 | 10.6 → 17.1 |
 
-Still weak: keys and guitar notes inside full mixes, and downbeats in
+Still weak: keys and guitar notes inside full mixes (better since: "Guitar and keys in full mixes" below), and downbeats in
 Brazilian samba (BRID). GuitarSet's chords and bars looked weak too, but those 40 recordings were half
 single melody lines: on a guitar strumming or picking chords alone both are good (see "A guitar alone" below). BabySlakh's exact-octave bass score is 0 because its
 references sit an octave from the sounding bass; the any-octave score is the one to read.
@@ -132,7 +132,46 @@ for a ride, the hi-hats there are one. F1 within 50 ms, from the drums separated
   that helps both.
 * **0.5 rather than 0.4** costs BabySlakh's hi-hats (62.3 → 57.9, rides not told; it wasn't on the machine any more) and
   the demo song's gain one. BabySlakh is played by a sampler from MIDI; the real mixes decided.
-* **Still weak:** crashes among other cymbals, and a hi-hat and a ride played at once.
+* **Still weak:** crashes among other cymbals, and a hi-hat and a ride played at once. Two more things were tried for the
+  crashes and not kept: weighing the model's own answers with how a hit rings on and how loud it is (no better than the
+  model alone), and settling crash against ride over a passage, as for hi-hats (crash F1 on BabySlakh 23.5 → 23.8 at best,
+  STAR's 66.7 unchanged).
+
+### Guitar and keys in full mixes (December 2026)
+
+Separating a song leaves some of each instrument in the others' parts, at the right pitch and often at the right time.
+Most wrong notes were that, or a note that only rang on and was heard again. Now a note counts when its pitch gets louder
+at its start and enough of that pitch is in its own part (`presence.py`, `Struck`). On the guitar one that follows a played
+one at the same pitch counts without getting louder: a riff on one string hardly does. The keys have two listeners: the piano
+model, and basic-pitch for what it misses (electric pianos above all), which counts when it's plain to see.
+
+Onset F1 (50 ms, exact pitch), mean over the songs that have the part; "made up" is the notes heard, over all songs, where
+nobody plays it. BabySlakh has guitar and keys nearly everywhere, so its songs were also mixed again with one of the two
+left out.
+
+| | Guitar F1 | precision | recall | made up | Keys F1 | precision | recall | made up |
+|---|---|---|---|---|---|---|---|---|
+| Tiny AAM (20), before | 43.0 | 36 | 57 | 125 | 30.0 | 33 | 32 | 605 |
+| **now** | **49.5** | 49 | 52 | **92** | **37.6** | 49 | 39 | **282** |
+| BabySlakh (20), before | 23.3 | 25 | 26 | | 37.8 | 44 | 36 | |
+| **now** | **24.3** | 30 | 24 | | **41.0** | 49 | 40 | |
+| BabySlakh with a part left out (20), before | 33.3 | 35 | 36 | 4461 | 42.0 | 49 | 39 | 2945 |
+| **now** | **35.0** | 40 | 33 | **3273** | **48.5** | 59 | 45 | **1249** |
+
+The demo song's keys (three-note chords under power chords) went from 27 to 41: the guitar's low roots had been taken for them.
+
+* **Not every song got better.** By more than a point within the game's 140 ms: Tiny AAM's guitar 12 better and 1 worse, its
+  keys 6 and 2; BabySlakh's guitar 4 and 4, its keys 11 and 5. The guitars gain more in precision than they lose in recall.
+* **Riffs on one string.** The first version merged them into long notes: Tiny AAM's guitar has 757 notes struck right after
+  one of the same pitch, 381 were found before and 278 with it. Without a rise, 364 of the guitar's 831 notes heard again
+  (both sets) were real, but only 31 of 219 of the piano model's. So they count on the guitar (337 of the 381 are kept) and not on the keys.
+* **How sure this is.** The limits were chosen with both sets in view and are round numbers. Rules learned from one set
+  didn't carry over to the other, so there are none.
+* **What's left is mostly the separation.** With BabySlakh's real separate tracks in place of the separated ones, the same
+  listeners get 53.6 for guitar and 72.9 for keys.
+* Tiny AAM's keys were counted without its "Piano" tracks until now, and its guitar with only one of several; the numbers
+  above have them all, "before" too.
+* A recording of one instrument is left as it was: nothing leaks into it.
 
 ### Whole imports with the full analyser (December 2026)
 

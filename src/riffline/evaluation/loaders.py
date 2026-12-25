@@ -174,7 +174,7 @@ def stardrums(root: Path) -> Iterator[Reference]:
 # ---- Tiny AAM: synthesized multitracks with every annotation --------------------------------------
 
 AAM_PARTS = {"bass": ("ElectricBass", "OrganBass", "DoubleBassPizz", "SynthBass"),
-             "keys": ("BrightPiano", "ElectricPiano", "GrandPiano", "UprightPiano"),
+             "keys": ("Piano", "BrightPiano", "ElectricPiano", "GrandPiano", "UprightPiano"),
              "guitar": ("AcousticGuitar", "ElectricGuitarClean", "ElectricGuitarCrunch", "ElectricGuitarLead")}
 
 
@@ -217,6 +217,7 @@ def tinyaam(root: Path) -> Iterator[Reference]:
                 intervals.append([float(r[0]), stop])
                 labels.append(label)
         ref.chords = (np.array(intervals), labels)
+        parts: dict[str, list] = {}
         for midi in _find(root, f"{track}_*.mid"):
             part = midi.stem.split("_", 1)[1]
             notes = [n for inst in _read_midi(midi).instruments for n in inst.notes]
@@ -224,8 +225,9 @@ def tinyaam(root: Path) -> Iterator[Reference]:
                 ref.drums = _drum_hits(notes)
                 continue
             for instrument, names in AAM_PARTS.items():
-                if part in names and notes:
-                    ref.notes[instrument] = _notes_array(notes)
+                if part in names:
+                    parts.setdefault(instrument, []).extend(notes)
+        ref.notes.update({instrument: _notes_array(notes) for instrument, notes in parts.items() if notes})  # (two guitars are one part)
         yield ref
 
 

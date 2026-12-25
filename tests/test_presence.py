@@ -1,11 +1,11 @@
-"""Parts nobody plays, and notes that only leaked in from another instrument."""
+"""Parts nobody plays, and notes that only leaked in from another instrument or are still ringing."""
 import numpy as np
 import pytest
 
 from riffline.engine import pipeline
 from riffline.engine.notes import Note
 from riffline.engine.pipeline import Options, analyze
-from riffline.engine.presence import Presence
+from riffline.engine.presence import Presence, Struck
 
 SR = 22050
 
@@ -72,3 +72,71 @@ def test_an_instrumental_has_no_singer(tmp_path, monkeypatch):
     assert chart["analysis"]["separation"].startswith("demucs")
     assert "vocals" not in chart["tracks"] and chart["tracks"]["guitar"]["source"] == "chords"
     assert chart["tracks"]["bass"]["notes"] and chart["tracks"]["drums"]["notes"]
+
+
+def plucked(*notes, seconds=8.0):
+    """(start, midi, dB, seconds until the player stops it) each."""
+    out = np.zeros(int(seconds * SR))
+    for start, midi, db, held in notes:
+        t = np.arange(int(held * SR)) / SR
+        hz = 440.0 * 2 ** ((midi - 69) / 12)
+        sound = sum(np.sin(2 * np.pi * hz * k * t) / k ** 2 for k in range(1, 5)) * np.exp(-t / 1.5) * np.minimum(1, (held - t) / 0.02)
+        a = int(start * SR)
+        out[a: a + len(sound)] += (10 ** (db / 20) * sound)[: len(out) - a]
+    return out
+
+
+def test_only_what_was_struck_in_a_part_is_its_own():
+    piano = plucked((1.0, 52, -12, 2.0), (4.5, 64, -12, 1.0))
+    guitar = plucked((2.0, 57, -12, 3.0), (6.0, 57, -12, 1.5)) + 0.03 * piano  # (some of the piano is left in it)
+    ear = Struck({"guitar": guitar, "keys": piano}, SR)
+    leaked, faint_octave, from_nowhere = Note(1.0, 1.0, 52, 0.8), Note(6.0, 0.5, 69, 0.3), Note(4.0, 0.5, 57, 0.8)
+    kept = ear.guitar([leaked, Note(2.0, 1.0, 57, 0.8), from_nowhere, Note(6.0, 1.0, 57, 0.8), faint_octave])
+    assert [(n.t, n.midi) for n in kept] == [(2.0, 57), (6.0, 57)]
+
+
+@pytest.mark.parametrize("midi", [40, 52, 64])
+def test_a_riff_on_one_string_keeps_its_notes(midi):
+    """Struck nine times a second a string never gets quiet in between, so hardly any of it is louder than what came before."""
+    times = np.arange(1.0, 5.0, 1 / 9)
+    level = np.random.default_rng(3).normal(-12, 1, len(times))
+    riff = plucked(*[(t, midi, db, 1 / 9) for t, db in zip(times, level)])
+    ear = Struck({"guitar": riff, "keys": plucked((1.0, 60, -12, 2.0))}, SR)
+    assert len(ear.guitar([Note(float(t), 1 / 9, midi, 0.8) for t in times])) == len(times)
+    # What leaked in isn't a riff, however often it's heard.
+    ear = Struck({"guitar": 0.03 * riff + plucked((6.0, 70, -12, 1.0)), "keys": riff}, SR)
+    assert ear.guitar([Note(float(t), 1 / 9, midi, 0.8) for t in times]) == []
+
+
+def test_two_listeners_for_the_keys():
+    """What the piano model misses counts when it's plain to see, and only once when both hear it."""
+    keys = plucked((1.0, 60, -12, 1.5), (3.0, 64, -12, 1.5), (5.0, 67, -40, 1.5))
+    ear = Struck({"keys": keys, "guitar": plucked((6.0, 50, -12, 1.0))}, SR)
+    piano = [Note(1.0, 0.8, 60, 0.6), Note(1.8, 0.6, 60, 0.6)]  # (the second is the first, ringing on)
+    others = [Note(1.02, 1.4, 60, 0.6), Note(3.0, 1.4, 64, 0.6), Note(3.5, 0.9, 64, 0.6), Note(5.0, 1.4, 67, 0.6), Note(6.0, 1.0, 50, 0.6)]
+    kept = ear.keys(piano, others)
+    assert [(n.t, n.midi) for n in kept] == [(1.0, 60), (3.0, 64)]
+    assert [n.d for n in kept] == pytest.approx([1.4, 1.4])  # each is one long note
+    assert ear.keys([], []) == [] and ear.guitar([Note(7.99, 0.2, 60, 0.8), Note(30.0, 0.2, 60, 0.8), Note(1.0, 0.2, 5, 0.8)]) == []
+
+
+@pytest.mark.parametrize("alone", [False, True])
+def test_a_songs_notes_are_checked_against_its_parts(alone, tmp_path, monkeypatch):
+    """Not in a recording of one instrument, which has no others' leftovers in it."""
+    import soundfile as sf
+
+    piano = plucked((1.0, 52, -12, 2.0), (4.5, 64, -12, 1.0)) * (0.03 if alone else 1.0)
+    guitar = plucked((2.0, 57, -12, 3.0), (6.0, 57, -12, 1.5)) + (0.0 if alone else 0.03) * piano
+    stems = {"guitar": guitar, "keys": piano, "drums": plucked((0.5, 30, -30, 0.1))}
+    for name, sound in {**stems, "song": sum(stems.values())}.items():
+        sf.write(tmp_path / f"{name}.wav", sound, SR)
+    monkeypatch.setattr(pipeline, "basic_pitch_available", lambda: True)
+    monkeypatch.setattr(pipeline, "transkun_available", lambda: False)
+    monkeypatch.setattr(pipeline, "transcribe_basic_pitch", lambda *_, **__: [
+        Note(1.0, 1.0, 52, 0.8), Note(2.0, 1.0, 57, 0.8), Note(3.5, 1.0, 57, 0.8), Note(6.0, 1.0, 57, 0.8)])
+    chart = analyze(tmp_path / "song.wav", tmp_path / "out", Options(
+        write_audio=False, beats="builtin", chords="builtin", instruments=("guitar", "keys"),
+        stems={name: str(tmp_path / f"{name}.wav") for name in stems}))
+    assert [n["t"] for n in chart["tracks"]["guitar"]["notes"]] == ([2.0, 3.5, 6.0] if alone else [2.0, 6.0])
+    if not alone:
+        assert [n["midi"] for n in chart["tracks"]["keys"]["notes"]] == [52]

@@ -118,3 +118,24 @@ def test_hybrid_adds_only_missing_hats():
     hats = sorted(h.t for h in out if h.piece == "hihat")
     assert hats == [1.0, 1.25]  # the near-duplicate at 1.01 and the band snare are not added
     assert len([h for h in out if h.piece == "snare"]) == 1
+
+
+def test_two_guitars_are_one_part(tmp_path, monkeypatch):
+    """Tiny AAM has a file for each instrument: all the guitars' notes count, and a plain "Piano" is keys."""
+    from types import SimpleNamespace as Made
+
+    from riffline.evaluation import loaders
+
+    files = {"ElectricGuitarLead": (1.0, 64), "AcousticGuitar": (2.0, 52), "Piano": (3.0, 60), "TenorSax": (4.0, 58)}
+    for part in files:
+        (tmp_path / f"0001_{part}.mid").touch()
+    (tmp_path / "0001_mix.wav").touch()
+    (tmp_path / "0001_beatinfo.arff").write_text("@DATA\n0.0,1,1,'Fmaj'\n0.5,1,2,'Fmaj'\n", encoding="utf-8")
+    (tmp_path / "0001_segments.arff").write_text("@DATA\n0.0,'A',120,'Fmaj','[]','[]'\n", encoding="utf-8")
+
+    def read(path):
+        start, pitch = files[path.stem.split("_")[1]]
+        return Made(instruments=[Made(notes=[Made(start=start, end=start + 0.5, pitch=pitch)])])
+    monkeypatch.setattr(loaders, "_read_midi", read)
+    [song] = loaders.tinyaam(tmp_path)
+    assert {part: notes[1].tolist() for part, notes in song.notes.items()} == {"guitar": [64.0, 52.0], "keys": [60.0]}

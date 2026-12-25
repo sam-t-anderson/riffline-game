@@ -92,7 +92,7 @@ playback never depends on the original file.
 | Reference pitch | e.g. "recorded at A = 437.8 Hz" | same |
 | Key | Krumhansl-Kessler profiles on chroma | same |
 | Chords | Beat-synchronous chroma (C2 and up) vs overtone-aware templates, HMM-smoothed | same |
-| Notes | basic-pitch per stem (polyphonic) | pYIN (monophonic, used for bass), starts snapped to attacks |
+| Notes | basic-pitch per stem (polyphonic), Transkun and basic-pitch for keys; checked against the other stems | pYIN (monophonic, used for bass), starts snapped to attacks |
 | Tuning | Each candidate tuning scored by how playable the part is | same |
 | Frets | Dynamic programming over string/fret choices | same |
 | Drums | Band-split onsets: kick, snare, hi-hat, crash | same |
@@ -551,6 +551,12 @@ Separation returns every part, played or not. `engine/presence.py` compares each
 passages: one that never comes within 30 dB is left out (no vocals; chords only for guitar and keys), and so
 is a note more than 36 dB under, which is another instrument leaking in. Drum hits are judged by the second
 either side, because a soft hi-hat between two kicks is real.
+
+In a song of several parts `Struck` then looks at each guitar and keys note: its pitch has to get louder at its start, and
+a fair share of that pitch has to be in its own part. On the guitar a repeat of a played note needn't get louder (riffs on
+one string); on the keys one that doesn't is the same note ringing on, and makes it longer. For the keys
+basic-pitch adds what the piano model misses, if it comes out of nowhere and is mostly in the keys' part. The limits are a
+handful of numbers in that file, measured in docs/EVALUATION.md ("Guitar and keys in full mixes").
 
 `notes.py` also notes how a note is sung: vibrato, a slide into it or a fall off it (`join_slides`).
 
