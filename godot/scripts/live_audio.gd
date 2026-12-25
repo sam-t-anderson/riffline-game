@@ -17,6 +17,7 @@ const PROFILES := {"bass": [28.0, 450.0, 6000.0], "guitar": [70.0, 1400.0, 12000
 signal input_lost  ## the microphone or audio interface was unplugged...
 signal input_back  ## ...and plugged in again
 signal not_allowed  ## the player told the phone not to let the game listen
+signal nothing_heard  ## not even hiss comes in, since it was started: a computer that doesn't let the game listen gives that
 
 var active := false
 var lost := false
@@ -53,6 +54,9 @@ var _sound_at := 0  ## when (ms) there was last any sound at all, hiss included
 var _looked_at := 0  ## when (ms) the devices were last looked at
 static var pretend_devices: Array = []  ## tests: what's plugged in
 const DEAD := 1500  ## ms of nothing at all, which no microphone gives by itself
+const NEVER := 4000  ## ms of it from the start on
+var _heard := false  ## something came in since the start
+static var _said_nothing := {}  ## the devices that has been said about: once is enough
 var _recording := false  ## somebody wants it besides the ears (keep_song)
 static var _rooms := {}  ## what the ears found out about the room, by kind of ear and the devices in use
 var _spectrum: AudioEffectSpectrumAnalyzerInstance
@@ -137,6 +141,7 @@ func start(device := "Default") -> void:
 	_there = devices.size()
 	missing = "" if device in devices else device
 	lost = false
+	_heard = false
 	_sound_at = Time.get_ticks_msec()
 	if device in devices:
 		AudioServer.input_device = device
@@ -237,6 +242,10 @@ func _watch_device() -> void:
 	elif gone and not lost and missing == "":
 		lost = true
 		input_lost.emit()
+	elif not _heard and not lost and not _deaf and now - _sound_at >= NEVER and not _said_nothing.has(_wanted) \
+			and (AudioServer.get_driver_name() != "Dummy" or not pretend_devices.is_empty()):
+		_said_nothing[_wanted] = true
+		nothing_heard.emit()
 
 
 func _process(_delta: float) -> void:
@@ -317,6 +326,7 @@ func hear(buf: PackedVector2Array, now: int, song := PackedVector2Array()) -> vo
 			peak = maxf(peak, absf(v))
 		if peak > 0.0:
 			_sound_at = Time.get_ticks_msec()
+			_heard = true
 		_written += stop - start
 		_find_silence(peak, stop - start)
 		# The level is the waveform's peak over at least one period of the lowest note. A block

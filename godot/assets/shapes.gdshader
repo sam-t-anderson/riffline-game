@@ -6,6 +6,7 @@ shader_type canvas_item;
 // For a pad: x = which part, y = 31: its colour, 30: see-through, 29: see-through black.
 // For a note on the highway: x = 16 times which corner, and how wide a soft edge is, y = 40 + which line of points round it.
 // For a long note's tail: y = 50 for its light, 51 for itself. For a keyboard's keys (keys.gd): y = 60 and up, which part.
+// COLOR's alpha has what's drawn faded in or out with it already (CanvasItem.modulate).
 
 float narrower(float wide) {  // what the engine makes of a smooth line's width, so that it doesn't look wider with its soft sides
 	return wide <= 2.5 ? wide * 0.5 : wide <= 5.0 ? wide * 0.5 + (wide - 2.5) / 2.5 * (wide * 0.5 - 0.625) : wide - 0.625;
@@ -13,9 +14,10 @@ float narrower(float wide) {  // what the engine makes of a smooth line's width,
 
 void vertex() {
 	if (UV.y > 59.0) {
-		// A key. COLOR: the light's, and how strong it is.
+		// A key. COLOR: the light's. MODEL_MATRIX's third column: how strong it is.
 		vec3 light = COLOR.rgb;
-		float lit = COLOR.a;
+		float faded = COLOR.a;
+		float lit = length(MODEL_MATRIX[2].xy) / length(MODEL_MATRIX[0].xy);
 		int part = int(UV.y - 59.5);
 		if (part == 0) {  // a white one, from its top...
 			COLOR = vec4(mix(vec3(252.0, 252.0, 250.0) / 255.0, light, lit * 0.8), 1.0);
@@ -31,9 +33,11 @@ void vertex() {
 			COLOR = vec4(0.0, 0.0, 0.0, 0.25);
 		} else if (part == 6) {  // its front edge
 			COLOR = vec4(0.0, 0.0, 0.0, 0.12);
-		} else if (lit <= 0.5) {  // the bright line at the top of one that's about to be played
-			VERTEX = vec2(0.0);
+		} else {  // the bright line at the top of one that's about to be played
+			COLOR = vec4(light, lit);
+			VERTEX = lit > 0.5 ? VERTEX : vec2(0.0);
 		}
+		COLOR.a *= faded;
 		UV = vec2(0.0);
 	} else if (UV.y > 49.0) {
 		// A tail. VERTEX: which side, and 0 at the near end, 1 at the far one. MODEL_MATRIX's third column: how much of its
@@ -43,9 +47,9 @@ void vertex() {
 		vec3 road = vec3(22.0, 18.0, 40.0) / 255.0;
 		bool far = VERTEX.y > 0.5;
 		if (light) {
-			COLOR.a = far ? 0.02 : held ? 0.22 : 0.1;
+			COLOR.a *= far ? 0.02 : held ? 0.22 : 0.1;
 		} else {
-			COLOR = vec4(mix(road, COLOR.rgb, far ? 0.3 : held ? 0.85 : 0.55), 1.0);
+			COLOR.rgb = mix(road, COLOR.rgb, far ? 0.3 : held ? 0.85 : 0.55);
 		}
 		VERTEX.x *= (light ? 2.2 : 1.0) * (far ? length(MODEL_MATRIX[2].xy) / length(MODEL_MATRIX[0].xy) : 1.0);
 		UV = vec2(0.0);
@@ -73,10 +77,11 @@ void vertex() {
 		VERTEX = side + (VERTEX * bend - side * 2.0 * edge) / all;
 		UV = vec2(0.0);
 	} else if (UV.y > 28.0) {
-		// A silicone pad, matte, in a dark well, lit in a colour. COLOR: the light's, and how strong it is.
-		// INSTANCE_CUSTOM: its bar's colour; 1 when it's pressed, 2 more with a bar.
+		// A silicone pad, matte, in a dark well, lit in a colour. COLOR: the light's. MODEL_MATRIX's third column: how strong
+		// it is. INSTANCE_CUSTOM: its bar's colour; 1 when it's pressed, 2 more with a bar.
 		vec3 light = COLOR.rgb;
-		float lit = COLOR.a;
+		float faded = COLOR.a;
+		float lit = length(MODEL_MATRIX[2].xy) / length(MODEL_MATRIX[0].xy);
 		bool bar = INSTANCE_CUSTOM.w > 1.5;
 		bool pressed = INSTANCE_CUSTOM.w - (bar ? 2.0 : 0.0) > 0.5;
 		vec3 body = mix(vec3(30.0, 26.0, 46.0) / 255.0, light, lit);
@@ -100,7 +105,7 @@ void vertex() {
 			c = vec4(INSTANCE_CUSTOM.rgb, 1.0);
 			shown = bar;
 		}
-		COLOR = UV.y < 29.5 ? vec4(0.0) : vec4(c.rgb, UV.y < 30.5 ? 0.0 : c.a);
+		COLOR = UV.y < 29.5 ? vec4(0.0) : vec4(c.rgb, UV.y < 30.5 ? 0.0 : c.a * faded);
 		VERTEX = shown ? VERTEX : vec2(0.0);
 		UV = vec2(0.0);
 	} else if (UV.y > 19.0) {

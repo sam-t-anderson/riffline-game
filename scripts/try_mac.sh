@@ -23,7 +23,7 @@ P
 # (perl: macOS has no timeout command)
 perl -e 'alarm 300; exec @ARGV' "$app/Contents/MacOS/Riffline" -- "--screenshots=$pictures" > "$HOME/window.txt" 2>&1 || { tail -40 "$HOME/window.txt"; exit 1; }
 grep -m 3 -i "opengl\|metal\|angle" "$HOME/window.txt" || true
-echo "$(ls "$pictures" | wc -l) pictures"
+taken=$(ls "$pictures" | wc -l); echo "$taken pictures"; [ "$taken" -ge 30 ]
 if grep -A3 "SCRIPT ERROR" "$HOME/window.txt"; then exit 1; fi
 # As a browser leaves it: without an Apple account's signature macOS holds it back till its owner allows it. (Opening it
 # here would show that message and wait for somebody to click.)

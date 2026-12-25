@@ -460,10 +460,11 @@ def _analyze(path: str | Path, out_dir: str | Path, options: Options | None, pro
     # --- Drums --------------------------------------------------------------------
     if "drums" in options.instruments:
         report("Transcribing drums", 0.88)
-        drum_source = "band-onsets"
+        drum_source, heard = "band-onsets", None
         if options.drums != "builtin" and drum_model.available():
-            hits = refine_times([DrumHit(t, piece, vel) for t, piece, vel in drum_model.detect(drums_signal, ANALYSIS_SR)],
-                                drums_signal, ANALYSIS_SR)
+            heard = helpers.run("drum-model", options.drums != "auto", drum_model.detect, drums_signal, ANALYSIS_SR)
+        if heard is not None:
+            hits = refine_times([DrumHit(t, piece, vel) for t, piece, vel in heard], drums_signal, ANALYSIS_SR)
             if options.drums == "hybrid":
                 hits = add_missing_hats(hits, transcribe_drums(drums_signal, ANALYSIS_SR))
             hits = [DrumHit(round(h.t, 4), h.piece, round(h.vel, 2)) for h in sorted(hits, key=lambda h: (h.t, h.piece))]

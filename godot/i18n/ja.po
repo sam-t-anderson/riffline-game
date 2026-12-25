@@ -1581,6 +1581,22 @@ msgid "Riffline isn't allowed to use the microphone. You can change that in the 
 msgstr "Rifflineにマイクの使用が許可されていません。スマホの設定の「アプリ」で変更できます。"
 
 #: main.gd
+msgid "Check the cable and the computer's sound settings."
+msgstr "ケーブルと、パソコンのサウンド設定を確認してください。"
+
+#: main.gd
+msgid "Check the cable, and in System Settings, Privacy & Security, Microphone, that Riffline may listen."
+msgstr "ケーブルと、「システム設定」の「プライバシーとセキュリティ」→「マイク」で Riffline に許可があるかを確認してください。"
+
+#: main.gd
+msgid "Check the cable, and in Windows Settings, Privacy & security, Microphone, that desktop apps may listen."
+msgstr "ケーブルと、Windows の「設定」の「プライバシーとセキュリティ」→「マイク」でデスクトップ アプリに許可があるかを確認してください。"
+
+#: main.gd
+msgid "Nothing at all comes in from your microphone or audio interface, not even hiss."
+msgstr "マイクやオーディオインターフェースから、ノイズすらまったく入ってきません。"
+
+#: main.gd
 #, c-format
 msgid ""
 "Importing %s%s\n"

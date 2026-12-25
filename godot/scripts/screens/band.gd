@@ -270,6 +270,7 @@ func _start() -> void:
 			live.listen_for(built["tuning"].get("strings", []) if p["play_as"] != "vocals" else [])
 			live.gate = s["input_gate"]
 			live.not_allowed.connect(main.no_microphone)
+			live.nothing_heard.connect(main.nothing_heard)
 			add_child(live)
 			live.start(s["audio_input_device"])
 			p["live"] = live

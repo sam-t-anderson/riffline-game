@@ -108,11 +108,11 @@ def activations(y: np.ndarray, sr: int, chunk: int = 3000) -> np.ndarray:
     """Per-frame hit probabilities, shape (frames, classes)."""
     import torch
 
-    model, _ = _model()
     feats = features(y, sr)
 
     def listen(device: str) -> list[np.ndarray]:
         out = []
+        model, _ = _model()
         try:
             model.to(device)
             with torch.no_grad():
@@ -122,8 +122,10 @@ def activations(y: np.ndarray, sr: int, chunk: int = 3000) -> np.ndarray:
                     seg = torch.from_numpy(feats[lo: start + chunk]).unsqueeze(0).to(device)
                     prob = torch.sigmoid(model(seg))[0].cpu().numpy()
                     out.append(prob[start - lo:])
-        finally:
             model.to("cpu")
+        except Exception:
+            _model.cache_clear()  # (it may be stuck on a card that's gone: the next try reads it anew)
+            raise
         return out
     out = on_best(listen, "hearing the drums")
     return np.concatenate(out) if out else np.zeros((0, len(CLASSES)), dtype=np.float32)
@@ -154,7 +156,7 @@ def _over_a_passage(t: np.ndarray, x: np.ndarray) -> np.ndarray:
 
 def _ringing(y: np.ndarray, frames: np.ndarray) -> np.ndarray:
     """How loud the highs still are before the next hit, as the log of their share of the hit's peak; nan where the next
-    hit comes too soon to tell. `y` at `SR`, `frames` ascending."""
+    hit comes too soon to tell, or the hit has no highs at all: a recording at a low rate. `y` at `SR`, `frames` ascending."""
     from scipy.signal import butter, sosfiltfilt
 
     highs = sosfiltfilt(butter(4, [7000, 10600], btype="bandpass", fs=SR, output="sos"), y)
@@ -167,8 +169,9 @@ def _ringing(y: np.ndarray, frames: np.ndarray) -> np.ndarray:
         if i + 1 < len(frames):
             end = min(end, int(frames[i + 1]) * HOP - int(0.02 * SR))
         rest = loud[at + int(0.05 * SR): max(0, end)]
-        if len(rest) > int(0.01 * SR):
-            out[i] = np.log(rest[-int(0.05 * SR):].min() / loud[max(0, at - 600): at + 900].max())
+        peak = loud[max(0, at - 600): at + 900].max(initial=0.0)
+        if len(rest) > int(0.01 * SR) and peak > 1e-4:
+            out[i] = np.log(rest[-int(0.05 * SR):].min() / peak)
     return out
 
 

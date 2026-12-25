@@ -69,6 +69,24 @@ def test_the_processor_takes_over_when_the_card_cant(torch, capsys):
     assert "separating the instruments" in said.err and "out of memory" in said.err and said.out == ""  # (stdout is the game's)
 
 
+def test_the_processor_takes_over_from_a_card_thats_gone(torch, monkeypatch):
+    """After its driver started again, say, even giving back its memory fails."""
+    torch.there = {"cuda"}
+
+    def gone(*_):
+        raise RuntimeError("Returning 710 (CUDA_ERROR_ASSERT) from cuMemFree_v2")
+    torch.cuda.empty_cache = gone
+    assert devices.on_best(lambda device: 7 if device == "cpu" else gone(), "hearing the drums") == 7
+
+
+def test_the_lyrics_models_library_comes_after_pytorch(tmp_path, monkeypatch):
+    (tmp_path / "torch.py").write_text("")
+    monkeypatch.syspath_prepend(tmp_path)
+    monkeypatch.delitem(sys.modules, "torch", raising=False)
+    devices.before_ctranslate2()
+    assert sys.modules.pop("torch").__file__ == str(tmp_path / "torch.py")
+
+
 def test_what_the_processor_cant_do_either_is_a_problem(torch):
     torch.there = {"cuda"}
     with pytest.raises(ValueError):

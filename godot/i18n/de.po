@@ -1582,6 +1582,22 @@ msgid "Riffline isn't allowed to use the microphone. You can change that in the 
 msgstr "Riffline darf das Mikrofon nicht benutzen. Du kannst das in den Einstellungen des Handys unter „Apps“ ändern."
 
 #: main.gd
+msgid "Check the cable and the computer's sound settings."
+msgstr "Prüf das Kabel und die Toneinstellungen des Computers."
+
+#: main.gd
+msgid "Check the cable, and in System Settings, Privacy & Security, Microphone, that Riffline may listen."
+msgstr "Prüf das Kabel und in den Systemeinstellungen unter „Datenschutz & Sicherheit“, „Mikrofon“, ob Riffline zuhören darf."
+
+#: main.gd
+msgid "Check the cable, and in Windows Settings, Privacy & security, Microphone, that desktop apps may listen."
+msgstr "Prüf das Kabel und in den Windows-Einstellungen unter „Datenschutz und Sicherheit“, „Mikrofon“, ob Desktop-Apps zuhören dürfen."
+
+#: main.gd
+msgid "Nothing at all comes in from your microphone or audio interface, not even hiss."
+msgstr "Von deinem Mikrofon oder Audio-Interface kommt gar nichts an, nicht einmal Rauschen."
+
+#: main.gd
 #, c-format
 msgid ""
 "Importing %s%s\n"

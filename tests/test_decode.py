@@ -1,9 +1,11 @@
 import subprocess
+import threading
 
 import numpy as np
 import pytest
 import soundfile as sf
 
+from riffline.engine import decode
 from riffline.engine.decode import Writer, find_ffmpeg, load_audio, write_ogg
 
 ffmpeg = find_ffmpeg()
@@ -95,7 +97,7 @@ def test_write_ogg_roundtrip(tmp_path):
 
 
 def test_files_written_while_something_else_goes_on(tmp_path):
-    """The same files as one after another; what goes wrong with one is known at the end, and stops the rest."""
+    """The same files as one after another; what goes wrong with one is known at the end."""
     tone = 0.25 * np.sin(2 * np.pi * 220 * np.arange(44100) / 44100, dtype=np.float32)
     songs = {f"{i}.ogg": np.stack([tone, tone * i / 6]) for i in range(6)}
     with Writer() as files:
@@ -110,3 +112,22 @@ def test_files_written_while_something_else_goes_on(tmp_path):
         with Writer() as files:
             files.write(tmp_path / "in the way" / "x.ogg", tone, 44100)
             files.finish()
+
+
+def test_after_a_problem_the_rest_isnt_written(tmp_path, monkeypatch):
+    began, go_on = threading.Event(), threading.Event()
+    written = []
+
+    def slowly(path, audio, sr):
+        began.set()
+        go_on.wait(10)
+        written.append(path)
+    monkeypatch.setattr(decode, "write_ogg", slowly)
+    with pytest.raises(ZeroDivisionError):
+        with Writer(at_once=1) as files:
+            for i in range(5):
+                files.write(f"{i}.ogg", None, 44100)
+            began.wait(10)
+            threading.Timer(0.2, go_on.set).start()
+            1 / 0
+    assert written == ["0.ogg"]

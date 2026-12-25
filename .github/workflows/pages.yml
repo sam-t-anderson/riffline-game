@@ -23,8 +23,22 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  released:
+    # (Only main may put pages online, and what a release starts runs on its tag.)
+    name: A new version is out
+    if: github.event_name == 'release' && startsWith(github.event.release.tag_name, 'v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - run: gh workflow run pages.yml -R "$GITHUB_REPOSITORY" --ref main
+        env:
+          GH_TOKEN: ${{ github.token }}
+
   page:
     name: The page
+    if: github.event_name != 'release'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment:
