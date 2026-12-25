@@ -90,23 +90,33 @@ def test_only_what_was_struck_in_a_part_is_its_own():
     piano = plucked((1.0, 52, -12, 2.0), (4.5, 64, -12, 1.0))
     guitar = plucked((2.0, 57, -12, 3.0), (6.0, 57, -12, 1.5)) + 0.03 * piano  # (some of the piano is left in it)
     ear = Struck({"guitar": guitar, "keys": piano}, SR)
-    leaked, rings_on = Note(1.0, 1.0, 52, 0.8), Note(3.0, 1.5, 57, 0.8)
-    heard = [leaked, Note(2.0, 1.0, 57, 0.8), rings_on, Note(6.0, 1.0, 57, 0.8), Note(6.0, 0.5, 69, 0.3)]
-    kept = ear.guitar(heard)
-    assert [(n.t, n.midi) for n in kept] == [(2.0, 57), (6.0, 57)]  # (nor the faint octave)
-    assert kept[0].d == pytest.approx(2.5)  # it was one long note
-    # A string that's struck again while it still rings is a new note.
-    again = Struck({"guitar": plucked((2.0, 57, -12, 0.5), (2.5, 57, -12, 2.0)), "keys": piano}, SR)
-    assert len(again.guitar([Note(2.0, 0.5, 57, 0.8), Note(2.5, 1.0, 57, 0.8)])) == 2
+    leaked, faint_octave, from_nowhere = Note(1.0, 1.0, 52, 0.8), Note(6.0, 0.5, 69, 0.3), Note(4.0, 0.5, 57, 0.8)
+    kept = ear.guitar([leaked, Note(2.0, 1.0, 57, 0.8), from_nowhere, Note(6.0, 1.0, 57, 0.8), faint_octave])
+    assert [(n.t, n.midi) for n in kept] == [(2.0, 57), (6.0, 57)]
+
+
+@pytest.mark.parametrize("midi", [40, 52, 64])
+def test_a_riff_on_one_string_keeps_its_notes(midi):
+    """Struck nine times a second a string never gets quiet in between, so hardly any of it is louder than what came before."""
+    times = np.arange(1.0, 5.0, 1 / 9)
+    level = np.random.default_rng(3).normal(-12, 1, len(times))
+    riff = plucked(*[(t, midi, db, 1 / 9) for t, db in zip(times, level)])
+    ear = Struck({"guitar": riff, "keys": plucked((1.0, 60, -12, 2.0))}, SR)
+    assert len(ear.guitar([Note(float(t), 1 / 9, midi, 0.8) for t in times])) == len(times)
+    # What leaked in isn't a riff, however often it's heard.
+    ear = Struck({"guitar": 0.03 * riff + plucked((6.0, 70, -12, 1.0)), "keys": riff}, SR)
+    assert ear.guitar([Note(float(t), 1 / 9, midi, 0.8) for t in times]) == []
 
 
 def test_two_listeners_for_the_keys():
     """What the piano model misses counts when it's plain to see, and only once when both hear it."""
     keys = plucked((1.0, 60, -12, 1.5), (3.0, 64, -12, 1.5), (5.0, 67, -40, 1.5))
     ear = Struck({"keys": keys, "guitar": plucked((6.0, 50, -12, 1.0))}, SR)
-    piano = [Note(1.0, 1.4, 60, 0.6)]
+    piano = [Note(1.0, 0.8, 60, 0.6), Note(1.8, 0.6, 60, 0.6)]  # (the second is the first, ringing on)
     others = [Note(1.02, 1.4, 60, 0.6), Note(3.0, 1.4, 64, 0.6), Note(3.5, 0.9, 64, 0.6), Note(5.0, 1.4, 67, 0.6), Note(6.0, 1.0, 50, 0.6)]
-    assert [(n.t, n.midi) for n in ear.keys(piano, others)] == [(1.0, 60), (3.0, 64)]
+    kept = ear.keys(piano, others)
+    assert [(n.t, n.midi) for n in kept] == [(1.0, 60), (3.0, 64)]
+    assert [n.d for n in kept] == pytest.approx([1.4, 1.4])  # each is one long note
     assert ear.keys([], []) == [] and ear.guitar([Note(7.99, 0.2, 60, 0.8), Note(30.0, 0.2, 60, 0.8), Note(1.0, 0.2, 5, 0.8)]) == []
 
 

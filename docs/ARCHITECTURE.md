@@ -553,7 +553,8 @@ is a note more than 36 dB under, which is another instrument leaking in. Drum hi
 either side, because a soft hi-hat between two kicks is real.
 
 In a song of several parts `Struck` then looks at each guitar and keys note: its pitch has to get louder at its start, and
-a fair share of that pitch has to be in its own part. A note that only rings on makes the one before it longer. For the keys
+a fair share of that pitch has to be in its own part. On the guitar a repeat of a played note needn't get louder (riffs on
+one string); on the keys one that doesn't is the same note ringing on, and makes it longer. For the keys
 basic-pitch adds what the piano model misses, if it comes out of nowhere and is mostly in the keys' part. The limits are a
 handful of numbers in that file, measured in docs/EVALUATION.md ("Guitar and keys in full mixes").
 

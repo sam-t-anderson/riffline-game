@@ -99,8 +99,10 @@ class Struck:
                 heard[name] / sum(heard.values()))
 
     def guitar(self, notes: list) -> list:
-        """The ones of `notes` (basic-pitch's) that were played on the guitar."""
-        return self._own("guitar", [n for n in notes if n.vel > GUITAR_CLEAR], lambda rise, loud, share: rise > RISE and share > OWN)
+        """The ones of `notes` (basic-pitch's) that were played on the guitar. The same string struck again and again
+        hardly gets louder each time, so a note that follows one that was played counts without that."""
+        return self._own("guitar", [n for n in notes if n.vel > GUITAR_CLEAR], lambda rise, loud, share: rise > RISE and share > OWN,
+                         again=lambda share: share > OWN)
 
     def keys(self, notes: list, others: list) -> list:
         """The ones of `notes` (the piano model's) that were played on the keys, and what it missed of `others`
@@ -114,15 +116,17 @@ class Struck:
         return sorted(self._own("keys", notes, lambda rise, loud, share: rise > RISE and loud > KEYS_LOUD and share > OWN)
                       + self._own("keys", missed, sure), key=lambda n: (n.t, n.midi))
 
-    def _own(self, name: str, notes: list, played) -> list:
-        """The notes that `played` says so of. One that only rings on makes the one before it longer."""
+    def _own(self, name: str, notes: list, played, again=lambda share: False) -> list:
+        """The notes that `played` says so of, and those right after one of them at the same pitch that `again` does.
+        Any other that follows one like that is the same note ringing on, and makes it longer."""
         out, last = [], {}
         for n in sorted(notes, key=lambda n: (n.t, n.midi)):
             rise, loud, share = self._measure(name, n)
             before = last.get(n.midi)
-            if played(rise, loud, share):
+            follows = before is not None and rise <= RISE and n.t - (before.t + before.d) < 0.1
+            if played(rise, loud, share) or (follows and again(share)):
                 out.append(n)
                 last[n.midi] = n
-            elif rise <= RISE and before and n.t - (before.t + before.d) < 0.1:
+            elif follows:
                 before.d = max(before.d, n.t + n.d - before.t)
         return out

@@ -82,7 +82,7 @@
 - [x] Hi-hats in dense mixes: the drum model's hi-hat threshold 0.4, BabySlakh hi-hat F1 37.6 -> 62.3
 - [x] Rides told from hi-hats; both measured in real mixes (STAR Drums, Tiny AAM)
 - [x] Guitar and keys in full mixes: notes that leaked in or only ring on are left out, and the keys have two listeners
-      (Tiny AAM guitar 43 -> 49, keys 30 -> 38; BabySlakh keys 38 -> 41, guitar even)
+      (Tiny AAM guitar 43 -> 50, keys 30 -> 38; BabySlakh guitar 23 -> 24, keys 38 -> 41)
 - [ ] Crashes in dense mixes (two more ways tried in December 2026, neither better)
 - [x] Low notes leaking into kick detection without separation: a weak low attack whose sound
       doesn't drop into a kick's thud is a note (on the demo: 48 kicks found for 32, now 32 for 32)
