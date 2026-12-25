@@ -1541,6 +1541,22 @@ msgid "Riffline isn't allowed to use the microphone. You can change that in the 
 msgstr ""
 
 #: main.gd
+msgid "Check the cable and the computer's sound settings."
+msgstr ""
+
+#: main.gd
+msgid "Check the cable, and in System Settings, Privacy & Security, Microphone, that Riffline may listen."
+msgstr ""
+
+#: main.gd
+msgid "Check the cable, and in Windows Settings, Privacy & security, Microphone, that desktop apps may listen."
+msgstr ""
+
+#: main.gd
+msgid "Nothing at all comes in from your microphone or audio interface, not even hiss."
+msgstr ""
+
+#: main.gd
 #, c-format
 msgid ""
 "Importing %s%s\n"

@@ -995,6 +995,27 @@ func _input_gone() -> void:
 	live._looked_at = -5000
 	live._watch_device()
 	check(not live.lost and live.active and "is back" in main._toast_label.text, "and is told when it's back")
+	# Not a sound since it was started, though it's there: that's said, once.
+	live.stop()
+	Live._said_nothing.clear()
+	live.start("USB Mic")
+	for again in 2:
+		main._toast_label.text = ""
+		live._heard = false
+		live._sound_at = Time.get_ticks_msec() - 3000
+		live._looked_at = -5000
+		live._watch_device()
+		check(main._toast_label.text == "", "three seconds of nothing may be a moment's quiet")
+		live._sound_at = Time.get_ticks_msec() - 5000
+		live._looked_at = -5000
+		live._watch_device()
+		check(("not even hiss" in main._toast_label.text) == (again == 0) and not live.lost, "nothing at all comes in: the player is told where to look, once")
+	Live._said_nothing.clear()
+	live.hear(PackedVector2Array([Vector2(0.001, 0.0)]), Time.get_ticks_usec())
+	live._sound_at = Time.get_ticks_msec() - 5000
+	live._looked_at = -5000
+	live._watch_device()
+	check(main._toast_label.text == "", "a microphone that was heard before is only quiet now")
 	Live.pretend_devices = []
 	live.stop()
 	main.show_menu()

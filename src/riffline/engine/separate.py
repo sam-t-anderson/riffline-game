@@ -43,24 +43,23 @@ def separate_demucs(stereo: np.ndarray, sr: int, model_name: str = DEMUCS_MODEL)
     from demucs.apply import apply_model
     from demucs.pretrained import get_model
 
-    model = get_model(model_name)
-    model.eval()
-    audio = stereo if sr == model.samplerate else librosa.resample(stereo, orig_sr=sr, target_sr=model.samplerate)
-    wav = torch.tensor(audio, dtype=torch.float32)
-    ref = wav.mean(0)
-    mean, std = ref.mean(), ref.std() + 1e-8
-
-    def separate(device: str) -> torch.Tensor:
+    def separate(device: str) -> tuple:
+        # The model anew for each try: one that ran out of the card's memory halfway there goes back to the card.
+        model = get_model(model_name).eval()
+        audio = stereo if sr == model.samplerate else librosa.resample(stereo, orig_sr=sr, target_sr=model.samplerate)
+        wav = torch.tensor(audio, dtype=torch.float32)
+        ref = wav.mean(0)
+        mean, std = ref.mean(), ref.std() + 1e-8
         random.seed(0)  # Demucs starts at a random moment, so a song imported twice had slightly different notes
         with torch.no_grad():
-            return apply_model(model, ((wav - mean) / std)[None], device=device, split=True,
-                               overlap=0.25, progress=False)[0].cpu()
+            sources = apply_model(model, ((wav - mean) / std)[None], device=device, split=True,
+                                  overlap=0.25, progress=False)[0].cpu()
+        return model, sources * std  # (the offset belongs to the mix: added to each part, silence wouldn't be silent)
     chance = random.getstate()
     try:
-        sources = on_best(separate, "separating the instruments", mac=True)
+        model, sources = on_best(separate, "separating the instruments", mac=True)
     finally:
         random.setstate(chance)
-    sources = sources * std  # (the offset belongs to the mix: added to each part, silence wouldn't be silent)
     stems = {}
     for name, source in zip(model.sources, sources):
         data = source.numpy()

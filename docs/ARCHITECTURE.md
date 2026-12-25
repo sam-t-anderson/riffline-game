@@ -101,7 +101,7 @@ playback never depends on the original file.
 **What runs where** (December 2026). The build for NVIDIA cards has Demucs, Beat This!, the chord, drum and piano models on
 the card (`devices.py`; on an Apple processor only Demucs, the one that was tried there). PyTorch's coarser rounding on
 NVIDIA cards (TF32) is switched off: with it, a song had one beat fewer than on the processor, and without it six songs had
-the same beats to the last bit. A model the card can't run, for want of memory say, runs on the processor instead.
+the same beats to the last bit. A model the card can't run, for want of memory say or because the card is gone, runs on the processor instead.
 faster-whisper stays on the processor (CTranslate2 wants CUDA 12, the rest is CUDA 13), and so do pYIN and basic-pitch.
 Vocals need none of the other parts, so they're followed on a thread beside them, and the sound files are written while the
 analysis goes on (`decode.py`, `Writer`). For a song of 2:40, on an RTX 5080 and a Ryzen with 32 threads: 43 s became 27

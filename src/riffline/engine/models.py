@@ -185,6 +185,21 @@ def _own_weights():
         torch.load = load
 
 
+@contextlib.contextmanager
+def _chords_on(device: str):
+    """lv-chordia takes the graphics card whenever PyTorch counts one. For the processor it's told there's none: a card
+    can't take more than about 25 minutes of music at once, and one with little memory not even an ordinary song."""
+    import torch
+
+    count = torch.cuda.device_count
+    if device == "cpu":
+        torch.cuda.device_count = lambda: 0
+    try:
+        yield
+    finally:
+        torch.cuda.device_count = count
+
+
 def recognise_chords_neural(y: np.ndarray, sr: int, vocabulary: str = "submission") -> list[tuple[float, float, str]]:
     """(start, end, mir_eval label) from lv-chordia. It reads a file, so the audio goes through one."""
     import io
@@ -195,9 +210,12 @@ def recognise_chords_neural(y: np.ndarray, sr: int, vocabulary: str = "submissio
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / "harmony.wav"
         sf.write(str(path), y.astype(np.float32), sr)
-        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()), \
-                _own_weights():  # (it says a line per model)
-            rows = chord_recognition(str(path), vocabulary)
+
+        def listen(device: str) -> list:
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()), \
+                    _own_weights(), _chords_on(device):  # (it says a line per model)
+                return chord_recognition(str(path), vocabulary)
+        rows = on_best(listen, "recognising the chords")
     return [(float(r["start_time"]), float(r["end_time"]), str(r["chord"])) for r in rows]
 
 
@@ -235,16 +253,20 @@ def transcribe_piano(y: np.ndarray, sr: int, midi_range: tuple[int, int] = (21, 
     from .notes import Note
 
     _install_torchaudio_shim()
-    model = _piano_model()
-    audio = y if sr == model.fs else soxr.resample(y, sr, model.fs)
+    rate = _piano_model().fs
+    audio = y if sr == rate else soxr.resample(y, sr, rate)
     audio = np.asarray(audio, dtype=np.float32).reshape(-1, 1)
 
     def listen(device: str) -> list:
+        model = _piano_model()
         try:
             with torch.no_grad():
-                return model.to(device).transcribe(torch.from_numpy(audio).to(device), discardSecondHalf=False)
-        finally:
+                events = model.to(device).transcribe(torch.from_numpy(audio).to(device), discardSecondHalf=False)
             model.to("cpu")
+        except Exception:
+            _piano_model.cache_clear()  # (it may be stuck on a card that's gone: the next try reads it anew)
+            raise
+        return events
     events = on_best(listen, "hearing the piano")
     notes = [Note(float(e.start), float(e.end - e.start), int(e.pitch), float(min(1.0, e.velocity / 127.0)))
              for e in events if e.pitch > 0 and midi_range[0] <= e.pitch <= midi_range[1]]

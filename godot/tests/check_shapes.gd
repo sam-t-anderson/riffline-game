@@ -278,8 +278,11 @@ func _go() -> void:
 			_note_page(page, rng)
 		else:
 			_key_page(page, rng)
+		var fade: float = [1.0, 1.0, 0.4][page % 3]  # (as while a screen fades in)
 		for view in views:
 			view.get_child(1).queue_redraw()
+			view.get_child(1).modulate.a = fade
+		kept.modulate.a = fade
 		for i in 3:
 			await process_frame
 		var a: Image = views[0].get_texture().get_image()

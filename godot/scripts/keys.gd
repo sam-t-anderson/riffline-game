@@ -41,13 +41,14 @@ func begin(depends_on: Array, places: Callable) -> void:
 				data[i * FLOATS + 3] = these[i][2].position.x
 				data[i * FLOATS + 5] = 1.0
 				data[i * FLOATS + 7] = these[i][2].position.y
+				data[i * FLOATS + 11] = 1.0
 			_data[black] = data
 			_keys[black].instance_count = 0
 			_keys[black].mesh = _shape(these[0][2].size, black == 1) if not these.is_empty() else null
 			_keys[black].instance_count = these.size()
 	for midi in _lit:
 		var at: Array = _at[midi]
-		_data[at[0]][at[1] * FLOATS + 11] = 0.0
+		_data[at[0]][at[1] * FLOATS + 2] = 0.0
 	_lit.clear()
 
 
@@ -69,7 +70,7 @@ func light(midi: int, color: Color, lit: float) -> void:
 	data[k + 8] = color.r
 	data[k + 9] = color.g
 	data[k + 10] = color.b
-	data[k + 11] = lit
+	data[k + 2] = lit  # (not as the colour's alpha: that's how far the screen has faded in)
 	_data[at[0]] = data
 	_lit.append(midi)
 

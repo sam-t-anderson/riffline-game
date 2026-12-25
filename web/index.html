@@ -59,7 +59,7 @@ canvas{display:block;width:100%;height:min(70vh,560px);min-height:380px;touch-ac
 <button id="stop">Stop</button>
 </div>
 <div id="stage"><canvas id="c" aria-label="Note highway"></canvas>
-<div id="over"><b id="head">First Light</b><span id="sub">D minor · 99 BPM · 43 seconds · sound on</span><button class="primary" id="go">Play</button><button id="watch">Watch it play itself</button></div></div>
+<div id="over"><b id="head">First Light</b><span id="sub" role="status">D minor · 99 BPM · 43 seconds · sound on</span><button class="primary" id="go">Play</button><button id="watch">Watch it play itself</button></div></div>
 </section>
 
 <style>
@@ -119,7 +119,7 @@ figcaption{color:var(--muted);padding-top:8px}
 <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr))">
 <div class="card" style="--c:var(--cyan)"><h3>Windows</h3><p>Windows 10 or 11. Unpack the zip and start Riffline.exe.</p><p><a class="btn" href="{{files}}/Riffline-{{version}}-windows-x64.zip">Download</a></p><small>About 1.1 GB, with the song analyser. It isn't signed, so Windows warns you the first time: choose More info, then Run anyway.</small></div>
 <div class="card" style="--c:var(--gold)"><h3>Linux</h3><p>From about 2022 on, 64-bit. Unpack it and start Riffline.x86_64.</p><p><a class="btn" href="{{files}}/Riffline-{{version}}-linux-x64.tar.gz">Download</a></p><small>About 1.3 GB, with the song analyser. Not tried on a Steam Deck yet.</small></div>
-<div class="card" style="--c:var(--good)"><h3>Mac</h3><p>Apple silicon (M1 or later). Unpack the zip and open Riffline.</p><p><a class="btn" href="{{files}}/Riffline-{{version}}-macos-arm64.zip">Download</a></p><small>With the song analyser. It isn't signed, so macOS stops it the first time: allow it in System Settings, Privacy and Security.</small></div>
+<div class="card" style="--c:var(--good)"><h3>Mac</h3><p>Apple silicon (M1 or later) with macOS 14 or later. Unpack the zip and open Riffline.</p><p><a class="btn" href="{{files}}/Riffline-{{version}}-macos-arm64.zip">Download</a></p><small>About 1 GB, with the song analyser. It isn't signed, so macOS stops it the first time: allow it in System Settings, Privacy and Security.</small></div>
 <div class="card" style="--c:var(--coral)"><h3>Android</h3><p>A test version, not tried on a real phone yet. Songs are brought over from a computer.</p><p><a class="btn" href="{{files}}/Riffline-{{version}}-android-test.apk">Download</a></p><small>To update it later you'll have to uninstall it first, which deletes its songs and scores.</small></div>
 </div>
 <p><a class="btn" href="{{home}}">Source code and all downloads</a></p>
@@ -134,12 +134,14 @@ const $=i=>document.getElementById(i), cv=$('c'), g=cv.getContext('2d');
 const KITS={drums:{names:['Hi-hat','Snare','Kick','Crash'],col:['#f0a838','#f05a5a','#3ab6f0','#a874f0']},
  bass:{names:['D string','A string','D string','G string'],col:['#f05a5a','#f0a838','#78c84a','#3ab6f0']}};
 const KEYS=['KeyD','KeyF','KeyJ','KeyK'], AHEAD=2.2;
-let part='drums',level=1,chart,buf,ac,src,t0=0,state='idle',auto=false,notes=[],score,streak,best,hits,done,msg,flash=[0,0,0,0],W,H,run=0;
+let part='drums',level=1,chart,buf,ac,src,t0=0,state='idle',auto=false,notes=[],score,streak,best,hits,done,msg,flash=[0,0,0,0],W,H,run=0,late=0;
 const assets=Promise.all([fetch('chart.json').then(r=>r.json()),fetch('demo.mp3').then(r=>r.arrayBuffer())]);
 assets.then(([c])=>{chart=c;reset();draw()}).catch(()=>{$('sub').textContent='The demo could not load. Reload the page to try again.'});
 
 function reset(){notes=chart?chart[part].filter(n=>n[2]<=level).map(n=>({t:n[0],l:n[1],hit:0})):[];score=streak=best=hits=done=0;msg=null}
-function time(){return state==='play'?ac.currentTime-t0:-1}
+// what's heard now left the page a moment ago: with wireless headphones, a quarter of a second
+const lag=()=>ac.outputLatency||ac.baseLatency||0;
+function time(){return state==='play'?ac.currentTime-t0-late:-1}
 async function start(watch){
  const me=++run;
  try{
@@ -150,7 +152,7 @@ async function start(watch){
  if(me!==run)return;
  halt(); auto=watch; reset();
  src=ac.createBufferSource(); src.buffer=buf; src.connect(ac.destination);
- t0=ac.currentTime+0.4; src.start(t0); state='play'; $('over').hidden=true;
+ t0=ac.currentTime+0.4; src.start(t0); late=lag(); state='play'; $('over').hidden=true;
  $('stage').scrollIntoView({block:'nearest'}); requestAnimationFrame(loop);
 }
 function halt(){if(src){try{src.stop()}catch(e){}src=null}state='idle'}
@@ -158,7 +160,7 @@ function end(finished){
  halt(); run++;
  $('head').textContent=finished?(auto?'That is the idea':Math.round(100*hits/Math.max(1,notes.length))+'% hit'):'First Light';
  $('sub').textContent=finished&&!auto?`${score.toLocaleString()} points · best streak ${best}`:'D minor · 99 BPM · 43 seconds · sound on';
- $('go').textContent=finished?'Play again':'Play'; $('over').hidden=false; reset(); draw();
+ $('go').textContent=finished?'Play again':'Play'; $('over').hidden=false; if(document.activeElement===document.body)$('go').focus({preventScroll:true}); reset(); draw();
 }
 function judge(text,color){msg={text,color,at:time()}}
 function score1(n,d){n.hit=1;hits++;streak++;best=Math.max(best,streak);
@@ -172,7 +174,7 @@ function hit(l){
 }
 function loop(){
  if(state!=='play')return;
- const t=time();
+ late+=(lag()-late)*.05; const t=time();
  for(const n of notes){
   if(n.hit)continue;
   if(auto&&t>=n.t){score1(n,0);flash[n.l]=performance.now()}
@@ -225,7 +227,7 @@ $('go').onclick=()=>start(false);$('watch').onclick=()=>start(true);$('stop').on
 addEventListener('keydown',e=>{const l=KEYS.indexOf(e.code);if(l<0||e.repeat||e.ctrlKey||e.metaKey)return;hit(l)});
 cv.addEventListener('pointerdown',e=>{const r=cv.getBoundingClientRect(),h=Math.min(W*.47,380),l=Math.floor(((e.clientX-r.left)-(W/2-h))/(h/2));hit(Math.max(0,Math.min(3,l)))});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='play')end(false)});
-const step=d=>{const el=$('gal'),f=el.children,w=f[0].offsetWidth+14,i=Math.max(0,Math.min(f.length-1,Math.round(el.scrollLeft/w)+d));f[i].scrollIntoView({behavior:'smooth',block:'nearest',inline:'center'})};
+const step=d=>{const el=$('gal'),f=el.children,w=f[0].offsetWidth+14,i=Math.max(0,Math.min(f.length-1,Math.round(el.scrollLeft/w)+d));f[i].scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'nearest',inline:'center'})};
 $('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
 $('gal').addEventListener('keydown',e=>{if(e.key==='ArrowLeft'){e.preventDefault();step(-1)}if(e.key==='ArrowRight'){e.preventDefault();step(1)}});
 new ResizeObserver(()=>{size();draw()}).observe(cv);

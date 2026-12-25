@@ -49,7 +49,10 @@ def free(device: str) -> None:
     """Give back the card's memory that PyTorch keeps for later: the next model, or a game, may want it."""
     import torch
 
-    if device == "cuda":
-        torch.cuda.empty_cache()
-    elif device == "mps":
-        torch.mps.empty_cache()
+    try:
+        if device == "cuda":
+            torch.cuda.empty_cache()
+        elif device == "mps":
+            torch.mps.empty_cache()
+    except Exception:
+        pass  # (a card that's gone, after its driver started again say, can't even do that: the processor takes over)

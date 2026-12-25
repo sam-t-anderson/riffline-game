@@ -23,6 +23,7 @@ jobs:
     timeout-minutes: 120
     env:
       PYTHONPATH: src
+      PYTHONDONTWRITEBYTECODE: "1"  # (they'd count as part of src below)
     steps:
       - uses: actions/checkout@v7
       - run: sw_vers && sysctl -n machdep.cpu.brand_string hw.memsize
@@ -49,6 +50,7 @@ jobs:
         if: steps.ffmpeg.outputs.cache-hit != 'true'
         run: |
           curl -fsSL -o ffmpeg.tar.xz https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz
+          echo "1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433  ffmpeg.tar.xz" | shasum -a 256 -c -
           mkdir -p "$RUNNER_TEMP/src" && tar -xf ffmpeg.tar.xz -C "$RUNNER_TEMP/src" --strip-components=1 && cd "$RUNNER_TEMP/src"
           ./configure --prefix=/ --disable-autodetect --disable-doc --disable-ffplay --disable-network --disable-indevs --disable-outdevs > configure.txt || { tail -30 configure.txt; exit 1; }
           make -j4 > make.txt 2>&1 || { tail -40 make.txt; exit 1; }
@@ -57,7 +59,7 @@ jobs:
         id: analyser
         with:
           path: dist/riffline-engine
-          key: analyser-mac-${{ hashFiles('src/**', 'pyproject.toml', 'scripts/build_engine.py', 'scripts/full-build.txt', 'scripts/collect_licences.py', 'scripts/fetch_models.py', 'godot/songs/demo/*') }}
+          key: analyser-mac-ffmpeg-9.1-${{ hashFiles('src/**', 'scripts/licences/**', 'pyproject.toml', 'scripts/build_engine.py', 'scripts/full-build.txt', 'scripts/collect_licences.py', 'scripts/fetch_models.py', 'godot/songs/demo/*') }}
       - name: Build the analyser, and try it
         if: steps.analyser.outputs.cache-hit != 'true'
         run: python scripts/build_engine.py --full --ffmpeg "$RUNNER_TEMP/ffmpeg/bin/ffmpeg"
@@ -70,10 +72,12 @@ jobs:
         run: |
           at=https://github.com/godotengine/godot/releases/download/4.8-stable
           curl -fsSL -o godot.zip $at/Godot_v4.8-stable_macos.arm64.zip
+          echo "dfeed8673bc0795672fd895cec7ec0b0a7fe11185b1bff75cfe9883af6f1868a  godot.zip" | shasum -a 256 -c -
           unzip -q godot.zip
           to="$HOME/Library/Application Support/Godot/export_templates/4.8.stable"
           if [ "${{ steps.template.outputs.cache-hit }}" != true ]; then
             curl -fsSL -o templates.tpz $at/Godot_v4.8-stable_export_templates.tpz
+            echo "b8469c093e25fab3b78c8e3e12474cd962550116ba363eac7bb83adc9c730c78  templates.tpz" | shasum -a 256 -c -
             mkdir -p "$to" && unzip -l templates.tpz | grep -i mac && unzip -q -j templates.tpz "templates/macos*" templates/version.txt -d "$to" && rm templates.tpz
           fi
       - run: ./Godot.app/Contents/MacOS/Godot --headless --path godot --import

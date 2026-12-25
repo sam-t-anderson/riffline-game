@@ -13,6 +13,12 @@ def _cymbal(ring: float, seconds: float = 8.0) -> np.ndarray:
     return (rng.standard_normal(len(t)) * np.exp(-(t % EVERY) / ring) * 0.2).astype(np.float32)
 
 
+def _without_highs(y: np.ndarray) -> np.ndarray:
+    """As from a recording made at a low rate."""
+    from scipy.signal import butter, sosfiltfilt
+    return sosfiltfilt(butter(12, 4000, fs=dm.SR, output="sos"), y).astype(np.float32)
+
+
 def _heard(ride: float, seconds: float = 8.0) -> np.ndarray:
     prob = np.full((int(seconds * dm.SR / dm.HOP), len(dm.CLASSES)), 0.001, dtype=np.float32)
     for at in np.arange(0, seconds, EVERY)[1:]:
@@ -36,6 +42,17 @@ def test_a_short_one_stays_a_hi_hat():
 
 def test_an_open_hi_hat_the_model_is_sure_of_stays_one():
     assert _pieces(_cymbal(0.5), _heard(0.01)) == ["hihat"] * 19
+
+
+def test_the_passage_decides_not_the_single_hit():
+    prob = _heard(0.4)
+    every_other = [round(at * dm.SR / dm.HOP) for at in np.arange(0, 8, 2 * EVERY)[1:]]
+    prob[every_other, dm.CLASSES.index("ride")] = 0.08  # (on its own, too little for a ride)
+    assert _pieces(_cymbal(0.5), prob) == ["ride"] * 19
+
+
+def test_a_recording_without_highs_has_no_ring_to_judge_by():
+    assert _pieces(_without_highs(_cymbal(0.03)), _heard(0.3)) == ["hihat"] * 19
 
 
 def test_a_hit_heard_as_both_counts_once():

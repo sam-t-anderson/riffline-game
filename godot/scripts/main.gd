@@ -207,6 +207,7 @@ func _ready() -> void:
 			notify(tr("Your audio input was disconnected."), 6.0))
 	live_audio.input_back.connect(func(): notify(tr("Your audio input is back.")))
 	live_audio.not_allowed.connect(no_microphone)
+	live_audio.nothing_heard.connect(nothing_heard)
 	get_window().files_dropped.connect(_on_files_dropped)
 	if settings.data["onboarded"]:
 		show_menu()
@@ -665,6 +666,17 @@ func _no_analyser() -> void:
 func no_microphone() -> void:
 	## The player told the phone not to let the game listen.
 	notify(tr("Riffline isn't allowed to use the microphone. You can change that in the phone's settings, under Apps."), 8.0)
+
+
+func nothing_heard() -> void:
+	## Not even hiss: a cable, or the computer doesn't let the game listen. It doesn't say which.
+	var look := tr("Check the cable and the computer's sound settings.")
+	match OS.get_name():
+		"macOS":
+			look = tr("Check the cable, and in System Settings, Privacy & Security, Microphone, that Riffline may listen.")
+		"Windows":
+			look = tr("Check the cable, and in Windows Settings, Privacy & security, Microphone, that desktop apps may listen.")
+	notify(tr("Nothing at all comes in from your microphone or audio interface, not even hiss.") + " " + look, 10.0)
 
 
 func _on_import_progress(file: String, fraction: float, stage: String, waiting: int) -> void:

@@ -83,9 +83,11 @@ jobs:
         run: |
           at=https://github.com/godotengine/godot/releases/download/4.8-stable
           curl -fsSL -o godot.zip $at/Godot_v4.8-stable_linux.x86_64.zip
+          echo "df6cc1aa1dab73ae61bfe9607a4cbcd8e9d8312f1c2792bc7234c2c3bb3b8893  godot.zip" | shasum -a 256 -c -
           unzip -q godot.zip && mv Godot_v4.8-stable_linux.x86_64 godot-bin
           if [ "${{ steps.template.outputs.cache-hit }}" != true ]; then
             curl -fsSL -o templates.tpz $at/Godot_v4.8-stable_export_templates.tpz
+            echo "b8469c093e25fab3b78c8e3e12474cd962550116ba363eac7bb83adc9c730c78  templates.tpz" | shasum -a 256 -c -
             mkdir -p ~/.local/share/godot/export_templates/4.8.stable
             unzip -q -j templates.tpz templates/linux_release.x86_64 templates/version.txt -d ~/.local/share/godot/export_templates/4.8.stable
             rm templates.tpz
@@ -115,7 +117,7 @@ jobs:
           pactl load-module module-null-sink sink_name=mic && pactl set-default-source mic.monitor  # what's played there comes in
           for driver in Dummy PulseAudio; do
             timeout 120 xvfb-run -a -s "-screen 0 1280x800x24" build/linux/Riffline.x86_64 --audio-driver $driver --rendering-driver opengl3 -- "--screenshots=$PWD/pictures/$driver" > window.txt 2>&1 || { tail -40 window.txt; exit 1; }
-            echo "$driver: $(ls pictures/$driver | wc -l) pictures"
+            taken=$(ls pictures/$driver | wc -l); echo "$driver: $taken pictures"; [ "$taken" -ge 30 ]
             if grep -A3 "ERROR" window.txt; then exit 1; fi
           done
           python3 - <<'TONE'
