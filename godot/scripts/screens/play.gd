@@ -75,6 +75,7 @@ var heard := {}
 
 var playfield: Control
 var _overlay: Control
+var _still_playing_until := 0  ## (by the clock, ms) what a controller sends isn't meant for the window that has just opened
 var _flags: Label
 var pad_kit: Dictionary = {}  ## the song's own pad kit (finger drumming), when it has one
 var melodic := false  ## pads play the keys part, laid out in fourths (Settings: what the pads play)
@@ -91,8 +92,10 @@ var _in_song := {}  ## everything the song has for this part, whatever the diffi
 var on_buttons := false  ## a guitar or bass part on a game controller's five buttons (five_buttons.gd)
 var _had_controller := false
 var _strummed := NAN  ## when (in the song) there was a strum that fits nothing yet: its fret may come a moment later...
+var _strum_forgiven := false  ## ...if none comes, it was for a note that had just been tapped: no mistake
 var _strummed_usec := 0  ## ...(and by the clock: a song that waits stands still)
 const LATE_FRET := 0.07
+const STILL_PLAYING := 1500  ## ms (as in hands_free.gd)
 var strings_in: StringInput  ## guitar and bass: hears what's played by its sound
 var voice_in: VoiceInput  ## ...and a singer
 var _delay_found := false  ## it has been looked at how late the microphone is...
@@ -427,12 +430,23 @@ func scored_as() -> String:
 
 func takes_controller() -> bool:
 	## While the song plays, a guitar-shaped controller plays: only with a window open does it work the menus.
-	return not (_overlay and is_instance_valid(_overlay))
+	## (The song's last strums mustn't press a button in the window that opens over them.)
+	return not _window_open() or Time.get_ticks_msec() < _still_playing_until
+
+
+func song_stopped() -> void:
+	## The song is over, or has failed, with the player's hands still going.
+	if on_buttons:
+		_still_playing_until = Time.get_ticks_msec() + STILL_PLAYING
+
+
+func _window_open() -> bool:
+	return _overlay != null and is_instance_valid(_overlay)
 
 
 func _on_button(part: String, down: bool, time_usec: int) -> void:
 	## A guitar that's a game controller: the frets held when it's strummed say what's played.
-	if not on_buttons or paused or listening.on or autoplay or not takes_controller():
+	if not on_buttons or paused or listening.on or autoplay or _window_open():
 		return
 	var t := _song_time(time_usec) - _delay()
 	var held: Array = main.controllers.held()
@@ -440,22 +454,26 @@ func _on_button(part: String, down: bool, time_usec: int) -> void:
 		if not down:
 			return
 		_give_up_strum()
-		if judge.strum(held, t).is_empty() and not judge.just_tapped(t):
+		if judge.strum(held, t).is_empty():
 			_strummed = t
 			_strummed_usec = time_usec
+			_strum_forgiven = judge.just_tapped(t)
 		return
-	if not is_nan(_strummed) and time_usec - _strummed_usec <= int(LATE_FRET * 1e6):
-		if not judge.strum(held, _strummed).is_empty():
-			_strummed = NAN
+	if _strum_forgiven and not judge.tap(held, t).is_empty():  # (the strum was for the note before)
+		return
+	if not is_nan(_strummed) and time_usec - _strummed_usec <= int(LATE_FRET * 1e6) and not judge.strum(held, _strummed, true).is_empty():
+		_strummed = NAN
+		_strum_forgiven = false
 		return
 	judge.tap(held, t)
 
 
 func _give_up_strum() -> void:
 	## The strum before this moment fitted nothing, and no fret came to put it right.
-	if not is_nan(_strummed):
+	if not is_nan(_strummed) and not _strum_forgiven:
 		_stray(_strummed, "strum")
-		_strummed = NAN
+	_strummed = NAN
+	_strum_forgiven = false
 
 
 func _on_note(midi: int, _velocity: float, on: bool, time_usec: int, source: String) -> void:

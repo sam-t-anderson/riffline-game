@@ -24,6 +24,7 @@ func _init(screen: Control) -> void:
 
 
 func show() -> void:
+	play.song_stopped()
 	play.paused = true
 	play._log_run(true)
 	var stats: Dictionary = play.judge.stats
@@ -266,6 +267,7 @@ func _setlist_buttons(run) -> VBoxContainer:
 
 
 func failed() -> void:
+	play.song_stopped()
 	play.paused = true
 	play.main.transport.pause()
 	play._log_run(false)

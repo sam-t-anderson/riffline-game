@@ -84,9 +84,7 @@ func _ready() -> void:
 		var name := UI.label(Instruments.name_of(instrument), 16, D.MUTED, true)
 		name.custom_minimum_size = Vector2(64, 0)
 		own_row.add_child(name)
-		var picker := UI.segmented(kinds, s["own_instrument"][instrument], func(v):
-			s["own_instrument"][instrument] = v
-			Instruments.own_kind = s["own_instrument"].duplicate())
+		var picker := UI.segmented(kinds, s["own_instrument"][instrument], func(v): main.settings.own(instrument, v))
 		picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		own_row.add_child(picker)
 		left.add_child(own_row)

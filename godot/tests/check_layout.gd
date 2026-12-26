@@ -33,7 +33,7 @@ const SILENT := ["backdrop.gd"]
 ## What charts, players and devices bring along, which stays as it is in any language.
 const NAMES := ["A score with a fairly long name of its own.musicxml", "The right hand of the grand piano", "The left hand of the grand piano", "Kit",
 	"The Unreasonably Long Title of a Song That Goes On (Live at the Old Theatre, 2019 Remaster)",
-	"Somebody & the Very Long Band Name Orchestra", "First Light (demo)", "Another song", "A setlist with a fairly long name", "A setlist", "Riffline",
+	"Somebody & the Very Long Band Name Orchestra", "First Light (demo)", "Another song", "A setlist with a fairly long name", "A setlist", "Riffline", "A guitar controller with a fairly long name of its own", "Drum kit controller",
 	"RIFFLINE", "Drop D", "E Standard", "E standard", "B standard", "Alesis", "Nitro Max", "Launchpad", "Godot", "Default", "English", "Español", "Français", "Deutsch", "Português", "Русский", "日本語", "Language", "Tryout",
 	"standard", "Backspace", "README", "Wi-Fi", "MIDI", "Mine",
 	"maj", "min", "sus", "dim", "aug", "add"]  # (kinds of chord)

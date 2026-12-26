@@ -1990,6 +1990,8 @@ func _controllers() -> void:
 	Controllers.pretend = {GUITAR: "Pretend Guitar"}
 	hub.connected_changed.emit()
 	check(main._toast_label.text.begins_with("Pretend Guitar"), "a guitar that's plugged in: where to set it up (%s)" % main._toast_label.text)
+	main.settings.own("guitar", "7")
+	main.settings.own("bass", "5")
 	main.show_controller_setup()
 	await _wait(0.1)
 	var setup: Control = main.current
@@ -2011,8 +2013,30 @@ func _controllers() -> void:
 	var lit: Color = setup._tiles["green"].get_theme_stylebox("panel").bg_color
 	_joy(GUITAR, 0, false)
 	check(lit != setup._tiles["green"].get_theme_stylebox("panel").bg_color and main.current == setup, "it lights up, and doesn't press what's on screen")
-	setup.finish()
 	check(s["own_instrument"] == {"guitar": "buttons", "bass": "buttons"} and Instruments.on_buttons("guitar"), "guitar and bass come on five buttons")
+	setup._songs_on_buttons(false)
+	check(s["own_instrument"] == {"guitar": "7", "bass": "5"}, "...or stay on the player's own strings (%s)" % [s["own_instrument"]])
+	setup._songs_on_buttons(true)
+	setup._choose()
+	setup.begin(GUITAR, "drums")
+	await _press_joy(GUITAR, 0)
+	for i in setup.PARTS["drums"].size() - 1:
+		setup.skip()
+	check(setup.state == "try" and s["own_instrument"] == {"guitar": "7", "bass": "5"}, "a drum kit after all: songs are on strings again")
+	setup.begin(GUITAR, "guitar")
+	for b in [0, 1, 2, 3, 4, 6, 5]:
+		await _press_joy(GUITAR, b)
+	setup.skip()
+	setup.go_back()
+	check(setup.state == "choose" and Instruments.on_buttons("guitar"), "Back instead of Done: set up all the same")
+	Controllers.pretend = {GUITAR: "Pretend Guitar", KIT_PADS: "Pretend Guitar"}
+	var twins: Array = hub.connected()
+	check(twins[0]["id"] == "Pretend Guitar" and twins[1]["id"] == "Pretend Guitar#2" and twins[1]["name"] == "Pretend Guitar (2)" and twins[1]["kind"] == "",
+		"two just alike are two controllers (%s)" % [twins])
+	Controllers.pretend = {KIT_PADS: "Pretend Guitar"}
+	check(Controllers.id_of(KIT_PADS) == "Pretend Guitar#2", "the second stays the second when the first is unplugged")
+	Controllers.pretend = {GUITAR: "Pretend Guitar"}
+	setup.finish()
 	# In the menus: strumming moves, green chooses, red goes back.
 	main.show_menu()
 	await _wait(0.1)
@@ -2067,6 +2091,10 @@ func _controllers() -> void:
 	play.toggle_pause()
 	play.results.show()
 	await _wait(0.1)
+	await _press_joy(GUITAR, 0)
+	check(play._window_open() and main.current == play and is_instance_valid(play._overlay), "the song's last frets don't press a button in the results")
+	play._still_playing_until = 0
+	check(not play.takes_controller(), "...a moment later they're for the window")
 	check(not main.scores.history("mine", "guitar-buttons").is_empty() or play.assisted, "kept apart from a real guitar's runs")
 	check(main.scores.data["history"].keys().filter(func(k): return k == "mine|guitar").is_empty(), "...which stay as they were")
 	play._quit()
@@ -2099,9 +2127,9 @@ func _controllers() -> void:
 		play.judge.autoplay(play.wait_t)
 		await _wait(0.05)
 	_joy(KIT_PADS, 2)
+	_joy(KIT_PADS, 2, false)  # (a kit may let go at once)
 	await process_frame
 	await process_frame
-	_joy(KIT_PADS, 2, false)
 	check(hats["state"] == "hit", "a kit without cymbals plays the hi-hat on the first tom (%s)" % hats["state"])
 	play._quit()
 	main.show_band(mine)
@@ -2109,7 +2137,9 @@ func _controllers() -> void:
 	check(main.current.players[0]["input"] == "controller", "in band mode the drummer has the kit (%s)" % [main.current.players])
 	main.show_controller_setup()
 	main.current.forget("Pretend Guitar")
-	check(s["own_instrument"] == {"guitar": "6", "bass": "4"} and s["controllers"].size() == 1, "forgotten: real strings again")
+	check(s["own_instrument"] == {"guitar": "7", "bass": "5"} and s["controllers"].size() == 1, "forgotten: the player's own strings again")
+	main.settings.own("guitar", "6")
+	main.settings.own("bass", "4")
 	s["controllers"] = {}
 	Controllers.pretend = {}
 	main.show_menu()

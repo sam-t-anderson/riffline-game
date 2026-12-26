@@ -71,6 +71,7 @@ var data := {
 	"seen_hint": {},  ## instrument -> true once its how-to-play hint was shown
 	"tuning_choice": {},  ## "song id:instrument" -> tuning id the player switched to
 	"own_instrument": {"guitar": "6", "bass": "4"},  ## 6/7/8-string or ukulele; 4/5/6-string bass; "buttons": a game controller
+	"own_strings": {"guitar": "6", "bass": "4"},  ## what they were before "buttons", to go back to
 	"controllers": {},  ## guitars and drum kits that are game controllers, as the player set them up (controllers.gd)
 	"nvidia_terms": "",  ## the NVIDIA terms the player accepted (engine_download.gd): the text's SHA-256
 	"engine_command": "",  ## e.g. "C:/Python/python.exe -m riffline"; empty = find it
@@ -142,6 +143,9 @@ func repair() -> void:
 		var kind = data["own_instrument"].get(instrument)
 		if not (kind is String) or not Instruments.OWN_INSTRUMENTS[instrument].has(kind):
 			data["own_instrument"][instrument] = Instruments.OWN_DEFAULT[instrument]
+		var strings = data["own_strings"].get(instrument)
+		if not (strings is String) or strings == "buttons" or not Instruments.OWN_INSTRUMENTS[instrument].has(strings):
+			data["own_strings"][instrument] = Instruments.OWN_DEFAULT[instrument]
 	for id in data["controllers"].keys():
 		var map: Dictionary = data["controllers"][id]["map"]
 		for part in map.keys():
@@ -152,6 +156,17 @@ func repair() -> void:
 	for lane in Instruments.DEFAULT_DRUM_MAP:
 		if not data["drum_map"].has(lane) or data["drum_map"][lane].is_empty():
 			data["drum_map"][lane] = Instruments.DEFAULT_DRUM_MAP[lane].duplicate()
+
+
+func own(instrument: String, kind: String) -> void:
+	## What the player's guitar or bass is from now on: OWN_INSTRUMENTS, or "strings": what it was before five buttons.
+	var now: Dictionary = data["own_instrument"]
+	if kind == "strings":
+		kind = data["own_strings"][instrument] if now[instrument] == "buttons" else now[instrument]
+	elif kind == "buttons" and now[instrument] != "buttons":
+		data["own_strings"][instrument] = now[instrument]
+	now[instrument] = kind
+	Instruments.own_kind = now.duplicate()
 
 
 func save() -> void:

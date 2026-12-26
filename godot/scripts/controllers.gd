@@ -33,6 +33,7 @@ var _down := {}  ## device -> {code: true} of what's pressed now
 var _rest := {}  ## device -> {axis: where it was when it was first heard of}
 var _axes := {}  ## device -> {axis: value}
 var _fresh := {}  ## device -> codes pressed since the last flush, with the time of the first
+static var _ids := {}  ## device -> [its model, what it's remembered by]
 static var pretend := {}  ## device -> its name: controllers that are plugged in as far as the tests are concerned
 var _parts_down := {}  ## device -> {part: true}, a guitar's (and a kit's pause button)
 var _ends := {}  ## device -> {axis: [value, when]}: only heard of once, at one end
@@ -45,10 +46,30 @@ func _ready() -> void:
 	Input.joy_connection_changed.connect(func(device: int, _on: bool):
 		for kept in [_down, _rest, _axes, _fresh, _parts_down, _out, _ends]:
 			kept.erase(device)
+		_ids.erase(device)
 		connected_changed.emit())
 
 
 static func id_of(device: int) -> String:
+	## What a controller is remembered by: its make and model, and "#2" for a second one just like it. It keeps that for
+	## as long as it's plugged in, whatever happens to the first.
+	var model := _model(device)
+	if _ids.has(device) and _ids[device][0] == model:
+		return _ids[device][1]
+	var taken := {}
+	for other in _ids:
+		if other != device and _ids[other][0] == model and (pretend.has(other) or other in Input.get_connected_joypads()):
+			taken[_ids[other][1]] = true
+	var id := model
+	var n := 1
+	while taken.has(id):
+		n += 1
+		id = "%s#%d" % [model, n]
+	_ids[device] = [model, id]
+	return id
+
+
+static func _model(device: int) -> String:
 	if pretend.has(device):
 		return pretend[device]
 	var guid := Input.get_joy_guid(device)
@@ -56,7 +77,9 @@ static func id_of(device: int) -> String:
 
 
 static func name_of(device: int) -> String:
-	return pretend[device] if pretend.has(device) else Input.get_joy_name(device)
+	var name: String = pretend[device] if pretend.has(device) else Input.get_joy_name(device)
+	var id := id_of(device)
+	return name + (" (%s)" % id.get_slice("#", 1) if id != _model(device) else "")
 
 
 func connected() -> Array:
@@ -230,7 +253,7 @@ static func pieces_hit(map: Dictionary, down: Dictionary, fresh: Array) -> Array
 		if piece == "pause":
 			continue
 		var codes: PackedStringArray = str(map[piece]).split("+")
-		if Array(codes).all(func(c): return down.has(c)) and Array(codes).any(func(c): return c in fresh):
+		if Array(codes).all(func(c): return down.has(c) or c in fresh) and Array(codes).any(func(c): return c in fresh):
 			could.append([piece, codes])
 	var best := []
 	var best_score := 0.0

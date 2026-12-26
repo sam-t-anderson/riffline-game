@@ -69,6 +69,7 @@ func reset(time: float) -> void:
 			if t.has(heard):
 				t[heard] = 0.0
 		t.erase("attack")
+		t.erase("by_fret")
 	cursor = start
 	_used_onset = -INF
 
@@ -222,13 +223,31 @@ static func _fits(target: Dictionary, held: Array) -> bool:
 	return not held.is_empty() and held[-1] == wanted[0] if wanted.size() == 1 else held == wanted
 
 
-func strum(held: Array, time: float) -> Dictionary:
-	## Five-button guitar: strummed with these frets held.
+func strum(held: Array, time: float, late := false) -> Dictionary:
+	## Five-button guitar: strummed with these frets held (`late`: they came a moment after the strum). Returns the note
+	## that was meant: it may be one that its fret has just played by itself, and then the strum isn't for the next one.
 	for t in _candidates(time):
 		if t["kind"] == "buttons" and _fits(t, held):
+			var played := _played_by_fret([] if late else held, time, late)
+			if not played.is_empty() and absf(played["t"] - time) < absf(t["t"] - time):
+				played.erase("by_fret")
+				return played
 			_complete(t, time)
 			return t
 	return {}
+
+
+func _played_by_fret(held: Array, time: float, any_frets: bool) -> Dictionary:
+	## The note nearest to this moment that was tapped a moment ago and hasn't had a strum yet, or {}.
+	var best := {}
+	for i in range(_first_index_after(time - WINDOWS["good"]), targets.size()):
+		var t: Dictionary = targets[i]
+		if t["t"] > time + WINDOWS["good"]:
+			break
+		if t.has("by_fret") and absf(time - t["by_fret"]) <= WINDOWS["good"] and (any_frets or _fits(t, held)) \
+				and (best.is_empty() or absf(t["t"] - time) < absf(best["t"] - time)):
+			best = t
+	return best
 
 
 func tap(held: Array, time: float) -> Dictionary:
@@ -240,6 +259,7 @@ func tap(held: Array, time: float) -> Dictionary:
 		var i := int(t["id"]) - 1
 		if i >= 0 and i < targets.size() and targets[i]["state"] == "hit":
 			_complete(t, time)
+			t["by_fret"] = time
 			return t
 	return {}
 

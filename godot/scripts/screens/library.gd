@@ -797,7 +797,8 @@ func _play(song: Dictionary) -> void:
 
 func _learn(song: Dictionary) -> void:
 	var s: Dictionary = main.settings.data
-	var tuning_id: String = main.settings.tuning_for(song["id"], s["play_as"])
+	# (On real strings, also for somebody whose songs are on five buttons.)
+	var tuning_id: String = "" if Instruments.on_buttons(s["play_as"]) else main.settings.tuning_for(song["id"], s["play_as"])
 	var probe := Targets.build(song, s["play_as"], s["difficulty"], main.settings.keyboard(), tuning_id)
 	main.settings.save()
 	main.show_play(song, s["play_as"], Lessons.learn_song(song, s["play_as"], probe["targets"], probe["tuning"]))

@@ -86,12 +86,14 @@ func go_back() -> void:
 
 
 func _choose() -> void:
+	main.settings.save()
 	main.controllers.learn(Callable())
 	state = "choose"
 	_build()
 
 
 func _on_connected() -> void:
+	main.settings.save()
 	if state == "choose":
 		_build()
 	elif not main.controllers.connected().any(func(c): return c["id"] == _id):
@@ -146,20 +148,19 @@ func _build_choice() -> void:
 func forget(id: String) -> void:
 	var known: Dictionary = main.settings.data["controllers"]
 	known.erase(id)
-	if not known.values().any(func(c): return c["kind"] == "guitar"):
+	if not _any_guitar():
 		_songs_on_buttons(false)
 	main.settings.save()
 	_build()
 
 
+func _any_guitar() -> bool:
+	return main.settings.data["controllers"].values().any(func(c): return c["kind"] == "guitar")
+
+
 func _songs_on_buttons(on: bool) -> void:
 	for instrument in Instruments.OWN_DEFAULT:
-		var own: Dictionary = main.settings.data["own_instrument"]
-		if on:
-			own[instrument] = "buttons"
-		elif own[instrument] == "buttons":
-			own[instrument] = Instruments.OWN_DEFAULT[instrument]
-	Instruments.own_kind = main.settings.data["own_instrument"].duplicate()
+		main.settings.own(instrument, "buttons" if on else "strings")
 
 
 # ---- 2. one part after another -----------------------------------------------------------------
@@ -169,6 +170,8 @@ func begin(device: int, what: String) -> void:
 	_id = Controllers.id_of(device)
 	_name = Controllers.name_of(device)
 	kind = what
+	# One that's shown again: songs stay the way they were.
+	_for_songs = not _any_guitar() or main.settings.data["own_instrument"].values().has("buttons")
 	step = 0
 	_map = {}
 	state = "learn"
@@ -255,6 +258,10 @@ func _done() -> void:
 		_choose()
 		return
 	main.settings.data["controllers"][_id] = {"name": _name, "kind": kind, "map": _map.duplicate()}
+	if kind == "guitar":
+		_songs_on_buttons(_for_songs)
+	elif not _any_guitar():  # (it was one until now)
+		_songs_on_buttons(false)
 	main.settings.save()
 	state = "try"
 	_build()
@@ -278,7 +285,9 @@ func _build_try() -> void:
 		_show_lit(p, false)
 	_body.add_child(flow)
 	if kind == "guitar":
-		_body.add_child(UI.toggle(tr("Guitar and bass songs on five buttons"), _for_songs, func(v): _for_songs = v))
+		_body.add_child(UI.toggle(tr("Guitar and bass songs on five buttons"), _for_songs, func(v):
+			_for_songs = v
+			_songs_on_buttons(v)))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	row.add_child(UI.button(tr("Done"), finish, true, Vector2(180, 56)))
@@ -287,8 +296,6 @@ func _build_try() -> void:
 
 
 func finish() -> void:
-	if kind == "guitar":
-		_songs_on_buttons(_for_songs)
 	main.settings.save()
 	main.show_settings()
 

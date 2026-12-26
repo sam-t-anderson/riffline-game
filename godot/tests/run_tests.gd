@@ -1945,6 +1945,17 @@ func test_daily() -> void:
 	scores["played"] = {"a": 5, "b": 9, "c": 7}
 	check(Daily.plan(scores, {"d1": true, "d2": true}, tutorials, songs, "drums", 2)[-1]["song"] == "a", "otherwise the one left longest")
 	check(Daily.plan(scores, {}, {}, [], "drums", 2).is_empty(), "nothing to play: nothing planned")
+	# A guitar with five buttons: what went wrong on those, not on strings.
+	var was: Dictionary = Instruments.own_kind
+	var hard := {"name": "bars 1–4", "start": 1.0, "end": 5.0, "diff": 2, "when": 10}
+	var kept := {"trouble": {"demo|guitar": hard.merged({"name": "bars 5–8", "when": 20}, true), "demo|guitar-buttons": hard},
+		"bests": {"demo|guitar|2": {"accuracy": 0.94}, "demo|guitar-buttons|3": {"accuracy": 0.79}}}
+	for buttons in [false, true]:
+		Instruments.own_kind = {"guitar": "buttons" if buttons else "6", "bass": "4"}
+		var today := Daily.plan(kept, {}, {}, [demo()], "guitar", 2)
+		check(today[0]["kind"] == "bars" and today[0]["name"] == ("bars 1–4" if buttons else "bars 5–8") and today[-1]["difficulty"] == (3 if buttons else 2),
+			"on five buttons: %s (%s)" % [buttons, today])
+	Instruments.own_kind = was
 	var made := {"day": "2026-12-19", "play_as": "drums", "steps": plan, "done": [true, false, false]}
 	check(Daily.today({"daily": made, "play_as": "keys"}, "2026-12-19") == made and Daily.next_step(made) == 1, "a started plan stays for the day")
 	check(Daily.today({"daily": made, "play_as": "drums"}, "2026-12-20").is_empty(), "tomorrow there's a new one")
@@ -4022,6 +4033,39 @@ func _on_buttons(targets: Array) -> Array:
 	return targets.map(func(t): return "".join(t["parts"].map(func(p): return str(FiveButtons.BUTTONS.find(p["lane"])))))
 
 
+func _strummed_and_tapped() -> void:
+	## A quick run on Expert, by somebody who strums every note of it: green, then red (which its fret plays), red, a chord.
+	var run := func(): return [[1.0, ["green"], false], [1.12, ["red"], true], [1.24, ["red"], false], [1.4, ["green", "yellow"], false]].map(func(n):
+		return {"t": n[0], "d": 0.1, "kind": "buttons", "label": "", "parts": n[1].map(func(l): return {"lane": l, "midi": 40}), "state": "pending",
+			"judgement": "", "pressed": {}}.merged({"tap": true} if n[2] else {}))
+	for waits in [false, true]:
+		var notes: Array = run.call()
+		for i in notes.size():
+			notes[i]["id"] = i
+		var judge := Judge.new(notes)
+		judge.wait_mode = waits
+		judge.strum(["green"], 1.0)
+		check(judge.tap(["red"], 1.1) == notes[1], "its fret plays the red one")
+		check(judge.strum(["red"], 1.125) == notes[1] and notes[2]["state"] == "pending", "the strum for it isn't taken for the next red one (waits: %s)" % waits)
+		check(judge.strum(["red"], 1.23) == notes[2] and notes[2]["judgement"] == "perfect", "...which has its own strum, on time")
+		check(judge.strum(["green", "yellow"], 1.4) == notes[3], "and the chord after them")
+		judge.reset(0.0)
+		judge.strum(["green"], 1.0)
+		judge.tap(["red"], 1.12)
+		check(judge.strum(["red"], 1.23) == notes[2], "a red one that's only tapped: the next strum is the next note's (waits: %s)" % waits)
+	# The chord's strum a little before its frets, right after a tapped note; and a strum for the tapped note, then the chord's frets.
+	var late: Array = run.call()
+	late.remove_at(2)
+	late[2]["t"] = 1.26
+	for i in late.size():
+		late[i]["id"] = i
+	var second := Judge.new(late)
+	second.strum(["green"], 1.0)
+	second.tap(["red"], 1.12)
+	check(second.strum(["green", "yellow"], 1.15, true) == late[1] and late[2]["state"] == "pending", "a strum for the tapped note isn't the chord's")
+	check(second.strum(["green", "yellow"], 1.23, true) == late[2], "one just before the chord is, though its frets came after it")
+
+
 func test_five_buttons() -> void:
 	## A real guitar part on a game controller's five buttons.
 	var tune := []
@@ -4099,6 +4143,7 @@ func test_five_buttons() -> void:
 	check(judge.tap(["red"], 2.1).is_empty(), "a tapped note needs the one before it")
 	check(judge.strum(["yellow"], 2.0) == play[2] and judge.tap(["red"], 2.12) == play[3], "...then its fret is enough")
 	check(judge.just_tapped(2.15) and not judge.just_tapped(2.9), "a strum for it as well is forgiven")
+	_strummed_and_tapped()
 	check(judge.strum(["green"], 3.0).is_empty() and judge.strum(["green", "red", "yellow"], 3.0).is_empty(), "a chord wants its buttons and no others")
 	check(judge.strum(["green", "yellow"], 3.0) == play[4], "...and then it counts")
 
