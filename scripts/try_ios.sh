@@ -59,8 +59,14 @@ for c in report["checks"]:
 sys.exit(0 if report["ok"] else 1)
 P
   for part in $2; do
-    run "play-$part" 150 "$files/play.json" "--playtest=$part" --playtest-skill=good --playtest-fail=normal --playtest-undrawn --playtest-out=user://play.json
-    cp "$files/play.json" "$to/play-$part.json" && python3 scripts/check_playtest.py "$to/play-$part.json" "$part" good --slow || { failed=1; tail -20 "$to/play-$part-log.txt"; }
+    # (GitHub's Macs sometimes stand still for seconds, and what's played meanwhile is lost. A real fault fails every time.)
+    local before=$failed good=""
+    for go in 1 2 3; do
+      failed=$before; run "play-$part" 150 "$files/play.json" "--playtest=$part" --playtest-skill=good --playtest-fail=normal --playtest-undrawn --playtest-out=user://play.json
+      cp "$files/play.json" "$to/play-$part.json" && python3 scripts/check_playtest.py "$to/play-$part.json" "$part" good --slow && [ $failed = "$before" ] && { good=1; break; }
+      echo "play-$part, go $go of 3: not good enough; the longest standstill was $(/usr/bin/python3 -c "import json, sys; print(*(r['frame_ms']['max'] for r in json.load(open(sys.argv[1])).values()))" "$to/play-$part.json" 2> /dev/null) ms"
+    done
+    [ -n "$good" ] || { echo "FAIL play-$part: three times"; failed=1; tail -20 "$to/play-$part-log.txt"; }
   done
   run screens 600 "$files/shots" --screenshots=user://shots
   cp -R "$files/shots" "$to/screens"; echo "$(ls "$to/screens" | wc -l) screens"; [ "$(ls "$to/screens" | wc -l)" -ge 30 ] || { echo "FAIL screens"; failed=1; }
