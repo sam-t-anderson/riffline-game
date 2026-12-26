@@ -173,8 +173,6 @@ you play along on the real thing.
   stray notes; if it empties the song stops, with "Try again", "Practise this
   part slower" or "Keep going without failing". Off, Forgiving, Normal or Strict.
 
-"Riffline" is a working title.
-
 ![The title screen](docs/screenshots/menu.png)
 
 | Guitar (Names view) | Drums (each piece at the end of its own lane) |

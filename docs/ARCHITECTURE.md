@@ -12,7 +12,6 @@ the **Godot client** (`godot/`, GDScript) for desktop, iPhone/iPad, Android and
 Steam, and the original **Python client** (`src/riffline/game/`, pygame-ce),
 the desktop prototype. Both implement the same targets, judging, highway
 layouts and kit view (the Godot tests mirror the Python ones). See MOBILE.md.
-"Riffline" is a working title.
 
 On desktop the Godot client imports songs by running the engine as a child
 process (`godot/scripts/importer.gd`): `riffline info --json` to find it, then
