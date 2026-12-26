@@ -257,7 +257,8 @@ and Steam. See MOBILE.md.
       the player's own instrument); vocals
 - [x] Launchpad melodic layout: the keys part on the grid in fourths, with lights and sounds
 - [x] Guitars and drum kits that are game controllers: shown to the game part by part, guitar and bass on five buttons
-- [ ] The same tried with real ones (a Wii guitar on an adapter, a Stage Tour guitar and kit), and in band mode
+- [x] ...and in band mode, each player with their own
+- [ ] The same tried with real ones (a Wii guitar on an adapter, a Stage Tour guitar and kit)
 - [x] MIDI export of charts (tempo map, sections, chord names, optional lyrics)
 - [x] MusicXML export (notation, tab for guitar and bass, grand staff for keys, drums, chord
       symbols, sections); Guitar Pro reads MusicXML

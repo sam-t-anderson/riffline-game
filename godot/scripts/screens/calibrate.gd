@@ -273,7 +273,7 @@ func takes_controller() -> bool:
 	return state == "running"
 
 
-func _on_button(part: String, down: bool, time_usec: int) -> void:
+func _on_button(part: String, down: bool, time_usec: int, _device: int) -> void:
 	if instrument == "buttons" and down and state == "running" and part in ["up", "down"]:
 		_record(part, _time_of(time_usec), part)
 

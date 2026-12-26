@@ -113,6 +113,7 @@ static func build(song: Dictionary, play_as: String, difficulty: int, keyboard :
 	## tuning_id "capo:3": standard tuning with a capo there, in open shapes where there are any.
 	## tuning_id "own": the part re-placed on the player's own guitar or bass (a 7-string,
 	## a ukulele, a 5-string bass...; Instruments.player_tuning), or put on a game controller's five buttons.
+	## tuning_id "buttons": on those, whatever the player's own is (band mode has both kinds of players).
 	## Vocals: tuning_id "voice:harmony" (or above, below) is another voice than the tune (harmony.gd);
 	## the result then has "other", the notes of the voice beside it.
 	## Keys: every part gets a "hand" ("L"/"R"); hand "L" or "R" keeps that hand's notes only.
@@ -153,8 +154,8 @@ static func build(song: Dictionary, play_as: String, difficulty: int, keyboard :
 	var instrument: String = track["instrument"]
 	var fretted := instrument == "guitar" or instrument == "bass"
 	var own := {}
-	if fretted and tuning_id == "own":
-		own = Instruments.player_tuning(instrument)
+	if fretted and tuning_id in ["own", "buttons"]:
+		own = Instruments.player_tuning(instrument, "buttons" if tuning_id == "buttons" else "")
 		tuning_id = ""
 	var buttons := own
 	if own.get("buttons", false):  # made from the part as it was recorded

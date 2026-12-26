@@ -2017,6 +2017,15 @@ msgid "Drum kit (game controller)"
 msgstr "ドラム（ゲームコントローラー）"
 
 #: screens/band.gd
+msgid "Guitar (game controller)"
+msgstr "ギター（ゲームコントローラー）"
+
+#: screens/band.gd
+#, c-format
+msgid "Guitar: %s"
+msgstr "ギター：%s"
+
+#: screens/band.gd
 msgid "Audio input 1 (guitar, bass, mic)"
 msgstr "オーディオ入力1（ギター、ベース、マイク）"
 
@@ -2069,6 +2078,11 @@ msgstr "スタート"
 #, c-format
 msgid "Highway: %s"
 msgstr "レーン：%s"
+
+#: screens/band.gd
+#: screens/play.gd
+msgid "The controller was disconnected. Plug it back in, then resume."
+msgstr "コントローラーが切断されました。つなぎ直してから再開してください。"
 
 #: screens/band.gd
 #, c-format
@@ -4754,10 +4768,6 @@ msgstr "ここではマイクが%d ms遅れています。これからは自動�
 #: screens/play.gd
 msgid "Your audio input was disconnected. Plug it back in, then resume."
 msgstr "オーディオ入力が切断されました。つなぎ直してから再開してください。"
-
-#: screens/play.gd
-msgid "The controller was disconnected. Plug it back in, then resume."
-msgstr "コントローラーが切断されました。つなぎ直してから再開してください。"
 
 #: screens/play.gd
 msgid "Your MIDI instrument was disconnected. Plug it back in, then resume."

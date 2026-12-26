@@ -2019,6 +2019,15 @@ msgid "Drum kit (game controller)"
 msgstr "Batterie (manette de jeu)"
 
 #: screens/band.gd
+msgid "Guitar (game controller)"
+msgstr "Guitare (manette de jeu)"
+
+#: screens/band.gd
+#, c-format
+msgid "Guitar: %s"
+msgstr "Guitare : %s"
+
+#: screens/band.gd
 msgid "Audio input 1 (guitar, bass, mic)"
 msgstr "Entrée audio 1 (guitare, basse, micro)"
 
@@ -2071,6 +2080,11 @@ msgstr "Commencer"
 #, c-format
 msgid "Highway: %s"
 msgstr "Piste : %s"
+
+#: screens/band.gd
+#: screens/play.gd
+msgid "The controller was disconnected. Plug it back in, then resume."
+msgstr "La manette a été déconnectée. Rebranche-la, puis reprends."
 
 #: screens/band.gd
 #, c-format
@@ -4766,10 +4780,6 @@ msgstr "Ton micro a %d ms de retard ici. Le jeu en tient compte à partir de mai
 #: screens/play.gd
 msgid "Your audio input was disconnected. Plug it back in, then resume."
 msgstr "Ton entrée audio a été déconnectée. Rebranche-la, puis reprends."
-
-#: screens/play.gd
-msgid "The controller was disconnected. Plug it back in, then resume."
-msgstr "La manette a été déconnectée. Rebranche-la, puis reprends."
 
 #: screens/play.gd
 msgid "Your MIDI instrument was disconnected. Plug it back in, then resume."

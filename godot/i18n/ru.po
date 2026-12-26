@@ -2021,6 +2021,15 @@ msgid "Drum kit (game controller)"
 msgstr "Ударные (игровой контроллер)"
 
 #: screens/band.gd
+msgid "Guitar (game controller)"
+msgstr "Гитара (игровой контроллер)"
+
+#: screens/band.gd
+#, c-format
+msgid "Guitar: %s"
+msgstr "Гитара: %s"
+
+#: screens/band.gd
 msgid "Audio input 1 (guitar, bass, mic)"
 msgstr "Аудиовход 1 (гитара, бас, микрофон)"
 
@@ -2073,6 +2082,11 @@ msgstr "Начать"
 #, c-format
 msgid "Highway: %s"
 msgstr "Дорожка: %s"
+
+#: screens/band.gd
+#: screens/play.gd
+msgid "The controller was disconnected. Plug it back in, then resume."
+msgstr "Контроллер отключился. Подключи его снова и продолжай."
 
 #: screens/band.gd
 #, c-format
@@ -4778,10 +4792,6 @@ msgstr "Твой микрофон здесь опаздывает на %d мс. 
 #: screens/play.gd
 msgid "Your audio input was disconnected. Plug it back in, then resume."
 msgstr "Аудиовход отключился. Подключи его снова и продолжай."
-
-#: screens/play.gd
-msgid "The controller was disconnected. Plug it back in, then resume."
-msgstr "Контроллер отключился. Подключи его снова и продолжай."
 
 #: screens/play.gd
 msgid "Your MIDI instrument was disconnected. Plug it back in, then resume."

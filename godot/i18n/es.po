@@ -2019,6 +2019,15 @@ msgid "Drum kit (game controller)"
 msgstr "Batería (mando de juego)"
 
 #: screens/band.gd
+msgid "Guitar (game controller)"
+msgstr "Guitarra (mando de juego)"
+
+#: screens/band.gd
+#, c-format
+msgid "Guitar: %s"
+msgstr "Guitarra: %s"
+
+#: screens/band.gd
 msgid "Audio input 1 (guitar, bass, mic)"
 msgstr "Entrada de audio 1 (guitarra, bajo, micro)"
 
@@ -2071,6 +2080,11 @@ msgstr "Empezar"
 #, c-format
 msgid "Highway: %s"
 msgstr "Pista: %s"
+
+#: screens/band.gd
+#: screens/play.gd
+msgid "The controller was disconnected. Plug it back in, then resume."
+msgstr "Se ha desconectado el mando. Vuelve a conectarlo y sigue."
 
 #: screens/band.gd
 #, c-format
@@ -4766,10 +4780,6 @@ msgstr "Tu micrófono llega %d ms tarde aquí. El juego ya lo tiene en cuenta."
 #: screens/play.gd
 msgid "Your audio input was disconnected. Plug it back in, then resume."
 msgstr "Se ha desconectado tu entrada de audio. Vuelve a conectarla y sigue."
-
-#: screens/play.gd
-msgid "The controller was disconnected. Plug it back in, then resume."
-msgstr "Se ha desconectado el mando. Vuelve a conectarlo y sigue."
 
 #: screens/play.gd
 msgid "Your MIDI instrument was disconnected. Plug it back in, then resume."

@@ -41,6 +41,7 @@ const MelodicPads := preload("res://scripts/melodic_pads.gd")
 const Calibration := preload("res://scripts/calibration.gd")
 const Words := preload("res://scripts/words.gd")
 const Controllers := preload("res://scripts/controllers.gd")
+const Strummer := preload("res://scripts/strummer.gd")
 
 const RESUME_MS := 1500  ## the 3-2-1 before a paused song carries on
 const BASE_LOOKAHEAD := 2.4  ## seconds of song on screen at note speed 1.0
@@ -91,10 +92,7 @@ var meter: FailMeter  ## null unless failing songs is on (never in lessons)
 var _in_song := {}  ## everything the song has for this part, whatever the difficulty (Levels.times_of)
 var on_buttons := false  ## a guitar or bass part on a game controller's five buttons (five_buttons.gd)
 var _had_controller := false
-var _strummed := NAN  ## when (in the song) there was a strum that fits nothing yet: its fret may come a moment later...
-var _strum_forgiven := false  ## ...if none comes, it was for a note that had just been tapped: no mistake
-var _strummed_usec := 0  ## ...(and by the clock: a song that waits stands still)
-const LATE_FRET := 0.07
+var strummer := Strummer.new()  ## ...and what's strummed on them
 const STILL_PLAYING := 1500  ## ms (as in hands_free.gd)
 var strings_in: StringInput  ## guitar and bass: hears what's played by its sound
 var voice_in: VoiceInput  ## ...and a singer
@@ -201,6 +199,7 @@ func _ready() -> void:
 	main.input_hub.note.connect(_on_note)
 	main.input_hub.pedal.connect(_on_pedal)
 	main.controllers.button.connect(_on_button)
+	strummer.on_stray = _stray.bind("strum")
 	main.input_hub.keyboard_mode = "keys" if play_as == "keys" else "drums"
 	if by_ear_of_audio():
 		main.live_audio.on_sound = listening.keep_sound
@@ -444,36 +443,12 @@ func _window_open() -> bool:
 	return _overlay != null and is_instance_valid(_overlay)
 
 
-func _on_button(part: String, down: bool, time_usec: int) -> void:
+func _on_button(part: String, down: bool, time_usec: int, _device: int) -> void:
 	## A guitar that's a game controller: the frets held when it's strummed say what's played.
 	if not on_buttons or paused or listening.on or autoplay or _window_open():
 		return
 	var t := _song_time(time_usec) - _delay()
-	var held: Array = main.controllers.held()
-	if part in Controllers.STRUMS:
-		if not down:
-			return
-		_give_up_strum()
-		if judge.strum(held, t).is_empty():
-			_strummed = t
-			_strummed_usec = time_usec
-			_strum_forgiven = judge.just_tapped(t)
-		return
-	if _strum_forgiven and not judge.tap(held, t).is_empty():  # (the strum was for the note before)
-		return
-	if not is_nan(_strummed) and time_usec - _strummed_usec <= int(LATE_FRET * 1e6) and not judge.strum(held, _strummed, true).is_empty():
-		_strummed = NAN
-		_strum_forgiven = false
-		return
-	judge.tap(held, t)
-
-
-func _give_up_strum() -> void:
-	## The strum before this moment fitted nothing, and no fret came to put it right.
-	if not is_nan(_strummed) and not _strum_forgiven:
-		_stray(_strummed, "strum")
-	_strummed = NAN
-	_strum_forgiven = false
+	strummer.button(judge, part, down, main.controllers.held(), t, time_usec)
 
 
 func _on_note(midi: int, _velocity: float, on: bool, time_usec: int, source: String) -> void:
@@ -745,8 +720,7 @@ func _process(delta: float) -> void:
 		_played_seconds += delta
 	if transport.playing and by_ear_of_audio():
 		listening.keep_time(now)
-	if not is_nan(_strummed) and Time.get_ticks_usec() - _strummed_usec > int(LATE_FRET * 1e6):
-		_give_up_strum()
+	strummer.settle(Time.get_ticks_usec())
 	# What the player plays reaches the game this much later: the judge's clock runs that far
 	# behind, so a late-arriving note isn't given up on (or an attack thought stale) too soon.
 	var arriving := now - _delay()

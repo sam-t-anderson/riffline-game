@@ -1968,6 +1968,15 @@ msgid "Drum kit (game controller)"
 msgstr ""
 
 #: screens/band.gd
+msgid "Guitar (game controller)"
+msgstr ""
+
+#: screens/band.gd
+#, c-format
+msgid "Guitar: %s"
+msgstr ""
+
+#: screens/band.gd
 msgid "Audio input 1 (guitar, bass, mic)"
 msgstr ""
 
@@ -2019,6 +2028,11 @@ msgstr ""
 #: screens/play.gd
 #, c-format
 msgid "Highway: %s"
+msgstr ""
+
+#: screens/band.gd
+#: screens/play.gd
+msgid "The controller was disconnected. Plug it back in, then resume."
 msgstr ""
 
 #: screens/band.gd
@@ -4710,10 +4724,6 @@ msgstr ""
 
 #: screens/play.gd
 msgid "Your audio input was disconnected. Plug it back in, then resume."
-msgstr ""
-
-#: screens/play.gd
-msgid "The controller was disconnected. Plug it back in, then resume."
 msgstr ""
 
 #: screens/play.gd

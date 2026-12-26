@@ -61,12 +61,13 @@ const OWN_DEFAULT := {"guitar": "6", "bass": "4"}
 static var own_kind: Dictionary = OWN_DEFAULT.duplicate()
 
 
-static func player_tuning(instrument: String) -> Dictionary:
+static func player_tuning(instrument: String, kind := "") -> Dictionary:
 	## The player's own guitar or bass as a tuning ({id: "own", name, strings, max_fret...}).
 	var kinds: Dictionary = OWN_INSTRUMENTS.get(instrument, {})
 	if kinds.is_empty():
 		return {}
-	var kind: String = own_kind.get(instrument, OWN_DEFAULT[instrument])
+	if kind == "":
+		kind = own_kind.get(instrument, OWN_DEFAULT[instrument])
 	var out: Dictionary = kinds.get(kind, kinds[OWN_DEFAULT[instrument]]).duplicate(true)
 	out["id"] = "own"
 	out["kind"] = kind

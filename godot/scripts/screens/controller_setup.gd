@@ -311,7 +311,7 @@ func _show_lit(part: String, on: bool) -> void:
 	_tiles[part].add_theme_stylebox_override("panel", style)
 
 
-func _on_button(part: String, down: bool, _usec: int) -> void:
+func _on_button(part: String, down: bool, _usec: int, _from: int) -> void:
 	if state != "try":
 		return
 	if part in Controllers.FRETS:
