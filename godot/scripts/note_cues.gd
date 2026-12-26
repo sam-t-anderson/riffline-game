@@ -6,6 +6,7 @@
 extends RefCounted
 
 const Instruments := preload("res://scripts/instruments.gd")
+const FiveButtons := preload("res://scripts/five_buttons.gd")
 
 const RATE := 11025  ## (the cues stay under 2.4 kHz, so this is plenty, and a long song's track stays small)
 const CUED := ["guitar", "bass", "keys", "drums", "vocals"]  ## (pads play the song's own sounds)
@@ -61,6 +62,8 @@ static func notes_of(targets: Array, play_as: String) -> Array:
 		for p in t["parts"]:
 			if play_as == "drums":
 				parts.append("hihat-open" if t.get("open", false) else str(p["lane"]))
+			elif t["kind"] == "buttons":  # which button, not which note
+				parts.append(FiveButtons.CUES[p["lane"]])
 			elif p.has("midi"):
 				parts.append(int(p["midi"]))
 		if not parts.is_empty():

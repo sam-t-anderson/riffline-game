@@ -42,6 +42,8 @@ static func inputs(instrument: String, keyboard: Vector2i) -> Array:
 			# Sing a short "ta" on each click: low, middle and high in your range.
 			for r in [["low", Words.t("a low note"), 50], ["mid", Words.t("a middle note"), 57], ["high", Words.t("a high note"), 64]]:
 				out.append({"id": "voice:" + r[0], "label": Words.t("Sing \"ta\": %s") % r[1], "midi": r[2]})
+		"buttons":
+			out = [{"id": "down", "label": Words.t("Strum down")}, {"id": "up", "label": Words.t("Strum up")}]
 		"guitar", "bass":
 			var strings: Array = Instruments.player_tuning(instrument)["strings"]
 			for i in strings.size():

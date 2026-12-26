@@ -40,6 +40,7 @@ const FailMeter := preload("res://scripts/fail_meter.gd")
 const MelodicPads := preload("res://scripts/melodic_pads.gd")
 const Calibration := preload("res://scripts/calibration.gd")
 const Words := preload("res://scripts/words.gd")
+const Controllers := preload("res://scripts/controllers.gd")
 
 const RESUME_MS := 1500  ## the 3-2-1 before a paused song carries on
 const BASE_LOOKAHEAD := 2.4  ## seconds of song on screen at note speed 1.0
@@ -87,6 +88,11 @@ var _banner := ""
 var _banner_until := 0
 var meter: FailMeter  ## null unless failing songs is on (never in lessons)
 var _in_song := {}  ## everything the song has for this part, whatever the difficulty (Levels.times_of)
+var on_buttons := false  ## a guitar or bass part on a game controller's five buttons (five_buttons.gd)
+var _had_controller := false
+var _strummed := NAN  ## when (in the song) there was a strum that fits nothing yet: its fret may come a moment later...
+var _strummed_usec := 0  ## ...(and by the clock: a song that waits stands still)
+const LATE_FRET := 0.07
 var strings_in: StringInput  ## guitar and bass: hears what's played by its sound
 var voice_in: VoiceInput  ## ...and a singer
 var _delay_found := false  ## it has been looked at how late the microphone is...
@@ -168,6 +174,12 @@ func _ready() -> void:
 	if s["fail_mode"] != "off" and lesson.is_empty():
 		meter = FailMeter.new(s["fail_mode"])
 		_in_song = Levels.times_of(song["chart"], "keys" if melodic else play_as)
+		if Instruments.on_buttons(play_as):  # a strum where the song has any note at all
+			var all := []
+			for times in _in_song.values():
+				all.append_array(times)
+			all.sort()
+			_in_song["strum"] = all
 	rebuild()
 	var transport: Node = main.transport
 	var files := Songs.audio_files(song)
@@ -185,8 +197,9 @@ func _ready() -> void:
 	transport.ended.connect(_on_ended)
 	main.input_hub.note.connect(_on_note)
 	main.input_hub.pedal.connect(_on_pedal)
+	main.controllers.button.connect(_on_button)
 	main.input_hub.keyboard_mode = "keys" if play_as == "keys" else "drums"
-	if play_as in ["guitar", "bass", "vocals"]:
+	if by_ear_of_audio():
 		main.live_audio.on_sound = listening.keep_sound
 	main.live_audio.profile = play_as if play_as in ["bass", "vocals"] else "guitar"
 	strings_in = StringInput.new(play_as)
@@ -201,9 +214,11 @@ func _ready() -> void:
 		return
 	transport.set_speed(s["speed"])
 	from_start()
-	if not s["seen_hint"].get(play_as, false) and main.screenshot_dir.is_empty():
+	if not s["seen_hint"].get("buttons" if on_buttons else play_as, false) and main.screenshot_dir.is_empty():
 		_show_hint()
 	_devices = main.input_hub.devices().size()
+	_had_controller = _controller_here()
+	main.controllers.connected_changed.connect(_on_controllers_changed)
 	main.input_hub.devices_changed.connect(_on_devices_changed)
 
 
@@ -223,6 +238,10 @@ func _exit_tree() -> void:
 	if main.input_hub.note.is_connected(_on_note):
 		main.input_hub.note.disconnect(_on_note)
 		main.input_hub.pedal.disconnect(_on_pedal)
+	if main.controllers.button.is_connected(_on_button):
+		main.controllers.button.disconnect(_on_button)
+	if main.controllers.connected_changed.is_connected(_on_controllers_changed):
+		main.controllers.connected_changed.disconnect(_on_controllers_changed)
 	if main.input_hub.devices_changed.is_connected(_on_devices_changed):
 		main.input_hub.devices_changed.disconnect(_on_devices_changed)
 	_log_run(false)
@@ -234,7 +253,8 @@ func _exit_tree() -> void:
 func rebuild() -> void:
 	var s: Dictionary = main.settings.data
 	var keyboard: Vector2i = main.settings.keyboard()
-	var tuning_id: String = lesson.get("tuning", main.settings.tuning_for(song["id"], play_as))
+	# (Lessons are about real strings.)
+	var tuning_id: String = lesson.get("tuning", main.settings.tuning_for(song["id"], play_as) if lesson.is_empty() or not Instruments.on_buttons(play_as) else "")
 	var hand: String = {"left": "L", "right": "R"}.get(s.get("keys_hand", "both"), "") if play_as == "keys" else ""
 	var build := func(level: int) -> Dictionary:
 		return MelodicPads.build(song, level) if melodic else Targets.build(song, play_as, level, keyboard, tuning_id, hand)
@@ -246,7 +266,8 @@ func rebuild() -> void:
 	voice = result.get("voice", "tune")
 	other_voice = result.get("other", [])
 	tuning = result["tuning"]
-	main.live_audio.listen_for(tuning.get("strings", []) if play_as in ["guitar", "bass"] else [])
+	on_buttons = tuning.get("buttons", false)
+	main.live_audio.listen_for(tuning.get("strings", []) if play_as in ["guitar", "bass"] and not on_buttons else [])
 	flats = result["flats"]
 	var wait: bool = judge.wait_mode if judge else s["wait_mode"]
 	judge = Judge.new(targets)
@@ -254,7 +275,7 @@ func rebuild() -> void:
 	judge.octave_lenient = s["vocals_any_octave"] if play_as == "vocals" else s["octave_lenient"]
 	judge.pitch_tolerance = Instruments.VOCAL_TOLERANCE[clampi(difficulty, 1, 4) - 1]
 	judge.syllable_window = Instruments.SYLLABLE_WINDOW[clampi(difficulty, 1, 4) - 1]
-	judge.miss_delay = {"guitar": 0.25, "bass": 0.25, "vocals": VoiceInput.LATE}.get(play_as, 0.0)  # it takes sound to know
+	judge.miss_delay = {"guitar": 0.25, "bass": 0.25, "vocals": VoiceInput.LATE}.get(play_as, 0.0) if not on_buttons else 0.0  # it takes sound to know
 	judge.reference_cents = song["chart"]["reference"].get("offsetCents", 0.0)
 	judge.judged.connect(_on_judged)
 	_relayout()
@@ -334,7 +355,7 @@ func restart_from(t: float, go := true) -> void:
 		fx.reset()
 		offsets.clear()
 		assisted = judge.wait_mode or autoplay or main.transport.speed < 0.999 or one_hand() or follow != null or voice != "tune"
-		race.start(main.scores.best(song["id"], play_as, difficulty) if lesson.is_empty() else {})
+		race.start(main.scores.best(song["id"], scored_as(), difficulty) if lesson.is_empty() else {})
 		if meter:
 			meter.reset()
 	main.transport.seek(t - lead)
@@ -388,15 +409,57 @@ func _song_time(t_usec: int) -> float:
 
 func _delay(input_id := "") -> float:
 	## The instrument's input delay (and this key's, drum's or pad's own correction), in song time.
-	return Calibration.delay_seconds(main.settings.data, play_as, input_id) * main.transport.speed
+	return Calibration.delay_seconds(main.settings.data, "buttons" if on_buttons else play_as, input_id) * main.transport.speed
 
 
 func _midi_delay(input_id := "") -> float:
 	return Calibration.delay_seconds(main.settings.data, Calibration.by_midi(main.settings.data, play_as), input_id) * main.transport.speed
 
 
+func by_ear_of_audio() -> bool:
+	## Whether the part is heard through a microphone or an audio interface.
+	return play_as == "vocals" or (play_as in ["guitar", "bass"] and not on_buttons)
+
+
+func scored_as() -> String:
+	return Instruments.scored_as(play_as) if on_buttons else play_as
+
+
+func takes_controller() -> bool:
+	## While the song plays, a guitar-shaped controller plays: only with a window open does it work the menus.
+	return not (_overlay and is_instance_valid(_overlay))
+
+
+func _on_button(part: String, down: bool, time_usec: int) -> void:
+	## A guitar that's a game controller: the frets held when it's strummed say what's played.
+	if not on_buttons or paused or listening.on or autoplay or not takes_controller():
+		return
+	var t := _song_time(time_usec) - _delay()
+	var held: Array = main.controllers.held()
+	if part in Controllers.STRUMS:
+		if not down:
+			return
+		_give_up_strum()
+		if judge.strum(held, t).is_empty() and not judge.just_tapped(t):
+			_strummed = t
+			_strummed_usec = time_usec
+		return
+	if not is_nan(_strummed) and time_usec - _strummed_usec <= int(LATE_FRET * 1e6):
+		if not judge.strum(held, _strummed).is_empty():
+			_strummed = NAN
+		return
+	judge.tap(held, t)
+
+
+func _give_up_strum() -> void:
+	## The strum before this moment fitted nothing, and no fret came to put it right.
+	if not is_nan(_strummed):
+		_stray(_strummed, "strum")
+		_strummed = NAN
+
+
 func _on_note(midi: int, _velocity: float, on: bool, time_usec: int, source: String) -> void:
-	if listening.on:
+	if listening.on or on_buttons:
 		return
 	if not on:
 		listening.take.release(midi, _song_time(time_usec) - _midi_delay())
@@ -416,7 +479,8 @@ func _on_note(midi: int, _velocity: float, on: bool, time_usec: int, source: Str
 				taps.drum(piece, _velocity, source)
 			listening.keep_note(piece, _velocity, t)
 			pressed_lanes[lane] = Time.get_ticks_usec()
-			if judge.drum(lane, t).is_empty():
+			var other: String = main.controllers.stand_in(lane) if source == Controllers.SOURCE else ""
+			if (judge.drum(lane, t) if other == "" else judge.drum_either(lane, other, t)).is_empty():
 				_stray(t, lane)
 	else:
 		t -= _midi_delay(str(midi))
@@ -476,7 +540,7 @@ func _log_run(finished: bool) -> void:
 	main.award(main.achievements.on_practice(main.scores.day_streak(), total_seconds))
 	var total: int = judge.stats["perfect"] + judge.stats["great"] + judge.stats["good"] + judge.stats["miss"]
 	if lesson.is_empty() and total > 0:
-		main.scores.log_run(song["id"], play_as, _level(), judge.accuracy(), int(judge.stats["score"]),
+		main.scores.log_run(song["id"], scored_as(), _level(), judge.accuracy(), int(judge.stats["score"]),
 			main.transport.speed, finished)
 	_played_seconds = 0.0
 	_logged = false
@@ -661,12 +725,14 @@ func _process(delta: float) -> void:
 		return
 	if transport.playing and not paused and not autoplay:
 		_played_seconds += delta
-	if transport.playing and play_as in ["guitar", "bass", "vocals"]:
+	if transport.playing and by_ear_of_audio():
 		listening.keep_time(now)
+	if not is_nan(_strummed) and Time.get_ticks_usec() - _strummed_usec > int(LATE_FRET * 1e6):
+		_give_up_strum()
 	# What the player plays reaches the game this much later: the judge's clock runs that far
 	# behind, so a late-arriving note isn't given up on (or an attack thought stale) too soon.
 	var arriving := now - _delay()
-	if main.live_audio.active and (play_as == "guitar" or play_as == "bass") and not paused:
+	if main.live_audio.active and by_ear_of_audio() and play_as != "vocals" and not paused:
 		heard = strings_in.listen(main.live_audio, judge, main.settings.data, now, transport.speed, _song_time)
 	if play_as == "vocals" and main.live_audio.active and not paused:
 		judge.holding = waiting
@@ -746,6 +812,7 @@ func _show_scene(now: float) -> void:
 		"duration": Songs.duration(song), "speed": transport.speed,
 		"lookahead": BASE_LOOKAHEAD / clampf(float(main.settings.data["note_speed"]), 0.5, 2.5),
 		"key_labels": main.settings.data["key_labels"],
+		"held": main.controllers.held() if on_buttons and not listening.on else [],
 		"ahead": race.ahead(now, int(judge.stats["score"])) if main.settings.data["race_best"] and not race.best.is_empty() \
 			and not assisted and not listening.on and loop == Vector2.ZERO and now > Race.STEP else null,
 		"pad_grid": _pad_picture(now, transport.speed),
@@ -779,7 +846,10 @@ func _draw_front() -> void:
 	if follow and not listening.on:
 		flags.append(tr("FOLLOWING YOU: %s") % Instruments.level_name(difficulty - 1).to_upper())
 	_flags.text = "   ".join(flags)
-	if play_as in ["guitar", "bass", "vocals"] and not listening.on:
+	if on_buttons and not listening.on:
+		if not main.controllers.has("guitar"):
+			D.text(_front, Vector2(16, size.y - 30), tr("No guitar controller: plug it in, or set it up in Settings"), 13, D.MUTED)
+	elif by_ear_of_audio() and not listening.on:
 		if not main.live_audio.active:
 			D.text(_front, Vector2(16, size.y - 30), tr("No audio input: turn it on in Settings"), 13, D.MUTED)
 		elif heard.get("clarity", 0.0) > 0.8 and not is_nan(heard.get("midi", NAN)):
@@ -821,9 +891,9 @@ func _finish_loop() -> void:
 		return
 	_passes += 1
 	if acc >= 0.95 and main.transport.speed >= 0.999:  # cracked it: nothing to work on there any more
-		var known: Dictionary = main.scores.data["trouble"].get("%s|%s" % [song["id"], play_as], {})
+		var known: Dictionary = main.scores.data["trouble"].get("%s|%s" % [song["id"], scored_as()], {})
 		if not known.is_empty() and absf(float(known["start"]) - loop.x) < 0.1:
-			main.scores.set_trouble(song["id"], play_as, {})
+			main.scores.set_trouble(song["id"], scored_as(), {})
 	if _passes >= DAILY_PASSES and main.daily_step >= 0 and not main.settings.data["daily"]["done"][main.daily_step]:
 		main.daily_step_done()
 		main.notify(tr("That step's done. Stay as long as you like: pause to go back to today's practice."), 5.0)
@@ -931,9 +1001,22 @@ func quick_restart() -> void:
 
 func on_input_lost() -> void:
 	## The microphone or audio interface was unplugged: the same as for a MIDI instrument.
-	if play_as in ["guitar", "bass", "vocals"] and not paused and not listening.on and main.transport.playing:
+	if by_ear_of_audio() and not paused and not listening.on and main.transport.playing:
 		_pause_note = tr("Your audio input was disconnected. Plug it back in, then resume.")
 		toggle_pause()
+
+
+func _on_controllers_changed() -> void:
+	## The same for a guitar or drum kit that's a game controller.
+	var here := _controller_here()
+	if _had_controller and not here and not paused and not listening.on and main.transport.playing:
+		_pause_note = tr("The controller was disconnected. Plug it back in, then resume.")
+		toggle_pause()
+	_had_controller = here
+
+
+func _controller_here() -> bool:
+	return main.controllers.has("guitar") if on_buttons else (play_as == "drums" and main.controllers.has("drums"))
 
 
 func _on_devices_changed() -> void:
@@ -1005,6 +1088,7 @@ const SHORTCUTS_UNTIL := 8.0  ## song time (s) when they've faded away
 
 
 const HINTS := {
+	"buttons": "Hold the frets whose circles are coming, and strum as they fill the rings. A lower fret may stay down under a single note, but not under a chord. An open circle needs no strum: just change frets.",
 	"drums": "Each drum and cymbal has its own track. Hit it the moment the circle fills the ring on it. Kick notes come down the middle track.",
 	"pads": "Notes come down the lanes; hit the pad that lights up on the grid when a note reaches the line.",
 	"keys": "Notes fall onto the keys you'll play. Press each key as its note touches the keyboard. Chords show their name on the left.",
@@ -1021,14 +1105,14 @@ func _show_hint() -> void:
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
 	box.add_theme_constant_override("separation", 18)
 	box.add_child(UI.heading(tr("How to play"), 34))
-	box.add_child(UI.label(tr(HINTS[play_as]), 19, D.TEXT, false, true))
+	box.add_child(UI.label(tr(HINTS["buttons" if on_buttons else play_as]), 19, D.TEXT, false, true))
 	box.add_child(UI.label(tr("Too fast? Pause (Esc or II) to slow the song down, loop a section, or turn on wait mode."), 16, D.MUTED, false, true))
 	box.add_child(results.with_hands_free(UI.button(tr("Let's play"), _dismiss_hint, true, Vector2(0, 58)), [[tr("Let's play"), _dismiss_hint]]))
 	_open_overlay(box, false)
 
 
 func _dismiss_hint() -> void:
-	main.settings.data["seen_hint"][play_as] = true
+	main.settings.data["seen_hint"]["buttons" if on_buttons else play_as] = true
 	main.settings.save()
 	paused = false
 	_close_overlay()

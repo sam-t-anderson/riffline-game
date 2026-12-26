@@ -12,6 +12,7 @@ Python engine, which runs on computers.
 | Touch: tap the kit's drums on screen | yes | yes | yes |
 | Guitar / bass via USB audio interface (or mic) | yes | yes (class-compliant interfaces) | yes (USB audio, higher latency) |
 | MIDI keyboard / e-kit / Launchpad over USB | yes (built into Godot) | yes, with the `RifflineMidi` plugin (CoreMIDI) | yes, with the `RifflineMidi` plugin (android.media.midi) |
+| Guitars and kits that are game controllers | yes | not tried | not tried |
 | Import any audio file | yes, if the engine is installed (`pip install riffline`) | no, add song folders made on a computer | no, add song folders made on a computer |
 | Add a song folder | folder picker | Files app → Riffline | folder picker |
 | Songs over Wi-Fi | sends ("Send to a phone"), and gets | gets (finds the computer* or type its address) | gets (finds the computer or type its address) |

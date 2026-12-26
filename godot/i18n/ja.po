@@ -238,6 +238,16 @@ msgid "Sing \"ta\": %s"
 msgstr "「タ」と歌う：%s"
 
 #: calibration.gd
+#: screens/controller_setup.gd
+msgid "Strum down"
+msgstr "ダウンストローク"
+
+#: calibration.gd
+#: screens/controller_setup.gd
+msgid "Strum up"
+msgstr "アップストローク"
+
+#: calibration.gd
 #, c-format
 msgid "%s string (open)"
 msgstr "%s弦（開放）"
@@ -622,11 +632,13 @@ msgstr "FULL COMBO"
 
 #: hands_free.gd
 #: instruments.gd
+#: screens/controller_setup.gd
 msgid "Crash"
 msgstr "クラッシュ"
 
 #: hands_free.gd
 #: instruments.gd
+#: screens/controller_setup.gd
 msgid "Ride"
 msgstr "ライド"
 
@@ -753,6 +765,18 @@ msgid "Vocals"
 msgstr "ボーカル"
 
 #: instruments.gd
+msgid "Controller guitar"
+msgstr "コントローラーのギター"
+
+#: instruments.gd
+msgid "Guitar on five buttons"
+msgstr "5ボタンのギター"
+
+#: instruments.gd
+msgid "Bass on five buttons"
+msgstr "5ボタンのベース"
+
+#: instruments.gd
 msgid "key"
 msgstr "鍵盤"
 
@@ -771,6 +795,10 @@ msgstr "弦"
 #: instruments.gd
 msgid "note"
 msgstr "音"
+
+#: instruments.gd
+msgid "strum"
+msgstr "ストローク"
 
 #: instruments.gd
 msgid "Easy"
@@ -801,6 +829,10 @@ msgid "Ukulele"
 msgstr "ウクレレ"
 
 #: instruments.gd
+msgid "Buttons"
+msgstr "ボタン"
+
+#: instruments.gd
 msgid "4-string"
 msgstr "4弦"
 
@@ -809,27 +841,58 @@ msgid "5-string"
 msgstr "5弦"
 
 #: instruments.gd
+#: screens/controller_setup.gd
+msgid "Green"
+msgstr "緑"
+
+#: instruments.gd
+#: screens/controller_setup.gd
+msgid "Red"
+msgstr "赤"
+
+#: instruments.gd
+#: screens/controller_setup.gd
+msgid "Yellow"
+msgstr "黄"
+
+#: instruments.gd
+#: screens/controller_setup.gd
+msgid "Blue"
+msgstr "青"
+
+#: instruments.gd
+#: screens/controller_setup.gd
+msgid "Orange"
+msgstr "オレンジ"
+
+#: instruments.gd
+#: screens/controller_setup.gd
 msgid "Hi-hat"
 msgstr "ハイハット"
 
 #: instruments.gd
+#: screens/controller_setup.gd
 msgid "Snare"
 msgstr "スネア"
 
 #: instruments.gd
+#: screens/controller_setup.gd
 msgid "Tom 1"
 msgstr "タム1"
 
 #: instruments.gd
 #: playfield.gd
+#: screens/controller_setup.gd
 msgid "Kick"
 msgstr "キック"
 
 #: instruments.gd
+#: screens/controller_setup.gd
 msgid "Tom 2"
 msgstr "タム2"
 
 #: instruments.gd
+#: screens/controller_setup.gd
 msgid "Floor"
 msgstr "フロア"
 
@@ -1512,8 +1575,14 @@ msgid "Your audio input is back."
 msgstr "オーディオ入力が復帰しました。"
 
 #: main.gd
+#, c-format
+msgid "%s: a guitar or a drum kit? Set it up in Settings, under Game controllers."
+msgstr "%s：ギターかドラムですか？設定の「ゲームコントローラー」で登録できます。"
+
+#: main.gd
 #: screens/achievements.gd
 #: screens/band.gd
+#: screens/controller_setup.gd
 #: screens/credits_screen.gd
 #: screens/daily_screen.gd
 #: screens/kit_editor.gd
@@ -1759,6 +1828,10 @@ msgid "hit"
 msgstr "叩く"
 
 #: playfield.gd
+msgid "no strum needed"
+msgstr "ストローク不要"
+
+#: playfield.gd
 #: targets.gd
 #, c-format
 msgid "%s chord"
@@ -1938,6 +2011,10 @@ msgstr "MIDIドラムチャンネル（10）：電子ドラム"
 #: screens/band.gd
 msgid "MIDI channels except 10: keyboards"
 msgstr "10以外のMIDIチャンネル：キーボード"
+
+#: screens/band.gd
+msgid "Drum kit (game controller)"
+msgstr "ドラム（ゲームコントローラー）"
 
 #: screens/band.gd
 msgid "Audio input 1 (guitar, bass, mic)"
@@ -2253,6 +2330,212 @@ msgstr "スピーカーの音を聞いています…"
 msgid "You don't have to play anything."
 msgstr "何も演奏しなくて大丈夫です。"
 
+#: screens/controller_setup.gd
+#: screens/play.gd
+msgid "Pause"
+msgstr "ポーズ"
+
+#: screens/controller_setup.gd
+msgid "Second pedal"
+msgstr "2つ目のペダル"
+
+#: screens/controller_setup.gd
+msgid "Press the green fret"
+msgstr "緑のフレットを押す"
+
+#: screens/controller_setup.gd
+msgid "Press the red fret"
+msgstr "赤のフレットを押す"
+
+#: screens/controller_setup.gd
+msgid "Press the yellow fret"
+msgstr "黄のフレットを押す"
+
+#: screens/controller_setup.gd
+msgid "Press the blue fret"
+msgstr "青のフレットを押す"
+
+#: screens/controller_setup.gd
+msgid "Press the orange fret"
+msgstr "オレンジのフレットを押す"
+
+#: screens/controller_setup.gd
+msgid "Press the button that should pause"
+msgstr "一時停止に使うボタンを押す"
+
+#: screens/controller_setup.gd
+msgid "Hit the snare"
+msgstr "スネアを叩く"
+
+#: screens/controller_setup.gd
+msgid "Press the kick pedal"
+msgstr "キックペダルを踏む"
+
+#: screens/controller_setup.gd
+msgid "Hit the hi-hat"
+msgstr "ハイハットを叩く"
+
+#: screens/controller_setup.gd
+msgid "Hit the first tom"
+msgstr "1つ目のタムを叩く"
+
+#: screens/controller_setup.gd
+msgid "Hit the second tom"
+msgstr "2つ目のタムを叩く"
+
+#: screens/controller_setup.gd
+msgid "Hit the floor tom"
+msgstr "フロアタムを叩く"
+
+#: screens/controller_setup.gd
+msgid "Hit the crash cymbal"
+msgstr "クラッシュシンバルを叩く"
+
+#: screens/controller_setup.gd
+msgid "Hit the ride cymbal"
+msgstr "ライドシンバルを叩く"
+
+#: screens/controller_setup.gd
+msgid "Press the second kick pedal"
+msgstr "2つ目のキックペダルを踏む"
+
+#: screens/controller_setup.gd
+msgid "Mostly the red pad."
+msgstr "たいていは赤いパッドです。"
+
+#: screens/controller_setup.gd
+msgid "Mostly the yellow cymbal. No cymbals? Skip this."
+msgstr "たいていは黄色いシンバルです。シンバルがなければスキップしてください。"
+
+#: screens/controller_setup.gd
+msgid "Mostly the yellow pad."
+msgstr "たいていは黄色いパッドです。"
+
+#: screens/controller_setup.gd
+msgid "Mostly the blue pad."
+msgstr "たいていは青いパッドです。"
+
+#: screens/controller_setup.gd
+msgid "Mostly the green pad."
+msgstr "たいていは緑のパッドです。"
+
+#: screens/controller_setup.gd
+msgid "Mostly the green cymbal. No cymbals? Skip this."
+msgstr "たいていは緑のシンバルです。シンバルがなければスキップしてください。"
+
+#: screens/controller_setup.gd
+msgid "Mostly the blue cymbal. No cymbals? Skip this."
+msgstr "たいていは青いシンバルです。シンバルがなければスキップしてください。"
+
+#: screens/controller_setup.gd
+msgid "Only one pedal? Skip this."
+msgstr "ペダルが1つだけならスキップしてください。"
+
+#: screens/controller_setup.gd
+msgid "Mostly Start or +. You can skip this."
+msgstr "たいていはStartか＋です。スキップしてもかまいません。"
+
+#: screens/controller_setup.gd
+msgid "Only four frets? Skip this."
+msgstr "フレットが4つだけならスキップしてください。"
+
+#: screens/controller_setup.gd
+msgid "Game controllers"
+msgstr "ゲームコントローラー"
+
+#: screens/controller_setup.gd
+msgid "The controller was disconnected."
+msgstr "コントローラーが切断されました。"
+
+#: screens/controller_setup.gd
+msgid "For guitars and drum kits made for music games, over USB, a dongle or an adapter. Songs' real guitar and bass parts are put on five buttons; a drum kit plays the drum part."
+msgstr "音楽ゲーム用のギターやドラムを、USB、ドングル、アダプターでつないで使えます。曲の本物のギターとベースのパートを5つのボタンに割り当て、ドラムはドラムパートを演奏します。"
+
+#: screens/controller_setup.gd
+msgid "No game controller found"
+msgstr "ゲームコントローラーが見つかりません"
+
+#: screens/controller_setup.gd
+msgid "Plug it in, or switch it on, and it shows up here."
+msgstr "つなぐか電源を入れると、ここに表示されます。"
+
+#: screens/controller_setup.gd
+msgid "Set up as a guitar"
+msgstr "ギターとして登録済み"
+
+#: screens/controller_setup.gd
+msgid "Set up as a drum kit"
+msgstr "ドラムとして登録済み"
+
+#: screens/controller_setup.gd
+msgid "Not set up as an instrument"
+msgstr "楽器として未登録"
+
+#: screens/controller_setup.gd
+msgid "It's a guitar"
+msgstr "ギターです"
+
+#: screens/controller_setup.gd
+msgid "It's a drum kit"
+msgstr "ドラムです"
+
+#: screens/controller_setup.gd
+msgid "Forget"
+msgstr "削除"
+
+#: screens/controller_setup.gd
+#, c-format
+msgid "Step %d of %d"
+msgstr "ステップ%d／%d"
+
+#: screens/controller_setup.gd
+#: screens/play/lesson_guide.gd
+#: screens/welcome.gd
+msgid "Skip"
+msgstr "スキップ"
+
+#: screens/controller_setup.gd
+msgid "One step back"
+msgstr "1つ戻る"
+
+#: screens/controller_setup.gd
+#, c-format
+msgid "That's %s already. Try another one, or skip this."
+msgstr "それはもう%sに使われています。別のものを試すか、スキップしてください。"
+
+#: screens/controller_setup.gd
+msgid "Not enough was set up to play with: a fret and a strum at least."
+msgstr "これだけでは演奏できません。フレットとストロークが少なくとも1つずつ必要です。"
+
+#: screens/controller_setup.gd
+msgid "No drum was set up."
+msgstr "ドラムが1つも登録されていません。"
+
+#: screens/controller_setup.gd
+msgid "Try it"
+msgstr "試してみよう"
+
+#: screens/controller_setup.gd
+msgid "Whatever you press lights up here."
+msgstr "押したものがここで光ります。"
+
+#: screens/controller_setup.gd
+msgid "Guitar and bass songs on five buttons"
+msgstr "ギターとベースの曲を5つのボタンで"
+
+#: screens/controller_setup.gd
+#: screens/daily_screen.gd
+#: screens/editor.gd
+#: screens/get_songs.gd
+#: screens/library.gd
+#: the_song_analyser
+msgid "Done"
+msgstr "完了"
+
+#: screens/controller_setup.gd
+msgid "Show it again"
+msgstr "もう一度登録"
+
 #: screens/credits_screen.gd
 msgid "Credits and licences"
 msgstr "クレジットとライセンス"
@@ -2295,14 +2578,6 @@ msgstr "次のステップ"
 #: screens/daily_screen.gd
 msgid "Choose a song"
 msgstr "曲を選ぶ"
-
-#: screens/daily_screen.gd
-#: screens/editor.gd
-#: screens/get_songs.gd
-#: screens/library.gd
-#: the_song_analyser
-msgid "Done"
-msgstr "完了"
 
 #: screens/daily_screen.gd
 msgid "Warm-up"
@@ -3458,6 +3733,10 @@ msgid "Added to %s"
 msgstr "「%s」に追加しました"
 
 #: screens/library.gd
+msgid "On five buttons, for a guitar that's a game controller"
+msgstr "ゲームコントローラーのギター用に5つのボタンで"
+
+#: screens/library.gd
 #, c-format
 msgid "Tuning: %s"
 msgstr "チューニング：%s"
@@ -3954,11 +4233,6 @@ msgid "Finish"
 msgstr "完了"
 
 #: screens/play/lesson_guide.gd
-#: screens/welcome.gd
-msgid "Skip"
-msgstr "スキップ"
-
-#: screens/play/lesson_guide.gd
 #: screens/settings_screen.gd
 #: screens/welcome.gd
 msgid "Listen to my audio interface"
@@ -4382,10 +4656,6 @@ msgid "Saving %s…"
 msgstr "保存中：%s…"
 
 #: screens/play.gd
-msgid "Pause"
-msgstr "ポーズ"
-
-#: screens/play.gd
 #, c-format
 msgid "Going well: up to %s"
 msgstr "好調！%sに上げます"
@@ -4446,6 +4716,10 @@ msgid "FOLLOWING YOU: %s"
 msgstr "おまかせ難易度：%s"
 
 #: screens/play.gd
+msgid "No guitar controller: plug it in, or set it up in Settings"
+msgstr "ギターのコントローラーがありません。つなぐか、設定で登録してください"
+
+#: screens/play.gd
 msgid "No audio input: turn it on in Settings"
 msgstr "オーディオ入力なし：設定でオンにしてください"
 
@@ -4482,12 +4756,20 @@ msgid "Your audio input was disconnected. Plug it back in, then resume."
 msgstr "オーディオ入力が切断されました。つなぎ直してから再開してください。"
 
 #: screens/play.gd
+msgid "The controller was disconnected. Plug it back in, then resume."
+msgstr "コントローラーが切断されました。つなぎ直してから再開してください。"
+
+#: screens/play.gd
 msgid "Your MIDI instrument was disconnected. Plug it back in, then resume."
 msgstr "MIDI楽器が切断されました。つなぎ直してから再開してください。"
 
 #: screens/play.gd
 msgid "Esc pause   Backspace restart   F2 names/diagram   F3 3D   F4 wait mode   F5 autoplay   Up/Down speed   Left/Right seek"
 msgstr "Esc ポーズ   Backspace 最初から   F2 名前/図   F3 3D   F4 ウェイトモード   F5 オートプレイ   ↑/↓ 速度   ←/→ 移動"
+
+#: screens/play.gd
+msgid "Hold the frets whose circles are coming, and strum as they fill the rings. A lower fret may stay down under a single note, but not under a chord. An open circle needs no strum: just change frets."
+msgstr "近づいてくる丸の色のフレットを押さえ、丸がリングに重なったらストロークします。単音のときは低いほうのフレットを押したままでもかまいませんが、和音のときはいけません。中が空いた丸はストローク不要です。フレットを替えるだけで鳴ります。"
 
 #: screens/play.gd
 msgid "Each drum and cymbal has its own track. Hit it the moment the circle fills the ring on it. Kick notes come down the middle track."
@@ -4802,6 +5084,14 @@ msgstr "ギターとベース"
 #: screens/settings_screen.gd
 msgid "Songs are re-placed on your instrument: extra low strings, or a ukulele's four."
 msgstr "曲を手持ちの楽器に合わせて並べ替えます（増えた低音弦や、ウクレレの4弦に対応）。"
+
+#: screens/settings_screen.gd
+msgid "Game controllers…"
+msgstr "ゲームコントローラー…"
+
+#: screens/settings_screen.gd
+msgid "Set up a guitar or drum kit made for music games."
+msgstr "音楽ゲーム用のギターやドラムを登録します。"
 
 #: screens/settings_screen.gd
 msgid "Guitar / bass (audio interface)"

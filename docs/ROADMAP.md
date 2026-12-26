@@ -256,6 +256,8 @@ and Steam. See MOBILE.md.
 - [x] More instruments: 7- and 8-string guitar, ukulele, 5- and 6-string bass (songs re-placed on
       the player's own instrument); vocals
 - [x] Launchpad melodic layout: the keys part on the grid in fourths, with lights and sounds
+- [x] Guitars and drum kits that are game controllers: shown to the game part by part, guitar and bass on five buttons
+- [ ] The same tried with real ones (a Wii guitar on an adapter, a Stage Tour guitar and kit), and in band mode
 - [x] MIDI export of charts (tempo map, sections, chord names, optional lyrics)
 - [x] MusicXML export (notation, tab for guitar and bass, grand staff for keys, drums, chord
       symbols, sections); Guitar Pro reads MusicXML

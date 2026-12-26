@@ -21,6 +21,7 @@ const Covers := preload("res://scripts/covers.gd")
 const CountIn := preload("res://scripts/count_in.gd")
 const VoiceInput := preload("res://scripts/voice_input.gd")
 const StringInput := preload("res://scripts/string_input.gd")
+const Controllers := preload("res://scripts/controllers.gd")
 const Calibration := preload("res://scripts/calibration.gd")
 const LiveAudioScript := preload("res://scripts/live_audio.gd")
 const PadLights := preload("res://scripts/pad_lights.gd")
@@ -66,13 +67,15 @@ func _exit_tree() -> void:
 
 # ---- setup ----------------------------------------------------------------------------------
 
-static func input_options(devices: PackedStringArray, told_apart := true) -> Array:
-	## [[id, label]] for the input picker. `told_apart`: a note says which device and channel it's from (InputHub.tells_apart).
+static func input_options(devices: PackedStringArray, told_apart := true, kit := false) -> Array:
+	## [[id, label]] for the input picker. `kit`: there's a drum kit that's a game controller. `told_apart`: a note says which device and channel it's from (InputHub.tells_apart).
 	var out := [["any-midi", Words.t("Any MIDI instrument")]]
 	if told_apart:
 		out += [["midi-drums", Words.t("MIDI drum channel (10): e-kits")], ["midi-other", Words.t("MIDI channels except 10: keyboards")]]
 		for d in devices:
 			out.append(["midi:" + d, "MIDI: " + d])
+	if kit:
+		out.append(["controller", Words.t("Drum kit (game controller)")])
 	out += [["audio1", Words.t("Audio input 1 (guitar, bass, mic)")], ["audio2", Words.t("Audio input 2")],
 		["keyboard", Words.t("Computer keyboard")]]
 	return out
@@ -91,6 +94,8 @@ static func accepts(input: String, source: String) -> bool:
 			return is_midi and (parts.size() < 3 or parts[2] != "10")
 		"keyboard":
 			return source == "Computer keyboard"
+		"controller":
+			return source == Controllers.SOURCE
 	if input.begins_with("midi:"):
 		return is_midi and parts.size() > 1 and parts[1] == input.trim_prefix("midi:")
 	if input.begins_with("bot:"):
@@ -103,6 +108,8 @@ func _show_setup() -> void:
 	if players.is_empty():
 		var defaults := ["drums", "keys", "guitar", "vocals"].filter(func(p): return p in playable)
 		var usual := {"drums": "midi-drums", "keys": "midi-other"} if main.input_hub.tells_apart() else {"drums": "any-midi", "keys": "any-midi"}
+		if main.controllers.has("drums"):
+			usual["drums"] = "controller"
 		for i in mini(2, defaults.size()):
 			players.append({"play_as": defaults[i], "difficulty": 2, "input": usual.get(defaults[i], "audio1")})
 	for c in get_children():
@@ -118,7 +125,7 @@ func _show_setup() -> void:
 	box.add_child(top)
 	box.add_child(UI.label(tr("Each player picks an instrument and where it comes in. Everyone hears the song; "
 		+ "your parts are turned down in it."), 16, D.MUTED, false, true))
-	var options := input_options(main.input_hub.devices(), main.input_hub.tells_apart())
+	var options := input_options(main.input_hub.devices(), main.input_hub.tells_apart(), main.controllers.has("drums"))
 	var cards := VBoxContainer.new()
 	cards.add_theme_constant_override("separation", 12)
 	for i in players.size():
@@ -257,7 +264,7 @@ func _start() -> void:
 		else:
 			field.layout = Playfield.make_layout(p["play_as"], s["mode"], p["targets"], built["tuning"],
 				main.settings.keyboard(), built["flats"], "lanes", s["left_handed"], p["other"])
-			if p["input"] == "keyboard":  # the computer's keys are silent; guitar and bass parts play like keys
+			if p["input"] in ["keyboard", "controller"]:  # the computer's keys are silent; guitar and bass parts play like keys
 				p["taps"] = TapSounds.create(main, p["play_as"] if p["play_as"] in ["drums", "pads"] else "keys")
 				add_child(p["taps"])
 		add_child(field)
@@ -400,7 +407,12 @@ func _on_note(midi: int, _velocity: float, on: bool, time_usec: int, source: Str
 				if p.get("taps"):
 					p["taps"].drum(lane, _velocity, source)
 				var id: String = Calibration.pad_id(midi) if p["play_as"] == "pads" else lane
-				judge.drum(lane, raw - Calibration.delay_seconds(main.settings.data, p["play_as"], id))
+				var at := raw - Calibration.delay_seconds(main.settings.data, p["play_as"], id)
+				var other: String = main.controllers.stand_in(lane) if source == Controllers.SOURCE else ""
+				if other == "":
+					judge.drum(lane, at)
+				else:
+					judge.drum_either(lane, other, at)
 		elif p["play_as"] in ["keys", "guitar", "bass"]:  # MIDI guitars and basses play like keys
 			p["pressed"][midi] = Time.get_ticks_usec()
 			if p.get("taps"):

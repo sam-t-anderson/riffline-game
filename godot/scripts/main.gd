@@ -16,6 +16,8 @@ const TakeFile := "res://scripts/take_file.gd"
 const TransportScript := preload("res://scripts/transport.gd")
 const InputHubScript := preload("res://scripts/input_hub.gd")
 const LiveAudioScript := preload("res://scripts/live_audio.gd")
+const ControllersScript := preload("res://scripts/controllers.gd")
+const ControllerSetupScreen := "res://scripts/screens/controller_setup.gd"
 const ImporterScript := preload("res://scripts/importer.gd")
 const EngineDownloadScript := preload("res://scripts/engine_download.gd")
 const WelcomeScreen := "res://scripts/screens/welcome.gd"
@@ -65,6 +67,8 @@ var daily_step := -1  ## the step of today's practice being played, or -1
 var transport: Node
 var input_hub: Node
 var live_audio: Node
+var _newcomers := {}  ## the names of controllers it has told the player about
+var controllers: Node  ## guitars and drum kits that are game controllers (controllers.gd)
 var importer: Node
 var engine_download: Node  ## the song analyser as a download (engine_download.gd)
 var current: Control
@@ -132,6 +136,12 @@ func _ready() -> void:
 	get_window().size_changed.connect(apply_scale)
 	input_hub = InputHubScript.new()
 	add_child(input_hub)
+	controllers = ControllersScript.new()
+	controllers.hub = input_hub
+	controllers.settings = settings
+	controllers.button.connect(_on_controller)
+	controllers.connected_changed.connect(_on_controller_plugged)
+	add_child(controllers)
 	live_audio = LiveAudioScript.new()
 	add_child(live_audio)
 	engine_download = EngineDownloadScript.new()
@@ -349,6 +359,41 @@ func _unhandled_input(event: InputEvent) -> void:
 			focus_first(current)
 
 
+func _on_controller_plugged() -> void:
+	## One that looks like an instrument: say where it's set up, once for each time the game is open.
+	var name: String = controllers.newcomer()
+	if name == "" or _newcomers.has(name) or current == null or current.get_script().resource_path == ControllerSetupScreen:
+		return
+	_newcomers[name] = true
+	notify(tr("%s: a guitar or a drum kit? Set it up in Settings, under Game controllers.") % name, 8.0)
+
+
+func _on_controller(part: String, down: bool, _usec: int) -> void:
+	## A guitar that's a game controller gets around the menus as well: green chooses, red goes back, strumming moves.
+	## (While a song plays, or it's being set up, what it does is for that screen.)
+	if current == null:
+		return
+	if part == "pause":
+		if down and current.has_method("toggle_pause"):
+			current.call("toggle_pause")
+		return
+	if current.has_method("takes_controller") and current.call("takes_controller"):
+		return
+	showing_focus = true
+	if part == "red":
+		if down:
+			_go_back()
+		return
+	if down and get_viewport().gui_get_focus_owner() == null:
+		focus_first(current)
+		return
+	var event := InputEventAction.new()
+	event.action = {"green": "ui_accept", "up": "ui_up", "down": "ui_down", "yellow": "ui_left", "blue": "ui_right"}.get(part, "ui_accept")
+	event.pressed = down
+	if part != "orange":
+		Input.parse_input_event(event)
+
+
 func _go_back() -> void:
 	## Gamepad B, and Back on a phone: what Back, Cancel or Esc would do on this screen.
 	if current.has_method("toggle_pause") and current.get("state") in [null, "playing"]:  # (band mode chooses its players first)
@@ -498,6 +543,10 @@ func play_sound(name: String, wait := 0.0) -> void:
 
 func show_settings() -> void:
 	_show(load(SettingsScreen).new())
+
+
+func show_controller_setup() -> Control:
+	return _show(load(ControllerSetupScreen).new())
 
 
 func show_kit_editor() -> Control:
@@ -1108,7 +1157,51 @@ func _screenshots() -> void:
 	await _frames(3)
 	await _capture("%02d-pause" % n)
 	await _lesson_screenshots(n + 1)
+	await _controller_screenshots(demo)
 	get_tree().quit()
+
+
+func _controller_screenshots(demo: Dictionary) -> void:
+	ControllersScript.pretend = {900: "Guitar controller", 901: "Drum kit controller"}
+	var setup: Control = show_controller_setup()
+	await _frames(3)
+	await _capture("60-controllers")
+	setup.begin(900, "guitar")
+	setup._map = {"green": "b0", "red": "b1"}
+	setup.step = 2
+	setup._ask()
+	await _frames(3)
+	await _capture("61-controllers-step")
+	setup._map = {"green": "b0", "red": "b1", "yellow": "b2", "blue": "b3", "orange": "b4", "up": "b5", "down": "b6"}
+	setup._done()
+	setup._show_lit("red", true)
+	await _frames(3)
+	await _capture("62-controllers-try")
+	setup._songs_on_buttons(true)
+	for cfg in [[2, false], [4, true]]:
+		show_menu()
+		await _frames(1)
+		settings.data["difficulty"] = cfg[0]
+		D.colour_blind = cfg[1]
+		var play: Control = show_play(demo, "guitar")
+		await _frames(2)
+		for b in [0, 2] if cfg[1] else []:
+			controllers.take_button(900, b, true, 1000)
+		play.call("freeze_at", 12.3)
+		await _frames(3)
+		await _capture("63-buttons-%d" % cfg[0])
+	D.colour_blind = settings.data["colour_blind"]
+	show_library("demo")
+	await _frames(4)
+	await _capture("64-library-buttons")
+	show_menu()
+	setup = null
+	settings.data["controllers"] = {}
+	for own in Instruments.OWN_DEFAULT:
+		settings.data["own_instrument"][own] = Instruments.OWN_DEFAULT[own]
+	Instruments.own_kind = Instruments.OWN_DEFAULT.duplicate()
+	ControllersScript.pretend = {}
+	await _frames(1)
 
 
 func _lesson_screenshots(n: int) -> void:

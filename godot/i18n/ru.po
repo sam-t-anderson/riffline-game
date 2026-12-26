@@ -238,6 +238,16 @@ msgid "Sing \"ta\": %s"
 msgstr "Спой «та»: %s"
 
 #: calibration.gd
+#: screens/controller_setup.gd
+msgid "Strum down"
+msgstr "Удар вниз"
+
+#: calibration.gd
+#: screens/controller_setup.gd
+msgid "Strum up"
+msgstr "Удар вверх"
+
+#: calibration.gd
 #, c-format
 msgid "%s string (open)"
 msgstr "Струна %s (открытая)"
@@ -622,11 +632,13 @@ msgstr "ПОЛНОЕ КОМБО"
 
 #: hands_free.gd
 #: instruments.gd
+#: screens/controller_setup.gd
 msgid "Crash"
 msgstr "Крэш"
 
 #: hands_free.gd
 #: instruments.gd
+#: screens/controller_setup.gd
 msgid "Ride"
 msgstr "Райд"
 
@@ -753,6 +765,18 @@ msgid "Vocals"
 msgstr "Вокал"
 
 #: instruments.gd
+msgid "Controller guitar"
+msgstr "Гитара-контроллер"
+
+#: instruments.gd
+msgid "Guitar on five buttons"
+msgstr "Гитара на пяти кнопках"
+
+#: instruments.gd
+msgid "Bass on five buttons"
+msgstr "Бас на пяти кнопках"
+
+#: instruments.gd
 msgid "key"
 msgstr "клавишам"
 
@@ -771,6 +795,10 @@ msgstr "струнам"
 #: instruments.gd
 msgid "note"
 msgstr "нотам"
+
+#: instruments.gd
+msgid "strum"
+msgstr "удар"
 
 #: instruments.gd
 msgid "Easy"
@@ -801,6 +829,10 @@ msgid "Ukulele"
 msgstr "Укулеле"
 
 #: instruments.gd
+msgid "Buttons"
+msgstr "Кнопки"
+
+#: instruments.gd
 msgid "4-string"
 msgstr "4 струны"
 
@@ -809,27 +841,58 @@ msgid "5-string"
 msgstr "5 струн"
 
 #: instruments.gd
+#: screens/controller_setup.gd
+msgid "Green"
+msgstr "Зелёная"
+
+#: instruments.gd
+#: screens/controller_setup.gd
+msgid "Red"
+msgstr "Красная"
+
+#: instruments.gd
+#: screens/controller_setup.gd
+msgid "Yellow"
+msgstr "Жёлтая"
+
+#: instruments.gd
+#: screens/controller_setup.gd
+msgid "Blue"
+msgstr "Синяя"
+
+#: instruments.gd
+#: screens/controller_setup.gd
+msgid "Orange"
+msgstr "Оранжевая"
+
+#: instruments.gd
+#: screens/controller_setup.gd
 msgid "Hi-hat"
 msgstr "Хай-хэт"
 
 #: instruments.gd
+#: screens/controller_setup.gd
 msgid "Snare"
 msgstr "Малый"
 
 #: instruments.gd
+#: screens/controller_setup.gd
 msgid "Tom 1"
 msgstr "Том 1"
 
 #: instruments.gd
 #: playfield.gd
+#: screens/controller_setup.gd
 msgid "Kick"
 msgstr "Бочка"
 
 #: instruments.gd
+#: screens/controller_setup.gd
 msgid "Tom 2"
 msgstr "Том 2"
 
 #: instruments.gd
+#: screens/controller_setup.gd
 msgid "Floor"
 msgstr "Флор"
 
@@ -1512,8 +1575,14 @@ msgid "Your audio input is back."
 msgstr "Аудиовход снова на связи."
 
 #: main.gd
+#, c-format
+msgid "%s: a guitar or a drum kit? Set it up in Settings, under Game controllers."
+msgstr "%s: гитара или ударные? Настрой в разделе «Игровые контроллеры» в настройках."
+
+#: main.gd
 #: screens/achievements.gd
 #: screens/band.gd
+#: screens/controller_setup.gd
 #: screens/credits_screen.gd
 #: screens/daily_screen.gd
 #: screens/kit_editor.gd
@@ -1761,6 +1830,10 @@ msgid "hit"
 msgstr "удар"
 
 #: playfield.gd
+msgid "no strum needed"
+msgstr "без удара"
+
+#: playfield.gd
 #: targets.gd
 #, c-format
 msgid "%s chord"
@@ -1942,6 +2015,10 @@ msgstr "MIDI-канал 10: электронные барабаны"
 #: screens/band.gd
 msgid "MIDI channels except 10: keyboards"
 msgstr "MIDI-каналы кроме 10: клавиши"
+
+#: screens/band.gd
+msgid "Drum kit (game controller)"
+msgstr "Ударные (игровой контроллер)"
 
 #: screens/band.gd
 msgid "Audio input 1 (guitar, bass, mic)"
@@ -2257,6 +2334,212 @@ msgstr "Слушаю колонки…"
 msgid "You don't have to play anything."
 msgstr "Тебе ничего играть не нужно."
 
+#: screens/controller_setup.gd
+#: screens/play.gd
+msgid "Pause"
+msgstr "Пауза"
+
+#: screens/controller_setup.gd
+msgid "Second pedal"
+msgstr "Вторая педаль"
+
+#: screens/controller_setup.gd
+msgid "Press the green fret"
+msgstr "Нажми зелёный лад"
+
+#: screens/controller_setup.gd
+msgid "Press the red fret"
+msgstr "Нажми красный лад"
+
+#: screens/controller_setup.gd
+msgid "Press the yellow fret"
+msgstr "Нажми жёлтый лад"
+
+#: screens/controller_setup.gd
+msgid "Press the blue fret"
+msgstr "Нажми синий лад"
+
+#: screens/controller_setup.gd
+msgid "Press the orange fret"
+msgstr "Нажми оранжевый лад"
+
+#: screens/controller_setup.gd
+msgid "Press the button that should pause"
+msgstr "Нажми кнопку для паузы"
+
+#: screens/controller_setup.gd
+msgid "Hit the snare"
+msgstr "Ударь по малому"
+
+#: screens/controller_setup.gd
+msgid "Press the kick pedal"
+msgstr "Нажми педаль бочки"
+
+#: screens/controller_setup.gd
+msgid "Hit the hi-hat"
+msgstr "Ударь по хай-хэту"
+
+#: screens/controller_setup.gd
+msgid "Hit the first tom"
+msgstr "Ударь по первому тому"
+
+#: screens/controller_setup.gd
+msgid "Hit the second tom"
+msgstr "Ударь по второму тому"
+
+#: screens/controller_setup.gd
+msgid "Hit the floor tom"
+msgstr "Ударь по напольному тому"
+
+#: screens/controller_setup.gd
+msgid "Hit the crash cymbal"
+msgstr "Ударь по крэшу"
+
+#: screens/controller_setup.gd
+msgid "Hit the ride cymbal"
+msgstr "Ударь по райду"
+
+#: screens/controller_setup.gd
+msgid "Press the second kick pedal"
+msgstr "Нажми вторую педаль бочки"
+
+#: screens/controller_setup.gd
+msgid "Mostly the red pad."
+msgstr "Обычно это красный пэд."
+
+#: screens/controller_setup.gd
+msgid "Mostly the yellow cymbal. No cymbals? Skip this."
+msgstr "Обычно это жёлтая тарелка. Тарелок нет? Пропусти."
+
+#: screens/controller_setup.gd
+msgid "Mostly the yellow pad."
+msgstr "Обычно это жёлтый пэд."
+
+#: screens/controller_setup.gd
+msgid "Mostly the blue pad."
+msgstr "Обычно это синий пэд."
+
+#: screens/controller_setup.gd
+msgid "Mostly the green pad."
+msgstr "Обычно это зелёный пэд."
+
+#: screens/controller_setup.gd
+msgid "Mostly the green cymbal. No cymbals? Skip this."
+msgstr "Обычно это зелёная тарелка. Тарелок нет? Пропусти."
+
+#: screens/controller_setup.gd
+msgid "Mostly the blue cymbal. No cymbals? Skip this."
+msgstr "Обычно это синяя тарелка. Тарелок нет? Пропусти."
+
+#: screens/controller_setup.gd
+msgid "Only one pedal? Skip this."
+msgstr "Педаль одна? Пропусти."
+
+#: screens/controller_setup.gd
+msgid "Mostly Start or +. You can skip this."
+msgstr "Обычно это Start или +. Можно пропустить."
+
+#: screens/controller_setup.gd
+msgid "Only four frets? Skip this."
+msgstr "Ладов только четыре? Пропусти."
+
+#: screens/controller_setup.gd
+msgid "Game controllers"
+msgstr "Игровые контроллеры"
+
+#: screens/controller_setup.gd
+msgid "The controller was disconnected."
+msgstr "Контроллер отключился."
+
+#: screens/controller_setup.gd
+msgid "For guitars and drum kits made for music games, over USB, a dongle or an adapter. Songs' real guitar and bass parts are put on five buttons; a drum kit plays the drum part."
+msgstr "Для гитар и ударных из музыкальных игр: по USB, через приёмник или переходник. Настоящие партии гитары и баса раскладываются на пять кнопок, а ударные играют партию ударных."
+
+#: screens/controller_setup.gd
+msgid "No game controller found"
+msgstr "Игровой контроллер не найден"
+
+#: screens/controller_setup.gd
+msgid "Plug it in, or switch it on, and it shows up here."
+msgstr "Подключи или включи его, и он появится здесь."
+
+#: screens/controller_setup.gd
+msgid "Set up as a guitar"
+msgstr "Настроен как гитара"
+
+#: screens/controller_setup.gd
+msgid "Set up as a drum kit"
+msgstr "Настроен как ударные"
+
+#: screens/controller_setup.gd
+msgid "Not set up as an instrument"
+msgstr "Не настроен как инструмент"
+
+#: screens/controller_setup.gd
+msgid "It's a guitar"
+msgstr "Это гитара"
+
+#: screens/controller_setup.gd
+msgid "It's a drum kit"
+msgstr "Ударные"
+
+#: screens/controller_setup.gd
+msgid "Forget"
+msgstr "Забыть"
+
+#: screens/controller_setup.gd
+#, c-format
+msgid "Step %d of %d"
+msgstr "Шаг %d из %d"
+
+#: screens/controller_setup.gd
+#: screens/play/lesson_guide.gd
+#: screens/welcome.gd
+msgid "Skip"
+msgstr "Пропустить"
+
+#: screens/controller_setup.gd
+msgid "One step back"
+msgstr "На шаг назад"
+
+#: screens/controller_setup.gd
+#, c-format
+msgid "That's %s already. Try another one, or skip this."
+msgstr "Это уже %s. Попробуй другое или пропусти."
+
+#: screens/controller_setup.gd
+msgid "Not enough was set up to play with: a fret and a strum at least."
+msgstr "Этого мало для игры: нужны хотя бы один лад и один удар."
+
+#: screens/controller_setup.gd
+msgid "No drum was set up."
+msgstr "Ни один барабан не настроен."
+
+#: screens/controller_setup.gd
+msgid "Try it"
+msgstr "Попробуй"
+
+#: screens/controller_setup.gd
+msgid "Whatever you press lights up here."
+msgstr "Всё, что нажмёшь, загорится здесь."
+
+#: screens/controller_setup.gd
+msgid "Guitar and bass songs on five buttons"
+msgstr "Гитара и бас на пяти кнопках"
+
+#: screens/controller_setup.gd
+#: screens/daily_screen.gd
+#: screens/editor.gd
+#: screens/get_songs.gd
+#: screens/library.gd
+#: the_song_analyser
+msgid "Done"
+msgstr "Готово"
+
+#: screens/controller_setup.gd
+msgid "Show it again"
+msgstr "Показать заново"
+
 #: screens/credits_screen.gd
 msgid "Credits and licences"
 msgstr "Авторы и лицензии"
@@ -2299,14 +2582,6 @@ msgstr "Следующий шаг"
 #: screens/daily_screen.gd
 msgid "Choose a song"
 msgstr "Выбрать песню"
-
-#: screens/daily_screen.gd
-#: screens/editor.gd
-#: screens/get_songs.gd
-#: screens/library.gd
-#: the_song_analyser
-msgid "Done"
-msgstr "Готово"
 
 #: screens/daily_screen.gd
 msgid "Warm-up"
@@ -3476,6 +3751,10 @@ msgid "Added to %s"
 msgstr "Добавлено в «%s»"
 
 #: screens/library.gd
+msgid "On five buttons, for a guitar that's a game controller"
+msgstr "На пяти кнопках, для гитары-контроллера"
+
+#: screens/library.gd
 #, c-format
 msgid "Tuning: %s"
 msgstr "Строй: %s"
@@ -3978,11 +4257,6 @@ msgid "Finish"
 msgstr "Завершить"
 
 #: screens/play/lesson_guide.gd
-#: screens/welcome.gd
-msgid "Skip"
-msgstr "Пропустить"
-
-#: screens/play/lesson_guide.gd
 #: screens/settings_screen.gd
 #: screens/welcome.gd
 msgid "Listen to my audio interface"
@@ -4406,10 +4680,6 @@ msgid "Saving %s…"
 msgstr "Сохраняю %s…"
 
 #: screens/play.gd
-msgid "Pause"
-msgstr "Пауза"
-
-#: screens/play.gd
 #, c-format
 msgid "Going well: up to %s"
 msgstr "Отлично идёт! Уровень: %s"
@@ -4470,6 +4740,10 @@ msgid "FOLLOWING YOU: %s"
 msgstr "ПОД ТЕБЯ: %s"
 
 #: screens/play.gd
+msgid "No guitar controller: plug it in, or set it up in Settings"
+msgstr "Нет гитары-контроллера: подключи её или настрой в настройках"
+
+#: screens/play.gd
 msgid "No audio input: turn it on in Settings"
 msgstr "Нет аудиовхода: включи его в настройках"
 
@@ -4506,12 +4780,20 @@ msgid "Your audio input was disconnected. Plug it back in, then resume."
 msgstr "Аудиовход отключился. Подключи его снова и продолжай."
 
 #: screens/play.gd
+msgid "The controller was disconnected. Plug it back in, then resume."
+msgstr "Контроллер отключился. Подключи его снова и продолжай."
+
+#: screens/play.gd
 msgid "Your MIDI instrument was disconnected. Plug it back in, then resume."
 msgstr "MIDI-инструмент отключился. Подключи его снова и продолжай."
 
 #: screens/play.gd
 msgid "Esc pause   Backspace restart   F2 names/diagram   F3 3D   F4 wait mode   F5 autoplay   Up/Down speed   Left/Right seek"
 msgstr "Esc пауза   Backspace заново   F2 названия/схема   F3 3D   F4 режим ожидания   F5 автоигра   Вверх/Вниз скорость   Влево/Вправо перемотка"
+
+#: screens/play.gd
+msgid "Hold the frets whose circles are coming, and strum as they fill the rings. A lower fret may stay down under a single note, but not under a chord. An open circle needs no strum: just change frets."
+msgstr "Держи лады, чьи круги приближаются, и бей, когда они заполнят кольца. Под одной нотой более низкий лад может оставаться нажатым, под аккордом нет. Пустому кругу удар не нужен: просто смени лад."
 
 #: screens/play.gd
 msgid "Each drum and cymbal has its own track. Hit it the moment the circle fills the ring on it. Kick notes come down the middle track."
@@ -4836,6 +5118,14 @@ msgstr "Твои гитара и бас"
 #: screens/settings_screen.gd
 msgid "Songs are re-placed on your instrument: extra low strings, or a ukulele's four."
 msgstr "Песни перекладываются под твой инструмент: дополнительные низкие струны или четыре струны укулеле."
+
+#: screens/settings_screen.gd
+msgid "Game controllers…"
+msgstr "Игровые контроллеры…"
+
+#: screens/settings_screen.gd
+msgid "Set up a guitar or drum kit made for music games."
+msgstr "Настрой гитару или ударные из музыкальной игры."
 
 #: screens/settings_screen.gd
 msgid "Guitar / bass (audio interface)"

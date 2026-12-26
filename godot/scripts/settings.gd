@@ -18,7 +18,7 @@ var data := {
 	"octave_lenient": false,
 	"part_volume": 0.25,
 	## How late each instrument's notes reach the game, in ms (set by hand, or measured by Tune).
-	"input_delay": {"keys": 0.0, "drums": 0.0, "pads": 0.0, "guitar": 0.0, "bass": 0.0, "vocals": 0.0},
+	"input_delay": {"keys": 0.0, "drums": 0.0, "pads": 0.0, "guitar": 0.0, "bass": 0.0, "vocals": 0.0, "buttons": 0.0},
 	"vocals_any_octave": true,  ## sing in your own octave: any octave of the note counts
 	"input_delay_detail": {},  ## instrument -> {input id: ms more or less than its delay}, from Tune
 	"input_delay_found": {},  ## instrument -> its delay as the game found it out by itself (Calibration.find_out)
@@ -135,7 +135,7 @@ func repair() -> void:
 	for name in data["pad_colors"]:
 		if not Color.html_is_valid(data["pad_colors"][name]):
 			data["pad_colors"][name] = _default("pad_colors")[name]
-	for instrument in ["keys", "drums", "pads", "guitar", "bass", "vocals"]:
+	for instrument in ["keys", "drums", "pads", "guitar", "bass", "vocals", "buttons"]:
 		if not data["input_delay"].has(instrument):
 			data["input_delay"][instrument] = 0.0
 	for instrument in Instruments.OWN_DEFAULT:
@@ -175,6 +175,8 @@ func set_value(key: String, value) -> void:
 func tuning_for(song_id: String, play_as: String) -> String:
 	## The tuning a song's part is played in: the one the player chose for it, else
 	## their own instrument when it isn't a standard 6-string guitar or 4-string bass.
+	if Instruments.on_buttons(play_as):
+		return "own"  # (a tuning makes no difference to five buttons)
 	var chosen: String = data["tuning_choice"].get("%s:%s" % [song_id, play_as], "")
 	if chosen.is_empty() and play_as in ["guitar", "bass"] and not Instruments.owns_standard(play_as):
 		return "own"

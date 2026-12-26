@@ -39,6 +39,8 @@ TABLES = {
     ("lessons.gd", "TUNE_TEXT"): None,
     ("practice_calendar.gd", "MONTHS"): None,
     ("targets.gd", "TECH_WORD"): None,
+    ("instruments.gd", "BUTTON_LANES"): {"label"},
+    ("screens/controller_setup.gd", "NAMES"): None, ("screens/controller_setup.gd", "ASK"): None, ("screens/controller_setup.gd", "MOSTLY"): None,
     ("screens/get_songs.gd", "LOOKING"): None,
     ("screens/lessons.gd", "HOW_TO_CONNECT"): None,
     ("screens/library.gd", "SORTS"): (1,), ("screens/library.gd", "SHOWS"): (1,),

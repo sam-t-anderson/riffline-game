@@ -6,6 +6,7 @@
 extends RefCounted
 
 const BUTTONS := ["green", "red", "yellow", "blue", "orange"]  ## along the neck, the lowest first
+const CUES := {"green": 60, "red": 62, "yellow": 64, "blue": 67, "orange": 69}  ## how a button sounds in the note cues
 const USED := [3, 4, 5, 5]  ## how many of them Easy, Medium, Hard and Expert use
 const PAIRS := [[0, 1], [0, 2], [1, 2], [1, 3], [2, 3], [2, 4], [3, 4]]  ## chords, from low to high
 const TRIPLES := [[0, 1, 2], [0, 1, 3], [1, 2, 3], [1, 2, 4], [2, 3, 4]]  ## Expert: chords of four notes or more
@@ -28,6 +29,7 @@ static func build(targets: Array, difficulty: int) -> Array:
 		var made: Dictionary = t.duplicate(true)
 		made["kind"] = "buttons"
 		made["parts"] = placed[t["id"]].map(func(i): return {"midi": int(t["parts"][0]["midi"]), "string": -1, "fret": -1, "lane": BUTTONS[i]})
+		made["sound"] = t["parts"].map(func(p): return int(p["midi"]))  # what it really is, for the game to play (part_sound.gd)
 		for key in ["tech", "bend", "mark"]:
 			made.erase(key)
 		made["pressed"] = {}

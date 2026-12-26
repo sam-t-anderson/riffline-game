@@ -11,6 +11,11 @@ you play along on the real thing.
   **voice** through any microphone. Own a 7- or 8-string guitar, a ukulele, or a
   5- or 6-string bass? Say so in Settings and every song is re-placed on it (a
   Drop C song on a 7-string needs no retuning; ukulele chords get ukulele shapes).
+* **Guitars and drum kits made for music games:** anything a computer sees as a game controller, over USB, a dongle
+  or an adapter. In Settings, "Game controllers…", you show the game each fret, strum, pad and cymbal once. A song's
+  real guitar and bass parts are put on the five buttons (higher notes further along, chords as two or three), and
+  a kit plays the drum part; without cymbals, its pads play them. So far tried with pretend controllers only: if yours
+  does something odd, please say so.
 * **Pads as a keyboard:** play a song's keys part on a Launchpad's 8x8 grid, laid
   out in fourths like the Launchpad's own Note layout, with each note's pad lit
   as it comes up and a soft piano sound on every press.
@@ -161,7 +166,7 @@ you play along on the real thing.
   "Practise" for the weakest; Early/Late under each hit; note speed; a 3-2-1 when you
   resume; Backspace to restart; song previews, sorting and favourites; volume for music,
   clicks and pad sounds; colour-blind friendly colours; a left-handed (mirrored) neck
-  and kit; the song pauses itself if a MIDI instrument is unplugged; menu and text size,
+  and kit; the song pauses itself if a MIDI instrument or controller is unplugged; menu and text size,
   full screen (F11) and V-sync; gamepads (Steam Deck) work the menus, B goes back and
   Start pauses.
 * **Failing (optional):** a meter fills as you hit notes and drains on misses and
