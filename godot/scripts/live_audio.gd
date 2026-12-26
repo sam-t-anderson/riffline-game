@@ -5,6 +5,7 @@
 extends Node
 
 const QuietPlayer := preload("res://scripts/quiet_player.gd")
+const SoundDelay := preload("res://scripts/sound_delay.gd")
 const Pitch := preload("res://scripts/pitch.gd")
 const Loopback := preload("res://scripts/loopback.gd")
 const INPUT_BUS := "Input"
@@ -292,7 +293,7 @@ func _process(_delta: float) -> void:
 	_since_mix.append(AudioServer.get_time_since_last_mix())
 	if _since_mix.size() > 90:
 		_since_mix.pop_front()
-	hear(_capture.get_buffer(frames), Time.get_ticks_usec() - int(AudioServer.get_output_latency() * 1e6),
+	hear(_capture.get_buffer(frames), Time.get_ticks_usec() - int(SoundDelay.input() * 1e6),
 		_song.get_buffer(frames) if _song else PackedVector2Array())
 
 
@@ -306,7 +307,7 @@ func _hear_the_gap() -> void:
 		played.resize(heard.size())
 		for i in range(gap, heard.size()):
 			played[i] = Vector2.ZERO
-	hear(heard, Time.get_ticks_usec() - int(AudioServer.get_output_latency() * 1e6), played)
+	hear(heard, Time.get_ticks_usec() - int(SoundDelay.input() * 1e6), played)
 
 
 func _with_gap(capture: AudioEffectCapture, which: int) -> PackedVector2Array:
@@ -447,7 +448,7 @@ func late() -> float:
 		return NAN
 	var sorted := _since_mix.duplicate()
 	sorted.sort()
-	return loop.seconds + sorted[sorted.size() / 2] - 2.0 * AudioServer.get_output_latency()
+	return loop.seconds + sorted[sorted.size() / 2] - SoundDelay.output() - SoundDelay.input()
 
 
 func keep_song(on: bool) -> void:

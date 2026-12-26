@@ -650,6 +650,7 @@ func _open_overlay(content: Control) -> void:
 	panel.add_child(UI.margin(content, 12 if UI.compact() else 24))
 	center.add_child(panel)
 	shade.add_child(center)
+	UI.to_the_edges(shade, center, main.insets)
 	add_child(shade)
 	_overlay = shade
 	main.focus_first.call_deferred(shade)

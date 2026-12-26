@@ -49,6 +49,8 @@ signal note_off(midi: int, channel: int, device: String)
 signal devices_changed                     # plugged in or out
 func get_devices() -> PackedStringArray
 func send_to(match: String, data: PackedByteArray) -> bool   # Launchpad lights
+func get_output_delay() -> float           # iOS only: seconds from the game to the ears...
+func get_input_delay() -> float            # ...and from the microphone to the game (sound_delay.gd)
 ```
 
 `channel` and `device` let band mode give each player their own instrument. Only

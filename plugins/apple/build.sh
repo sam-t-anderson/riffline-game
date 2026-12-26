@@ -10,7 +10,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 GODOT_CPP_REF="${GODOT_CPP_REF:-godot-4.5-stable}"
-JOBS="$(sysctl -n hw.ncpu)"
+JOBS="${JOBS:-$(sysctl -n hw.ncpu)}"
 OUT="../../godot/addons/riffline_midi/apple"
 
 if [ ! -d godot-cpp ]; then

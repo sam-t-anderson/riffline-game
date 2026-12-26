@@ -6,6 +6,7 @@
 //   signal devices_changed
 //   func get_devices() -> PackedStringArray
 //   func send_to(match: String, data: PackedByteArray) -> bool   (Launchpad lights)
+//   func get_output_delay() -> float, get_input_delay() -> float   (seconds, for sound_delay.gd)
 #pragma once
 
 #include <godot_cpp/classes/object.hpp>
@@ -29,6 +30,10 @@ public:
 	// Sends whole MIDI messages to the first destination whose name contains one of the
 	// |-separated words in `match` (case ignored). False if there's none.
 	bool send_to(const String &match, const PackedByteArray &data);
+	// Seconds from mixing a sound to hearing it, and from a sound at the microphone to the game
+	// getting it (Godot tells neither on iOS). 0 on macOS, where Godot does.
+	double get_output_delay() const;
+	double get_input_delay() const;
 
 protected:
 	static void _bind_methods();

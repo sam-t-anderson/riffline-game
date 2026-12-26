@@ -8,6 +8,7 @@
 extends Control
 
 const QuietPlayer := preload("res://scripts/quiet_player.gd")
+const SoundDelay := preload("res://scripts/sound_delay.gd")
 const Unspoken := preload("res://scripts/unspoken.gd")
 const D := preload("res://scripts/draw.gd")
 const UI := preload("res://scripts/ui.gd")
@@ -134,7 +135,7 @@ func clock() -> float:
 	if pos < _last_pos - LOOP / 2.0:
 		_loops += 1
 	_last_pos = pos
-	var t := _loops * LOOP + pos + AudioServer.get_time_since_last_mix() - AudioServer.get_output_latency()
+	var t := _loops * LOOP + pos + AudioServer.get_time_since_last_mix() - SoundDelay.output()
 	_clock_last = maxf(t, _clock_last)
 	return _clock_last
 

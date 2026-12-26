@@ -4,13 +4,20 @@
 
 #include <godot_cpp/core/class_db.hpp>
 
+#include <TargetConditionals.h>
+
 #import <CoreMIDI/CoreMIDI.h>
+#if TARGET_OS_IPHONE
+#import <AVFAudio/AVFAudio.h>
+#endif
 
 using namespace godot;
 
 void RifflineMidi::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_devices"), &RifflineMidi::get_devices);
 	ClassDB::bind_method(D_METHOD("send_to", "match", "data"), &RifflineMidi::send_to);
+	ClassDB::bind_method(D_METHOD("get_output_delay"), &RifflineMidi::get_output_delay);
+	ClassDB::bind_method(D_METHOD("get_input_delay"), &RifflineMidi::get_input_delay);
 	ADD_SIGNAL(MethodInfo("note_on", PropertyInfo(Variant::INT, "midi"), PropertyInfo(Variant::INT, "velocity")));
 	ADD_SIGNAL(MethodInfo("note_off", PropertyInfo(Variant::INT, "midi")));
 	ADD_SIGNAL(MethodInfo("devices_changed"));
@@ -142,4 +149,22 @@ PackedStringArray RifflineMidi::get_devices() const {
 		CFRelease(name);
 	}
 	return names;
+}
+
+double RifflineMidi::get_output_delay() const {
+#if TARGET_OS_IPHONE
+	AVAudioSession *session = [AVAudioSession sharedInstance];
+	return session.outputLatency + session.IOBufferDuration; // a block is heard after the one being played
+#else
+	return 0.0;
+#endif
+}
+
+double RifflineMidi::get_input_delay() const {
+#if TARGET_OS_IPHONE
+	AVAudioSession *session = [AVAudioSession sharedInstance];
+	return session.inputLatency + session.IOBufferDuration; // a block arrives once it's full
+#else
+	return 0.0;
+#endif
 }

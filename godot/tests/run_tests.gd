@@ -2692,6 +2692,20 @@ func test_safe_files() -> void:
 	check(regular.fallbacks.is_empty() and regular.get_height(24) < tall_before and Look.fonts_for("en").is_empty() and Look.fonts_for("pt_BR").is_empty(),
 		"...and in Latin letters nothing is added (lines stay as tall as Barlow's)")
 
+	var symbols: FontFile = load(Look.SYMBOLS)
+	check(Array("◀▶⚠".split("")).all(func(c): return symbols.has_char(c.unicode_at(0))) and symbols.get_height(24) <= regular.get_height(24) + 1.0,
+		"the symbols an iPad has only as emoji come with the game, and make no line taller")
+	var shade := Control.new()
+	var on_it := Control.new()
+	load("res://scripts/ui.gd").to_the_edges(shade, on_it, Vector4(10, 0, 20, 15))
+	check([shade.offset_left, shade.offset_right, shade.offset_bottom] == [-10.0, 20.0, 15.0] and
+		[on_it.offset_left, on_it.offset_right, on_it.offset_bottom] == [10.0, -20.0, -15.0], "a shade reaches the display's edges, what's on it doesn't")
+	shade.free()
+	on_it.free()
+	var SoundDelay := load("res://scripts/sound_delay.gd")
+	check(SoundDelay.output() == AudioServer.get_output_latency() and SoundDelay.input() == AudioServer.get_output_latency(),
+		"how late sound is: Godot's own word for it, except on iPhones and iPads")
+
 	# Note cues: what's coming, a little before it comes.
 	var Cues := load("res://scripts/note_cues.gd")
 	var every_half := []

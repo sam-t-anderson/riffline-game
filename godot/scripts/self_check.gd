@@ -16,6 +16,7 @@ const D := preload("res://scripts/draw.gd")
 const LedOut := preload("res://scripts/led_out.gd")
 const PadSampler := preload("res://scripts/pad_sampler.gd")
 const Songs := preload("res://scripts/songs.gd")
+const SoundDelay := preload("res://scripts/sound_delay.gd")
 const Take := preload("res://scripts/take.gd")
 const TakeFile := preload("res://scripts/take_file.gd")
 const Words := preload("res://scripts/words.gd")
@@ -144,7 +145,7 @@ func _song(path: String) -> void:
 
 func _on_a_phone(midi: bool) -> void:
 	check("sound", AudioServer.get_driver_name() != "Dummy" and AudioServer.get_mix_rate() > 8000.0, "%s, %d Hz, %d ms late" % [
-		AudioServer.get_driver_name(), AudioServer.get_mix_rate(), roundi(AudioServer.get_output_latency() * 1000.0)])
+		AudioServer.get_driver_name(), AudioServer.get_mix_rate(), roundi(SoundDelay.output() * 1000.0)])
 	var play: Control = main.show_play(Songs.load_song("res://songs/demo", "builtin"), "drums")
 	main.transport.seek(0.0)
 	main.transport.play()
