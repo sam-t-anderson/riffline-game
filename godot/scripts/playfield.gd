@@ -1660,8 +1660,8 @@ func _draw_hud(on: CanvasItem, _on_shapes: Shapes) -> void:
 	var w := size.x
 	var stats: Dictionary = scene["stats"]
 	var narrow := w < 520.0  # band mode with three or four players: only what fits
-	# Left: the score, the multiplier badge, the streak.
-	D.glow_text(on, Vector2(20, 22), _thousands(roundi(_score_shown)), 38, D.TEXT, "left", "top", D.display(), 0.6, D.ACCENT)
+	# Left: the score, the multiplier badge (clear of the score's commas), the streak.
+	D.glow_text(on, Vector2(20, 18), _thousands(roundi(_score_shown)), 38, D.TEXT, "left", "top", D.display(), 0.6, D.ACCENT)
 	if scene.get("ahead") != null:  # against your best run at this moment
 		var after := 34.0 + D.display().get_string_size(_thousands(roundi(_score_shown)), HORIZONTAL_ALIGNMENT_LEFT, -1, 38).x
 		var ahead := int(scene["ahead"])
@@ -1669,7 +1669,7 @@ func _draw_hud(on: CanvasItem, _on_shapes: Shapes) -> void:
 			D.GOOD if ahead >= 0 else D.ACCENT_WARM, "left", "top", false, D.display())
 		D.text(on, Vector2(after, 45), tr("VS YOUR BEST"), 12, D.MUTED, "left", "top", false, D.condensed())
 	var level: int = clampi(int(scene["multiplier"]), 1, 4)
-	var badge := Rect2(22, 66, 46, 24)
+	var badge := Rect2(22, 67, 46, 24)
 	var bc: Color = D.MULTIPLIER_COLORS[level]
 	badge = badge.grow(7.0 * (1.0 - D.ease_out(_level_since / 0.3)))
 	D.box(on, badge, Color(bc, 0.2), 12, bc, 2)

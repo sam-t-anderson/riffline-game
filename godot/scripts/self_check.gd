@@ -5,7 +5,8 @@
 ##   Riffline.exe --headless --audio-driver Dummy -- --self-check=OUT.json [--self-check-song=FILE]
 ##
 ## On a phone (scripts/try_android.sh) there's no analyser to try: it plays the demo song, and with
-## --self-check-midi it waits for a note from a MIDI device.
+## --self-check-midi it waits for a note from a MIDI device. --self-check-undrawn leaves the demo song undrawn: a
+## simulated iPad draws about one picture a second (scripts/try_ios.sh).
 ##
 ## The report is {"ok", "version", "checks": [{"name", "ok", "detail"}]}. Nothing of the player's is
 ## read or changed: songs go into a folder of their own, removed afterwards.
@@ -147,6 +148,8 @@ func _on_a_phone(midi: bool) -> void:
 	check("sound", AudioServer.get_driver_name() != "Dummy" and AudioServer.get_mix_rate() > 8000.0, "%s, %d Hz, %d ms late" % [
 		AudioServer.get_driver_name(), AudioServer.get_mix_rate(), roundi(SoundDelay.output() * 1000.0)])
 	var play: Control = main.show_play(Songs.load_song("res://songs/demo", "builtin"), "drums")
+	var drawn := not "--self-check-undrawn" in OS.get_cmdline_user_args()
+	RenderingServer.render_loop_enabled = drawn
 	main.transport.seek(0.0)
 	main.transport.play()
 	# The song's time has to go with the sound that's made. That can fall behind the clock itself: a simulated phone draws
@@ -165,8 +168,8 @@ func _on_a_phone(midi: bool) -> void:
 	sound = made.call() - sound
 	AudioServer.remove_bus_effect(0, AudioServer.get_bus_effect_count(0) - 1)
 	check("playing the demo", play.targets.size() > 0 and absf(moved - sound) < 0.3 and sound > took * 0.8,
-		"%d drum notes, %.2f s of the song and %.2f s of sound in %.2f s, %d pictures a second" % [
-		play.targets.size(), moved, sound, took, roundi((Engine.get_frames_drawn() - frames) / took)])
+		"%d drum notes, %.2f s of the song and %.2f s of sound in %.2f s, %s" % [play.targets.size(), moved, sound, took,
+		"%d pictures a second" % roundi((Engine.get_frames_drawn() - frames) / took) if drawn else "not drawn"])
 	RenderingServer.render_loop_enabled = false  # how long the game itself works on a picture, whatever draws it
 	await get_tree().create_timer(2.5).timeout
 	check("the game's own work", true, "at most %.1f ms a picture on drums" % (Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0))

@@ -55,9 +55,7 @@ func get_output_delay() -> float           # iOS only: seconds from the game to 
 func get_input_delay() -> float            # ...and from the microphone to the game (sound_delay.gd)
 ```
 
-`channel` and `device` let band mode give each player their own instrument. Only
-Android's half sends them so far; without them (iOS) band mode offers "Any MIDI
-instrument" alone.
+`channel` and `device` let band mode give each player their own instrument.
 
 `send_to` sends whole MIDI messages (SysEx included) to the first device whose
 name contains one of the `|`-separated words in `match`. `led_out.gd` uses it

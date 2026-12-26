@@ -1,8 +1,8 @@
 // USB and Bluetooth MIDI input for Riffline on iPhone and iPad (Godot has no MIDI
 // input there). Registered as the engine singleton "RifflineMidi":
 //
-//   signal note_on(midi: int, velocity: int)
-//   signal note_off(midi: int)
+//   signal note_on(midi: int, velocity: int, channel: int, device: String)
+//   signal note_off(midi: int, channel: int, device: String)
 //   signal devices_changed
 //   func get_devices() -> PackedStringArray
 //   func send_to(match: String, data: PackedByteArray) -> bool   (Launchpad lights)
@@ -10,6 +10,7 @@
 #pragma once
 
 #include <godot_cpp/classes/object.hpp>
+#include <godot_cpp/templates/hash_map.hpp>
 #include <godot_cpp/variant/packed_byte_array.hpp>
 #include <godot_cpp/variant/packed_string_array.hpp>
 
@@ -24,9 +25,10 @@ public:
 	RifflineMidi() = default;
 	~RifflineMidi();
 
-	// Opens a CoreMIDI client and listens to every source, including ones plugged in later.
+	// Opens a CoreMIDI client and listens to every source, including ones plugged in later. The system's MIDI service can
+	// be slow to start: get_devices() then tries again, every few seconds at most.
 	void start();
-	PackedStringArray get_devices() const;
+	PackedStringArray get_devices();
 	// Sends whole MIDI messages to the first destination whose name contains one of the
 	// |-separated words in `match` (case ignored). False if there's none.
 	bool send_to(const String &match, const PackedByteArray &data);
@@ -40,11 +42,15 @@ protected:
 
 private:
 	void connect_sources();
+	// On Godot's main thread: a note from the source with this endpoint.
+	void tell(bool on, int note, int velocity, int channel, std::int64_t source);
+
+	HashMap<std::int64_t, String> names; // of the sources, by endpoint
 
 	std::uint32_t client = 0; // MIDIClientRef
 	std::uint32_t port = 0; // MIDIPortRef
 	std::uint32_t out_port = 0; // MIDIPortRef for sending
-	bool started = false;
+	double tried = -1e9; // when it was last tried, in seconds
 };
 
 } // namespace godot
