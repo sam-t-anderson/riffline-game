@@ -2,7 +2,7 @@
 # The packed game on a Mac that has nothing of ours: unpacks it, has it check itself (importing a song included), and
 # opens it in a window, where it takes a picture of every screen.
 #
-#     bash scripts/try_mac.sh Riffline-0.1.5-macos-arm64.zip song.m4a
+#     bash scripts/try_mac.sh Riffline-0.1.6-macos-arm64.zip song.m4a
 set -e
 zip="$1"; song="$(cd "$(dirname "$2")" && pwd)/$(basename "$2")"; pictures="$PWD/pictures"
 sw_vers
