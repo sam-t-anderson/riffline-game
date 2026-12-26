@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   app:
-    name: The app, in a simulated iPad and iPhone
+    name: The app
     runs-on: macos-latest
     timeout-minutes: 90
     steps:
@@ -65,20 +65,45 @@ jobs:
           retention-days: 5
       - name: Build it for real ones (unsigned) and for simulated ones
         run: |
-          make() {  # sdk, destination
+          make() {  # sdk, destination, settings
             xcodebuild -project build/ios-test/Riffline.xcodeproj -scheme Riffline -configuration Debug -sdk "$1" -destination "$2" \
-              -derivedDataPath "$RUNNER_TEMP/xcode" CODE_SIGNING_ALLOWED=NO build > "$1.txt" 2>&1 || { grep -n -E "error:|Undefined|ld:" -A4 "$1.txt" | head -60; tail -20 "$1.txt"; exit 1; }
+              -derivedDataPath "$RUNNER_TEMP/xcode" CODE_SIGNING_ALLOWED=NO "${@:3}" build > "$1.txt" 2>&1 || { grep -n -E "error:|Undefined|ld:" -A4 "$1.txt" | head -60; tail -20 "$1.txt"; exit 1; }
             echo "$1: built"
           }
           make iphoneos "generic/platform=iOS"
-          make iphonesimulator "generic/platform=iOS Simulator"
+          # (Godot's library for simulators is for Intel processors only.)
+          make iphonesimulator "generic/platform=iOS Simulator" ARCHS=x86_64 ONLY_ACTIVE_ARCH=NO
           ls "$RUNNER_TEMP/xcode/Build/Products"; du -sh "$RUNNER_TEMP"/xcode/Build/Products/*/Riffline.app
+          ditto -c -k --sequesterRsrc --keepParent "$RUNNER_TEMP/xcode/Build/Products/Debug-iphonesimulator/Riffline.app" Riffline-simulator.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Riffline-simulator
+          path: Riffline-simulator.zip
+          compression-level: 0
+          retention-days: 5
+
+  try:
+    name: Tried in a simulated iPad and iPhone
+    needs: app
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: [macos-latest, macos-15, macos-15-intel]
+    runs-on: ${{ matrix.mac }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - run: uname -m; xcodebuild -version; xcrun simctl list runtimes -j | python3 -c "import json, sys; [print(r['name'], r.get('supportedArchitectures')) for r in json.load(sys.stdin)['runtimes']]"
+      - uses: actions/download-artifact@v4
+        with:
+          name: Riffline-simulator
+      - run: ditto -x -k Riffline-simulator.zip . && lipo -info Riffline.app/Riffline
       - name: Try it
-        run: bash scripts/try_ios.sh "$RUNNER_TEMP/xcode/Build/Products/Debug-iphonesimulator/Riffline.app" pictures
+        run: bash scripts/try_ios.sh Riffline.app pictures
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Riffline-ios-pictures
+          name: Riffline-ios-pictures-${{ matrix.mac }}
           path: pictures/
           if-no-files-found: ignore
           retention-days: 5
