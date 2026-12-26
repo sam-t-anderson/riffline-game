@@ -1,0 +1,84 @@
+# Builds the game for iPads and iPhones, its MIDI plugin included, and tries it in simulated ones. By hand only
+# (Actions > iOS app > Run workflow). The Xcode project stays attached to the run for a few days: to put the game on a
+# real iPad, open it on a Mac, choose your team and run it (docs/MOBILE.md).
+name: iOS app
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    name: The app, in a simulated iPad and iPhone
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - run: sw_vers && xcodebuild -version && xcrun simctl list devices available | grep -E "^--|iPad|iPhone" | head -40
+      - uses: actions/cache@v4
+        id: plugin
+        with:
+          path: godot/addons/riffline_midi/apple
+          key: midi-apple-${{ hashFiles('plugins/apple/**') }}
+      - name: The MIDI plugin
+        if: steps.plugin.outputs.cache-hit != 'true'
+        run: |
+          pipx install scons > /dev/null
+          bash plugins/apple/build.sh > plugin.txt 2>&1 || { grep -n -A8 "error" plugin.txt | head -80; tail -30 plugin.txt; exit 1; }
+          tail -3 plugin.txt
+      - uses: actions/cache@v4
+        id: template
+        with:
+          path: ~/Library/Application Support/Godot/export_templates/4.8.stable
+          key: godot-4.8-ios-template
+      - name: Download Godot 4.8 and its template for iOS
+        run: |
+          at=https://github.com/godotengine/godot/releases/download/4.8-stable
+          curl -fsSL -o godot.zip $at/Godot_v4.8-stable_macos.arm64.zip
+          echo "dfeed8673bc0795672fd895cec7ec0b0a7fe11185b1bff75cfe9883af6f1868a  godot.zip" | shasum -a 256 -c -
+          unzip -q godot.zip
+          to="$HOME/Library/Application Support/Godot/export_templates/4.8.stable"
+          if [ "${{ steps.template.outputs.cache-hit }}" != true ]; then
+            curl -fsSL -o templates.tpz $at/Godot_v4.8-stable_export_templates.tpz
+            echo "b8469c093e25fab3b78c8e3e12474cd962550116ba363eac7bb83adc9c730c78  templates.tpz" | shasum -a 256 -c -
+            mkdir -p "$to" && unzip -q -j templates.tpz templates/ios.zip templates/version.txt -d "$to" && rm templates.tpz
+          fi
+      - run: ./Godot.app/Contents/MacOS/Godot --headless --path godot --import > import.txt 2>&1 || { tail -40 import.txt; exit 1; }
+      - name: Make the Xcode project
+        run: |
+          mkdir -p build/ios-test
+          ./Godot.app/Contents/MacOS/Godot --headless --path godot --export-debug "iOS test" ../build/ios-test/Riffline.ipa > export.txt 2>&1 || { tail -60 export.txt; exit 1; }
+          grep -n -i "error\|warning" export.txt | head -20 || true
+          ls -la build/ios-test && du -sh build/ios-test && test -d build/ios-test/Riffline.xcodeproj
+          (cd build && ditto -c -k --sequesterRsrc --keepParent ios-test ../Riffline-xcode.zip) && ls -la Riffline-xcode.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Riffline-xcode
+          path: Riffline-xcode.zip
+          compression-level: 0
+          retention-days: 5
+      - name: Build it for real ones (unsigned) and for simulated ones
+        run: |
+          make() {  # sdk, destination
+            xcodebuild -project build/ios-test/Riffline.xcodeproj -scheme Riffline -configuration Debug -sdk "$1" -destination "$2" \
+              -derivedDataPath "$RUNNER_TEMP/xcode" CODE_SIGNING_ALLOWED=NO build > "$1.txt" 2>&1 || { grep -n -E "error:|Undefined|ld:" -A4 "$1.txt" | head -60; tail -20 "$1.txt"; exit 1; }
+            echo "$1: built"
+          }
+          make iphoneos "generic/platform=iOS"
+          make iphonesimulator "generic/platform=iOS Simulator"
+          ls "$RUNNER_TEMP/xcode/Build/Products"; du -sh "$RUNNER_TEMP"/xcode/Build/Products/*/Riffline.app
+      - name: Try it
+        run: bash scripts/try_ios.sh "$RUNNER_TEMP/xcode/Build/Products/Debug-iphonesimulator/Riffline.app" pictures
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Riffline-ios-pictures
+          path: pictures/
+          if-no-files-found: ignore
+          retention-days: 5

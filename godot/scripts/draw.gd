@@ -42,6 +42,9 @@ const Shapes := preload("res://scripts/shapes.gd")
 ## (see set_fallbacks). Only for such a language: a fallback font makes every line as tall as its own (Godot takes the
 ## tallest), and song names or lyrics in other alphabets are drawn by the system's fonts anyway.
 const NOTO := "res://assets/fonts/noto/%s-VF.ttf"
+## ◀ ▶ ⚠ from Noto Sans JP, with Barlow's line height. iPhones and iPads have these only as colour emoji, which Godot
+## doesn't draw: the buttons had gaps there. Everywhere else the system's fonts have them.
+const SYMBOLS := "res://assets/fonts/noto/Symbols-Bold.ttf"
 const WITH_WIDTH := ["NotoSans", "NotoSansArabic", "NotoSansHebrew", "NotoSansDevanagari", "NotoSansThai"]  ## (a width axis too)
 const FOR_LANGUAGE := {"ru": "NotoSans", "uk": "NotoSans", "be": "NotoSans", "bg": "NotoSans", "sr": "NotoSans", "mk": "NotoSans",
 	"kk": "NotoSans", "el": "NotoSans", "ar": "NotoSansArabic", "fa": "NotoSansArabic", "ur": "NotoSansArabic", "he": "NotoSansHebrew",
@@ -86,6 +89,8 @@ static func set_fallbacks(fonts: Dictionary, language: String) -> void:
 			if spec[3]:
 				heavier.variation_transform = Transform2D(Vector2(1.0, 0.0), Vector2(SLANT, 1.0), Vector2.ZERO)  # (y up in a font)
 			list.append(heavier)
+		if OS.get_name() == "iOS":
+			list.append(load(SYMBOLS))
 		spec[0].fallbacks = list
 
 

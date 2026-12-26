@@ -3,6 +3,7 @@
 extends RefCounted
 
 const Judge := preload("res://scripts/judge.gd")
+const SoundDelay := preload("res://scripts/sound_delay.gd")
 const Take := preload("res://scripts/take.gd")
 const UI := preload("res://scripts/ui.gd")
 
@@ -171,7 +172,7 @@ func replay(now: float) -> void:
 		var j: Array = take.judged[_next.x]
 		play.judge.replay(play.targets[j[1]], j[2], j[3])
 		_next.x += 1
-	var soon := now + AudioServer.get_output_latency() * float(play.main.transport.speed)  # pads sound as they're shown
+	var soon := now + SoundDelay.output() * float(play.main.transport.speed)  # pads sound as they're shown
 	while _next.y < take.notes.size() and take.notes[_next.y][0] <= soon:
 		var n: Array = take.notes[_next.y]
 		if typeof(n[1]) == TYPE_INT:

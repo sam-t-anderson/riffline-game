@@ -21,6 +21,7 @@ config/custom_user_dir_name="Riffline"
 [audio]
 
 driver/enable_input=true
+general/ios/session_category=2
 
 [display]
 
