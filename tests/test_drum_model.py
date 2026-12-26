@@ -67,3 +67,25 @@ def test_no_hi_hats_and_no_sound():
     assert _pieces(np.zeros(300 * dm.HOP, dtype=np.float32), kicks) == ["kick"]
     assert _pieces(np.zeros(dm.HOP, dtype=np.float32), _heard(0.3)[:20]) == []
     assert set(_pieces(np.zeros(8 * dm.SR, dtype=np.float32), _heard(0.3))) <= {"hihat", "ride"}  # (silence: no crash)
+
+
+def _frames(**pieces) -> np.ndarray:
+    """40 frames in which one hit (at frame 20) has these probabilities."""
+    prob = np.full((40, len(dm.CLASSES)), 0.001, dtype=np.float32)
+    for piece, p in pieces.items():
+        prob[20, dm.CLASSES.index(piece.replace("_", "-"))] = p
+    return prob
+
+
+def test_a_cymbal_that_could_be_any_is_the_likeliest():
+    prob = _frames(hihat=0.3, hihat_open=0.35, ride=0.3)
+    assert dm.pick_hits(prob, {}) == []
+    assert [piece for _, piece, _ in dm.pick_hits(dm.together(prob), {})] == ["hihat-open"]
+
+
+def test_sure_hits_stay_as_they_are_and_other_pieces_too():
+    prob = _frames(hihat=0.9, crash=0.8, kick=0.4, tom1=0.2)
+    told = dm.together(prob)
+    assert {piece for _, piece, _ in dm.pick_hits(told, {})} == {"hihat", "crash"}
+    assert told[20, dm.CLASSES.index("kick")] == prob[20, dm.CLASSES.index("kick")]
+    assert dm.together(prob[:3]).shape == (3, len(dm.CLASSES))  # (too short to have a passage)

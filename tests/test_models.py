@@ -153,4 +153,5 @@ def test_hi_hats_are_not_held_to_the_trained_threshold():
         pytest.skip("no drum model here")
     _, thresholds = drum_model._model()
     assert thresholds["hihat"] <= drum_model.HIHAT_THRESHOLD and thresholds["hihat-open"] <= drum_model.HIHAT_THRESHOLD
+    assert thresholds["ride"] <= drum_model.RIDE_THRESHOLD
     assert thresholds["kick"] > drum_model.HIHAT_THRESHOLD  # (the other pieces keep theirs)

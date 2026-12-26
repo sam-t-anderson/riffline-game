@@ -1,10 +1,12 @@
-"""Riffline's own drum detector: a small convolutional-recurrent network that reads the
-drum stem and marks, every 10 ms, where each of nine pieces is hit.
+"""Riffline's own drum detector: three small convolutional-recurrent networks that read the
+drum stem and mark, every 10 ms, where each of nine pieces is hit. What counts is the mean of
+the three: they were trained on different material and are wrong about different hits.
 
 Trained by scripts/train_drums.py on openly licensed data only: the Groove MIDI
-Dataset (Magenta, CC BY 4.0; real drummers on a Roland TD-11) and the same
-performances played through StemGMD's acoustic-kit single hits (CC BY 4.0). The
-weights (drums.pt, ~1 MB) ship with the engine under the project's MIT licence;
+Dataset (Magenta, CC BY 4.0; real drummers on a Roland TD-11), the same
+performances played through StemGMD's acoustic-kit single hits (CC BY 4.0), and
+songs made up from both with GuitarSet's guitars beside them (CC BY 4.0). The
+weights (drums.pt, ~2.5 MB) ship with the engine under the project's MIT licence;
 see docs/EVALUATION.md for the attributions and how it measures.
 """
 
@@ -36,7 +38,7 @@ def features(y: np.ndarray, sr: int = SR) -> np.ndarray:
     return np.log1p(100.0 * mel).T.astype(np.float32)
 
 
-def build_model():
+def build_model(width: float = 1.0):
     import torch
     from torch import nn
 
@@ -51,10 +53,11 @@ def build_model():
                                      nn.Conv2d(c_out, c_out, 3, padding=1), nn.BatchNorm2d(c_out), nn.ReLU(),
                                      nn.MaxPool2d((1, 3)), nn.Dropout(0.15))
 
-            self.conv = nn.Sequential(block(1, 16), block(16, 32), block(32, 48))
+            a, b, c, d = (round(n * width) for n in (16, 32, 48, 64))
+            self.conv = nn.Sequential(block(1, a), block(a, b), block(b, c))
             freq = n_mels // 27
-            self.gru = nn.GRU(48 * freq, 64, batch_first=True, bidirectional=True)
-            self.out = nn.Linear(128, n_classes)
+            self.gru = nn.GRU(c * freq, d, batch_first=True, bidirectional=True)
+            self.out = nn.Linear(2 * d, n_classes)
 
         def forward(self, x):  # x: (batch, frames, mels)
             h = self.conv(x.unsqueeze(1))  # (batch, ch, frames, freq)
@@ -77,9 +80,13 @@ def available() -> bool:
         return False
 
 
-HIHAT_THRESHOLD = 0.5
-"""The most a hi-hat's probability has to be. The training validation chose 0.7, on drum recordings; in full mixes
-the separated drums' hi-hats come out fainter. Real mixes do best at 0.5 (see docs/EVALUATION.md)."""
+HIHAT_THRESHOLD = 0.4
+"""The most a hi-hat's probability has to be. The training validation chose 0.55 and 0.6, on songs made up for it; in real
+mixes the separated drums' hi-hats come out fainter, and 0.4 does best (see docs/EVALUATION.md)."""
+RIDE_THRESHOLD = 0.35  # (the same for a ride: 0.6 was chosen)
+
+ALIKE = (("hihat", "hihat-open", "crash", "ride"), ("tom1", "tom2", "tom3"))
+"""Pieces that are easily taken for each other: whether one of them was hit is decided first, then which (`together`)."""
 
 RIDE_PASSAGE = 3.0  # seconds
 RIDE_LIKELY = -1.8
@@ -95,40 +102,57 @@ def _model():
     import torch
 
     saved = torch.load(str(WEIGHTS), map_location="cpu", weights_only=False)
-    model = build_model()
-    model.load_state_dict(saved["state_dict"])
-    model.eval()
+    several = []
+    for one in saved["models"]:
+        model = build_model(one["width"])
+        model.load_state_dict({k: v.float() if v.is_floating_point() else v for k, v in one["state_dict"].items()})
+        several.append(model.eval())
     thresholds = dict(saved.get("thresholds", {c: 0.5 for c in CLASSES}))
-    for piece in ("hihat", "hihat-open"):
-        thresholds[piece] = min(thresholds.get(piece, 0.5), HIHAT_THRESHOLD)
-    return model, thresholds
+    for piece, most in (("hihat", HIHAT_THRESHOLD), ("hihat-open", HIHAT_THRESHOLD), ("ride", RIDE_THRESHOLD)):
+        thresholds[piece] = min(thresholds.get(piece, 0.5), most)
+    return torch.nn.ModuleList(several), thresholds
 
 
 def activations(y: np.ndarray, sr: int, chunk: int = 3000) -> np.ndarray:
-    """Per-frame hit probabilities, shape (frames, classes)."""
+    """Per-frame hit probabilities, shape (frames, classes): the mean of the networks'."""
     import torch
 
     feats = features(y, sr)
 
     def listen(device: str) -> list[np.ndarray]:
         out = []
-        model, _ = _model()
+        several, _ = _model()
         try:
-            model.to(device)
+            several.to(device)
             with torch.no_grad():
                 for start in range(0, len(feats), chunk):
                     # Overlap chunks by 100 frames so the recurrent layer has context at the joins.
                     lo = max(0, start - 100)
                     seg = torch.from_numpy(feats[lo: start + chunk]).unsqueeze(0).to(device)
-                    prob = torch.sigmoid(model(seg))[0].cpu().numpy()
+                    prob = torch.stack([torch.sigmoid(model(seg))[0] for model in several]).mean(0).cpu().numpy()
                     out.append(prob[start - lo:])
-            model.to("cpu")
+            several.to("cpu")
         except Exception:
             _model.cache_clear()  # (it may be stuck on a card that's gone: the next try reads it anew)
             raise
         return out
     out = on_best(listen, "hearing the drums")
     return np.concatenate(out) if out else np.zeros((0, len(CLASSES)), dtype=np.float32)
+
+
+def together(prob: np.ndarray) -> np.ndarray:
+    """In each group of `ALIKE`, the likeliest piece gets the probability that any of them was hit. A cymbal that could
+    be a closed hi-hat, an open one or a ride is a hit all the same, though none of the three is likely on its own."""
+    if len(prob) < 5:
+        return prob
+    prob = prob.copy()
+    for group in ALIKE:
+        at = [CLASSES.index(c) for c in group]
+        p = prob[:, at]
+        around = np.stack([np.convolve(p[:, k], np.ones(5) / 5, mode="same") for k in range(len(at))], axis=1)
+        p[np.arange(len(p)), around.argmax(axis=1)] = 1.0 - np.prod(1.0 - p, axis=1)
+        prob[:, at] = p
+    return prob
 
 
 def pick_hits(prob: np.ndarray, thresholds: dict[str, float]) -> list[tuple[float, str, float]]:
@@ -208,4 +232,4 @@ def detect(y: np.ndarray, sr: int) -> list[tuple[float, str, float]]:
         y = librosa.resample(y, orig_sr=sr, target_sr=SR)
     _, thresholds = _model()
     prob = activations(y, SR)
-    return tell_rides(y, prob, pick_hits(prob, thresholds))
+    return tell_rides(y, prob, pick_hits(together(prob), thresholds))
