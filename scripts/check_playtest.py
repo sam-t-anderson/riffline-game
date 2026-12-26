@@ -14,8 +14,9 @@ Rules, per instrument:
   silent   nobody plays (but the song may come out of loudspeakers): at most one note in ten counts
 
 --slow, for a simulated phone: where the game gets under 20 pictures a second, the bot's own notes are too late to
-judge anything by, so a good run only has to have a third of them recognised. Its sound has gaps as well: where it's
-fast enough, a good run of a heard instrument needs 80%. Everything else counts as usual.
+judge anything by, so a good run only has to have a third of them recognised. Its sound has gaps as well, and
+after each one the note that sounds seems to start again: where it's fast enough, a good run of a heard instrument
+needs 80%, with at most two skipped or wrong notes credited. Everything else counts as usual.
 """
 from __future__ import annotations
 
@@ -69,7 +70,7 @@ def problems(report: dict, slow: bool = False) -> list[str]:
         elif skill == "good":
             if r["recognised_%"] < (80.0 if name.endswith("-late") or (slow and heard) else 90.0):  # (a few notes go by before it's known how late)
                 out.append(f"{key}: only {r['recognised_%']}% recognised")
-            if credited > (2 if name.endswith("-late") else 1):  # (until it's known how late, a voice sounds into the next note)
+            if credited > (2 if name.endswith("-late") or (slow and heard) else 1):  # (until it's known how late, a voice sounds into the next note)
                 out.append(f"{key}: {credited} skipped or wrong notes were counted as hits")
             timing = r.get("timing_ms", {})
             if name.endswith("-late") and timing.get("n", 0) >= 10 and abs(timing["mean"]) > 40.0:

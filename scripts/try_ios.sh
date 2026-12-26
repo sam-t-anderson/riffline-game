@@ -46,8 +46,9 @@ newest = max(f[0] for f in found); print(next(f[2] for f in found if f[0] == new
   xcrun simctl launch "$sim" "$id" --accessibility disabled > /dev/null; sleep 12  # as a player starts it, but for that
   xcrun simctl io "$sim" screenshot "$to/opens.png" > /dev/null 2>&1; xcrun simctl terminate "$sim" "$id" || { echo "FAIL opens: it closed"; failed=1; }
   files="$(xcrun simctl get_app_container "$sim" "$id" data)/Documents"
-  perl -e 'alarm 200; exec @ARGV' xcrun simctl spawn "$sim" "$piano" > "$to/piano.txt" 2>&1 & local playing=$!
-  sleep 2; run checks-itself 180 "$files/check.json" --self-check=user://check.json --self-check-midi --self-check-undrawn
+  perl -e 'alarm 280; exec @ARGV' xcrun simctl spawn "$sim" "$piano" > "$to/piano.txt" 2>&1 & local playing=$!
+  for i in $(seq 1 80); do grep -q "^client" "$to/piano.txt" && break; sleep 1; done
+  run checks-itself 180 "$files/check.json" --self-check=user://check.json --self-check-midi --self-check-undrawn
   kill $playing 2> /dev/null; wait $playing 2> /dev/null; sort "$to/piano.txt" | uniq -c | head
   grep -q "lights: f0 00 20 29 02 0d 0e 01 f7" "$to/piano.txt" || { echo "FAIL: the Launchpad got no lights"; failed=1; }
   cp "$files/check.json" "$to/" && /usr/bin/python3 - "$to/check.json" <<'P' || { failed=1; tail -40 "$to/checks-itself-log.txt"; }

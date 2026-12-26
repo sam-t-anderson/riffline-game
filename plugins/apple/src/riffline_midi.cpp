@@ -5,6 +5,7 @@
 #include <godot_cpp/core/class_db.hpp>
 
 #include <TargetConditionals.h>
+#include <cmath>
 
 #import <CoreMIDI/CoreMIDI.h>
 #if TARGET_OS_IPHONE
@@ -40,20 +41,22 @@ RifflineMidi::~RifflineMidi() {
 }
 
 void RifflineMidi::start() {
-	if (started) {
+	const double now = CFAbsoluteTimeGetCurrent();
+	if (port || std::abs(now - tried) < 5.0) {
 		return;
 	}
-	started = true;
+	tried = now;
 	RifflineMidi *self = this;
 
 	// Devices plugged in or out: reconnect and tell the game.
-	OSStatus status = MIDIClientCreateWithBlock(CFSTR("Riffline"), &client, ^(const MIDINotification *message) {
+	OSStatus status = client ? noErr : MIDIClientCreateWithBlock(CFSTR("Riffline"), &client, ^(const MIDINotification *message) {
 		if (message->messageID == kMIDIMsgSetupChanged) {
 			self->call_deferred("_connect_sources");
 			self->call_deferred("emit_signal", "devices_changed");
 		}
 	});
 	if (status != noErr) {
+		client = 0;
 		return;
 	}
 
@@ -70,6 +73,7 @@ void RifflineMidi::start() {
 				}
 			});
 	if (status != noErr) {
+		port = 0;
 		return;
 	}
 	connect_sources();
@@ -144,7 +148,8 @@ bool RifflineMidi::send_to(const String &match, const PackedByteArray &data) {
 	return packet != nullptr && MIDISend(out_port, chosen, list) == noErr;
 }
 
-PackedStringArray RifflineMidi::get_devices() const {
+PackedStringArray RifflineMidi::get_devices() {
+	start();
 	PackedStringArray found;
 	const ItemCount count = MIDIGetNumberOfSources();
 	for (ItemCount i = 0; i < count; i++) {

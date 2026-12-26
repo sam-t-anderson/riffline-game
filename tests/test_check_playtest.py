@@ -24,3 +24,7 @@ def test_only_a_simulated_phone_may_be_too_slow_to_judge():
 def test_a_simulated_phones_sound_has_gaps():
     sung = {"vocals/good": _report(85.0, 16.7)["drums/good"]}
     assert check_playtest.problems(sung, slow=True) == [] and len(check_playtest.problems(sung)) == 1
+    for credited, fine in ((2, True), (3, False)):
+        plucked = {"guitar/good": _report(95.0, 40.0, credited)["drums/good"]}
+        assert (check_playtest.problems(plucked, slow=True) == []) == fine
+        assert len(check_playtest.problems(plucked)) == 1

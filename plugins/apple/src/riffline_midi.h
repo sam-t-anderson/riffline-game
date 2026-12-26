@@ -25,9 +25,10 @@ public:
 	RifflineMidi() = default;
 	~RifflineMidi();
 
-	// Opens a CoreMIDI client and listens to every source, including ones plugged in later.
+	// Opens a CoreMIDI client and listens to every source, including ones plugged in later. The system's MIDI service can
+	// be slow to start: get_devices() then tries again, every few seconds at most.
 	void start();
-	PackedStringArray get_devices() const;
+	PackedStringArray get_devices();
 	// Sends whole MIDI messages to the first destination whose name contains one of the
 	// |-separated words in `match` (case ignored). False if there's none.
 	bool send_to(const String &match, const PackedByteArray &data);
@@ -49,7 +50,7 @@ private:
 	std::uint32_t client = 0; // MIDIClientRef
 	std::uint32_t port = 0; // MIDIPortRef
 	std::uint32_t out_port = 0; // MIDIPortRef for sending
-	bool started = false;
+	double tried = -1e9; // when it was last tried, in seconds
 };
 
 } // namespace godot
