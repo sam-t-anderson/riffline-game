@@ -177,18 +177,30 @@ func _on_a_phone(midi: bool) -> void:
 	main.show_menu()
 	check("MIDI", main.input_hub.midi_available(), "" if main.input_hub.midi_available() else "the plugin isn't in this build, or the phone has no MIDI")
 	if midi:
+		# A Launchpad sends its pads only once it's in Programmer mode (as the pads' screen puts it). Green: press now.
+		var lights := LedOut.new()
+		add_child(lights)
+		var lit := false
+		var green := []
+		green.resize(64)
+		green.fill(Color.GREEN)
 		var heard := []
 		main.input_hub.note.connect(func(note, velocity, on, _at, source): heard.append([note, snappedf(velocity, 0.01), on, source]))
 		var until := Time.get_ticks_msec() + MIDI_SECONDS * 1000.0
+		var look := 0
 		while heard.size() < 4 and Time.get_ticks_msec() < until:
+			if not lit and Time.get_ticks_msec() >= look:  # (the phone's list of devices can take a few seconds)
+				look = Time.get_ticks_msec() + 500
+				lit = lights.start([], main.input_hub.devices(), main.input_hub.midi_plugin())
+				if lit:
+					lights.show(green)
 			await get_tree().process_frame
 		check("a note from a MIDI device", heard.any(func(n): return n[2] and n[1] > 0.0) and heard.any(func(n): return not n[2]), str(heard.slice(0, 4)))
 		var names: PackedStringArray = main.input_hub.devices()
 		check("the MIDI devices' names", not names.is_empty(), ", ".join(names))
 		check("...and which one a note came from", heard.all(func(n): return n[3].get_slice("|", 1) in names), "")
-		var lights := LedOut.new()
-		add_child(lights)
-		check("a Launchpad's lights", lights.start([], names, main.input_hub.midi_plugin()), lights.protocol)
+		if not LedOut.detect(names).is_empty():  # (a keyboard or drum kit has none)
+			check("a Launchpad's lights", lit or lights.start([], names, main.input_hub.midi_plugin()), lights.protocol)
 		lights.stop()
 	main.live_audio.start()  # (the first time, the phone asks the player: scripts/try_android.sh says yes)
 	var asked: bool = main.live_audio._asked
