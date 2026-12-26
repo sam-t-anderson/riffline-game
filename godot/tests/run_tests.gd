@@ -2705,6 +2705,9 @@ func test_safe_files() -> void:
 	var near: Array = load("res://scripts/song_share.gd").Finder.neighbours(["192.168.1.20", "192.168.1.21", "10.0.0.5"])
 	check(near.size() == 252 + 253 and "192.168.1.1" in near and "10.0.0.254" in near and not "192.168.1.20" in near and not "192.168.1.255" in near,
 		"an iPad asks every other address of its own networks for a computer, once each")
+	var places := [{"name": "en0", "addresses": ["fe80::1", "192.168.1.20"]}, {"name": "pdp_ip0", "addresses": ["10.44.3.2"]}, {"name": "bridge100", "addresses": ["172.20.10.1"]}]
+	check(load("res://scripts/song_share.gd").Finder.at_home(["192.168.1.20", "10.44.3.2", "172.20.10.1"], places) == ["192.168.1.20", "172.20.10.1"],
+		"...but nobody on an iPhone's mobile network")
 	var SoundDelay := load("res://scripts/sound_delay.gd")
 	check(SoundDelay.output() == AudioServer.get_output_latency() and SoundDelay.input() == AudioServer.get_output_latency(),
 		"how late sound is: Godot's own word for it, except on iPhones and iPads")

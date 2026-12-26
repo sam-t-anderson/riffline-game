@@ -203,6 +203,11 @@ class Finder:
 					out.append(other)
 		return out
 
+	static func at_home(own: Array, interfaces: Array) -> Array:
+		## Those of `own` that are on Wi-Fi, a cable or its own hotspot. An iPhone also has one on its mobile network, where the
+		## neighbours are strangers.
+		return own.filter(func(ip): return interfaces.any(func(i): return (i["name"].begins_with("en") or i["name"].begins_with("bridge")) and ip in i["addresses"]))
+
 	func start(seconds := 2.0, target := EVERYONE) -> void:
 		found.clear()
 		_to_ask.clear()
@@ -210,7 +215,7 @@ class Finder:
 		_udp.set_broadcast_enabled(true)
 		_udp.bind(0)
 		if target == EVERYONE and OS.get_name() == "iOS":
-			var others := neighbours(load("res://scripts/song_share.gd").local_addresses())
+			var others := neighbours(at_home(load("res://scripts/song_share.gd").local_addresses(), IP.get_local_interfaces()))
 			for i in ROUNDS:
 				_to_ask.append_array(others)
 			seconds = maxf(seconds, 4.0)
