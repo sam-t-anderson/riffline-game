@@ -19,3 +19,8 @@ def test_only_a_simulated_phone_may_be_too_slow_to_judge():
     assert check_playtest.problems(late, slow=True) == []
     assert len(check_playtest.problems(_report(70.0, 16.7), slow=True)) == 1  # quick enough: held to the usual
     assert len(check_playtest.problems(_report(20.0, 160.0), slow=True)) == 1  # not understood at all
+
+
+def test_a_simulated_phones_sound_has_gaps():
+    sung = {"vocals/good": _report(85.0, 16.7)["drums/good"]}
+    assert check_playtest.problems(sung, slow=True) == [] and len(check_playtest.problems(sung)) == 1
