@@ -60,7 +60,8 @@ for the first three test songs.
 round, each kept only because it scored better: Beat This! (beats and downbeats, MIT),
 lv-chordia (chords, MIT), Transkun (piano, MIT), pyin for bass, tuned basic-pitch settings
 for guitar, and our own drum model (trained on the Groove MIDI Dataset and StemGMD single
-hits, both CC BY 4.0; `scripts/train_drums.py`). F-measures in %.
+hits, both CC BY 4.0; `scripts/train_drums.py`; trained again since, see "The drum detector trained again"
+below). F-measures in %.
 
 | Dataset (recordings) | Beats | Downbeats | Chords (maj/min) | Notes |
 |---|---|---|---|---|
@@ -136,6 +137,42 @@ for a ride, the hi-hats there are one. F1 within 50 ms, from the drums separated
   crashes and not kept: weighing the model's own answers with how a hit rings on and how loud it is (no better than the
   model alone), and settling crash against ride over a passage, as for hi-hats (crash F1 on BabySlakh 23.5 → 23.8 at best,
   STAR's 66.7 unchanged).
+
+### The drum detector trained again (December 2026)
+
+What the detector hears in a game are drums that were separated from a full song, and it had learned from drums alone.
+Its training data has next to no crashes either: the Groove MIDI drummers hit one in 500 hits. So their performances now
+also play in made-up songs (`scripts/drum_mixes.py`): crashes added where a drummer would hit one, StemGMD's acoustic kits,
+GuitarSet's guitars and a made-up bass and keys beside them, and the drums separated again by Demucs. Two more networks
+learned from those, and the detector is the mean of the three, today's older one included: they are wrong about
+different hits. What's easily confused is now decided in two steps: whether any cymbal (or any tom) was hit, then which.
+
+F1 within 50 ms, mean over the songs that have the piece, from the drums separated out of each mix. None of these songs
+were trained on:
+
+| | STAR (4) | Tiny AAM (19) | BabySlakh (20) | all songs | all hits together |
+|---|---|---|---|---|---|
+| Kick | 97.9 → 98.6 | 96.4 → 97.5 | 89.4 → 90.3 | 93.3 → 94.3 | 91.4 → 92.3 |
+| Snare | 80.9 → 89.1 | 88.5 → 91.2 | 76.8 → 81.1 | 82.3 → 86.3 | 81.9 → 85.9 |
+| Hi-hat | 81.5 → 84.1 | 79.9 → 82.3 | 56.9 → 61.8 | 69.4 → 73.0 | 71.1 → 76.7 |
+| Toms | 51.5 → 79.0 | 72.9 → 84.9 | 29.8 → 39.6 | 52.0 → 64.4 | 51.0 → 57.1 |
+| Cymbals (crash or ride) | 59.1 → 70.2 | 47.0 → 72.0 | 17.1 → 23.3 | 31.5 → 45.6 | 38.3 → 53.8 |
+| Crash | 66.7 → 80.0 (one song, 3 hits) | | 23.5 → 26.8 | 25.5 → 29.4 | 21.6 → 24.5 |
+| Ride | 51.9 → 43.0 (one song, 41 hits) | 41.8 → 63.8 | 6.4 → 26.9 | 27.0 → 47.3 | 37.6 → 64.6 |
+
+* **Not every song gained.** Snares got better in 25 songs and worse in 6, toms 26 and 6, cymbals 24 and 8, crashes 10
+  and 5, hi-hats 22 and 1, rides 21 and 1. The one real mix with a ride in it finds as many of its ride hits as before, and
+  has more that nobody played.
+* **Crashes are still the weakest piece.** In BabySlakh, 18 of 100 are found (14 before) and 37 of 100 heard are right (50
+  before). Its cymbals are a sampler's, in recordings without anything over 8 kHz, where a crash looks much like any
+  other noise.
+* **How sure this is.** Which networks to join, the two-step decision and the limits for hi-hats (0.4) and rides (0.35)
+  were chosen with these songs in view; the other limits come from the training's own validation songs. With only the
+  validation's limits (0.55 and 0.6), hi-hats over all songs come to 69.1 and rides to 43.4: BabySlakh's hi-hats fall to
+  51.6 and Tiny AAM's rise to 84.1.
+* **One network alone wasn't better everywhere.** The first new one lost snares on Tiny AAM and hi-hats and crashes on
+  BabySlakh against the old one: its crashes always came with a kick and its songs were 10 to 20 dB louder than separated
+  drums are. The third learned from quieter and duller songs with crashes that come alone.
 
 ### Guitar and keys in full mixes (December 2026)
 

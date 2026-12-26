@@ -119,10 +119,11 @@ static func _ears() -> String:
 
 
 static func _drums() -> String:
-	return (Words.t("The analyser's own drum detector learned from two collections of recordings, both shared under the Creative "
+	return (Words.t("The analyser's own drum detector learned from three collections of recordings, all shared under the Creative "
 		+ "Commons Attribution 4.0 licence (creativecommons.org/licenses/by/4.0):\n\n"
 		+ "Groove MIDI Dataset, by Jon Gillick and others at Google Magenta\n"
-		+ "StemGMD single hits, by Alessandro Ilario Mezza and others\n\n"
+		+ "StemGMD single hits, by Alessandro Ilario Mezza and others\n"
+		+ "GuitarSet, by Qingyang Xi and others\n\n"
 		+ "The recordings themselves aren't in the game."))
 
 

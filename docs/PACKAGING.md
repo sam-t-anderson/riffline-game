@@ -239,6 +239,6 @@ without chords, because without its weights lv-chordia runs on untrained network
 instead of failing.
 
 The drum model (`src/riffline/engine/drums.pt`, made by `scripts/train_drums.py`)
-was trained on the Groove MIDI Dataset (Gillick et al., Google Magenta) and the
-StemGMD single hits (Mezza et al.), both CC BY 4.0: keep this attribution in the
-credits of any build that ships it.
+was trained on the Groove MIDI Dataset (Gillick et al., Google Magenta), the
+StemGMD single hits (Mezza et al.) and GuitarSet (Xi et al.), all CC BY 4.0: keep
+this attribution in the credits of any build that ships it.
