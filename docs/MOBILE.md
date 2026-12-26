@@ -103,6 +103,20 @@ To build it on your own computer: `gradle installToGodot` in `plugins/android`, 
 Android Build Template, and export the preset "Android test". The preset "Android" makes the bundle (AAB) that Google
 Play wants, which needs a key of your own.
 
+## An iPad or iPhone build to try
+
+`.github/workflows/ios.yml` (Actions > iOS app > Run workflow) builds the app with its MIDI plugin on one of GitHub's
+Macs, tries it in a simulated iPad and iPhone (`scripts/try_ios.sh`: its own check, a make-believe MIDI keyboard and
+Launchpad, the test bot, every screen) and attaches the Xcode project to the run for a few days as `Riffline-xcode`.
+
+To put it on a real one you need a Mac with Xcode and an Apple account; a free one will do, but then the app stops
+opening after 7 days. Open `Riffline.xcodeproj`, choose your team under Signing & Capabilities, connect the iPad or
+iPhone, choose it at the top and press Run. The first time, the device wants Developer Mode switched on (Settings >
+Privacy & Security) and the developer trusted (Settings > General > VPN & Device Management).
+
+To make the project on your own Mac: `bash plugins/apple/build.sh`, then export the preset "iOS test" from Godot. It
+has an app id of its own (`org.riffline.game.test`), so it can stand beside the real one.
+
 ## How the MIDI plugin is tested
 
 Status: the game's side is tested against a stand-in plugin with the same
