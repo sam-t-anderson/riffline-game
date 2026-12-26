@@ -81,7 +81,7 @@ static func _source(channel: int, device: String) -> String:
 
 func tells_apart() -> bool:
 	## Whether a note says which device and channel it came from.
-	return not plugin_midi or OS.has_feature("android")
+	return not plugin_midi or OS.has_feature("mobile")
 
 
 func devices() -> PackedStringArray:

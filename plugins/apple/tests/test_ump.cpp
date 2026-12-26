@@ -8,15 +8,16 @@ struct Event {
 	bool on;
 	int note;
 	int velocity;
-	bool operator==(const Event &o) const { return on == o.on && note == o.note && velocity == o.velocity; }
+	int channel = 1;
+	bool operator==(const Event &o) const { return on == o.on && note == o.note && velocity == o.velocity && channel == o.channel; }
 };
 
 static int failures = 0;
 
 static std::vector<Event> parse(const std::vector<std::uint32_t> &words) {
 	std::vector<Event> events;
-	riffline::parse_ump(words.data(), words.size(), [&](bool on, int note, int velocity) {
-		events.push_back({ on, note, velocity });
+	riffline::parse_ump(words.data(), words.size(), [&](bool on, int note, int velocity, int channel) {
+		events.push_back({ on, note, velocity, channel });
 	});
 	return events;
 }
@@ -28,7 +29,7 @@ static void expect(const char *name, const std::vector<Event> &got, const std::v
 	failures++;
 	std::printf("FAIL %s: got %zu events\n", name, got.size());
 	for (const Event &e : got) {
-		std::printf("  %s %d %d\n", e.on ? "on" : "off", e.note, e.velocity);
+		std::printf("  %s %d %d, channel %d\n", e.on ? "on" : "off", e.note, e.velocity, e.channel);
 	}
 }
 
@@ -40,7 +41,7 @@ static std::uint32_t m1(int group, int status, int data1, int data2) {
 
 int main() {
 	expect("note on/off", parse({ m1(0, 0x90, 60, 100), m1(0, 0x80, 60, 0) }), { { true, 60, 100 }, { false, 60, 0 } });
-	expect("any channel and group", parse({ m1(3, 0x99, 36, 127) }), { { true, 36, 127 } });
+	expect("any channel and group", parse({ m1(3, 0x99, 36, 127) }), { { true, 36, 127, 10 } });
 	expect("velocity 0 is off", parse({ m1(0, 0x90, 64, 0) }), { { false, 64, 0 } });
 	// Utility (type 0), system real-time (type 1) and a 2-word SysEx7 (type 3) are skipped.
 	expect("skips other messages",

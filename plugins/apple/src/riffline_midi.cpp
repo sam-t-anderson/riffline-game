@@ -18,8 +18,12 @@ void RifflineMidi::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("send_to", "match", "data"), &RifflineMidi::send_to);
 	ClassDB::bind_method(D_METHOD("get_output_delay"), &RifflineMidi::get_output_delay);
 	ClassDB::bind_method(D_METHOD("get_input_delay"), &RifflineMidi::get_input_delay);
-	ADD_SIGNAL(MethodInfo("note_on", PropertyInfo(Variant::INT, "midi"), PropertyInfo(Variant::INT, "velocity")));
-	ADD_SIGNAL(MethodInfo("note_off", PropertyInfo(Variant::INT, "midi")));
+	ClassDB::bind_method(D_METHOD("_connect_sources"), &RifflineMidi::connect_sources);
+	ClassDB::bind_method(D_METHOD("_tell", "on", "note", "velocity", "channel", "source"), &RifflineMidi::tell);
+	ADD_SIGNAL(MethodInfo("note_on", PropertyInfo(Variant::INT, "midi"), PropertyInfo(Variant::INT, "velocity"),
+			PropertyInfo(Variant::INT, "channel"), PropertyInfo(Variant::STRING, "device")));
+	ADD_SIGNAL(MethodInfo("note_off", PropertyInfo(Variant::INT, "midi"), PropertyInfo(Variant::INT, "channel"),
+			PropertyInfo(Variant::STRING, "device")));
 	ADD_SIGNAL(MethodInfo("devices_changed"));
 }
 
@@ -45,7 +49,7 @@ void RifflineMidi::start() {
 	// Devices plugged in or out: reconnect and tell the game.
 	OSStatus status = MIDIClientCreateWithBlock(CFSTR("Riffline"), &client, ^(const MIDINotification *message) {
 		if (message->messageID == kMIDIMsgSetupChanged) {
-			self->connect_sources();
+			self->call_deferred("_connect_sources");
 			self->call_deferred("emit_signal", "devices_changed");
 		}
 	});
@@ -55,16 +59,12 @@ void RifflineMidi::start() {
 
 	// MIDI 1.0 protocol: CoreMIDI hands us type-2 UMP words whatever the device speaks.
 	status = MIDIInputPortCreateWithProtocol(client, CFSTR("Riffline input"), kMIDIProtocol_1_0, &port,
-			^(const MIDIEventList *list, void *) {
+			^(const MIDIEventList *list, void *source) {
 				const MIDIEventPacket *packet = &list->packet[0];
 				for (UInt32 i = 0; i < list->numPackets; i++) {
-					riffline::parse_ump(packet->words, packet->wordCount, [self](bool on, int note, int velocity) {
+					riffline::parse_ump(packet->words, packet->wordCount, [self, source](bool on, int note, int velocity, int channel) {
 						// CoreMIDI's thread -> Godot's main thread.
-						if (on) {
-							self->call_deferred("emit_signal", "note_on", note, velocity);
-						} else {
-							self->call_deferred("emit_signal", "note_off", note);
-						}
+						self->call_deferred("_tell", on, note, velocity, channel, static_cast<int64_t>(reinterpret_cast<intptr_t>(source)));
 					});
 					packet = MIDIEventPacketNext(packet);
 				}
@@ -73,18 +73,6 @@ void RifflineMidi::start() {
 		return;
 	}
 	connect_sources();
-}
-
-void RifflineMidi::connect_sources() {
-	if (!port) {
-		return;
-	}
-	const ItemCount count = MIDIGetNumberOfSources();
-	for (ItemCount i = 0; i < count; i++) {
-		MIDIEndpointRef source = MIDIGetSource(i);
-		MIDIPortDisconnectSource(port, source); // no-op if not connected; avoids double delivery
-		MIDIPortConnectSource(port, source, nullptr);
-	}
 }
 
 static String display_name(MIDIObjectRef object) {
@@ -96,6 +84,28 @@ static String display_name(MIDIObjectRef object) {
 	String out = CFStringGetCString(name, buffer, sizeof(buffer), kCFStringEncodingUTF8) ? String::utf8(buffer) : String();
 	CFRelease(name);
 	return out;
+}
+
+void RifflineMidi::tell(bool on, int note, int velocity, int channel, int64_t source) {
+	const String device = names.has(source) ? names[source] : String();
+	if (on) {
+		emit_signal("note_on", note, velocity, channel, device);
+	} else {
+		emit_signal("note_off", note, channel, device);
+	}
+}
+
+void RifflineMidi::connect_sources() {
+	if (!port) {
+		return;
+	}
+	const ItemCount count = MIDIGetNumberOfSources();
+	for (ItemCount i = 0; i < count; i++) {
+		MIDIEndpointRef source = MIDIGetSource(i);
+		MIDIPortDisconnectSource(port, source); // no-op if not connected; avoids double delivery
+		names[source] = display_name(source); // (as get_devices gives it)
+		MIDIPortConnectSource(port, source, reinterpret_cast<void *>(static_cast<intptr_t>(source)));
+	}
 }
 
 bool RifflineMidi::send_to(const String &match, const PackedByteArray &data) {
@@ -135,20 +145,15 @@ bool RifflineMidi::send_to(const String &match, const PackedByteArray &data) {
 }
 
 PackedStringArray RifflineMidi::get_devices() const {
-	PackedStringArray names;
+	PackedStringArray found;
 	const ItemCount count = MIDIGetNumberOfSources();
 	for (ItemCount i = 0; i < count; i++) {
-		CFStringRef name = nullptr;
-		if (MIDIObjectGetStringProperty(MIDIGetSource(i), kMIDIPropertyDisplayName, &name) != noErr || !name) {
-			continue;
+		const String name = display_name(MIDIGetSource(i));
+		if (!name.is_empty()) {
+			found.push_back(name);
 		}
-		char buffer[256];
-		if (CFStringGetCString(name, buffer, sizeof(buffer), kCFStringEncodingUTF8)) {
-			names.push_back(String::utf8(buffer));
-		}
-		CFRelease(name);
 	}
-	return names;
+	return found;
 }
 
 double RifflineMidi::get_output_delay() const {
