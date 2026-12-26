@@ -149,15 +149,11 @@ func show_card() -> void:
 		tuner.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tuner.custom_minimum_size = Vector2(0, 220)
 		box.add_child(tuner)
-	var spacer := Control.new()
-	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	box.add_child(spacer)
 	var row := _step_buttons(true)
 	var quit := UI.button(tr("Quit lesson"), play._quit, false, Vector2(140, 40))
 	row.add_child(quit)
 	row.move_child(quit, 0)
-	box.add_child(row)
-	play._open_overlay(box)
+	play._open_overlay(box, true, row)  # (below the scrolling part: on a phone, the focus on Finish would scroll the title away)
 
 
 func _set_listening(on: bool) -> void:
