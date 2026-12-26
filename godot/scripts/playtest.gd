@@ -372,10 +372,23 @@ func _band(instruments: PackedStringArray) -> void:
 	## Band mode: each player plays perfectly on their own (bot) input, except their first six
 	## notes, which come from an input no player listens to: those must not count. (Not from
 	## another player's input: a pads player's notes are real drum notes on a drummer's input.)
+	## "guitar-buttons", "bass-buttons" and "drums-controller" are game controllers, one each; there's one more guitar
+	## that nobody plays, for the wrong notes.
 	var song := Songs.load_song("res://songs/demo", "builtin")
 	var setup := []
-	for i in instruments.size():
-		setup.append({"play_as": instruments[i], "difficulty": 4, "input": "bot:%d" % (i + 1)})
+	var known := {}
+	Controllers.pretend = {}
+	for i in instruments.size() + 1:
+		var name: String = instruments[i] if i < instruments.size() else "guitar-buttons"
+		var input := "bot:%d" % (i + 1)
+		if name.ends_with("-buttons") or name == "drums-controller":
+			var id := "Bot %d" % (i + 1)
+			Controllers.pretend[CONTROLLER + i] = id
+			known[id] = {"name": id, "kind": "guitar", "map": GUITAR_CONTROLLER} if name != "drums-controller" else {"name": id, "kind": "drums", "map": KIT_CONTROLLER}
+			input = "guitar:" + id if name != "drums-controller" else "controller"
+		if i < instruments.size():
+			setup.append({"play_as": name.get_slice("-", 0), "difficulty": 4, "input": input})
+	main.settings.data["controllers"] = known
 	var band: Control = main.show_band(song, setup)
 	for i in 3:
 		await get_tree().process_frame
@@ -385,6 +398,9 @@ func _band(instruments: PackedStringArray) -> void:
 		var wrong := "Bot%d" % (band.players.size() + 1)  # nobody's input
 		for k in p["targets"].size():
 			var t: Dictionary = p["targets"][k]
+			if p["buttons"]:
+				events.append([float(t["t"]), t, CONTROLLER + (band.players.size() if k < 6 else i), k <= 6 or not t.has("tap") or k % 2 == 0])
+				continue
 			for part in t["parts"]:
 				var midi: int
 				if p.has("kit"):
@@ -393,6 +409,9 @@ func _band(instruments: PackedStringArray) -> void:
 					midi = int(main.settings.data["drum_map"][part["lane"]][0])
 				else:
 					midi = int(part["midi"])
+				if p["input"] == "controller" and k >= 6:
+					events.append([float(t["t"]), part["lane"], CONTROLLER + i, true])
+					continue
 				# The first six come only from another player's input: they must be missed.
 				events.append([float(t["t"]), midi, wrong if k < 6 else "Bot%d" % (i + 1)])
 	events.sort_custom(func(a, b): return a[0] < b[0])
@@ -403,8 +422,14 @@ func _band(instruments: PackedStringArray) -> void:
 		var now: float = main.transport.now()
 		started = started or main.transport.playing
 		while next < events.size() and events[next][0] <= now:
-			main.input_hub.inject(events[next][1], true, events[next][2])
+			var e: Array = events[next]
 			next += 1
+			if e[1] is Dictionary:
+				_strum(e[2], e[1]["parts"].map(func(p): return p["lane"]), e[3])
+			elif e[1] is String:
+				_hit_kit(e[2], e[1])
+			else:
+				main.input_hub.inject(e[1], true, e[2])
 		if _shot_dir != "" and now > 12.0 and not band.has_meta("shot"):
 			band.set_meta("shot", true)
 			get_viewport().get_texture().get_image().save_png(_shot_dir.path_join("playtest-band.png"))
@@ -597,13 +622,31 @@ func _hold_controller(map: Dictionary) -> void:
 	Instruments.own_kind = main.settings.data["own_instrument"].duplicate()
 
 
-func _joy(index: int, down: bool) -> void:
+func _joy(index: int, down: bool, device := CONTROLLER) -> void:
 	var event := InputEventJoypadButton.new()
-	event.device = CONTROLLER
+	event.device = device
 	event.button_index = index
 	event.pressed = down
 	Input.parse_input_event(event)
 	Input.flush_buffered_events()
+
+
+func _hit_kit(device: int, lane: String) -> void:
+	for down in [true, false]:
+		for c in KIT_CONTROLLER[lane].split("+"):
+			_joy(int(c.trim_prefix("b")), down, device)
+		main.controllers.flush(Time.get_ticks_usec())
+
+
+func _strum(device: int, frets: Array, strum := true) -> void:
+	## These frets and no others (they stay down until the next note), and a strum.
+	for held in [false, true]:
+		for f in Controllers.FRETS:
+			if (f in frets) == held and (f in main.controllers.held(device)) != held:
+				_joy(int(GUITAR_CONTROLLER[f].trim_prefix("b")), held, device)
+	if strum:
+		_joy(12, true, device)
+		_joy(12, false, device)
 
 
 func _press(play_as: String, part: Dictionary, wrong: bool, play: Control) -> void:
@@ -612,13 +655,7 @@ func _press(play_as: String, part: Dictionary, wrong: bool, play: Control) -> vo
 			var frets: Array = part["parts"].map(func(p): return p["lane"])
 			if wrong:
 				frets = [Controllers.FRETS.filter(func(f): return not f in frets)[-1]]
-			for held in [false, true]:
-				for f in Controllers.FRETS:
-					if (f in frets) == held and (f in main.controllers.held()) != held:
-						_joy(int(GUITAR_CONTROLLER[f].trim_prefix("b")), held)
-			if wrong or not part.has("tap") or int(part["id"]) % 2 == 0:
-				_joy(12, true)
-				_joy(12, false)
+			_strum(CONTROLLER, frets, wrong or not part.has("tap") or int(part["id"]) % 2 == 0)
 		"keys":
 			if _touch:
 				_tap(play, int(part["midi"]) + (1 if wrong else 0))
@@ -630,11 +667,7 @@ func _press(play_as: String, part: Dictionary, wrong: bool, play: Control) -> vo
 				lane = "snare" if lane != "snare" else "kick"
 			var midi := int(main.settings.data["drum_map"][lane][0])
 			if main.controllers.has("drums"):
-				var codes: Array = Array(KIT_CONTROLLER[lane].split("+")).map(func(c): return int(c.trim_prefix("b")))
-				for down in [true, false]:
-					for c in codes:
-						_joy(c, down)
-					main.controllers.flush(Time.get_ticks_usec())
+				_hit_kit(CONTROLLER, lane)
 			elif main.input_hub.keyboard_enabled and KEYBOARD_DRUMS.has(midi):
 				var ev := InputEventKey.new()
 				ev.keycode = KEYBOARD_DRUMS[midi]

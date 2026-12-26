@@ -14,7 +14,7 @@ you play along on the real thing.
 * **Guitars and drum kits made for music games:** anything a computer sees as a game controller, over USB, a dongle
   or an adapter. In Settings, "Game controllers…", you show the game each fret, strum, pad and cymbal once. A song's
   real guitar and bass parts are put on the five buttons (higher notes further along, chords as two or three), and
-  a kit plays the drum part; without cymbals, its pads play them. So far tried with pretend controllers only: if yours
+  a kit plays the drum part; without cymbals, its pads play them. In band mode each player can have one. So far tried with pretend controllers only: if yours
   does something odd, please say so.
 * **Pads as a keyboard:** play a song's keys part on a Launchpad's 8x8 grid, laid
   out in fourths like the Launchpad's own Note layout, with each note's pad lit
@@ -154,8 +154,8 @@ you play along on the real thing.
   With a microphone that hears your loudspeakers you need neither: the game finds out how late
   it is while you play.
 * **Band mode:** two to four players on one computer, side by side, each on their
-  own instrument and input (a MIDI device, the drum channel, audio input 1 or 2, or
-  the computer keyboard), with a band score at the end. Pads join in with the song's
+  own instrument and input (a MIDI device, the drum channel, audio input 1 or 2, a guitar
+  or drum kit that's a game controller, or the computer keyboard), with a band score at the end. Pads join in with the song's
   pad kit, its sounds and the Launchpad's lights.
 * **Nothing gets lost:** scores, settings and charts survive a crash or a power cut in the middle of saving. Chart fixes
   you haven't saved and songs still waiting to be imported are there the next time.
@@ -322,7 +322,8 @@ somebody who plays along with those). Skill levels run from
 misses): timing scatter, skipped notes, wrong notes and stray presses grow with each. With
 `--playtest-fail` the fail meter is on, so the report also says where weaker players were
 failed. Pads use the song in `RIFFLINE_PAD_SONG` if it has a pad kit, otherwise the demo's
-(made by `scripts/make_demo_padkit.py`). `--playtest=band:keys+drums+pads` plays band mode:
+(made by `scripts/make_demo_padkit.py`). `--playtest=band:keys+drums+pads` (or
+`band:guitar-buttons+bass-buttons+drums-controller`) plays band mode:
 every player on their own input, plus notes from an input nobody listens to, which mustn't count.
 
 ## Licence

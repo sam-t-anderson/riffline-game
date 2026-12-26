@@ -137,6 +137,7 @@ func _all() -> void:
 	await _away()
 	await _delay_put_right()
 	await _controllers()
+	await _band_on_controllers()
 
 
 func _wait(seconds: float) -> void:
@@ -2061,7 +2062,7 @@ func _controllers() -> void:
 	play.judge.wait_mode = true
 	var first: Dictionary = play.judge.next_pending()[0]
 	await _strum(play, first["parts"].map(func(p): return p["lane"]))
-	check(first["state"] == "hit" and is_nan(play._strummed), "the frets and a strum: a hit (%s)" % first["state"])
+	check(first["state"] == "hit" and is_nan(play.strummer.waiting), "the frets and a strum: a hit (%s)" % first["state"])
 	var second: Dictionary = play.judge.next_pending()[0]
 	var wrong: Array = FRETS.filter(func(f): return not second["parts"].any(func(p): return p["lane"] == f)).slice(-1)
 	for i in 400:
@@ -2070,7 +2071,7 @@ func _controllers() -> void:
 		await process_frame
 	await _strum(play, wrong)
 	await _wait(0.12)
-	check(second["state"] != "hit" and is_nan(play._strummed), "the wrong fret: no hit, and the strum isn't kept for later")
+	check(second["state"] != "hit" and is_nan(play.strummer.waiting), "the wrong fret: no hit, and the strum isn't kept for later")
 	_joy(GUITAR, 5)
 	_joy(GUITAR, 5, false)
 	for p in second["parts"]:
@@ -2140,6 +2141,92 @@ func _controllers() -> void:
 	check(s["own_instrument"] == {"guitar": "7", "bass": "5"} and s["controllers"].size() == 1, "forgotten: the player's own strings again")
 	main.settings.own("guitar", "6")
 	main.settings.own("bass", "4")
+	s["controllers"] = {}
+	Controllers.pretend = {}
+	main.show_menu()
+
+
+func _band_on_controllers() -> void:
+	## Band mode with guitars that are game controllers: each player's own frets and strums, and nobody else's.
+	const MAP := {"green": "b0", "red": "b1", "yellow": "b2", "blue": "b3", "orange": "b4", "up": "b6", "down": "b5"}
+	const MARKS := ["green", "red", "yellow", "blue", "orange"]
+	var s: Dictionary = main.settings.data
+	var mine := _mine()
+	main.show_menu()
+	Controllers.pretend = {GUITAR: "Pretend Guitar"}
+	s["controllers"] = {"Pretend Guitar": {"name": "Pretend Guitar", "kind": "guitar", "map": MAP}}
+	main.show_band(mine)
+	await _wait(0.1)
+	var band: Control = main.current
+	check(band.players[0]["play_as"] == "guitar" and band.players[0]["input"] == "guitar" and band.players.size() == 2 and band.players[1]["input"] != "guitar",
+		"whoever has a guitar controller is in the band (%s)" % [band.players])
+	# Another one, plugged in while choosing.
+	Controllers.pretend = {GUITAR: "Pretend Guitar", KIT_PADS: "Pretend Guitar"}
+	s["controllers"]["Pretend Guitar#2"] = {"name": "Pretend Guitar", "kind": "guitar", "map": MAP}
+	main.controllers.connected_changed.emit()
+	await _wait(0.1)
+	var pickers := band.find_children("*", "OptionButton", true, false).filter(func(b): return not b.is_queued_for_deletion())
+	var offered := range(pickers[0].item_count).map(func(j): return pickers[0].get_item_metadata(j))
+	check("guitar:Pretend Guitar#2" in offered and not "controller" in offered and pickers[0].get_selected_metadata() == "guitar", "both can be chosen by name (%s)" % [offered])
+	band.players[0]["play_as"] = "drums"
+	band._fill_inputs(pickers[0], band.players[0])
+	check(not band.on_buttons(band.players[0]["input"]) and pickers[0].get_selected_metadata() == band.players[0]["input"], "a guitar controller plays no drums (%s)" % band.players[0]["input"])
+	# Two guitars play the same part.
+	band = main.show_band(mine, [{"play_as": "guitar", "difficulty": 4, "input": "guitar:Pretend Guitar"}, {"play_as": "guitar", "difficulty": 4, "input": "guitar:Pretend Guitar#2"}])
+	await _wait(0.1)
+	var one: Dictionary = band.players[0]
+	var two: Dictionary = band.players[1]
+	check(one["field"].layout["kind"] == "buttons" and two["field"].layout["lanes"].size() == 5, "five lanes each")
+	var due: Dictionary = one["targets"][2]
+	var twin: Dictionary = two["targets"][2]
+	var frets: Array = due["parts"].map(func(p): return p["lane"])
+	for p in band.players:
+		p["judge"].reset(due["t"] - 0.15)
+	main.transport.seek(due["t"] - 0.15)
+	for i in 400:
+		if main.transport.now() >= due["t"] - 0.01:
+			break
+		await process_frame
+	for f in frets:
+		_joy(GUITAR, MARKS.find(f))
+	_joy(GUITAR, 5)
+	_joy(GUITAR, 5, false)
+	check(due["state"] == "hit" and twin["state"] != "hit", "a strum is its own player's (%s, %s)" % [due["state"], twin["state"]])
+	await process_frame
+	await process_frame
+	check(one["field"].scene["held"] == MARKS.filter(func(m): return m in frets) and two["field"].scene["held"] == [], "each highway shows its own player's frets")
+	for f in frets:
+		_joy(KIT_PADS, MARKS.find(f))
+	_joy(KIT_PADS, 6)
+	_joy(KIT_PADS, 6, false)
+	check(twin["state"] == "hit", "...and the other's is the other's (%s)" % twin["state"])
+	await _press_joy(GUITAR, 1)
+	check(main.current == band and not band.paused, "red is a fret while the song plays")
+	# One is unplugged.
+	Controllers.pretend = {GUITAR: "Pretend Guitar"}
+	main.controllers.connected_changed.emit()
+	await _wait(0.1)
+	check(band.paused and band._overlay.find_children("*", "Label", true, false).any(func(l): return "disconnected" in l.text), "a guitar that's unplugged pauses the song")
+	Controllers.pretend = {GUITAR: "Pretend Guitar", KIT_PADS: "Pretend Guitar"}
+	main.controllers.connected_changed.emit()
+	for f in 5:
+		_joy(GUITAR, f, false)
+	await _press_joy(GUITAR, 0)
+	check(not band.paused, "green goes on")
+	# The end.
+	main.scores.data["history"].erase(mine["id"] + "|guitar-buttons")
+	band._show_results()
+	await _wait(0.1)
+	await _press_joy(GUITAR, 0)
+	check(band.state == "results", "the last strums don't press a button in the results")
+	check(main.scores.data["history"].get(mine["id"] + "|guitar-buttons", []).size() == 2, "kept apart from what's played on strings")
+	band._still_playing_until = 0
+	await _press_joy(GUITAR, 0)
+	check(band.state == "playing", "...then green plays it again")
+	band._show_results()
+	band._still_playing_until = 0
+	await _press_joy(GUITAR, 1)
+	check(main.current.get_script().resource_path == main.LibraryScreen, "...and red goes back to the songs")
 	s["controllers"] = {}
 	Controllers.pretend = {}
 	main.show_menu()

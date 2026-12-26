@@ -165,10 +165,12 @@ diagrams are correct in any tuning.
   (`b3`, an axis past a point `a5>0.50`, or several together, as on kits where a pad and a cymbal share a colour's
   button). A kit's hits become the MIDI notes of the drum map, so everything after that is the same as for an e-kit; a
   missing cymbal or tom is stood in for by the pad of its colour (`STAND_INS`, `judge.drum_either`). A guitar's frets
-  and strums go to the play screen as they are. `five_buttons.gd` puts the chart's real notes on the buttons: each phrase
+  and strums go to the play screen and band mode as they are (`strummer.gd` says which note was meant; in a band each
+  guitar has its own, told apart by the controller's id). `five_buttons.gd` puts the chart's real notes on the buttons: each phrase
   is weighed as a whole, so that the buttons go up where the tune does, the same chord is the same shape all through the
-  song, and quick notes on Hard and Expert need no strum. Its scores are kept apart (`guitar-buttons`). Band mode has
-  the kits but not the guitars yet, and lessons are about real strings.
+  song, and quick notes on Hard and Expert need no strum. Its scores are kept apart (`guitar-buttons`). In a band
+  it's the player's input that puts a part on buttons (`Targets.build(..., "buttons")`), so real strings and controllers
+  play side by side. Lessons are about real strings.
 * **Audio** (PortAudio): one channel of an audio interface. Attacks are detected
   in the audio callback; pitch (YIN) and chroma are computed every frame.
 * **Computer keyboard**: optional stand-in for keys and drums, for trying the

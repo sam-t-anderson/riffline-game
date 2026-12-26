@@ -731,6 +731,12 @@ func _coming() -> Array:
 	return [first[0], first[1], groups[0][0]["t"] - scene["now"] < 0.6, groups.slice(1).map(func(g: Array) -> String: return _group_text(g)[0])]
 
 
+static func _fitting(text: String, font_size: int, room: float, font: Font) -> int:
+	## The size to write this at: smaller where there isn't room for it.
+	var wide := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	return font_size if wide <= room else maxi(10, int(font_size * room / wide))
+
+
 func _names_panel(on: CanvasItem, _on_shapes: Shapes, coming: Array) -> void:
 	var rect := instrument_rect()
 	if layout["kind"] in ["strings", "drums", "buttons"]:
@@ -752,12 +758,14 @@ func _names_panel(on: CanvasItem, _on_shapes: Shapes, coming: Array) -> void:
 		return
 	var soon: bool = coming[2]
 	D.text(on, Vector2(cx, cy - 26), tr("NEXT"), 15, Color(D.ACCENT, 0.9), "center", "middle", false, D.condensed())
-	D.glow_text(on, Vector2(cx, cy + 4), coming[0], 40, D.TEXT if soon else Color(D.TEXT, 0.7), "center", "middle",
+	var room := size.x - 24.0  # (a player's share of the screen in band mode isn't much)
+	D.glow_text(on, Vector2(cx, cy + 4), coming[0], _fitting(coming[0], 40, room, D.display()), D.TEXT if soon else Color(D.TEXT, 0.7), "center", "middle",
 		D.display(), 0.9 if soon else 0.3, D.ACCENT)
-	D.text(on, Vector2(cx, cy + 36), coming[1], 17, Color(D.TEXT, 0.8), "center", "middle")
+	D.text(on, Vector2(cx, cy + 36), coming[1], _fitting(coming[1], 17, room, D.font(false)), Color(D.TEXT, 0.8), "center", "middle")
 	var later: Array = coming[3]
 	if not later.is_empty():
-		D.text(on, Vector2(cx, cy + 62), _then(later, "    ·    ", 16, size.x - 20.0), 16, D.MUTED, "center", "middle", false,
+		var then := _then(later, "    ·    ", 16, size.x - 20.0)
+		D.text(on, Vector2(cx, cy + 62), then, _fitting(then, 16, room, D.condensed()), D.MUTED, "center", "middle", false,
 			D.condensed())
 
 

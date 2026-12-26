@@ -368,7 +368,7 @@ func _on_controller_plugged() -> void:
 	notify(tr("%s: a guitar or a drum kit? Set it up in Settings, under Game controllers.") % name, 8.0)
 
 
-func _on_controller(part: String, down: bool, _usec: int) -> void:
+func _on_controller(part: String, down: bool, _usec: int, _device: int) -> void:
 	## A guitar that's a game controller gets around the menus as well: green chooses, red goes back, strumming moves.
 	## (While a song plays, or it's being set up, what it does is for that screen.)
 	if current == null:

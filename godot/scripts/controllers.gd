@@ -7,7 +7,7 @@
 ## button and one more). Drums go on as MIDI notes (input_hub.gd), so everything a MIDI kit can do works with them.
 extends Node
 
-signal button(id: String, down: bool, time_usec: int)  ## a guitar's FRETS or STRUMS part, or "pause"
+signal button(id: String, down: bool, time_usec: int, device: int)  ## a guitar's FRETS or STRUMS part, or "pause"
 signal connected_changed
 
 const FRETS := ["green", "red", "yellow", "blue", "orange"]
@@ -298,12 +298,17 @@ func _frets(device: int, usec: int) -> void:
 				was[part] = true
 			else:
 				was.erase(part)
-			button.emit(part, now, usec)
+			button.emit(part, now, usec, device)
 
 
-func held() -> Array:
-	## The frets held now, on any guitar, the lowest first.
-	return FRETS.filter(func(f): return _parts_down.values().any(func(parts): return parts.has(f)))
+func held(device := -1) -> Array:
+	## The frets held now, on this guitar or on any, the lowest first.
+	return FRETS.filter(func(f): return _parts_down.keys().any(func(d): return (device == -1 or d == device) and _parts_down[d].has(f)))
+
+
+func guitars() -> Array:
+	## The guitars plugged in and set up, as in connected().
+	return connected().filter(func(c): return c["kind"] == "guitar")
 
 
 func stand_in(lane: String) -> String:

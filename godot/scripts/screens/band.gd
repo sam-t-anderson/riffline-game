@@ -3,8 +3,9 @@
 ##
 ## Inputs: a MIDI device by name, "any MIDI", the drum channel (10, where e-kits send) or the
 ## other channels (keyboards), audio input 1 or 2 (guitar, bass or a microphone; each gets its
-## own listener), or the computer keyboard. Pads play the song's pad kit (with its sounds, and
-## the Launchpad's lights for the first pads player); without a kit they play the drum part.
+## own listener), a guitar or drum kit that's a game controller, or the computer keyboard. Pads
+## play the song's pad kit (with its sounds, and the Launchpad's lights for the first pads
+## player); without a kit they play the drum part.
 extends Control
 
 const D := preload("res://scripts/draw.gd")
@@ -22,6 +23,7 @@ const CountIn := preload("res://scripts/count_in.gd")
 const VoiceInput := preload("res://scripts/voice_input.gd")
 const StringInput := preload("res://scripts/string_input.gd")
 const Controllers := preload("res://scripts/controllers.gd")
+const Strummer := preload("res://scripts/strummer.gd")
 const Calibration := preload("res://scripts/calibration.gd")
 const LiveAudioScript := preload("res://scripts/live_audio.gd")
 const PadLights := preload("res://scripts/pad_lights.gd")
@@ -33,6 +35,7 @@ const Words := preload("res://scripts/words.gd")
 
 const BAND_INSTRUMENTS := ["guitar", "bass", "keys", "drums", "pads", "vocals"]
 const LEAD_IN := 2.0
+const STILL_PLAYING := 1500  ## ms (as on the play screen)
 const COLORS := [Color8(91, 140, 255), Color8(255, 159, 67), Color8(124, 242, 192), Color8(204, 121, 167)]
 
 var main: Node
@@ -44,9 +47,13 @@ var _overlay: Control
 var _cover: Texture2D  ## the album's cover, when the song has one
 var _front: Control  ## over the players' highways: the title card and the lines between them
 var _setup_box: VBoxContainer
+var _pause_note := ""  ## why the game paused by itself
+var _still_playing_until := 0  ## (by the clock, ms) what a guitar controller sends isn't meant for the results that have just opened
 
 
 func _ready() -> void:
+	main.controllers.button.connect(_on_button)
+	main.controllers.connected_changed.connect(_on_controllers_changed)
 	if players.is_empty():
 		_show_setup()
 	else:
@@ -58,6 +65,8 @@ func _exit_tree() -> void:
 	main.transport.extra_parts = []
 	if main.input_hub.note.is_connected(_on_note):
 		main.input_hub.note.disconnect(_on_note)
+	main.controllers.button.disconnect(_on_button)
+	main.controllers.connected_changed.disconnect(_on_controllers_changed)
 	for p in players:
 		if p.get("live"):
 			p["live"].stop()
@@ -67,8 +76,9 @@ func _exit_tree() -> void:
 
 # ---- setup ----------------------------------------------------------------------------------
 
-static func input_options(devices: PackedStringArray, told_apart := true, kit := false) -> Array:
-	## [[id, label]] for the input picker. `kit`: there's a drum kit that's a game controller. `told_apart`: a note says which device and channel it's from (InputHub.tells_apart).
+static func input_options(devices: PackedStringArray, told_apart := true, kit := false, guitars := []) -> Array:
+	## [[id, label]] for the input picker. `told_apart`: a note says which device and channel it's from
+	## (InputHub.tells_apart). `kit`: there's a drum kit that's a game controller; `guitars`: those that are (Controllers.guitars).
 	var out := [["any-midi", Words.t("Any MIDI instrument")]]
 	if told_apart:
 		out += [["midi-drums", Words.t("MIDI drum channel (10): e-kits")], ["midi-other", Words.t("MIDI channels except 10: keyboards")]]
@@ -76,9 +86,33 @@ static func input_options(devices: PackedStringArray, told_apart := true, kit :=
 			out.append(["midi:" + d, "MIDI: " + d])
 	if kit:
 		out.append(["controller", Words.t("Drum kit (game controller)")])
+	if not guitars.is_empty():
+		out.append(["guitar", Words.t("Guitar (game controller)")])
+	if guitars.size() > 1:  # whose is whose
+		for g in guitars:
+			out.append(["guitar:" + g["id"], Words.t("Guitar: %s") % _short(g["name"])])
 	out += [["audio1", Words.t("Audio input 1 (guitar, bass, mic)")], ["audio2", Words.t("Audio input 2")],
 		["keyboard", Words.t("Computer keyboard")]]
 	return out
+
+
+static func _short(name: String) -> String:
+	## A controller's name may be a long one: how it starts, and which of two just alike it is ("(2)").
+	if name.length() <= 26:
+		return name
+	return name.left(20).strip_edges() + "…" + (" " + name.right(3) if name.ends_with(")") else "")
+
+
+static func fits(input: String, play_as: String) -> bool:
+	## A game controller is one instrument only; what comes in by MIDI or sound may be anything.
+	if on_buttons(input):
+		return play_as in ["guitar", "bass"]
+	return input != "controller" or play_as in ["drums", "pads"]
+
+
+static func on_buttons(input: String) -> bool:
+	## A guitar that's a game controller: the part is on five buttons (five_buttons.gd).
+	return input == "guitar" or input.begins_with("guitar:")
 
 
 static func accepts(input: String, source: String) -> bool:
@@ -106,12 +140,11 @@ static func accepts(input: String, source: String) -> bool:
 func _show_setup() -> void:
 	var playable := Songs.playable(song).filter(func(p): return p in BAND_INSTRUMENTS)
 	if players.is_empty():
-		var defaults := ["drums", "keys", "guitar", "vocals"].filter(func(p): return p in playable)
-		var usual := {"drums": "midi-drums", "keys": "midi-other"} if main.input_hub.tells_apart() else {"drums": "any-midi", "keys": "any-midi"}
-		if main.controllers.has("drums"):
-			usual["drums"] = "controller"
-		for i in mini(2, defaults.size()):
-			players.append({"play_as": defaults[i], "difficulty": 2, "input": usual.get(defaults[i], "audio1")})
+		var held: Array = (["drums"] if main.controllers.has("drums") else []) + ["guitar", "bass"].slice(0, main.controllers.guitars().size())
+		held = held.filter(func(p): return p in playable)  # whoever has a game controller is in
+		var defaults: Array = held + ["drums", "keys", "guitar", "vocals"].filter(func(p): return p in playable and not p in held)
+		for i in mini(maxi(2, held.size()), defaults.size()):
+			players.append({"play_as": defaults[i], "difficulty": 2, "input": _usual_input(defaults[i])})
 	for c in get_children():
 		c.queue_free()
 	var box := VBoxContainer.new()
@@ -125,7 +158,6 @@ func _show_setup() -> void:
 	box.add_child(top)
 	box.add_child(UI.label(tr("Each player picks an instrument and where it comes in. Everyone hears the song; "
 		+ "your parts are turned down in it."), 16, D.MUTED, false, true))
-	var options := input_options(main.input_hub.devices(), main.input_hub.tells_apart(), main.controllers.has("drums"))
 	var cards := VBoxContainer.new()
 	cards.add_theme_constant_override("separation", 12)
 	for i in players.size():
@@ -139,12 +171,14 @@ func _show_setup() -> void:
 		var name := UI.heading(tr("Player %d") % (i + 1), 24, COLORS[i])
 		name.custom_minimum_size = Vector2(110, 0)
 		first.add_child(name)
+		var pick := OptionButton.new()
 		var inst := []
 		for part in BAND_INSTRUMENTS:
 			inst.append([part, Instruments.name_of(part), part in playable])
 		var choose := UI.segmented(inst, p["play_as"], func(v):
 			var sang: bool = p["play_as"] == "vocals"
 			p["play_as"] = v
+			_fill_inputs(pick, p)
 			if sang != (v == "vocals"):  # singers choose a voice too
 				p.erase("sings")
 				_show_setup.call_deferred())
@@ -172,13 +206,9 @@ func _show_setup() -> void:
 			voice.custom_minimum_size = Vector2(165 if UI.compact() else 230, 44)
 			voice.clip_text = true
 			second.add_child(voice)
-		var pick := OptionButton.new()
 		pick.fit_to_longest_item = not UI.compact()
-		for j in options.size():
-			pick.add_item(options[j][1])
-			if options[j][0] == p["input"]:
-				pick.select(j)
-		pick.item_selected.connect(func(j): p["input"] = options[j][0])
+		_fill_inputs(pick, p)
+		pick.item_selected.connect(func(j): p["input"] = pick.get_item_metadata(j))
 		pick.custom_minimum_size = Vector2(190 if UI.compact() and p["play_as"] == "vocals" else 320, 44)
 		pick.clip_text = true
 		second.add_child(pick)
@@ -199,7 +229,8 @@ func _show_setup() -> void:
 	buttons.add_theme_constant_override("separation", 10)
 	if players.size() < 4:
 		buttons.add_child(UI.button(tr("Add a player"), func():
-			players.append({"play_as": playable[players.size() % playable.size()], "difficulty": 2, "input": "any-midi"})
+			var part: String = playable[players.size() % playable.size()]
+			players.append({"play_as": part, "difficulty": 2, "input": _usual_input(part) if part in ["guitar", "bass"] else "any-midi"})
 			_show_setup(), false, Vector2(200, 52)))
 	var go := UI.button(tr("Start"), _start, true, Vector2(0, 52))
 	go.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -207,6 +238,41 @@ func _show_setup() -> void:
 	box.add_child(buttons)
 	add_child(UI.margin(box, 14 if UI.compact() else 24))
 	main.focus_first.call_deferred(self)
+
+
+func _fill_inputs(pick: OptionButton, p: Dictionary) -> void:
+	## What this player's part can be played on. (The one chosen before may not be, or may have been unplugged.)
+	var options := input_options(main.input_hub.devices(), main.input_hub.tells_apart(), main.controllers.has("drums"),
+		main.controllers.guitars()).filter(func(o): return fits(o[0], p["play_as"]))
+	if not options.any(func(o): return o[0] == p["input"]):
+		p["input"] = _usual_input(p["play_as"])
+	pick.clear()
+	for o in options:
+		pick.add_item(o[1])
+		pick.set_item_metadata(-1, o[0])
+		if o[0] == p["input"]:
+			pick.select(pick.item_count - 1)
+
+
+func _usual_input(play_as: String) -> String:
+	## What a new player of this part most likely has: a controller that's plugged in, unless another player has it.
+	var midi: bool = main.input_hub.tells_apart()
+	match play_as:
+		"drums":
+			return "controller" if main.controllers.has("drums") else ("midi-drums" if midi else "any-midi")
+		"keys":
+			return "midi-other" if midi else "any-midi"
+		"pads":
+			return "any-midi"
+		"guitar", "bass":
+			var guitars: Array = main.controllers.guitars()
+			var taken := players.map(func(p): return p["input"] if fits(p["input"], p["play_as"]) else "")
+			if guitars.size() == 1 and not "guitar" in taken:
+				return "guitar"
+			for g in guitars if guitars.size() > 1 else []:
+				if not "guitar:" + g["id"] in taken:
+					return "guitar:" + g["id"]
+	return "audio1"
 
 
 func _free_voice(voices: Array, i: int) -> String:
@@ -227,6 +293,7 @@ func _start() -> void:
 	for c in get_children():
 		c.queue_free()
 	state = "playing"
+	_pause_note = ""
 	var s: Dictionary = main.settings.data
 	main.live_audio.stop()  # each audio player gets their own listener
 	var stems := []
@@ -235,16 +302,19 @@ func _start() -> void:
 		var p: Dictionary = players[i]
 		for k in ["kit", "sampler", "taps", "lights", "led", "live"]:  # from an earlier start: those nodes are gone
 			p.erase(k)
+		p["buttons"] = on_buttons(p["input"])
+		p["strummer"] = Strummer.new()
+		p["had_controller"] = _controller_here(p)
 		var sings: String = p.get("sings", "tune") if p["play_as"] == "vocals" else ""
 		var built: Dictionary = Targets.build(song, p["play_as"], p["difficulty"], main.settings.keyboard(),
-			"voice:" + sings if sings != "" else "")
+			"voice:" + sings if sings != "" else ("buttons" if p["buttons"] else ""))
 		p["other"] = built.get("other", [])
 		p["targets"] = built["targets"]
 		p["judge"] = Judge.new(p["targets"])
 		p["judge"].octave_lenient = s["vocals_any_octave"] if p["play_as"] == "vocals" else s["octave_lenient"]
 		p["judge"].pitch_tolerance = Instruments.VOCAL_TOLERANCE[clampi(p["difficulty"], 1, 4) - 1]
 		p["judge"].syllable_window = Instruments.SYLLABLE_WINDOW[clampi(p["difficulty"], 1, 4) - 1]
-		p["judge"].miss_delay = {"guitar": 0.25, "bass": 0.25, "vocals": VoiceInput.LATE}.get(p["play_as"], 0.0)
+		p["judge"].miss_delay = {"guitar": 0.25, "bass": 0.25, "vocals": VoiceInput.LATE}.get(p["play_as"], 0.0) if not p["buttons"] else 0.0
 		p["judge"].reference_cents = song["chart"]["reference"].get("offsetCents", 0.0)
 		p["judge"].judged.connect(_on_judged.bind(i))
 		p["bursts"] = []
@@ -420,7 +490,63 @@ func _on_note(midi: int, _velocity: float, on: bool, time_usec: int, source: Str
 			judge.note(midi, raw - Calibration.delay_seconds(main.settings.data, Calibration.by_midi(main.settings.data, p["play_as"]), str(midi)))
 
 
-func _process(delta: float) -> void:
+func _on_button(part: String, down: bool, time_usec: int, device: int) -> void:
+	## Guitars that are game controllers: the frets held when one is strummed say what its player plays.
+	if paused or state != "playing":
+		return
+	for p in players:
+		if p["buttons"] and p["input"] in ["guitar", "guitar:" + Controllers.id_of(device)]:
+			var at := _song_time(time_usec) - _delay(p)
+			p["strummer"].button(p["judge"], part, down, main.controllers.held(device), at, time_usec)
+
+
+func _delay(p: Dictionary) -> float:
+	return Calibration.delay_seconds(main.settings.data, "buttons" if p["buttons"] else p["play_as"]) * main.transport.speed
+
+
+func _held(p: Dictionary) -> Array:
+	## The frets this player is holding, for the picture.
+	if not p["buttons"]:
+		return []
+	if p["input"] == "guitar":
+		return main.controllers.held()
+	for g in main.controllers.guitars():
+		if p["input"] == "guitar:" + g["id"]:
+			return main.controllers.held(g["device"])
+	return []
+
+
+func takes_controller() -> bool:
+	## Whether what a guitar controller sends is for the song now, and not for the menus (main.gd).
+	return (state == "playing" and not paused) or Time.get_ticks_msec() < _still_playing_until
+
+
+func go_back() -> void:
+	## (red on a guitar controller, B on a gamepad: while playing they pause)
+	main.show_library(song["id"])
+
+
+func _controller_here(p: Dictionary) -> bool:
+	## Whether the game controller this player has is plugged in.
+	if on_buttons(p["input"]):
+		return main.controllers.guitars().any(func(g): return p["input"] in ["guitar", "guitar:" + g["id"]])
+	return p["input"] == "controller" and main.controllers.has("drums")
+
+
+func _on_controllers_changed() -> void:
+	## Choosing: there's more, or less, to choose from. Playing: one unplugged pauses the song rather than counting misses.
+	if state == "setup":
+		_show_setup()
+		return
+	for p in players:
+		var here := _controller_here(p)
+		if p.get("had_controller", false) and not here and not paused and state == "playing" and main.transport.playing:
+			_pause_note = tr("The controller was disconnected. Plug it back in, then resume.")
+			toggle_pause()
+		p["had_controller"] = here
+
+
+func _process(_delta: float) -> void:
 	if state != "playing":
 		return
 	var t: Node = main.transport
@@ -440,7 +566,8 @@ func _process(delta: float) -> void:
 	for i in players.size():
 		var p: Dictionary = players[i]
 		var judge: Judge = p["judge"]
-		var arriving: float = now - Calibration.delay_seconds(main.settings.data, p["play_as"]) * t.speed
+		var arriving: float = now - _delay(p)
+		p["strummer"].settle(Time.get_ticks_usec())
 		if p.get("live") and not paused:
 			_listen(p, now)
 		elif p.get("live") and p["play_as"] == "vocals":
@@ -450,7 +577,7 @@ func _process(delta: float) -> void:
 			"now": now, "callout": p["fx"].callout, "targets": p["targets"], "beats": tempo["beats"], "downbeats": downbeats,
 			"sections": song["chart"]["sections"], "bursts": p["bursts"], "waiting": false, "loop": Vector2.ZERO,
 			"play_as": p["play_as"], "mode": main.settings.data["mode"], "pressed": p["pressed"],
-			"pressed_lanes": p["pressed_lanes"], "drum_map": main.settings.data["drum_map"], "perspective": false,
+			"pressed_lanes": p["pressed_lanes"], "held": _held(p), "drum_map": main.settings.data["drum_map"], "perspective": false,
 			"stats": judge.stats, "multiplier": judge.multiplier(), "accuracy": judge.accuracy(),
 			"lyrics": Songs.track(song, "vocals").get("lyrics", []) if p["play_as"] == "vocals" else [], "other_voice": p["other"],
 			"voice": p["voice"], "voice_on": p.get("voice_on", false), "meter": -1.0,
@@ -533,6 +660,9 @@ func toggle_pause() -> void:
 		var box := VBoxContainer.new()
 		box.add_theme_constant_override("separation", 12)
 		box.add_child(UI.label(tr("Paused"), 26, D.TEXT, true))
+		if _pause_note != "":
+			box.add_child(UI.label(_pause_note, 17, D.GOLD, false, true))
+			_pause_note = ""
 		box.add_child(UI.button(tr("Resume"), toggle_pause, true, Vector2(0, 52)))
 		box.add_child(UI.button(tr("Restart"), func():
 			_close_overlay()
@@ -563,6 +693,7 @@ func _restart() -> void:
 	for p in players:
 		p["judge"].reset(-CountIn.lead_in(main.transport.count_in, LEAD_IN))
 		p["judge"].reset_stats()
+		p["strummer"].clear()
 		p["fx"].reset()
 		p["bursts"].clear()
 		if p.has("lights"):
@@ -576,6 +707,8 @@ func _show_results() -> void:
 	if state != "playing":
 		return
 	state = "results"
+	if players.any(func(p): return p["buttons"]):
+		_still_playing_until = Time.get_ticks_msec() + STILL_PLAYING
 	main.award(main.achievements.on_band())
 	main.play_sound("grade_A")
 	var box := VBoxContainer.new()
@@ -593,7 +726,7 @@ func _show_results() -> void:
 		if judge.accuracy() > best_acc:
 			best_acc = judge.accuracy()
 			best = i
-		main.scores.log_run(song["id"], p["play_as"], p["difficulty"], judge.accuracy(), int(judge.stats["score"]), 1.0, true)
+		main.scores.log_run(song["id"], p["play_as"] + ("-buttons" if p["buttons"] else ""), p["difficulty"], judge.accuracy(), int(judge.stats["score"]), 1.0, true)
 	var cards := HBoxContainer.new()
 	cards.add_theme_constant_override("separation", 14)
 	for i in players.size():
