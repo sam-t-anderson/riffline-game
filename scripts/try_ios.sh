@@ -4,7 +4,7 @@
 # It checks itself, hears a make-believe MIDI keyboard, lights up a make-believe Launchpad, is played by the test bot and
 # shows every screen. What only a real one can tell: how fast it draws, how late its sound is, its microphone, and what
 # a screen reader hears (the simulated one has none: see ios.yml).
-app="$1"; out="$2"; only="$3"; mkdir -p "$out"; failed=0
+app="$1"; out="$2"; only="$3"; mkdir -p "$out"; failed=0; crashed=0
 id=$(/usr/libexec/PlistBuddy -c "Print CFBundleIdentifier" "$app/Info.plist")
 piano="$(mktemp -d)/fake_piano"
 # (iOS lets only programs that may make sound in the background be a MIDI instrument)
@@ -29,7 +29,7 @@ run() {  # name, seconds at most, the file or folder that it leaves behind, then
   done
   xcrun simctl terminate "$sim" "$id" > /dev/null 2>&1; kill $app_run 2> /dev/null; wait $app_run 2> /dev/null
   echo "== $name: $((SECONDS - from)) s"
-  if grep -q -E "SCRIPT ERROR|handle_crash|Program crashed" "$to/$name-log.txt"; then echo "FAIL $name: it crashed, or a script error"; grep -m 3 -A8 -E "SCRIPT ERROR|handle_crash|Program crashed" "$to/$name-log.txt"; failed=1; fi
+  if grep -q -E "SCRIPT ERROR|handle_crash|Program crashed" "$to/$name-log.txt"; then echo "FAIL $name: it crashed, or a script error"; grep -m 3 -A8 -E "SCRIPT ERROR|handle_crash|Program crashed" "$to/$name-log.txt"; failed=1; crashed=1; fi
 }
 
 try() {  # kind of device
@@ -59,7 +59,7 @@ for c in report["checks"]:
 sys.exit(0 if report["ok"] else 1)
 P
   for part in $2; do
-    # (GitHub's Macs sometimes stand still for seconds, and what's played meanwhile is lost. A real fault fails every time.)
+    # (GitHub's Macs sometimes stand still for seconds, and what's played meanwhile is lost. A real fault fails every time; a crash counts even once.)
     local before=$failed good=""
     for go in 1 2 3; do
       failed=$before; run "play-$part" 150 "$files/play.json" "--playtest=$part" --playtest-skill=good --playtest-fail=normal --playtest-undrawn --playtest-out=user://play.json
@@ -75,4 +75,4 @@ P
 
 [ "$only" = iPhone ] || try iPad "keys drums pads guitar vocals"
 [ "$only" = iPad ] || try iPhone "keys"
-exit $failed
+exit $((failed + crashed > 0))
