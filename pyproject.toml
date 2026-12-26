@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "riffline"
-version = "0.1.4"
+version = "0.1.5"
 description = "A rhythm game for real instruments: import any song, play it on guitar, bass, keys, drums or pads"
 readme = "README.md"
 requires-python = ">=3.10"
