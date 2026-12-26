@@ -349,7 +349,7 @@ func _pad_picture(p: Dictionary, now: float, speed: float) -> Array:
 			break
 		for part in t["parts"]:
 			upcoming.append([cells.get(part["lane"], Vector2i(-1, -1)), dt])
-	var grid: Array = p["lights"].frame(Time.get_ticks_msec() / 1000.0, upcoming)
+	var grid: Array = p["lights"].frame(Time.get_ticks_msec() / 1000.0, upcoming, PadLights.counting(speed))
 	if p.has("led") and p["led"].active():
 		p["led"].show(grid)
 	return grid

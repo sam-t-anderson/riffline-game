@@ -1,15 +1,20 @@
 ## The colour of every pad on an 8x8 grid, frame by frame: the same picture goes to a
 ## Launchpad's LEDs and to the grid on screen.
 ##
-## Layers, bottom to top: each pad's group colour (dim), presses coming up (fading from
-## the "get ready" colour to the "now" colour as their moment approaches), a flash on a
-## hit, red on a miss, then the optional effects: burst, ripple, spiral, drip, sparkle
-## and a rain of light on streak milestones.
+## Layers, bottom to top: each pad's group colour (dim), presses coming up (the "get ready"
+## colour, brighter on those to press next, and the "now" colour exactly while a press
+## counts), a flash on a hit, red on a miss, then the
+## optional effects: burst, ripple, spiral, drip, sparkle and a rain of light on streak
+## milestones. Effects are soft and leave the pads that are coming up alone.
 extends RefCounted
+
+const Judge := preload("res://scripts/judge.gd")
 
 const SIZE := 8
 const EFFECTS := ["burst", "ripple", "spiral", "drip", "sparkle"]
 const LOOKAHEAD := 1.5
+const TOGETHER := 0.05  ## presses this close (seconds) light up as one
+const EFFECT := 0.35  ## how bright the effects are, next to a pad to press
 
 var colors := {"ready_from": Color8(40, 70, 255), "ready_to": Color8(60, 255, 140), "hit": Color.WHITE,
 	"miss": Color8(255, 40, 40)}
@@ -46,30 +51,52 @@ func streak(now: float) -> void:
 			"color": colors["ready_to"]})
 
 
-func frame(now: float, upcoming: Array) -> Array:
+static func counting(speed: float) -> float:
+	## How long before and after its moment a press counts, in real seconds (the judge goes by the song's own time).
+	return Judge.WINDOWS["good"] / maxf(speed, 0.1)
+
+
+func frame(now: float, upcoming: Array, counts := counting(1.0)) -> Array:
 	## The grid's colours (Array of SIZE*SIZE Colors, index row * SIZE + col; row 0 = bottom).
-	## upcoming: [[cell, seconds until the press], ...].
+	## upcoming: [[cell, real seconds until the press], ...]; counts: see counting().
 	var grid := []
 	grid.resize(SIZE * SIZE)
 	for i in grid.size():
 		grid[i] = Color.BLACK
 	for cell in base:
-		_put(grid, cell, Color(base[cell]) * 0.22)
+		_put(grid, cell, Color(base[cell]) * 0.14)
+	var due := {}  # each pad's next press (a pad that's played again soon shows the first of them)
+	var next := INF
 	for entry in upcoming:
 		var dt: float = entry[1]
-		if dt > LOOKAHEAD or dt < -0.12:
+		if dt > LOOKAHEAD or dt < -counts:
 			continue
-		var k := clampf(1.0 - dt / LOOKAHEAD, 0.0, 1.0)
-		var c: Color = Color(colors["ready_from"]).lerp(colors["ready_to"], k)
-		_put(grid, entry[0], c * (0.35 + 0.65 * k), true)
+		due[entry[0]] = minf(dt, due.get(entry[0], INF))
+		if dt > counts:
+			next = minf(next, dt)
+	for cell in due:
+		var k := clampf(1.0 - due[cell] / LOOKAHEAD, 0.0, 1.0)
+		if due[cell] <= counts:
+			_put(grid, cell, colors["ready_to"], true)
+		elif due[cell] - next <= TOGETHER:
+			_put(grid, cell, Color(colors["ready_from"]) * (0.4 + 0.4 * k), true)
+		else:
+			_put(grid, cell, Color(colors["ready_from"]) * (0.1 + 0.1 * k), true)
 	_flashes = _flashes.filter(func(f): return now - f[2] < f[3])
 	for f in _flashes:
 		var fade: float = 1.0 - (now - float(f[2])) / float(f[3])
 		_put(grid, f[0], Color(f[1]) * fade, true)
 	if effects_on:
 		_effects = _effects.filter(func(e): return now - e["born"] < _life(e["kind"]))
+		var glow := []
+		glow.resize(grid.size())
+		glow.fill(Color.BLACK)
 		for e in _effects:
-			_draw_effect(grid, e, now - e["born"])
+			_draw_effect(glow, e, now - e["born"])
+		for i in glow.size():
+			var cell := Vector2i(i % SIZE, i / SIZE)
+			if not due.has(cell):
+				_add(grid, cell, glow[i] * EFFECT)
 	return grid
 
 

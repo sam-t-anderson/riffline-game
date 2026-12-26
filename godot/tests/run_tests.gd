@@ -2410,7 +2410,22 @@ func test_pad_lights() -> void:
 	var to: Color = l.colors["ready_to"]
 	check(_cell(near, Vector2i(3, 3)).g > _cell(far, Vector2i(3, 3)).g and
 		Vector3(_cell(near, Vector2i(3, 3)).r, _cell(near, Vector2i(3, 3)).g, _cell(near, Vector2i(3, 3)).b).distance_to(Vector3(to.r, to.g, to.b)) < 0.25,
-		"an upcoming pad fades towards the 'now' colour as its moment comes")
+		"an upcoming pad has the 'now' colour when its moment comes")
+	for dt in [-0.13, 0.13]:
+		check(_cell(l.frame(0.0, [[Vector2i(3, 3), dt]]), Vector2i(3, 3)) == to, "a pad has the 'now' colour while a press counts (%.2f s)" % dt)
+	var early := _cell(l.frame(0.0, [[Vector2i(3, 3), 0.16]]), Vector2i(3, 3))
+	check(early.b > 2.0 * early.g, "...and not before, when a press would be too early")
+	for speed in [0.5, 0.75, 1.5]:  # the judge goes by the song's own time, the lights by real time
+		for off in [-0.13, 0.13, 0.15]:
+			var j := Judge.new([{"id": 0, "kind": "pad", "t": 10.0, "d": 0.1, "parts": [{"lane": "a"}], "state": "pending", "judgement": "", "pressed": {}}])
+			var green := _cell(l.frame(0.0, [[Vector2i(3, 3), off / speed]], PadLights.counting(speed)), Vector2i(3, 3)) == to
+			check(green == not j.pad("a", 10.0 - off).is_empty(), "at %d%% speed a pad is green just when a press counts (%.2f s)" % [speed * 100, off])
+	var again := l.frame(0.0, [[Vector2i(3, 3), 0.1], [Vector2i(3, 3), 0.6], [Vector2i(3, 3), 1.2]])
+	check(_cell(again, Vector2i(3, 3)) == _cell(near, Vector2i(3, 3)), "a pad that's played again soon shows its next press, not a later one")
+	var two := l.frame(0.0, [[Vector2i(3, 3), 0.3], [Vector2i(6, 6), 0.34], [Vector2i(5, 3), 0.6]])
+	check(_cell(two, Vector2i(3, 3)).get_luminance() > 3.0 * _cell(two, Vector2i(5, 3)).get_luminance() and
+		_cell(two, Vector2i(6, 6)).get_luminance() > 3.0 * _cell(two, Vector2i(5, 3)).get_luminance(),
+		"the pads to press next (also two at once) stand out from the one after")
 	l.miss(Vector2i(2, 2), 10.0)
 	var missed := _cell(l.frame(10.05, []), Vector2i(2, 2))
 	check(missed.r > 0.7 and missed.g < 0.3, "a missed pad shows red")
@@ -2425,6 +2440,11 @@ func test_pad_lights() -> void:
 				if Vector2i(i % 8, i / 8).distance_to(Vector2i(4, 4)) >= 1.5 and grid[i].get_luminance() > 0.08:
 					lit_away = true
 		check(lit_away, "the %s effect spreads beyond the pressed pad" % kind)
+		var everywhere := range(64).map(func(i): return [Vector2i(i % 8, i / 8), 0.5])
+		var hidden := l.frame(0.25, everywhere)
+		l.effects_on = false
+		check(hidden == l.frame(0.25, everywhere), "the %s effect leaves the pads coming up alone" % kind)
+		l.effects_on = true
 	l.reset()
 	l.base = {}  # no glowing pads: only the effect lights anything
 	l.effect_set = ["drip"]

@@ -23,6 +23,8 @@ static func build(play: Control) -> Control:
 		play._pause_note = ""
 	left.add_child(UI.button(Words.t("Resume"), play.toggle_pause, true))
 	left.add_child(UI.button(Words.t("Restart this step") if not play.lesson.is_empty() else Words.t("Restart"), play._restart))
+	# (up here, in sight without scrolling)
+	left.add_child(UI.button(Words.t("Back to today's practice") if play.main.daily_step >= 0 else (Words.t("Quit lesson") if not play.lesson.is_empty() else Words.t("Quit to songs")), play._quit))
 	left.add_child(UI.segmented([["names", Words.t("Names"), true], ["diagram", Words.t("Diagram"), true]], play.mode, func(v):
 		play.mode = v
 		play._relayout()))
@@ -92,7 +94,6 @@ static func build(play: Control) -> Control:
 		left.add_child(UI.segmented(diffs, play.difficulty, play._set_difficulty))
 	if play.song["origin"] == "library" and play.lesson.is_empty():
 		left.add_child(UI.button(Words.t("Fix the chart here"), func(): play.main.show_editor(play.song, play.play_as, maxf(0.0, play.main.transport.now()))))
-	left.add_child(UI.button(Words.t("Back to today's practice") if play.main.daily_step >= 0 else (Words.t("Quit lesson") if not play.lesson.is_empty() else Words.t("Quit to songs")), play._quit))
 
 	var right := VBoxContainer.new()
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
