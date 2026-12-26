@@ -67,12 +67,17 @@ jobs:
         run: |
           make() {  # sdk, destination, settings
             xcodebuild -project build/ios-test/Riffline.xcodeproj -scheme Riffline -configuration Debug -sdk "$1" -destination "$2" \
-              -derivedDataPath "$RUNNER_TEMP/xcode" CODE_SIGNING_ALLOWED=NO "${@:3}" build > "$1.txt" 2>&1 || { grep -n -E "error:|Undefined|ld:" -A4 "$1.txt" | head -60; tail -20 "$1.txt"; exit 1; }
+              -derivedDataPath "$RUNNER_TEMP/xcode" CODE_SIGNING_ALLOWED=NO "${@:3}" build > "$1.txt" 2>&1 || { grep -v "ignoring file" "$1.txt" | grep -E "error:|^  \"" | sort -u | cut -c1-200 | head -60; tail -12 "$1.txt" | cut -c1-300; exit 1; }
             echo "$1: built"
           }
           make iphoneos "generic/platform=iOS"
-          # (Godot's library for simulators is for Intel processors only.)
-          make iphonesimulator "generic/platform=iOS Simulator" ARCHS=x86_64 ONLY_ACTIVE_ARCH=NO
+          # Godot 4.8's library for simulators is for Intel processors only, and the one it brings for screen readers
+          # (AccessKit) isn't. So the simulated app gets empty functions in its place, and starts without it (try_ios.sh).
+          xcrun nm -u "$(find build/ios-test -name libgodot.a -path '*simulator*' | head -1)" 2> /dev/null | grep -o '_accesskit_[a-z0-9_]*' | sort -u \
+            | sed 's/^_\(.*\)/void *\1(void) { return 0; }/' > "$RUNNER_TEMP/no_accesskit.c"
+          echo "$(wc -l < "$RUNNER_TEMP/no_accesskit.c") empty functions"
+          xcrun -sdk iphonesimulator clang -target x86_64-apple-ios15.0-simulator -c "$RUNNER_TEMP/no_accesskit.c" -o "$RUNNER_TEMP/no_accesskit.o"
+          make iphonesimulator "generic/platform=iOS Simulator" ARCHS=x86_64 ONLY_ACTIVE_ARCH=NO "OTHER_LDFLAGS=\$(inherited) $RUNNER_TEMP/no_accesskit.o"
           ls "$RUNNER_TEMP/xcode/Build/Products"; du -sh "$RUNNER_TEMP"/xcode/Build/Products/*/Riffline.app
           ditto -c -k --sequesterRsrc --keepParent "$RUNNER_TEMP/xcode/Build/Products/Debug-iphonesimulator/Riffline.app" Riffline-simulator.zip
       - uses: actions/upload-artifact@v4

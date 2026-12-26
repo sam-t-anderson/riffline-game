@@ -2,7 +2,8 @@
 # Tries the iOS app in a simulated iPad and a simulated iPhone (.github/workflows/ios.yml), on a Mac with Xcode:
 #   bash scripts/try_ios.sh Riffline.app <folder for pictures and logs>
 # It checks itself, hears a make-believe MIDI keyboard, lights up a make-believe Launchpad, is played by the test bot and
-# shows every screen. What only a real one can tell: how fast it draws, how late its sound is, and its microphone.
+# shows every screen. What only a real one can tell: how fast it draws, how late its sound is, its microphone, and what
+# a screen reader hears (the simulated one has none: see ios.yml).
 app="$1"; out="$2"; mkdir -p "$out"; failed=0
 id=$(/usr/libexec/PlistBuddy -c "Print CFBundleIdentifier" "$app/Info.plist")
 piano="$(mktemp -d)/fake_piano"
@@ -13,7 +14,7 @@ run() {  # name, seconds at most, the file or folder that it leaves behind, then
   # (An app on iOS doesn't close itself: once its file is there, or its folder has stopped growing, it's closed from here.)
   local name="$1" most="$2" left="$3" from=$SECONDS size=0 grew=$SECONDS now; shift 3
   rm -rf "$left"
-  xcrun simctl launch --console-pty --terminate-running-process "$sim" "$id" -- "$@" > "$to/$name-log.txt" 2>&1 & local app_run=$!
+  xcrun simctl launch --console-pty --terminate-running-process "$sim" "$id" --accessibility disabled -- "$@" > "$to/$name-log.txt" 2>&1 & local app_run=$!
   while kill -0 $app_run 2> /dev/null; do
     sleep 1
     now=$(find "$left" -type f 2> /dev/null | wc -l)
@@ -40,7 +41,7 @@ newest = max(f[0] for f in found); print(next(f[2] for f in found if f[0] == new
   echo "=== $(xcrun simctl list devices booted | grep "$sim")"
   xcrun simctl install "$sim" "$app" || { failed=1; return; }
   xcrun simctl privacy "$sim" grant microphone "$id"
-  xcrun simctl launch "$sim" "$id" > /dev/null; sleep 12  # as a player starts it
+  xcrun simctl launch "$sim" "$id" --accessibility disabled > /dev/null; sleep 12  # as a player starts it, but for that
   xcrun simctl io "$sim" screenshot "$to/opens.png" > /dev/null 2>&1; xcrun simctl terminate "$sim" "$id" || { echo "FAIL opens: it closed"; failed=1; }
   files="$(xcrun simctl get_app_container "$sim" "$id" data)/Documents"
   perl -e 'alarm 200; exec @ARGV' xcrun simctl spawn "$sim" "$piano" > "$to/piano.txt" 2>&1 & local playing=$!
