@@ -1962,7 +1962,10 @@ func _joy(device: int, index: int, down := true) -> void:
 func _press_joy(device: int, index: int) -> void:
 	## Pressed, and let go once the game has seen what it was.
 	_joy(device, index)
-	await _wait(0.12)
+	var until := Time.get_ticks_usec() + 120000  # by the clock, as the game counts: a timer would count a stall from before the press
+	while Time.get_ticks_usec() < until:
+		await process_frame
+	await process_frame
 	_joy(device, index, false)
 	await process_frame
 
