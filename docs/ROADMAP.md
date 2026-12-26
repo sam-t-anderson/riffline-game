@@ -149,7 +149,11 @@ and Steam. See MOBILE.md.
 - [x] Touch keys for the keyboard view (multi-touch chords; tested by the bot in CI)
 - [x] The Android app built on GitHub and tried in a simulated phone: opened, played by the bot, microphone, a
       make-believe MIDI keyboard and Launchpad through the real plugin, every screen (`.github/workflows/android.yml`)
-- [ ] The Android app on a real phone; a first iOS build
+- [x] A first iOS build, on a real iPad (Air 4) and iPhone (17 Pro Max): the bot plays all five instruments, touch,
+      microphone, sound delay, every screen, songs from a computer. GitHub builds it and tries it in simulated ones
+      (`.github/workflows/ios.yml`)
+- [ ] On that iPhone the picture sometimes stays at 60 a second after running at 120: cause not found
+- [ ] The Android app on a real phone
 - [x] Songs from a computer to a phone over Wi-Fi ("Send to a phone" / "Get songs from a computer":
       found by broadcast or typed address, six-digit code)
 - [x] Removed songs kept 30 days in "Recently removed", Undo after removing a song or a setlist
