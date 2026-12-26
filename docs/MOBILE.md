@@ -14,10 +14,12 @@ Python engine, which runs on computers.
 | MIDI keyboard / e-kit / Launchpad over USB | yes (built into Godot) | yes, with the `RifflineMidi` plugin (CoreMIDI) | yes, with the `RifflineMidi` plugin (android.media.midi) |
 | Import any audio file | yes, if the engine is installed (`pip install riffline`) | no, add song folders made on a computer | no, add song folders made on a computer |
 | Add a song folder | folder picker | Files app → Riffline | folder picker |
-| Songs over Wi-Fi | sends ("Send to a phone"), and gets | gets (type the computer's address*) | gets (finds the computer or type its address) |
+| Songs over Wi-Fi | sends ("Send to a phone"), and gets | gets (finds the computer* or type its address) | gets (finds the computer or type its address) |
 
 \* Finding computers by broadcast needs Apple's multicast networking entitlement, which has
-to be requested from Apple; until then the iPhone types the address shown on the computer.
+to be requested from Apple. An iPhone or iPad asks every address of its own network one by one
+instead (`song_share.gd`). Neither way sees a computer behind another router (one on the main router's cable, the
+iPad on a Wi-Fi router's own network): type the address shown on the computer, which does reach it.
 The preset adds the local-network prompt (`NSLocalNetworkUsageDescription`); Android's adds
 the internet and network-state permissions. On the computer, Windows or macOS asks once to
 let Riffline accept connections on the local network.

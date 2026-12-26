@@ -182,19 +182,45 @@ class Server:
 # ---- the phone ----------------------------------------------------------------------------------
 
 class Finder:
-	## Broadcasts "is a Riffline computer here?" and collects the answers.
+	## Broadcasts "is a Riffline computer here?" and collects the answers. An iPhone or iPad may not broadcast (Apple gives
+	## that out on request), but it may ask each address of the home network by itself.
+	const EVERYONE := "255.255.255.255"
+	const AT_ONCE := 16  ## addresses asked each frame: more would be dropped on the way
+	const ROUNDS := 2  ## the first question to an address can get lost while the device behind it is looked up
 	var found := {}  ## "ip:port" -> {ip, port, name}
 	var _udp := PacketPeerUDP.new()
 	var _until := 0
+	var _to_ask: Array = []
 
-	func start(seconds := 2.0, target := "255.255.255.255") -> void:
+	static func neighbours(own: Array) -> Array:
+		## Every address that may be a computer beside these of ours: their last numbers, as home networks have them.
+		var out := []
+		for ip in own:
+			var net: String = ip.left(ip.rfind(".") + 1)
+			for last in range(1, 255):
+				var other := net + str(last)
+				if not other in own and not other in out:
+					out.append(other)
+		return out
+
+	func start(seconds := 2.0, target := EVERYONE) -> void:
 		found.clear()
+		_to_ask.clear()
 		_udp.close()
 		_udp.set_broadcast_enabled(true)
 		_udp.bind(0)
-		_udp.set_dest_address(target, DISCOVERY_PORT)
-		_udp.put_packet(ASK.to_utf8_buffer())
+		if target == EVERYONE and OS.get_name() == "iOS":
+			var others := neighbours(load("res://scripts/song_share.gd").local_addresses())
+			for i in ROUNDS:
+				_to_ask.append_array(others)
+			seconds = maxf(seconds, 4.0)
+		else:
+			_ask(target)
 		_until = Time.get_ticks_msec() + int(seconds * 1000)
+
+	func _ask(ip: String) -> void:
+		_udp.set_dest_address(ip, DISCOVERY_PORT)
+		_udp.put_packet(ASK.to_utf8_buffer())
 
 	func searching() -> bool:
 		return _until > 0 and Time.get_ticks_msec() < _until
@@ -202,6 +228,8 @@ class Finder:
 	func step() -> void:
 		if _until == 0:
 			return
+		for i in mini(AT_ONCE, _to_ask.size()):
+			_ask(_to_ask.pop_front())
 		while _udp.get_available_packet_count() > 0:
 			var reply := _udp.get_packet().get_string_from_utf8()
 			var parts := reply.split(" ", true, 2)
