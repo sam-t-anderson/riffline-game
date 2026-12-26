@@ -25,7 +25,7 @@ pitches are **MIDI note numbers** (60 = middle C, 40 = low E on a guitar).
     "sourceFile": "song.flac"        // file name only, never a full path
   },
   "analysis": {
-    "engineVersion": "0.1.6",
+    "engineVersion": "0.1.7",
     "createdAt": "2026-12-15T12:00:00Z",
     "separation": "demucs:htdemucs_6s",   // or "hpss" (built-in fallback)
     "transcription": { "bass": "pyin", "guitar": "basic-pitch", "keys": "chords" }
