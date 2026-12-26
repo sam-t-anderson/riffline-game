@@ -269,7 +269,9 @@ func _relayout() -> void:
 		main.transport.apply_volumes()
 		return
 	var shown: Array = follow.levels[-1] if follow else targets  # room for every note that may come
-	playfield.layout = Playfield.make_layout(play_as, mode, shown, tuning, main.settings.keyboard(), flats,
+	var keyboard: Vector2i = main.settings.keyboard()
+	playfield.layout = Playfield.make_layout(play_as, mode, shown, tuning,
+		Playfield.keys_shown(shown, keyboard) if play_as == "keys" else keyboard, flats,
 		main.settings.data["drum_style"], main.settings.data["left_handed"], other_voice)
 
 
