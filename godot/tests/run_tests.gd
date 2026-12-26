@@ -3095,6 +3095,15 @@ func test_quality_of_life() -> void:
 	var drums_l: Dictionary = Playfield.make_layout("drums", "names", [], {}, Vector2i(36, 96), false, "lanes", true)
 	var drums_r: Dictionary = Playfield.make_layout("drums", "names", [], {}, Vector2i(36, 96), false, "lanes")
 	check(drums_l["lanes"][0]["x"] > drums_r["lanes"][0]["x"], "left-handed: the hi-hat lane moves to the right")
+	var notes := func(list): return [{"parts": list.map(func(m): return {"midi": m})}]
+	var whole := Vector2i(36, 96)
+	check(Playfield.keys_shown([], whole) == whole, "no notes: the whole keyboard shows")
+	check(Playfield.keys_shown(notes.call([46, 74]), whole) == Vector2i(44, 76), "only the keys a song uses show, with a little room")
+	check(Playfield.keys_shown(notes.call([60]), whole) == Vector2i(48, 72), "at least two octaves show")
+	check(Playfield.keys_shown(notes.call([36]), whole) == Vector2i(36, 60) and Playfield.keys_shown(notes.call([96]), whole) == Vector2i(72, 96),
+		"...also at the ends of the keyboard")
+	check(Playfield.keys_shown(notes.call([36, 96]), whole) == whole, "a song that uses it all shows it all")
+	check(Playfield.keys_shown(notes.call([50]), Vector2i(48, 60)) == Vector2i(48, 60), "never more than the player has")
 	var keys_l: Dictionary = Playfield.make_layout("keys", "names", [], {}, Vector2i(36, 96), false, "fan", true)
 	var keys_r: Dictionary = Playfield.make_layout("keys", "names", [], {}, Vector2i(36, 96), false, "fan")
 	check(keys_l["lanes"][0]["x"] == keys_r["lanes"][0]["x"] and not keys_l["lefty"], "a keyboard is never mirrored")

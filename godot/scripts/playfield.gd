@@ -76,6 +76,30 @@ static func make_layout(play_as: String, mode: String, targets: Array, tuning: D
 	return l
 
 
+static func keys_shown(targets: Array, keyboard: Vector2i) -> Vector2i:
+	## The part of the player's keyboard that these notes need, with a whole tone to spare on each side and at least two
+	## octaves: all 61 or 88 keys side by side make lanes too thin to tell apart. C's keep their octave numbers.
+	var low := 999
+	var high := -1
+	for t in targets:
+		for p in t["parts"]:
+			low = mini(low, p["midi"])
+			high = maxi(high, p["midi"])
+	if high < 0:
+		return keyboard
+	low -= 2
+	high += 2
+	var spare := maxi(0, 24 - (high - low))
+	low -= spare / 2
+	high += spare - spare / 2
+	low += maxi(0, keyboard.x - low)
+	high -= maxi(0, high - keyboard.y)
+	if high - low < 24:  # at an end of the keyboard: the rest on the other side
+		low = maxi(keyboard.x, high - 24)
+		high = mini(keyboard.y, low + 24)
+	return Vector2i(low, high)
+
+
 static func _layout(play_as: String, mode: String, targets: Array, tuning: Dictionary, keyboard: Vector2i,
 		flats: bool, drum_style: String, other: Array) -> Dictionary:
 	var l := {"kind": "", "lanes": [], "allow_perspective": true, "kick_bar": false, "margin": 160, "mode": mode,
