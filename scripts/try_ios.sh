@@ -1,0 +1,57 @@
+#!/bin/bash
+# Tries the iOS app in a simulated iPad and a simulated iPhone (.github/workflows/ios.yml), on a Mac with Xcode:
+#   bash scripts/try_ios.sh Riffline.app <folder for pictures and logs>
+# It checks itself, hears a make-believe MIDI keyboard, lights up a make-believe Launchpad, is played by the test bot and
+# shows every screen. What only a real one can tell: how fast it draws, how late its sound is, and its microphone.
+app="$1"; out="$2"; mkdir -p "$out"; failed=0
+id=$(/usr/libexec/PlistBuddy -c "Print CFBundleIdentifier" "$app/Info.plist")
+piano="$(mktemp -d)/fake_piano"
+xcrun -sdk iphonesimulator clang -fobjc-arc -target "$(uname -m)-apple-ios15.0-simulator" plugins/apple/tests/fake_piano.m \
+  -framework Foundation -framework CoreMIDI -o "$piano" && codesign -s - "$piano" || exit 1
+
+run() {  # name, seconds at most, then the game's switches: it closes itself when it's done
+  local name="$1" most="$2" from=$SECONDS; shift 2
+  perl -e 'alarm shift; exec @ARGV' "$most" xcrun simctl launch --console-pty --terminate-running-process "$sim" "$id" -- "$@" > "$to/$name-log.txt" 2>&1
+  [ $((SECONDS - from)) -ge "$most" ] && { echo "FAIL $name: still going after $most s"; failed=1; xcrun simctl io "$sim" screenshot "$to/$name.png" > /dev/null 2>&1; xcrun simctl terminate "$sim" "$id" > /dev/null 2>&1; }
+  echo "== $name: $((SECONDS - from)) s"
+  if grep -q -E "SCRIPT ERROR|handle_crash|Program crashed" "$to/$name-log.txt"; then echo "FAIL $name: it crashed, or a script error"; grep -m 3 -A8 -E "SCRIPT ERROR|handle_crash|Program crashed" "$to/$name-log.txt"; failed=1; fi
+}
+
+try() {  # kind of device
+  local kind="$1"
+  sim=$(xcrun simctl list devices available -j | /usr/bin/python3 -c "
+import json, re, sys
+found = [(tuple(map(int, re.findall(r'\d+', k.rsplit('iOS', 1)[1]))), d['name'], d['udid']) for k, v in json.load(sys.stdin)['devices'].items() if '.iOS-' in k for d in v if d['name'].startswith('$kind')]
+newest = max(f[0] for f in found); print(next(f[2] for f in found if f[0] == newest))")
+  to="$out/$kind"; mkdir -p "$to"
+  xcrun simctl boot "$sim"; xcrun simctl bootstatus "$sim" -b > /dev/null
+  echo "=== $(xcrun simctl list devices booted | grep "$sim")"
+  xcrun simctl install "$sim" "$app" || { failed=1; return; }
+  xcrun simctl privacy "$sim" grant microphone "$id"
+  xcrun simctl launch "$sim" "$id" > /dev/null; sleep 12  # as a player starts it
+  xcrun simctl io "$sim" screenshot "$to/opens.png" > /dev/null 2>&1; xcrun simctl terminate "$sim" "$id" || { echo "FAIL opens: it closed"; failed=1; }
+  files="$(xcrun simctl get_app_container "$sim" "$id" data)/Documents"
+  perl -e 'alarm 200; exec @ARGV' xcrun simctl spawn "$sim" "$piano" > "$to/piano.txt" 2>&1 & local playing=$!
+  sleep 2; run checks-itself 180 --self-check=user://check.json --self-check-midi
+  kill $playing 2> /dev/null; wait $playing 2> /dev/null; sort "$to/piano.txt" | uniq -c | head
+  grep -q "lights: f0 00 20 29 02 0d 0e 01 f7" "$to/piano.txt" || { echo "FAIL: the Launchpad got no lights"; failed=1; }
+  cp "$files/check.json" "$to/" && /usr/bin/python3 - "$to/check.json" <<'P' || { failed=1; tail -40 "$to/checks-itself-log.txt"; }
+import json, sys
+report = json.load(open(sys.argv[1], encoding="utf-8"))
+for c in report["checks"]:
+    print("  " + ("ok  " if c["ok"] else "FAIL"), c["name"], c["detail"])
+sys.exit(0 if report["ok"] else 1)
+P
+  for part in $2; do
+    rm -f "$files/play.json"
+    run "play-$part" 150 "--playtest=$part" --playtest-skill=good --playtest-fail=normal --playtest-undrawn --playtest-out=user://play.json
+    cp "$files/play.json" "$to/play-$part.json" && python3 scripts/check_playtest.py "$to/play-$part.json" "$part" good --slow || { failed=1; tail -20 "$to/play-$part-log.txt"; }
+  done
+  run screens 300 --screenshots=user://shots
+  cp -R "$files/shots" "$to/screens"; echo "$(ls "$to/screens" | wc -l) screens"; [ "$(ls "$to/screens" | wc -l)" -ge 30 ] || { echo "FAIL screens"; failed=1; }
+  xcrun simctl shutdown "$sim"
+}
+
+try iPad "keys drums pads guitar vocals"
+try iPhone "keys"
+exit $failed

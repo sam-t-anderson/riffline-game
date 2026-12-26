@@ -1,9 +1,11 @@
 """What a release needs to carry, and the version it says it is."""
 import importlib.util
 import re
+import struct
 import sys
 import tarfile
 import time
+import zlib
 from pathlib import Path
 
 import pytest
@@ -171,3 +173,17 @@ def test_a_download_does_not_say_whose_computer_made_it(tmp_path):
             packer.package(engine, tmp_path / "out", version="9.9", home=home)
     (engine / "_internal" / "compiled.nbc").write_bytes(b"look in /root/.config")  # in a container the user is nobody
     packer.package(engine, tmp_path / "out", version="9.9", home=Path("/root"))
+
+
+def test_nothing_of_the_engine_shows_while_it_starts():
+    """The stage's colour and no picture. An iPad's launch screen takes the picture whatever `show_image` says, and
+    Godot's logo where there's none, so there is one: with nothing on it."""
+    project = (GODOT / "project.godot").read_text(encoding="utf-8")
+    assert "boot_splash/show_image=false" in project
+    picture = GODOT / re.search(r'boot_splash/image="res://(.+)"', project).group(1)
+    size, pixels = struct.unpack(">II", picture.read_bytes()[16:24]), picture.read_bytes()
+    data = zlib.decompress(pixels[pixels.index(b"IDAT") + 4: pixels.index(b"IEND") - 8])
+    assert size == (16, 16) and not any(data)
+    background = [round(float(x) * 255) for x in re.search(r"boot_splash/bg_color=Color\((.+), 1\)", project).group(1).split(",")]
+    stage = re.search(r"const BG := Color8\((\d+), (\d+), (\d+)\)", (GODOT / "scripts" / "draw.gd").read_text(encoding="utf-8"))
+    assert background == [int(x) for x in stage.groups()]
