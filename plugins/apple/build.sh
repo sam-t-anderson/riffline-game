@@ -17,10 +17,12 @@ if [ ! -d godot-cpp ]; then
   git clone --depth 1 --branch "$GODOT_CPP_REF" https://github.com/godotengine/godot-cpp.git
 fi
 
+# Only the few of Godot's classes the plugin uses: all of them took over an hour on GitHub's Macs.
+scons() { command scons -j"$JOBS" build_profile=build_profile.json "$@"; }
 for target in template_debug template_release; do
-  scons -j"$JOBS" platform=ios target="$target" arch=arm64
-  scons -j"$JOBS" platform=ios target="$target" ios_simulator=yes arch=universal
-  scons -j"$JOBS" platform=macos target="$target" arch=universal
+  scons platform=ios target="$target" arch=arm64
+  scons platform=ios target="$target" ios_simulator=yes arch=universal
+  scons platform=macos target="$target" arch=universal
 done
 
 mkdir -p "$OUT"
