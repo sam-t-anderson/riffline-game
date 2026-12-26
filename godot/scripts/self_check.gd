@@ -194,7 +194,8 @@ func _on_a_phone(midi: bool) -> void:
 		var names: PackedStringArray = main.input_hub.devices()
 		check("the MIDI devices' names", not names.is_empty(), ", ".join(names))
 		check("...and which one a note came from", heard.all(func(n): return n[3].get_slice("|", 1) in names), "")
-		check("a Launchpad's lights", lit, lights.protocol)
+		if not LedOut.detect(names).is_empty():  # (a keyboard or drum kit has none)
+			check("a Launchpad's lights", lit, lights.protocol)
 		lights.stop()
 	main.live_audio.start()  # (the first time, the phone asks the player: scripts/try_android.sh says yes)
 	var asked: bool = main.live_audio._asked
