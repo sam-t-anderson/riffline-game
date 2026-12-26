@@ -805,6 +805,8 @@ func _load_fallback_fonts() -> void:
 	for path in D.fonts_for(Words.current):
 		ResourceLoader.load_threaded_request(path, "FontFile")
 		_fallbacks_due = true
+	if OS.get_name() == "iOS" and not _fallbacks_due:
+		D.set_fallbacks({}, Words.current)  # (its symbols: see D.SYMBOLS)
 
 
 func _fallback_fonts_ready() -> void:

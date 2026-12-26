@@ -14,10 +14,12 @@ Python engine, which runs on computers.
 | MIDI keyboard / e-kit / Launchpad over USB | yes (built into Godot) | yes, with the `RifflineMidi` plugin (CoreMIDI) | yes, with the `RifflineMidi` plugin (android.media.midi) |
 | Import any audio file | yes, if the engine is installed (`pip install riffline`) | no, add song folders made on a computer | no, add song folders made on a computer |
 | Add a song folder | folder picker | Files app → Riffline | folder picker |
-| Songs over Wi-Fi | sends ("Send to a phone"), and gets | gets (type the computer's address*) | gets (finds the computer or type its address) |
+| Songs over Wi-Fi | sends ("Send to a phone"), and gets | gets (finds the computer* or type its address) | gets (finds the computer or type its address) |
 
 \* Finding computers by broadcast needs Apple's multicast networking entitlement, which has
-to be requested from Apple; until then the iPhone types the address shown on the computer.
+to be requested from Apple. An iPhone or iPad asks every address of its own network one by one
+instead (`song_share.gd`). Neither way sees a computer behind another router (one on the main router's cable, the
+iPad on a Wi-Fi router's own network): type the address shown on the computer, which does reach it.
 The preset adds the local-network prompt (`NSLocalNetworkUsageDescription`); Android's adds
 the internet and network-state permissions. On the computer, Windows or macOS asks once to
 let Riffline accept connections on the local network.
@@ -49,6 +51,8 @@ signal note_off(midi: int, channel: int, device: String)
 signal devices_changed                     # plugged in or out
 func get_devices() -> PackedStringArray
 func send_to(match: String, data: PackedByteArray) -> bool   # Launchpad lights
+func get_output_delay() -> float           # iOS only: seconds from the game to the ears...
+func get_input_delay() -> float            # ...and from the microphone to the game (sound_delay.gd)
 ```
 
 `channel` and `device` let band mode give each player their own instrument. Only
@@ -102,6 +106,20 @@ is, and how it gets on with a real instrument on its USB port.
 To build it on your own computer: `gradle installToGodot` in `plugins/android`, then in Godot Project > Install
 Android Build Template, and export the preset "Android test". The preset "Android" makes the bundle (AAB) that Google
 Play wants, which needs a key of your own.
+
+## An iPad or iPhone build to try
+
+`.github/workflows/ios.yml` (Actions > iOS app > Run workflow) builds the app with its MIDI plugin on one of GitHub's
+Macs, tries it in a simulated iPad and iPhone (`scripts/try_ios.sh`: its own check, a make-believe MIDI keyboard and
+Launchpad, the test bot, every screen) and attaches the Xcode project to the run for a few days as `Riffline-xcode`.
+
+To put it on a real one you need a Mac with Xcode and an Apple account; a free one will do, but then the app stops
+opening after 7 days. Open `Riffline.xcodeproj`, choose your team under Signing & Capabilities, connect the iPad or
+iPhone, choose it at the top and press Run. The first time, the device wants Developer Mode switched on (Settings >
+Privacy & Security) and the developer trusted (Settings > General > VPN & Device Management).
+
+To make the project on your own Mac: `bash plugins/apple/build.sh`, then export the preset "iOS test" from Godot. It
+has an app id of its own (`org.riffline.game.test`), so it can stand beside the real one.
 
 ## How the MIDI plugin is tested
 

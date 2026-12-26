@@ -513,6 +513,19 @@ static func slant_room(child: Control) -> MarginContainer:
 	return m
 
 
+static func to_the_edges(shade: Control, content: Control, insets: Vector4) -> void:
+	## A shade over a screen that keeps clear of rounded corners (main.gd's `insets`) covers those edges too; what's on it
+	## stays clear of them.
+	shade.offset_left = -insets.x
+	shade.offset_top = -insets.y
+	shade.offset_right = insets.z
+	shade.offset_bottom = insets.w
+	content.offset_left = insets.x
+	content.offset_top = insets.y
+	content.offset_right = -insets.z
+	content.offset_bottom = -insets.w
+
+
 static func margin(child: Control, px := 24) -> MarginContainer:
 	var m := MarginContainer.new()
 	for side in ["left", "right", "top", "bottom"]:

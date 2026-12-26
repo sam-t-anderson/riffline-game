@@ -10,6 +10,7 @@ extends Node
 signal ended
 
 const QuietPlayer := preload("res://scripts/quiet_player.gd")
+const SoundDelay := preload("res://scripts/sound_delay.gd")
 const CountIn := preload("res://scripts/count_in.gd")
 const MUSIC_BUS := "Music"
 
@@ -246,7 +247,7 @@ func now() -> float:
 		t = _paused_at + (Time.get_ticks_usec() - _start_usec) / 1e6 * speed
 	else:
 		t = master.get_playback_position() + (AudioServer.get_time_since_last_mix()
-			- AudioServer.get_output_latency()) * speed
+			- SoundDelay.output()) * speed
 	t = maxf(t, _last_now)  # never run backwards between mixes
 	_last_now = t
 	return t

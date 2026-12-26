@@ -5,6 +5,7 @@
 extends Node
 
 const QuietPlayer := preload("res://scripts/quiet_player.gd")
+const SoundDelay := preload("res://scripts/sound_delay.gd")
 const Pitch := preload("res://scripts/pitch.gd")
 const Loopback := preload("res://scripts/loopback.gd")
 const INPUT_BUS := "Input"
@@ -79,19 +80,21 @@ const CHROMA_SECONDS := 0.128  ## enough to tell chords a semitone apart
 
 
 const MAY_LISTEN := "android.permission.RECORD_AUDIO"
+const MAY_LISTEN_APPLE := "appleembedded.permission.AUDIO_RECORD"
 var _asked := false  ## the phone is asking the player whether the game may listen
 var _deaf := false  ## started without being allowed to: there's only silence until it's started again
+var _went_behind := false  ## something came in front of the game since it asked: an iPad's question
 static var pretend_refused := false  ## (tests: a phone whose player has said no)
 
 
 func _ready() -> void:
-	if OS.get_name() == "Android":
-		get_tree().on_request_permissions_result.connect(_on_answer)
+	if OS.get_name() in ["Android", "iOS"]:
+		get_tree().on_request_permissions_result.connect(_on_answer, CONNECT_DEFERRED)  # (iOS answers on a thread of its own)
 
 
 func _on_answer(permission: String, granted: bool) -> void:
 	## The microphone can't be opened before the player has said yes, so it's opened again then.
-	if permission != MAY_LISTEN or not _deaf:
+	if not permission in [MAY_LISTEN, MAY_LISTEN_APPLE] or not _deaf:
 		return
 	_asked = false
 	if active and granted:
@@ -101,6 +104,8 @@ func _on_answer(permission: String, granted: bool) -> void:
 
 
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_went_behind = true
 	if what == NOTIFICATION_APPLICATION_RESUMED:  # back in front: allowed in the phone's settings meanwhile?
 		_asked = false
 		if active and _deaf and _may_listen():
@@ -108,7 +113,27 @@ func _notification(what: int) -> void:
 
 
 static func _may_listen() -> bool:
-	return not pretend_refused and (OS.get_name() != "Android" or MAY_LISTEN in OS.get_granted_permissions())
+	if pretend_refused:
+		return false
+	match OS.get_name():
+		"Android":
+			return MAY_LISTEN in OS.get_granted_permissions()
+		"iOS":  # (before iOS 17 Godot can't tell, and the system asks by itself)
+			return int(OS.get_version()) < 17 or MAY_LISTEN_APPLE in OS.get_granted_permissions()
+	return true
+
+
+func _ask() -> void:
+	if OS.get_name() != "iOS":
+		OS.request_permissions()
+		return
+	_went_behind = false
+	OS.request_permission(MAY_LISTEN_APPLE)
+	# Somebody who said no before isn't asked again, and Godot doesn't say so: then nothing comes in front of the game.
+	await get_tree().create_timer(1.5).timeout
+	if active and _deaf and _asked and not _went_behind:
+		_asked = false
+		not_allowed.emit()
 
 
 func asking() -> bool:
@@ -135,7 +160,7 @@ func start(device := "Default") -> void:
 	_deaf = not _may_listen()
 	_asked = _deaf
 	if _deaf:
-		OS.request_permissions()
+		_ask()
 	var devices := _devices()
 	_wanted = device
 	_there = devices.size()
@@ -268,7 +293,7 @@ func _process(_delta: float) -> void:
 	_since_mix.append(AudioServer.get_time_since_last_mix())
 	if _since_mix.size() > 90:
 		_since_mix.pop_front()
-	hear(_capture.get_buffer(frames), Time.get_ticks_usec() - int(AudioServer.get_output_latency() * 1e6),
+	hear(_capture.get_buffer(frames), Time.get_ticks_usec() - int(SoundDelay.input() * 1e6),
 		_song.get_buffer(frames) if _song else PackedVector2Array())
 
 
@@ -282,7 +307,7 @@ func _hear_the_gap() -> void:
 		played.resize(heard.size())
 		for i in range(gap, heard.size()):
 			played[i] = Vector2.ZERO
-	hear(heard, Time.get_ticks_usec() - int(AudioServer.get_output_latency() * 1e6), played)
+	hear(heard, Time.get_ticks_usec() - int(SoundDelay.input() * 1e6), played)
 
 
 func _with_gap(capture: AudioEffectCapture, which: int) -> PackedVector2Array:
@@ -423,7 +448,7 @@ func late() -> float:
 		return NAN
 	var sorted := _since_mix.duplicate()
 	sorted.sort()
-	return loop.seconds + sorted[sorted.size() / 2] - 2.0 * AudioServer.get_output_latency()
+	return loop.seconds + sorted[sorted.size() / 2] - SoundDelay.output() - SoundDelay.input()
 
 
 func keep_song(on: bool) -> void:

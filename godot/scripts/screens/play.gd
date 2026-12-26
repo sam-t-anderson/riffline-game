@@ -986,6 +986,7 @@ func _open_overlay(content: Control, tall := true, footer: Control = null) -> vo
 		panel.add_child(UI.margin(scroll, 20))
 	center.add_child(panel)
 	shade.add_child(center)
+	UI.to_the_edges(shade, center, main.insets)
 	_overlay = shade
 	add_child(shade)
 	main.focus_first.call_deferred(self)  # (its main button: a gamepad's A mustn't press what's behind it)
