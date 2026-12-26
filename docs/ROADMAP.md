@@ -83,7 +83,10 @@
 - [x] Rides told from hi-hats; both measured in real mixes (STAR Drums, Tiny AAM)
 - [x] Guitar and keys in full mixes: notes that leaked in or only ring on are left out, and the keys have two listeners
       (Tiny AAM guitar 43 -> 50, keys 30 -> 38; BabySlakh guitar 23 -> 24, keys 38 -> 41)
-- [ ] Crashes in dense mixes (two more ways tried in December 2026, neither better)
+- [x] The drum detector trained again, on drums separated from made-up songs: better at every piece over the 44 test
+      songs (cymbals 32 -> 46, rides 27 -> 47, toms 52 -> 64, snare 82 -> 86, hi-hats 69 -> 73)
+- [ ] Crashes in dense mixes: a little better with that (F1 25 -> 29), and still the weakest; most are taken for
+      another cymbal or not heard
 - [x] Low notes leaking into kick detection without separation: a weak low attack whose sound
       doesn't drop into a kick's thud is a note (on the demo: 48 kicks found for 32, now 32 for 32)
 - [x] Faster speed changes: the Godot game changes speed live (pitch-kept); the Python prototype
