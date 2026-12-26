@@ -51,9 +51,14 @@ func streak(now: float) -> void:
 			"color": colors["ready_to"]})
 
 
-func frame(now: float, upcoming: Array) -> Array:
+static func counting(speed: float) -> float:
+	## How long before and after its moment a press counts, in real seconds (the judge goes by the song's own time).
+	return Judge.WINDOWS["good"] / maxf(speed, 0.1)
+
+
+func frame(now: float, upcoming: Array, counts := counting(1.0)) -> Array:
 	## The grid's colours (Array of SIZE*SIZE Colors, index row * SIZE + col; row 0 = bottom).
-	## upcoming: [[cell, seconds until the press], ...].
+	## upcoming: [[cell, real seconds until the press], ...]; counts: see counting().
 	var grid := []
 	grid.resize(SIZE * SIZE)
 	for i in grid.size():
@@ -62,7 +67,6 @@ func frame(now: float, upcoming: Array) -> Array:
 		_put(grid, cell, Color(base[cell]) * 0.14)
 	var due := {}  # each pad's next press (a pad that's played again soon shows the first of them)
 	var next := INF
-	var counts: float = Judge.WINDOWS["good"]
 	for entry in upcoming:
 		var dt: float = entry[1]
 		if dt > LOOKAHEAD or dt < -counts:

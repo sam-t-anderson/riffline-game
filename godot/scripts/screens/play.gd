@@ -518,7 +518,7 @@ func _pad_picture(now: float, speed: float) -> Array:
 			break
 		for p in t["parts"]:
 			upcoming.append([p.get("cell", playfield.layout["cells"].get(p["lane"], Vector2i(-1, -1))), dt])
-	var grid := lights.frame(Time.get_ticks_msec() / 1000.0, upcoming)
+	var grid := lights.frame(Time.get_ticks_msec() / 1000.0, upcoming, PadLights.counting(speed))
 	if led and led.active():
 		led.show(grid)
 	return grid

@@ -2415,6 +2415,11 @@ func test_pad_lights() -> void:
 		check(_cell(l.frame(0.0, [[Vector2i(3, 3), dt]]), Vector2i(3, 3)) == to, "a pad has the 'now' colour while a press counts (%.2f s)" % dt)
 	var early := _cell(l.frame(0.0, [[Vector2i(3, 3), 0.16]]), Vector2i(3, 3))
 	check(early.b > 2.0 * early.g, "...and not before, when a press would be too early")
+	for speed in [0.5, 0.75, 1.5]:  # the judge goes by the song's own time, the lights by real time
+		for off in [-0.13, 0.13, 0.15]:
+			var j := Judge.new([{"id": 0, "kind": "pad", "t": 10.0, "d": 0.1, "parts": [{"lane": "a"}], "state": "pending", "judgement": "", "pressed": {}}])
+			var green := _cell(l.frame(0.0, [[Vector2i(3, 3), off / speed]], PadLights.counting(speed)), Vector2i(3, 3)) == to
+			check(green == not j.pad("a", 10.0 - off).is_empty(), "at %d%% speed a pad is green just when a press counts (%.2f s)" % [speed * 100, off])
 	var again := l.frame(0.0, [[Vector2i(3, 3), 0.1], [Vector2i(3, 3), 0.6], [Vector2i(3, 3), 1.2]])
 	check(_cell(again, Vector2i(3, 3)) == _cell(near, Vector2i(3, 3)), "a pad that's played again soon shows its next press, not a later one")
 	var two := l.frame(0.0, [[Vector2i(3, 3), 0.3], [Vector2i(6, 6), 0.34], [Vector2i(5, 3), 0.6]])
