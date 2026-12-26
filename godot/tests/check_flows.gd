@@ -777,7 +777,8 @@ func _strum_in() -> void:
 
 
 func _play_along(hits: Array, bars: RefCounted) -> void:
-	## [song time, MIDI note, seconds held (0.1)] into the game as they come due, until the recording ends.
+	## [song time, MIDI note, seconds held (0.1)] into the game as they come due, until the recording ends. Each carries
+	## the moment it was due, as a real key's does: a computer that stands still for a while doesn't make the player late.
 	var due := []
 	for h in hits:
 		due.append([h[0], h[1], true])
@@ -786,7 +787,8 @@ func _play_along(hits: Array, bars: RefCounted) -> void:
 	while bars.busy():
 		while not due.is_empty() and main.transport.now() >= due[0][0]:
 			var d: Array = due.pop_front()
-			main.input_hub.note.emit(d[1], 0.8 if d[2] else 0.0, d[2], Time.get_ticks_usec(), "Bot")
+			var ago: float = (main.transport.now() - d[0]) / main.transport.speed
+			main.input_hub.note.emit(d[1], 0.8 if d[2] else 0.0, d[2], Time.get_ticks_usec() - int(ago * 1e6), "Bot")
 		await process_frame
 
 
