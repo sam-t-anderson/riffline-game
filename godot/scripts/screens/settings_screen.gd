@@ -76,18 +76,23 @@ func _ready() -> void:
 	for instrument in ["guitar", "bass"]:
 		var kinds := []
 		for kind in Instruments.OWN_INSTRUMENTS[instrument]:
+			if kind == "buttons" and s["own_instrument"][instrument] != kind \
+					and not s["controllers"].values().any(func(c): return c["kind"] == "guitar"):
+				continue  # (offered once there's one)
 			kinds.append([kind, tr(Instruments.OWN_INSTRUMENTS[instrument][kind]["label"]), true])
 		var own_row := HBoxContainer.new()
 		var name := UI.label(Instruments.name_of(instrument), 16, D.MUTED, true)
 		name.custom_minimum_size = Vector2(64, 0)
 		own_row.add_child(name)
-		var picker := UI.segmented(kinds, s["own_instrument"][instrument], func(v):
-			s["own_instrument"][instrument] = v
-			Instruments.own_kind = s["own_instrument"].duplicate())
+		var picker := UI.segmented(kinds, s["own_instrument"][instrument], func(v): main.settings.own(instrument, v))
 		picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		own_row.add_child(picker)
 		left.add_child(own_row)
 
+	left.add_child(UI.button(tr("Game controllers…"), func():
+		main.settings.save()
+		main.show_controller_setup(), false, Vector2(0, 40)))
+	left.add_child(UI.label(tr("Set up a guitar or drum kit made for music games."), 14, D.MUTED, false, true))
 	left.add_child(UI.label(tr("Guitar / bass (audio interface)"), 18, D.TEXT, true, true))
 	left.add_child(UI.toggle(tr("Listen to my audio interface"), s["audio_input"], func(v):
 		s["audio_input"] = v
@@ -122,7 +127,8 @@ func _ready() -> void:
 		+ "module), set how late here, or press Tune to measure it: you play along to a click and the game "
 		+ "times every key, string, drum or pad. A microphone that hears your loudspeakers needs neither: the game finds "
 		+ "out while you play."), 14, D.MUTED, false, true))
-	for instrument in Instruments.PLAY_AS:
+	var played_on: Array = Instruments.PLAY_AS + (["buttons"] if s["own_instrument"].values().has("buttons") else [])
+	for instrument in played_on:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 12)
 		var fine: bool = not s["input_delay_detail"].get(instrument, {}).is_empty()

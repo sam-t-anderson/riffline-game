@@ -48,7 +48,7 @@ def problems(report: dict, slow: bool = False) -> list[str]:
         name, skill = key.split("/")
         c = r["counts"]
         credited = c["judged_hit_of_intended_miss"] + c["judged_hit_of_wrong"]
-        heard = name.split("-")[0] in ("guitar", "bass", "vocals")
+        heard = name.split("-")[0] in ("guitar", "bass", "vocals") and not name.endswith("-buttons")
         legato = r.get("legato")
         if legato and skill == "perfect" and legato["hit"] < 0.9 * legato["intended"]:
             out.append(f"{key}: only {legato['hit']} of {legato['intended']} hammer-ons, pull-offs and slides recognised")

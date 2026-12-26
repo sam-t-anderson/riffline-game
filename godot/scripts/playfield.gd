@@ -69,7 +69,7 @@ static func make_layout(play_as: String, mode: String, targets: Array, tuning: D
 	var l := _layout(play_as, mode, targets, tuning, keyboard, flats, drum_style, other)
 	# Left-handed: strings, frets and drum lanes mirror (the fan and kit views mirror as they're drawn).
 	# Keyboards never do: a piano is the same for everyone.
-	if lefty and l["kind"] in ["strings", "frets", "drums"]:
+	if lefty and l["kind"] in ["strings", "frets", "drums", "buttons"]:
 		for lane in l["lanes"]:
 			lane["x"] = 1.0 - lane["x"] - lane["w"]
 	l["lefty"] = lefty and play_as != "keys"
@@ -163,6 +163,14 @@ static func _layout(play_as: String, mode: String, targets: Array, tuning: Dicti
 		l["margin"] = 150
 		l["key_range"] = Vector2i(keys[0]["midi"], keys[-1]["midi"])
 		return l
+	if tuning.get("buttons", false):  # a game controller's frets: always all five, so that they stay where they are
+		l["kind"] = "buttons"
+		for i in Instruments.BUTTON_LANES.size():
+			var button: Dictionary = Instruments.BUTTON_LANES[i]
+			l["index"][button["id"]] = i
+			l["lanes"].append({"x": i / 5.0, "w": 1.0 / 5.0, "label": Words.t(button["label"]), "color": button["color"], "key": button["id"],
+				"mark": button["mark"]})
+		return l
 	var strings: Array = tuning["strings"]
 	if mode == "names":
 		l["kind"] = "strings"
@@ -188,6 +196,8 @@ func lane_of(part: Dictionary) -> int:
 	match layout["kind"]:
 		"padkit":
 			return layout["index"].get(part["lane"], -2)
+		"buttons":
+			return layout["index"].get(part["lane"], -2)
 		"kit", "fan", "drums":
 			if layout["kick_bar"] and part["lane"] == "kick":
 				return -1
@@ -208,6 +218,8 @@ func color_of(part: Dictionary) -> Color:
 			return layout["lanes"][i]["color"] if i >= 0 else D.ACCENT
 		"kit", "fan", "drums":
 			return Instruments.drum_lane(part["lane"])["color"]
+		"buttons":
+			return Instruments.button_lane(part["lane"])["color"]
 		"keys":  # by hand: left teal, right orange
 			return Color8(46, 211, 183) if part.get("hand", "L" if part["midi"] < 60 else "R") == "L" else Color8(255, 159, 67)
 		"vocals":
@@ -303,7 +315,7 @@ func _draw() -> void:
 
 func layered() -> bool:
 	## Whether the instrument is on layers over the highway (the drums are under it, or are the highway).
-	return layout["kind"] in ["strings", "frets", "keys"]
+	return layout["kind"] in ["strings", "frets", "keys", "buttons"]
 
 
 func hud_height() -> float:
@@ -317,6 +329,8 @@ func _project() -> void:
 	var hw_rect := Rect2(0, top, size.x, instrument_rect().position.y - 6 - top)
 	_setup_projector(hw_rect, scene.get("perspective", false) and layout.get("allow_perspective", false),
 		scene.get("lookahead", 2.4), layout.get("margin", 0.0))
+	if layout["kind"] == "buttons":  # five lanes right across a wide screen would be too far apart to read together
+		_width = minf(_width, 640.0)
 
 
 func instrument_rect() -> Rect2:
@@ -512,6 +526,14 @@ func _draw_highway() -> void:
 			if kind == "drums":
 				D.note_disc(_shapes, _lane_disc(lane, z), color_of(parts[0]), fade, t.has("open"))
 				continue
+			if kind == "buttons":
+				var disc := _lane_disc(lane, z)
+				D.note_disc(_shapes, disc, color_of(parts[0]), fade, t.has("tap"))
+				if D.colour_blind and disc.size.y > 14.0:
+					D.text(self, disc.get_center(), lane["mark"], maxi(10, int(disc.size.y * 0.5)), D.TEXT if t.has("tap") else D.BG, "center", "middle",
+						true, null, _shapes)
+				min_x = minf(min_x, disc.position.x)
+				continue
 			var cx := px(lane["x"] + lane["w"] / 2.0, z)
 			var gw := maxf(8.0, lane["w"] * _width * sc * (0.9 if kind == "keys" else 0.8))
 			var gh := maxf(9.0, 26.0 * sc)
@@ -537,7 +559,7 @@ func _draw_highway() -> void:
 				D.glow_text(self, Vector2(rect.get_center().x, rect.position.y - 1), str(t.get("mark", "")),
 					maxi(11, int(16 * sc + 6)), Color(D.GOLD, fade), "center", "bottom", D.display(), 0.6)
 			min_x = minf(min_x, rect.position.x)
-		if t["kind"] == "chord" and min_x < INF:
+		if (t["kind"] == "chord" or (kind == "buttons" and t["parts"].size() > 1)) and min_x < INF:
 			D.text(self, Vector2(px(0, z) - 14, y), t["label"], maxi(12, int(16 * sc + 8)), D.mix(D.ROAD, D.TEXT, fade),
 				"right", "middle", true, null, _shapes)
 
@@ -550,6 +572,13 @@ func _draw_highway() -> void:
 		for lane in layout["lanes"]:
 			_shapes.fill(_lane_disc(lane, 0.0), Color(D.BG, 0.85))
 			D.note_target(_shapes, _lane_disc(lane, 0.0), lane["color"], 0.6)
+		_shapes.flush()
+	elif kind == "buttons":  # a fret that's held is filled
+		for lane in layout["lanes"]:
+			var disc := _lane_disc(lane, 0.0)
+			var held: bool = lane["key"] in scene.get("held", [])
+			_shapes.fill(disc, Color(D.mix(lane["color"], D.BG, 0.45), 0.95) if held else Color(D.BG, 0.85))
+			D.note_target(_shapes, disc, lane["color"], 1.0 if held else 0.6)
 		_shapes.flush()
 	elif kind == "strings":
 		for lane in layout["lanes"]:
@@ -634,7 +663,7 @@ func _layer_instrument() -> void:
 	## The others, over it: what stays the same is drawn once, and only what's lit every time.
 	var lit := Callable()
 	var place := [layout, instrument_rect(), _cx, _width]
-	if scene["mode"] == "names":
+	if scene["mode"] == "names" or layout["kind"] == "buttons":
 		var coming := _coming()
 		_still.keep(place + [coming], _names_panel.bind(coming))
 	elif layout["kind"] == "frets":
@@ -661,6 +690,9 @@ func _group_text(group: Array) -> Array:
 			if not g["label"] in names:
 				names.append(g["label"])
 		return [" + ".join(names), tr("together") if names.size() > 1 else tr("hit")]
+	if t["kind"] == "buttons":
+		return [" + ".join(t["parts"].map(func(p): return Words.t(Instruments.button_lane(p["lane"])["label"]))),
+			t["label"] + ("   ·   " + tr("no strum needed") if t.has("tap") else "")]
 	if t["kind"] == "chord":
 		var notes := []
 		for p in t["parts"]:
@@ -701,7 +733,7 @@ func _coming() -> Array:
 
 func _names_panel(on: CanvasItem, _on_shapes: Shapes, coming: Array) -> void:
 	var rect := instrument_rect()
-	if layout["kind"] == "strings" or layout["kind"] == "drums":
+	if layout["kind"] in ["strings", "drums", "buttons"]:
 		for lane in layout["lanes"]:
 			# Narrow lanes (band mode's side-by-side panels) get a shorter name that fits.
 			var room: float = px(lane["x"] + lane["w"], 0) - px(lane["x"], 0)

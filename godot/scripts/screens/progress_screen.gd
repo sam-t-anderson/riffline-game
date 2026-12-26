@@ -65,14 +65,15 @@ func _ready() -> void:
 		box.add_child(cal)))
 	var columns: BoxContainer = VBoxContainer.new() if small else HBoxContainer.new()
 	columns.add_theme_constant_override("separation", 16)
-	_instrument = main.settings.data["play_as"]
-	for p in Instruments.PLAY_AS:  # one there's something to show for
+	_instrument = Instruments.scored_as(main.settings.data["play_as"])
+	var kinds: Array = Instruments.PLAY_AS + ["guitar-buttons", "bass-buttons"].filter(func(p): return not Progress.runs_of(data["history"], p).is_empty())
+	for p in kinds:  # one there's something to show for
 		if Progress.runs_of(data["history"], _instrument).is_empty() and not Progress.runs_of(data["history"], p).is_empty():
 			_instrument = p
 	columns.add_child(_panel(tr("Accuracy, week by week"), func(box: VBoxContainer):
 		_trend_box = VBoxContainer.new()
 		_trend_box.add_theme_constant_override("separation", 10)
-		var options := Instruments.PLAY_AS.map(func(p): return [p, Instruments.name_of(p), not Progress.runs_of(data["history"], p).is_empty()])
+		var options := kinds.map(func(p): return [p, Instruments.name_of(p), not Progress.runs_of(data["history"], p).is_empty()])
 		_choice = UI.segmented(options, _instrument, func(v):
 			_instrument = v
 			_show_trend())

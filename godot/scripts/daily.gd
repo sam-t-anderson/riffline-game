@@ -20,12 +20,26 @@ static func plan(scores: Dictionary, lessons_done: Dictionary, tutorials: Dictio
 	var known := {}
 	for s in songs:
 		known[s["id"]] = s
-	var bars := _trouble(scores.get("trouble", {}), known, play_as)
+	scores = scores.merged({"trouble": _as_played(scores.get("trouble", {}), play_as), "bests": _as_played(scores.get("bests", {}), play_as)}, true)
+	var bars := _trouble(scores["trouble"], known, play_as)
 	if not bars.is_empty():
 		out.append(bars)
 	var song := _song(scores, songs, play_as, difficulty, str(bars.get("song", "")))
 	if not song.is_empty():
 		out.append(song)
+	return out
+
+
+static func _as_played(kept: Dictionary, play_as: String) -> Dictionary:
+	## What was kept (by "song|instrument" or "song|instrument|level") from playing the way it's played now: somebody whose
+	## guitar has five buttons is helped by what went wrong on those, not on strings.
+	var kept_as := Instruments.scored_as(play_as)
+	if kept_as == play_as:
+		return kept
+	var out := {}
+	for key in kept:
+		if ("|%s|" % kept_as) in str(key) + "|":
+			out[(str(key) + "|").replace("|%s|" % kept_as, "|%s|" % play_as).trim_suffix("|")] = kept[key]
 	return out
 
 

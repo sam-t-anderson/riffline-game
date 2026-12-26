@@ -7,7 +7,7 @@ const PadSampler := preload("res://scripts/pad_sampler.gd")
 const KitSounds := preload("res://scripts/kit_sounds.gd")
 const Instruments := preload("res://scripts/instruments.gd")
 
-const SILENT := ["Touch", "Computer keyboard"]  ## what plays without a sound of its own
+const SILENT := ["Touch", "Computer keyboard", "Controller"]  ## what plays without a sound of its own
 
 static var _drums := {}  ## piece -> sound, made once
 static var _tones := {}  ## octave's C (MIDI) -> sound; the notes around it are that one, faster or slower

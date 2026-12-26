@@ -111,7 +111,11 @@ func inject(midi: int, on: bool, source := "Touch") -> void:
 
 
 func _emit(midi: int, velocity: float, on: bool, source: String) -> void:
-	var t := Time.get_ticks_usec()
+	play_at(midi, velocity, on, Time.get_ticks_usec(), source)
+
+
+func play_at(midi: int, velocity: float, on: bool, t: int, source: String) -> void:
+	## A note played at `t` (usec): what a game controller sends is understood a moment after it came (controllers.gd).
 	_last_note_usec = t
 	if on and _learner.is_valid():
 		var learner := _learner

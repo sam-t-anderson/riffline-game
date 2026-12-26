@@ -32,6 +32,7 @@
 ## whether the game agreed with what really happened.
 extends Node
 
+const Controllers := preload("res://scripts/controllers.gd")
 const Songs := preload("res://scripts/songs.gd")
 const Instruments := preload("res://scripts/instruments.gd")
 const Calibration := preload("res://scripts/calibration.gd")
@@ -72,6 +73,9 @@ var _shot_dir := ""
 var song_folder := ""  ## a song to play in place of the demo (--playtest-song)
 var level := 4  ## Easy (1) to Expert (--playtest-level)
 var cues := 0.0  ## note cues this many beats early, or 0 for none (--playtest-cues)
+const CONTROLLER := 950  ## the bot's pretend game controller, a guitar or a drum kit whose cymbals share the pads' colours
+const GUITAR_CONTROLLER := {"green": "b0", "red": "b1", "yellow": "b3", "blue": "b2", "orange": "b9", "up": "b11", "down": "b12"}
+const KIT_CONTROLLER := {"kick": "b9", "snare": "b1+b8", "tom1": "b3+b8", "tom2": "b2+b8", "tom3": "b0+b8", "hihat": "b10+b3", "ride": "b10+b2", "crash": "b0+b10"}
 var given_delay := 0.0  ## seconds the bot's instrument is late (--playtest-delay)...
 var delay := 0.0  ## ...in what's being played now
 
@@ -85,6 +89,7 @@ func run(instruments: Array, skills: Array, fail_mode: String, out_path: String)
 	main.achievements.persist = false
 	for k in Instruments.PLAY_AS:
 		s["seen_hint"][k] = true
+	s["seen_hint"]["buttons"] = true
 	s["difficulty"] = level
 	s["wait_mode"] = false
 	s["octave_lenient"] = false
@@ -133,7 +138,10 @@ func _play(name: String, skill_name: String) -> void:
 	var key := "%s/%s" % [name, skill_name]
 	var play_as: String = {"drums-keyboard": "drums", "keys-touch": "keys", "pads-melodic": "pads",
 		"bass-legato": "bass", "vocals-rap": "vocals", "guitar-capo": "guitar", "vocals-harmony": "vocals",
-		"guitar-room": "guitar", "vocals-room": "vocals", "guitar-late": "guitar", "vocals-late": "vocals"}.get(name, name)
+		"guitar-room": "guitar", "vocals-room": "vocals", "guitar-late": "guitar", "vocals-late": "vocals",
+		"guitar-buttons": "guitar", "bass-buttons": "bass", "drums-controller": "drums"}.get(name, name)
+	var buttons := name.ends_with("-buttons")
+	_hold_controller({"guitar": GUITAR_CONTROLLER} if buttons else ({"drums": KIT_CONTROLLER} if name == "drums-controller" else {}))
 	var song := _song_for(name)
 	if name == "bass-legato":
 		song = _with_legato(song)
@@ -159,7 +167,7 @@ func _play(name: String, skill_name: String) -> void:
 	for i in 3:
 		await get_tree().process_frame
 	# After the screen change: leaving Settings re-applies the input settings (the real microphone).
-	if play_as in ["guitar", "bass", "vocals"]:
+	if play_as in ["guitar", "bass", "vocals"] and not buttons:
 		var room := name.ends_with("-room") or name.ends_with("-late")
 		_playback = main.live_audio.start_virtual(BUFFER_SECONDS)
 		main.live_audio.gate = 0.004
@@ -182,6 +190,9 @@ func _play(name: String, skill_name: String) -> void:
 		var offset: float = rng.randfn(skill["bias"], skill["spread"])
 		var wrong: bool = r < skill["miss"] + skill["wrong"]
 		intents[t["id"]] = {"intent": "wrong" if wrong else "hit", "offset": offset}
+		if buttons:  # one movement of the hands, however many frets
+			events.append([float(t["t"]) + offset + delay, "press", ["buttons", t, wrong, t["id"]]])
+			continue
 		var k := 0
 		for p in t["parts"]:
 			var spread: float = k * skill["chord_spread"] if t["parts"].size() > 1 else 0.0
@@ -199,7 +210,7 @@ func _play(name: String, skill_name: String) -> void:
 		var t: Dictionary = targets[rng.randi_range(0, targets.size() - 1)]
 		var stray: Dictionary = t["parts"][0].duplicate()
 		stray["d"] = 0.3  # (a sung stray lasts this long)
-		events.append([float(t["t"]) + rng.randf_range(0.3, 0.6), "press", [play_as, stray, true, -1]])
+		events.append([float(t["t"]) + rng.randf_range(0.3, 0.6), "press", ["buttons", t, true, -1] if buttons else [play_as, stray, true, -1]])
 	var lead := 0.0
 	_heads.clear()
 	if _playback:
@@ -577,8 +588,37 @@ func _tap(play: Control, midi: int) -> void:
 	get_viewport().push_input(up, true)
 
 
+func _hold_controller(map: Dictionary) -> void:
+	## A pretend game controller, {kind: what its parts send}, or none.
+	Controllers.pretend = {} if map.is_empty() else {CONTROLLER: "Bot"}
+	main.settings.data["controllers"] = {} if map.is_empty() else {"Bot": {"name": "Bot", "kind": map.keys()[0], "map": map.values()[0]}}
+	for instrument in Instruments.OWN_DEFAULT:
+		main.settings.data["own_instrument"][instrument] = "buttons" if map.has("guitar") else Instruments.OWN_DEFAULT[instrument]
+	Instruments.own_kind = main.settings.data["own_instrument"].duplicate()
+
+
+func _joy(index: int, down: bool) -> void:
+	var event := InputEventJoypadButton.new()
+	event.device = CONTROLLER
+	event.button_index = index
+	event.pressed = down
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
+
 func _press(play_as: String, part: Dictionary, wrong: bool, play: Control) -> void:
 	match play_as:
+		"buttons":  # the frets of a note (they stay down until the next), and a strum: only every other time where it needs none
+			var frets: Array = part["parts"].map(func(p): return p["lane"])
+			if wrong:
+				frets = [Controllers.FRETS.filter(func(f): return not f in frets)[-1]]
+			for held in [false, true]:
+				for f in Controllers.FRETS:
+					if (f in frets) == held and (f in main.controllers.held()) != held:
+						_joy(int(GUITAR_CONTROLLER[f].trim_prefix("b")), held)
+			if wrong or not part.has("tap") or int(part["id"]) % 2 == 0:
+				_joy(12, true)
+				_joy(12, false)
 		"keys":
 			if _touch:
 				_tap(play, int(part["midi"]) + (1 if wrong else 0))
@@ -589,7 +629,13 @@ func _press(play_as: String, part: Dictionary, wrong: bool, play: Control) -> vo
 			if wrong:
 				lane = "snare" if lane != "snare" else "kick"
 			var midi := int(main.settings.data["drum_map"][lane][0])
-			if main.input_hub.keyboard_enabled and KEYBOARD_DRUMS.has(midi):
+			if main.controllers.has("drums"):
+				var codes: Array = Array(KIT_CONTROLLER[lane].split("+")).map(func(c): return int(c.trim_prefix("b")))
+				for down in [true, false]:
+					for c in codes:
+						_joy(c, down)
+					main.controllers.flush(Time.get_ticks_usec())
+			elif main.input_hub.keyboard_enabled and KEYBOARD_DRUMS.has(midi):
 				var ev := InputEventKey.new()
 				ev.keycode = KEYBOARD_DRUMS[midi]
 				ev.pressed = true

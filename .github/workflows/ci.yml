@@ -75,7 +75,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        instrument: [keys, keys-touch, drums, drums-keyboard, pads, pads-melodic, guitar, bass, bass-legato, vocals, vocals-rap, "band:keys+drums+pads"]
+        instrument: [keys, keys-touch, drums, drums-keyboard, pads, pads-melodic, guitar, bass, bass-legato, vocals, vocals-rap, guitar-buttons, drums-controller, "band:keys+drums+pads"]
     steps:
       - uses: actions/checkout@v7
       - name: Download Godot 4.8

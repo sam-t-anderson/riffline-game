@@ -6,13 +6,14 @@ const Words := preload("res://scripts/words.gd")
 
 const PLAY_AS := ["guitar", "bass", "keys", "drums", "pads", "vocals"]
 const PLAY_AS_LABEL := {"guitar": "Guitar", "bass": "Bass", "keys": "Keys", "drums": "Drums", "pads": "Pads",
-	"vocals": "Vocals"}
+	"vocals": "Vocals", "buttons": "Controller guitar",
+	"guitar-buttons": "Guitar on five buttons", "bass-buttons": "Bass on five buttons"}
 ## Vocals: how many semitones off still counts as in tune, Easy to Expert.
 const VOCAL_TOLERANCE := [2.0, 1.25, 0.8, 0.5]
 const SYLLABLE_WINDOW := [0.16, 0.13, 0.11, 0.09]  ## rap: how far off (s) a syllable is still perfect, by difficulty
 ## What one input is called, per instrument ("every key", "each string"...).
 const INPUT_WORD := {"keys": "key", "drums": "drum", "pads": "pad", "guitar": "string", "bass": "string",
-	"vocals": "note"}
+	"vocals": "note", "buttons": "strum"}
 const DIFFICULTIES := ["Easy", "Medium", "Hard", "Expert"]
 
 const SHARPS := ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
@@ -42,6 +43,8 @@ const OWN_INSTRUMENTS := {
 			"max_fret": 24, "low_extra": 2},
 		"ukulele": {"label": "Ukulele", "name": "Ukulele, G C E A", "strings": [67, 60, 64, 69],
 			"max_fret": 15, "low_extra": -2, "by_tone": true},
+		"buttons": {"label": "Buttons", "name": "Game controller, five buttons", "strings": [40, 45, 50, 55, 59, 64],
+			"max_fret": 22, "low_extra": 0, "buttons": true},
 	},
 	"bass": {
 		"4": {"label": "4-string", "name": "4-string, E standard", "strings": [28, 33, 38, 43],
@@ -50,6 +53,8 @@ const OWN_INSTRUMENTS := {
 			"max_fret": 24, "low_extra": 1},
 		"6": {"label": "6-string", "name": "6-string, B standard", "strings": [23, 28, 33, 38, 43, 48],
 			"max_fret": 24, "low_extra": 1},
+		"buttons": {"label": "Buttons", "name": "Game controller, five buttons", "strings": [28, 33, 38, 43],
+			"max_fret": 20, "low_extra": 0, "buttons": true},
 	},
 }
 const OWN_DEFAULT := {"guitar": "6", "bass": "4"}
@@ -75,6 +80,34 @@ static func string_name(tuning: Dictionary, i: int, flats: bool) -> String:
 
 static func owns_standard(instrument: String) -> bool:
 	return own_kind.get(instrument, OWN_DEFAULT.get(instrument, "")) == OWN_DEFAULT.get(instrument, "")
+
+
+static func on_buttons(instrument: String) -> bool:
+	## Whether the player's guitar or bass is a game controller with five buttons (five_buttons.gd).
+	return own_kind.get(instrument, "") == "buttons"
+
+
+static func scored_as(instrument: String) -> String:
+	## Under what a run is kept (scores.gd): five buttons and six strings have nothing to do with each other.
+	return instrument + "-buttons" if on_buttons(instrument) else instrument
+
+
+## The five buttons, along the neck. "mark": told apart without the colours too.
+const BUTTON_LANES := [
+	{"id": "green", "label": "Green", "color": Color8(88, 200, 92), "mark": "1"},
+	{"id": "red", "label": "Red", "color": Color8(240, 82, 82), "mark": "2"},
+	{"id": "yellow", "label": "Yellow", "color": Color8(244, 206, 70), "mark": "3"},
+	{"id": "blue", "label": "Blue", "color": Color8(74, 144, 245), "mark": "4"},
+	{"id": "orange", "label": "Orange", "color": Color8(246, 146, 52), "mark": "5"},
+]
+
+
+static func button_lane(id: String) -> Dictionary:
+	for lane in BUTTON_LANES:
+		if lane["id"] == id:
+			return lane
+	return BUTTON_LANES[0]
+
 
 ## Left to right as a right-handed drummer sees the kit.
 const DRUM_LANES := [

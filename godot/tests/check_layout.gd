@@ -14,6 +14,7 @@ const Instruments := preload("res://scripts/instruments.gd")
 const Lessons := preload("res://scripts/lessons.gd")
 const Setlists := preload("res://scripts/setlists.gd")
 const NotesDialog := preload("res://scripts/screens/notes_dialog.gd")
+const Controllers := preload("res://scripts/controllers.gd")
 
 const SIZES := [Vector2i(1280, 760), Vector2i(1280, 960), Vector2i(1126, 520), Vector2i(900, 520)]
 const MORE_SONGS := 14
@@ -32,7 +33,7 @@ const SILENT := ["backdrop.gd"]
 ## What charts, players and devices bring along, which stays as it is in any language.
 const NAMES := ["A score with a fairly long name of its own.musicxml", "The right hand of the grand piano", "The left hand of the grand piano", "Kit",
 	"The Unreasonably Long Title of a Song That Goes On (Live at the Old Theatre, 2019 Remaster)",
-	"Somebody & the Very Long Band Name Orchestra", "First Light (demo)", "Another song", "A setlist with a fairly long name", "A setlist", "Riffline",
+	"Somebody & the Very Long Band Name Orchestra", "First Light (demo)", "Another song", "A setlist with a fairly long name", "A setlist", "Riffline", "A guitar controller with a fairly long name of its own", "Drum kit controller",
 	"RIFFLINE", "Drop D", "E Standard", "E standard", "B standard", "Alesis", "Nitro Max", "Launchpad", "Godot", "Default", "English", "Español", "Français", "Deutsch", "Português", "Русский", "日本語", "Language", "Tryout",
 	"standard", "Backspace", "README", "Wi-Fi", "MIDI", "Mine",
 	"maj", "min", "sus", "dim", "aug", "add"]  # (kinds of chord)
@@ -222,6 +223,7 @@ func _every_screen(size_name: String) -> void:
 	main.setlist_run.record({"accuracy": 0.8, "notes": 10, "score": 1000, "miss": 2})
 	main.end_setlist()
 	await _look("setlist results " + size_name)
+	await _controllers(size_name)
 	main.scores.data = _practised()
 	for instrument in Instruments.PLAY_AS:
 		s["play_as"] = instrument
@@ -292,6 +294,44 @@ func _every_screen(size_name: String) -> void:
 		await _look("band results for %d %s" % [count, size_name])
 
 
+func _controllers(size_name: String) -> void:
+	## Setting up a guitar and a drum kit that are game controllers, and playing on five buttons.
+	Controllers.pretend = {900: "A guitar controller with a fairly long name of its own", 901: "Drum kit controller"}
+	main.show_controller_setup()
+	await _look("game controllers " + size_name)
+	var setup: Control = main.current
+	for kind in ["guitar", "drums"]:
+		setup.begin(900 if kind == "guitar" else 901, kind)
+		for step in setup.PARTS[kind].size():
+			setup.step = step
+			setup._ask()
+			setup._status.text += tr("That's %s already. Try another one, or skip this.") % "?"
+			await _look("%s controller, step %d %s" % [kind, step + 1, size_name])
+		for i in setup.PARTS[kind].size():
+			setup._map[setup.PARTS[kind][i]] = "b%d" % i
+		setup._done()
+		await _look("trying the %s controller %s" % [kind, size_name])
+	setup._songs_on_buttons(true)
+	setup._choose()
+	await _look("game controllers, set up " + size_name)
+	main.show_settings()
+	await _look("settings with a controller " + size_name)
+	main.settings.data["play_as"] = "guitar"
+	main.show_library("demo")
+	await _look("songs on five buttons " + size_name)
+	await _play("guitar", "on five buttons " + size_name)
+	main.show_calibration("buttons")
+	await _look("tune strums " + size_name)
+	main.show_band(demo)
+	await _look("band setup with a drum controller " + size_name)
+	main.settings.data["controllers"] = {}
+	setup = main.show_controller_setup()
+	setup._songs_on_buttons(false)
+	Controllers.pretend = {}
+	setup._choose()
+	await _look("no game controllers " + size_name)
+
+
 func _practised() -> Dictionary:
 	## Scores as they are after a few months: long names, close calls, a busy calendar.
 	var data: Dictionary = load("res://scripts/scores.gd").new().data
@@ -312,7 +352,7 @@ func _play(instrument: String, place: String) -> void:
 	main.settings.data["fail_mode"] = "normal"
 	for window in ["hint", "pause", "failed", "results", "set", "follow", "listen", "save"]:
 		main.settings.data["follow_me"] = window == "follow"
-		main.settings.data["seen_hint"] = {instrument: window != "hint"}
+		main.settings.data["seen_hint"] = {instrument: window != "hint", "buttons": window != "hint"}
 		if window == "set":
 			main.start_setlist(Setlists.Run.new("A setlist", [demo, demo], instrument))
 		else:

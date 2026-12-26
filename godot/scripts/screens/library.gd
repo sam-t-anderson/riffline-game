@@ -265,7 +265,7 @@ func _fill_list(again := false) -> void:
 		if query != "" and not query in _words_of(song):
 			continue
 		var fav: bool = main.scores.is_favourite(song["id"])
-		var played: bool = not main.scores.history(song["id"], s["play_as"]).is_empty()
+		var played: bool = not main.scores.history(song["id"], Instruments.scored_as(s["play_as"])).is_empty()
 		if not (_keep_chosen and song["id"] == select_id) and not shows(s["library_show"], song, fav, played, int(_added.get(song["id"], 0)), _rating_of(song)):
 			continue
 		_shown.append(i)
@@ -498,7 +498,7 @@ func _select(index: int) -> void:
 		follow.tooltip_text = tr("Starts on the difficulty above. Four good bars step it up; a rough patch eases it off.")
 		_details.add_child(follow)
 	_show_best(best_label, song)
-	var runs: Array = main.scores.history(song["id"], s["play_as"])
+	var runs: Array = main.scores.history(song["id"], Instruments.scored_as(s["play_as"]))
 	var progress := HistoryChart.new()
 	progress.runs = runs.slice(-24)
 	_details.add_child(UI.label(_progress_text(runs), 14, D.MUTED, false, true))
@@ -614,7 +614,7 @@ static func _progress_text(runs: Array) -> String:
 
 func _show_best(label: Label, song: Dictionary) -> void:
 	var s: Dictionary = main.settings.data
-	var b: Dictionary = main.scores.best(song["id"], s["play_as"], int(s["difficulty"]))
+	var b: Dictionary = main.scores.best(song["id"], Instruments.scored_as(s["play_as"]), int(s["difficulty"]))
 	if b.is_empty():
 		label.text = tr("No score yet on %s %s") % [Instruments.name_of(s["play_as"]), Instruments.level_name(int(s["difficulty"]) - 1)]
 		label.add_theme_color_override("font_color", D.MUTED)
@@ -711,6 +711,9 @@ func _tuning_choice(song: Dictionary, play_as: String) -> void:
 	## Guitar and bass: the recording's tuning, an alternative the player prefers, or
 	## the part re-placed on the player's own 7-string, ukulele, 5-string bass...
 	var track := Songs.track(song, play_as)
+	if Instruments.on_buttons(play_as):
+		_details.add_child(UI.label(tr("On five buttons, for a guitar that's a game controller"), 15, D.TEXT, false, true))
+		return
 	if not track.has("tuning"):
 		return
 	var own := Instruments.player_tuning(play_as) if not Instruments.owns_standard(play_as) else {}
@@ -794,7 +797,8 @@ func _play(song: Dictionary) -> void:
 
 func _learn(song: Dictionary) -> void:
 	var s: Dictionary = main.settings.data
-	var tuning_id: String = main.settings.tuning_for(song["id"], s["play_as"])
+	# (On real strings, also for somebody whose songs are on five buttons.)
+	var tuning_id: String = "" if Instruments.on_buttons(s["play_as"]) else main.settings.tuning_for(song["id"], s["play_as"])
 	var probe := Targets.build(song, s["play_as"], s["difficulty"], main.settings.keyboard(), tuning_id)
 	main.settings.save()
 	main.show_play(song, s["play_as"], Lessons.learn_song(song, s["play_as"], probe["targets"], probe["tuning"]))

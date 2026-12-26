@@ -2,7 +2,7 @@
 ## Mirrors src/riffline/game/targets.py.
 ##
 ## A target is a Dictionary:
-##   {id, t, d, kind ("note"|"chord"|"drum"), parts: [{midi, string, fret, lane}],
+##   {id, t, d, kind ("note"|"chord"|"drum"|"buttons"...), parts: [{midi, string, fret, lane}],
 ##    label, detail, state ("pending"|"hit"|"missed"), judgement, hit_time, pressed: {}}
 extends RefCounted
 
@@ -14,6 +14,7 @@ const Fretting := preload("res://scripts/fretting.gd")
 const ChordShapes := preload("res://scripts/chord_shapes.gd")
 const Harmony := preload("res://scripts/harmony.gd")
 const Words := preload("res://scripts/words.gd")
+const FiveButtons := preload("res://scripts/five_buttons.gd")
 
 const GROUP_WINDOW := 0.035
 const FRETS := 22  ## how high up the neck a note without a place may go
@@ -111,7 +112,7 @@ static func build(song: Dictionary, play_as: String, difficulty: int, keyboard :
 	## recorded one; notes and chord shapes come from the chart's "alt" entries.
 	## tuning_id "capo:3": standard tuning with a capo there, in open shapes where there are any.
 	## tuning_id "own": the part re-placed on the player's own guitar or bass (a 7-string,
-	## a ukulele, a 5-string bass...; Instruments.player_tuning).
+	## a ukulele, a 5-string bass...; Instruments.player_tuning), or put on a game controller's five buttons.
 	## Vocals: tuning_id "voice:harmony" (or above, below) is another voice than the tune (harmony.gd);
 	## the result then has "other", the notes of the voice beside it.
 	## Keys: every part gets a "hand" ("L"/"R"); hand "L" or "R" keeps that hand's notes only.
@@ -155,6 +156,9 @@ static func build(song: Dictionary, play_as: String, difficulty: int, keyboard :
 	if fretted and tuning_id == "own":
 		own = Instruments.player_tuning(instrument)
 		tuning_id = ""
+	var buttons := own
+	if own.get("buttons", false):  # made from the part as it was recorded
+		own = {}
 	var tuning: Dictionary = {}
 	if fretted:
 		tuning = track.get("tuning", Instruments.DEFAULT_TUNINGS[instrument])
@@ -320,6 +324,9 @@ static func build(song: Dictionary, play_as: String, difficulty: int, keyboard :
 					t["kind"] = "note"
 					t["detail"] = "%s (%s)" % [Instruments.note_with_octave(int(t["parts"][0]["midi"]), flats), t["label"]]
 			_number(out)
+	if buttons.get("buttons", false):
+		out = FiveButtons.build(out, difficulty)
+		tuning = buttons
 	var pitches := []
 	for t in out:
 		for p in t["parts"]:

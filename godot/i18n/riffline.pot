@@ -236,6 +236,16 @@ msgid "Sing \"ta\": %s"
 msgstr ""
 
 #: calibration.gd
+#: screens/controller_setup.gd
+msgid "Strum down"
+msgstr ""
+
+#: calibration.gd
+#: screens/controller_setup.gd
+msgid "Strum up"
+msgstr ""
+
+#: calibration.gd
 #, c-format
 msgid "%s string (open)"
 msgstr ""
@@ -580,11 +590,13 @@ msgstr ""
 
 #: hands_free.gd
 #: instruments.gd
+#: screens/controller_setup.gd
 msgid "Crash"
 msgstr ""
 
 #: hands_free.gd
 #: instruments.gd
+#: screens/controller_setup.gd
 msgid "Ride"
 msgstr ""
 
@@ -711,6 +723,18 @@ msgid "Vocals"
 msgstr ""
 
 #: instruments.gd
+msgid "Controller guitar"
+msgstr ""
+
+#: instruments.gd
+msgid "Guitar on five buttons"
+msgstr ""
+
+#: instruments.gd
+msgid "Bass on five buttons"
+msgstr ""
+
+#: instruments.gd
 msgid "key"
 msgstr ""
 
@@ -728,6 +752,10 @@ msgstr ""
 
 #: instruments.gd
 msgid "note"
+msgstr ""
+
+#: instruments.gd
+msgid "strum"
 msgstr ""
 
 #: instruments.gd
@@ -759,6 +787,10 @@ msgid "Ukulele"
 msgstr ""
 
 #: instruments.gd
+msgid "Buttons"
+msgstr ""
+
+#: instruments.gd
 msgid "4-string"
 msgstr ""
 
@@ -767,27 +799,58 @@ msgid "5-string"
 msgstr ""
 
 #: instruments.gd
+#: screens/controller_setup.gd
+msgid "Green"
+msgstr ""
+
+#: instruments.gd
+#: screens/controller_setup.gd
+msgid "Red"
+msgstr ""
+
+#: instruments.gd
+#: screens/controller_setup.gd
+msgid "Yellow"
+msgstr ""
+
+#: instruments.gd
+#: screens/controller_setup.gd
+msgid "Blue"
+msgstr ""
+
+#: instruments.gd
+#: screens/controller_setup.gd
+msgid "Orange"
+msgstr ""
+
+#: instruments.gd
+#: screens/controller_setup.gd
 msgid "Hi-hat"
 msgstr ""
 
 #: instruments.gd
+#: screens/controller_setup.gd
 msgid "Snare"
 msgstr ""
 
 #: instruments.gd
+#: screens/controller_setup.gd
 msgid "Tom 1"
 msgstr ""
 
 #: instruments.gd
 #: playfield.gd
+#: screens/controller_setup.gd
 msgid "Kick"
 msgstr ""
 
 #: instruments.gd
+#: screens/controller_setup.gd
 msgid "Tom 2"
 msgstr ""
 
 #: instruments.gd
+#: screens/controller_setup.gd
 msgid "Floor"
 msgstr ""
 
@@ -1470,8 +1533,14 @@ msgid "Your audio input is back."
 msgstr ""
 
 #: main.gd
+#, c-format
+msgid "%s: a guitar or a drum kit? Set it up in Settings, under Game controllers."
+msgstr ""
+
+#: main.gd
 #: screens/achievements.gd
 #: screens/band.gd
+#: screens/controller_setup.gd
 #: screens/credits_screen.gd
 #: screens/daily_screen.gd
 #: screens/kit_editor.gd
@@ -1709,6 +1778,10 @@ msgid "hit"
 msgstr ""
 
 #: playfield.gd
+msgid "no strum needed"
+msgstr ""
+
+#: playfield.gd
 #: targets.gd
 #, c-format
 msgid "%s chord"
@@ -1888,6 +1961,10 @@ msgstr ""
 
 #: screens/band.gd
 msgid "MIDI channels except 10: keyboards"
+msgstr ""
+
+#: screens/band.gd
+msgid "Drum kit (game controller)"
 msgstr ""
 
 #: screens/band.gd
@@ -2204,6 +2281,212 @@ msgstr ""
 msgid "You don't have to play anything."
 msgstr ""
 
+#: screens/controller_setup.gd
+#: screens/play.gd
+msgid "Pause"
+msgstr ""
+
+#: screens/controller_setup.gd
+msgid "Second pedal"
+msgstr ""
+
+#: screens/controller_setup.gd
+msgid "Press the green fret"
+msgstr ""
+
+#: screens/controller_setup.gd
+msgid "Press the red fret"
+msgstr ""
+
+#: screens/controller_setup.gd
+msgid "Press the yellow fret"
+msgstr ""
+
+#: screens/controller_setup.gd
+msgid "Press the blue fret"
+msgstr ""
+
+#: screens/controller_setup.gd
+msgid "Press the orange fret"
+msgstr ""
+
+#: screens/controller_setup.gd
+msgid "Press the button that should pause"
+msgstr ""
+
+#: screens/controller_setup.gd
+msgid "Hit the snare"
+msgstr ""
+
+#: screens/controller_setup.gd
+msgid "Press the kick pedal"
+msgstr ""
+
+#: screens/controller_setup.gd
+msgid "Hit the hi-hat"
+msgstr ""
+
+#: screens/controller_setup.gd
+msgid "Hit the first tom"
+msgstr ""
+
+#: screens/controller_setup.gd
+msgid "Hit the second tom"
+msgstr ""
+
+#: screens/controller_setup.gd
+msgid "Hit the floor tom"
+msgstr ""
+
+#: screens/controller_setup.gd
+msgid "Hit the crash cymbal"
+msgstr ""
+
+#: screens/controller_setup.gd
+msgid "Hit the ride cymbal"
+msgstr ""
+
+#: screens/controller_setup.gd
+msgid "Press the second kick pedal"
+msgstr ""
+
+#: screens/controller_setup.gd
+msgid "Mostly the red pad."
+msgstr ""
+
+#: screens/controller_setup.gd
+msgid "Mostly the yellow cymbal. No cymbals? Skip this."
+msgstr ""
+
+#: screens/controller_setup.gd
+msgid "Mostly the yellow pad."
+msgstr ""
+
+#: screens/controller_setup.gd
+msgid "Mostly the blue pad."
+msgstr ""
+
+#: screens/controller_setup.gd
+msgid "Mostly the green pad."
+msgstr ""
+
+#: screens/controller_setup.gd
+msgid "Mostly the green cymbal. No cymbals? Skip this."
+msgstr ""
+
+#: screens/controller_setup.gd
+msgid "Mostly the blue cymbal. No cymbals? Skip this."
+msgstr ""
+
+#: screens/controller_setup.gd
+msgid "Only one pedal? Skip this."
+msgstr ""
+
+#: screens/controller_setup.gd
+msgid "Mostly Start or +. You can skip this."
+msgstr ""
+
+#: screens/controller_setup.gd
+msgid "Only four frets? Skip this."
+msgstr ""
+
+#: screens/controller_setup.gd
+msgid "Game controllers"
+msgstr ""
+
+#: screens/controller_setup.gd
+msgid "The controller was disconnected."
+msgstr ""
+
+#: screens/controller_setup.gd
+msgid "For guitars and drum kits made for music games, over USB, a dongle or an adapter. Songs' real guitar and bass parts are put on five buttons; a drum kit plays the drum part."
+msgstr ""
+
+#: screens/controller_setup.gd
+msgid "No game controller found"
+msgstr ""
+
+#: screens/controller_setup.gd
+msgid "Plug it in, or switch it on, and it shows up here."
+msgstr ""
+
+#: screens/controller_setup.gd
+msgid "Set up as a guitar"
+msgstr ""
+
+#: screens/controller_setup.gd
+msgid "Set up as a drum kit"
+msgstr ""
+
+#: screens/controller_setup.gd
+msgid "Not set up as an instrument"
+msgstr ""
+
+#: screens/controller_setup.gd
+msgid "It's a guitar"
+msgstr ""
+
+#: screens/controller_setup.gd
+msgid "It's a drum kit"
+msgstr ""
+
+#: screens/controller_setup.gd
+msgid "Forget"
+msgstr ""
+
+#: screens/controller_setup.gd
+#, c-format
+msgid "Step %d of %d"
+msgstr ""
+
+#: screens/controller_setup.gd
+#: screens/play/lesson_guide.gd
+#: screens/welcome.gd
+msgid "Skip"
+msgstr ""
+
+#: screens/controller_setup.gd
+msgid "One step back"
+msgstr ""
+
+#: screens/controller_setup.gd
+#, c-format
+msgid "That's %s already. Try another one, or skip this."
+msgstr ""
+
+#: screens/controller_setup.gd
+msgid "Not enough was set up to play with: a fret and a strum at least."
+msgstr ""
+
+#: screens/controller_setup.gd
+msgid "No drum was set up."
+msgstr ""
+
+#: screens/controller_setup.gd
+msgid "Try it"
+msgstr ""
+
+#: screens/controller_setup.gd
+msgid "Whatever you press lights up here."
+msgstr ""
+
+#: screens/controller_setup.gd
+msgid "Guitar and bass songs on five buttons"
+msgstr ""
+
+#: screens/controller_setup.gd
+#: screens/daily_screen.gd
+#: screens/editor.gd
+#: screens/get_songs.gd
+#: screens/library.gd
+#: the_song_analyser
+msgid "Done"
+msgstr ""
+
+#: screens/controller_setup.gd
+msgid "Show it again"
+msgstr ""
+
 #: screens/credits_screen.gd
 msgid "Credits and licences"
 msgstr ""
@@ -2245,14 +2528,6 @@ msgstr ""
 
 #: screens/daily_screen.gd
 msgid "Choose a song"
-msgstr ""
-
-#: screens/daily_screen.gd
-#: screens/editor.gd
-#: screens/get_songs.gd
-#: screens/library.gd
-#: the_song_analyser
-msgid "Done"
 msgstr ""
 
 #: screens/daily_screen.gd
@@ -3416,6 +3691,10 @@ msgid "Added to %s"
 msgstr ""
 
 #: screens/library.gd
+msgid "On five buttons, for a guitar that's a game controller"
+msgstr ""
+
+#: screens/library.gd
 #, c-format
 msgid "Tuning: %s"
 msgstr ""
@@ -3913,11 +4192,6 @@ msgid "Finish"
 msgstr ""
 
 #: screens/play/lesson_guide.gd
-#: screens/welcome.gd
-msgid "Skip"
-msgstr ""
-
-#: screens/play/lesson_guide.gd
 #: screens/settings_screen.gd
 #: screens/welcome.gd
 msgid "Listen to my audio interface"
@@ -4339,10 +4613,6 @@ msgid "Saving %s…"
 msgstr ""
 
 #: screens/play.gd
-msgid "Pause"
-msgstr ""
-
-#: screens/play.gd
 #, c-format
 msgid "Going well: up to %s"
 msgstr ""
@@ -4403,6 +4673,10 @@ msgid "FOLLOWING YOU: %s"
 msgstr ""
 
 #: screens/play.gd
+msgid "No guitar controller: plug it in, or set it up in Settings"
+msgstr ""
+
+#: screens/play.gd
 msgid "No audio input: turn it on in Settings"
 msgstr ""
 
@@ -4439,11 +4713,19 @@ msgid "Your audio input was disconnected. Plug it back in, then resume."
 msgstr ""
 
 #: screens/play.gd
+msgid "The controller was disconnected. Plug it back in, then resume."
+msgstr ""
+
+#: screens/play.gd
 msgid "Your MIDI instrument was disconnected. Plug it back in, then resume."
 msgstr ""
 
 #: screens/play.gd
 msgid "Esc pause   Backspace restart   F2 names/diagram   F3 3D   F4 wait mode   F5 autoplay   Up/Down speed   Left/Right seek"
+msgstr ""
+
+#: screens/play.gd
+msgid "Hold the frets whose circles are coming, and strum as they fill the rings. A lower fret may stay down under a single note, but not under a chord. An open circle needs no strum: just change frets."
 msgstr ""
 
 #: screens/play.gd
@@ -4763,6 +5045,14 @@ msgstr ""
 
 #: screens/settings_screen.gd
 msgid "Songs are re-placed on your instrument: extra low strings, or a ukulele's four."
+msgstr ""
+
+#: screens/settings_screen.gd
+msgid "Game controllers…"
+msgstr ""
+
+#: screens/settings_screen.gd
+msgid "Set up a guitar or drum kit made for music games."
 msgstr ""
 
 #: screens/settings_screen.gd

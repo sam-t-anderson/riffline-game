@@ -62,9 +62,10 @@ func _ready() -> void:
 	accessibility_name = tr("Tune input delay: %s") % Instruments.name_of(instrument)
 	inputs = Calibration.inputs(instrument, main.settings.keyboard())
 	main.input_hub.note.connect(_on_note)
+	main.controllers.button.connect(_on_button)
 	if instrument in ["keys", "drums", "pads"]:
 		main.input_hub.keyboard_mode = "keys" if instrument == "keys" else "drums"
-	else:
+	elif instrument != "buttons":
 		main.live_audio.profile = instrument  # guitar, bass or vocals
 		main.live_audio.listen_for(Instruments.player_tuning(instrument).get("strings", []) if instrument != "vocals" else [])
 	_show_intro()
@@ -74,6 +75,8 @@ func _exit_tree() -> void:
 	main.live_audio.let_go(_ear)
 	if main.input_hub.note.is_connected(_on_note):
 		main.input_hub.note.disconnect(_on_note)
+	if main.controllers.button.is_connected(_on_button):
+		main.controllers.button.disconnect(_on_button)
 	if _player:
 		_player.stop()
 
@@ -263,6 +266,16 @@ func _on_note(midi: int, _velocity: float, on: bool, time_usec: int, _source: St
 			id = Calibration.pad_id(midi)
 	if id != "":
 		_record(id, _time_of(time_usec), Instruments.note_with_octave(midi) if instrument == "keys" else id)
+
+
+func takes_controller() -> bool:
+	## While it measures, a strum is a reading and doesn't move through the buttons on screen.
+	return state == "running"
+
+
+func _on_button(part: String, down: bool, time_usec: int) -> void:
+	if instrument == "buttons" and down and state == "running" and part in ["up", "down"]:
+		_record(part, _time_of(time_usec), part)
 
 
 func _listen_for_string() -> void:

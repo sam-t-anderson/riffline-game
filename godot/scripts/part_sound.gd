@@ -21,7 +21,9 @@ static func notes_of(targets: Array, play_as: String) -> Array:
 	var out := []
 	for t in targets:
 		var parts := []
-		for p in t["parts"]:
+		if t.has("sound"):  # on a game controller's buttons: the real notes
+			parts = t["sound"].duplicate()
+		for p in t["parts"] if parts.is_empty() else []:
 			if play_as == "drums":
 				parts.append("hihat-open" if t.get("open", false) else str(p["lane"]))
 			else:

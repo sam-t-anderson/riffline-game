@@ -24,13 +24,14 @@ func _init(screen: Control) -> void:
 
 
 func show() -> void:
+	play.song_stopped()
 	play.paused = true
 	play._log_run(true)
 	var stats: Dictionary = play.judge.stats
 	var acc: float = play.judge.accuracy()
 	var counted: bool = play.lesson.is_empty() and play.loop == Vector2.ZERO and not play.assisted and not play.autoplay \
 		and not play.judge.wait_mode and play.main.transport.speed >= 0.999
-	var record: Dictionary = play.main.scores.record(play.song["id"], play.play_as, play.difficulty, stats, acc, play.race.curve) if counted else {}
+	var record: Dictionary = play.main.scores.record(play.song["id"], play.scored_as(), play.difficulty, stats, acc, play.race.curve) if counted else {}
 	if not counted:
 		play.main.scores.played(play.song["id"])
 	play.main.daily_step_done()
@@ -39,13 +40,13 @@ func show() -> void:
 	if play.lesson.is_empty() and play.loop == Vector2.ZERO and not play.autoplay:  # what to work on next time
 		var hard_bars := BarStrip.measure(play.song, play.targets)
 		var hard := BarStrip.hardest(hard_bars)
-		play.main.scores.set_trouble(play.song["id"], play.play_as, play._bars_as_section(hard_bars, hard.x, hard.y).merged({"diff": play._level()}) if hard.x >= 0 else {})
+		play.main.scores.set_trouble(play.song["id"], play.scored_as(), play._bars_as_section(hard_bars, hard.x, hard.y).merged({"diff": play._level()}) if hard.x >= 0 else {})
 	if play.lesson.is_empty():
 		play.main.award(play.main.achievements.on_run({"finished": true, "counted": counted, "autoplay": play.autoplay,
 			"accuracy": acc, "perfect": stats["perfect"], "miss": stats["miss"],
 			"total": stats["perfect"] + stats["great"] + stats["good"] + stats["miss"], "best_streak": stats["best_streak"],
 			"difficulty": play._level(), "play_as": play.play_as, "melodic": play.melodic,
-			"own_instrument": play.tuning.get("id", "") == "own", "meter_lowest": play.meter.lowest if play.meter else 1.0,
+			"own_instrument": play.tuning.get("id", "") == "own" and not play.on_buttons, "meter_lowest": play.meter.lowest if play.meter else 1.0,
 			"failed": play.meter != null and play.meter.failed}))
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 12)
@@ -134,7 +135,7 @@ func show() -> void:
 		right.add_child(UI.label(tr("%s, give or take %d ms.") % [feel, roundi(timing["spread_ms"])], 14, D.MUTED, false, true))
 	if timing["tendency"] != "on time" and play.offsets.size() >= 20 and absf(timing["mean_ms"]) >= 20.0:
 		right.add_child(UI.button(tr("Always early? Tune your input delay") if timing["tendency"] == "early" else tr("Always late? Tune your input delay"),
-			play.main.show_calibration.bind(play.play_as), false, Vector2(0, 40)))
+			play.main.show_calibration.bind("buttons" if play.on_buttons else play.play_as), false, Vector2(0, 40)))
 	var weakest := {}
 	var weakest_acc := 2.0
 	var sections := VBoxContainer.new()
@@ -207,7 +208,7 @@ func show() -> void:
 
 func with_hands_free(buttons: Control, choices: Array) -> Control:
 	## The buttons, and under them how to press them from the instrument.
-	if not play.main.settings.data["hands_free"]:
+	if not play.main.settings.data["hands_free"] or play.on_buttons:  # (a controller chooses among them itself: main.gd)
 		return buttons
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 6)
@@ -266,6 +267,7 @@ func _setlist_buttons(run) -> VBoxContainer:
 
 
 func failed() -> void:
+	play.song_stopped()
 	play.paused = true
 	play.main.transport.pause()
 	play._log_run(false)
