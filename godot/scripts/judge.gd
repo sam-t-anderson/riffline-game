@@ -206,6 +206,55 @@ func drum(lane: String, time: float) -> Dictionary:
 	return {}
 
 
+func drum_either(lane: String, other: String, time: float) -> Dictionary:
+	## A hit on a kit that hasn't got the piece `other`: it counts for whichever of the two is due nearest.
+	for t in _candidates(time):
+		if t["parts"][0]["lane"] in [lane, other]:
+			_complete(t, time)
+			return t
+	return {}
+
+
+static func _fits(target: Dictionary, held: Array) -> bool:
+	## Five-button guitar: whether these frets (the lowest first) play it. For a single button, lower ones may stay
+	## down: on a real neck too, only the highest fret on a string sounds.
+	var wanted: Array = target["parts"].map(func(p): return p["lane"])
+	return not held.is_empty() and held[-1] == wanted[0] if wanted.size() == 1 else held == wanted
+
+
+func strum(held: Array, time: float) -> Dictionary:
+	## Five-button guitar: strummed with these frets held.
+	for t in _candidates(time):
+		if t["kind"] == "buttons" and _fits(t, held):
+			_complete(t, time)
+			return t
+	return {}
+
+
+func tap(held: Array, time: float) -> Dictionary:
+	## Five-button guitar: the frets changed without a strum. That plays the next note if it's one that may be tapped
+	## (a quick one after another, five_buttons.gd) and the note before it was hit.
+	for t in _candidates(time):
+		if not t.get("tap", false) or not _fits(t, held):
+			continue
+		var i := int(t["id"]) - 1
+		if i >= 0 and i < targets.size() and targets[i]["state"] == "hit":
+			_complete(t, time)
+			return t
+	return {}
+
+
+func just_tapped(time: float) -> bool:
+	## Whether a note that may be tapped was hit a moment ago: a strum meant for it too is no mistake.
+	for i in range(_first_index_after(time - WINDOWS["good"]), targets.size()):
+		var t: Dictionary = targets[i]
+		if t["t"] > time + WINDOWS["good"]:
+			break
+		if t.get("tap", false) and t["state"] == "hit":
+			return true
+	return false
+
+
 func pad(pad_id: String, time: float) -> Dictionary:
 	## A pad press (finger drumming). Combinations complete when every pad in them is down.
 	for t in _candidates(time):

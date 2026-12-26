@@ -4,6 +4,7 @@ extends RefCounted
 const Instruments := preload("res://scripts/instruments.gd")
 const SafeFile := preload("res://scripts/safe_file.gd")
 const Shape := preload("res://scripts/shape.gd")
+const Controllers := preload("res://scripts/controllers.gd")
 const PATH := "user://settings.json"
 
 var data := {
@@ -69,7 +70,8 @@ var data := {
 	"onboarded": false,  ## the welcome flow has been completed (or skipped)
 	"seen_hint": {},  ## instrument -> true once its how-to-play hint was shown
 	"tuning_choice": {},  ## "song id:instrument" -> tuning id the player switched to
-	"own_instrument": {"guitar": "6", "bass": "4"},  ## 6/7/8-string or ukulele; 4/5/6-string bass
+	"own_instrument": {"guitar": "6", "bass": "4"},  ## 6/7/8-string or ukulele; 4/5/6-string bass; "buttons": a game controller
+	"controllers": {},  ## guitars and drum kits that are game controllers, as the player set them up (controllers.gd)
 	"nvidia_terms": "",  ## the NVIDIA terms the player accepted (engine_download.gd): the text's SHA-256
 	"engine_command": "",  ## e.g. "C:/Python/python.exe -m riffline"; empty = find it
 	"lessons_done": {},  ## lesson id -> true once finished
@@ -84,7 +86,8 @@ var data := {
 var persist := true  ## off for screenshots and tests
 
 ## What's in the settings that are lists of things, as shape.gd wants it.
-const FORMS := {"input_delay_detail": {"*": {"*": 0.0}}, "input_delay_found": {"*": 0.0}, "seen_hint": {"*": true}, "lessons_done": {"*": true},
+const FORMS := {"controllers": {"*": {"name!": "", "kind!": "", "map!": {"*": ""}}},
+	"input_delay_detail": {"*": {"*": 0.0}}, "input_delay_found": {"*": 0.0}, "seen_hint": {"*": true}, "lessons_done": {"*": true},
 	"tuning_choice": {"*": ""}, "kit_layout": {"*": [0.0]}, "pad_effect_set": [""], "window_place": [0.0],
 	"daily": {"day!": "", "play_as!": "", "steps!": [{"kind!": "", "title!": "", "why": "", "lesson?": "", "song?": "", "name?": "", "start?": 0.0, "end?": 0.0,
 		"difficulty?": 1.0}], "done!": [true], "language?": ""}}
@@ -139,6 +142,13 @@ func repair() -> void:
 		var kind = data["own_instrument"].get(instrument)
 		if not (kind is String) or not Instruments.OWN_INSTRUMENTS[instrument].has(kind):
 			data["own_instrument"][instrument] = Instruments.OWN_DEFAULT[instrument]
+	for id in data["controllers"].keys():
+		var map: Dictionary = data["controllers"][id]["map"]
+		for part in map.keys():
+			if not Controllers.is_code(map[part]):
+				map.erase(part)
+		if not data["controllers"][id]["kind"] in ["guitar", "drums"] or map.is_empty():
+			data["controllers"].erase(id)
 	for lane in Instruments.DEFAULT_DRUM_MAP:
 		if not data["drum_map"].has(lane) or data["drum_map"][lane].is_empty():
 			data["drum_map"][lane] = Instruments.DEFAULT_DRUM_MAP[lane].duplicate()

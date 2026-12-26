@@ -64,6 +64,8 @@ const SongShare := preload("res://scripts/song_share.gd")
 const GetSongs := preload("res://scripts/screens/get_songs.gd")
 const FakeMain := preload("res://tests/fake_main.gd")
 const SettingsScript := preload("res://scripts/settings.gd")
+const FiveButtons := preload("res://scripts/five_buttons.gd")
+const Controllers := preload("res://scripts/controllers.gd")
 
 var failures := 0
 var passed := 0
@@ -79,6 +81,8 @@ func check(cond: bool, what: String) -> void:
 
 func _initialize() -> void:
 	test_keyboards()
+	test_five_buttons()
+	test_controllers()
 	test_targets()
 	test_judge()
 	test_pitch()
@@ -4012,3 +4016,175 @@ func test_kept_apart() -> void:
 	packer.close()
 	check(Fetch._unpack(broken.path_join("a.zip"), broken.path_join("out"), false) != "", "...so one that comes out empty isn't put in place")
 	Songs.remove_tree(broken)
+
+
+func _on_buttons(targets: Array) -> Array:
+	return targets.map(func(t): return "".join(t["parts"].map(func(p): return str(FiveButtons.BUTTONS.find(p["lane"])))))
+
+
+func test_five_buttons() -> void:
+	## A real guitar part on a game controller's five buttons.
+	var tune := []
+	var number := func(list: Array) -> Array:
+		for i in list.size():
+			list[i]["id"] = i
+		return list
+	for i in 8:  # up a scale of eight notes and down again
+		tune.append(_note(1.0 + i * 0.3, [40 + i * 2]))
+	for i in 8:
+		tune.append(_note(3.4 + i * 0.3, [54 - i * 2]))
+	number.call(tune)
+	for level in range(1, 5):
+		var made := FiveButtons.build(tune, level)
+		var at := made.map(func(t): return FiveButtons.BUTTONS.find(t["parts"][0]["lane"]))
+		var moves := true
+		var ways := 0
+		for i in range(1, at.size()):
+			var up: int = signi(int(tune[i]["parts"][0]["midi"]) - int(tune[i - 1]["parts"][0]["midi"]))
+			moves = moves and ((at[i] == at[i - 1]) == (up == 0))
+			ways += 1 if signi(at[i] - at[i - 1]) == up else 0
+		check(made.size() == tune.size() and at.max() == FiveButtons.USED[level - 1] - 1 and at.min() == 0, "level %d uses its buttons (%s)" % [level, at])
+		check(moves, "different notes in a row are different buttons, and the same note stays (%s)" % [at])
+		check(ways >= [11, 13, 13, 13][level - 1], "the buttons go the way the tune does: %d of 15 (%s)" % [ways, at])
+		check(made.all(func(t): return t["kind"] == "buttons" and t["state"] == "pending"), "ready to be played")
+	check(tune[0]["parts"][0]["lane"] == "" and tune[0]["kind"] == "note", "the real part is left as it was")
+	var riff := number.call([0, 3, 5, 0, 3, 6, 5, 0, 3, 5, 3, 0].map(func(step): return _note(1.0, [45 + step]))) as Array
+	for i in riff.size():
+		riff[i]["t"] = 1.0 + i * 0.4
+	var again := riff.duplicate(true)
+	for t in again:
+		t["t"] += 20.0
+	var both := _on_buttons(FiveButtons.build(number.call(riff + again), 4))
+	check(both.slice(0, 12) == both.slice(12), "a riff played again is on the same buttons (%s)" % [both])
+	check(both[0] < both[1] and both[1] < both[2] and both[2] < both[5] and both[0] == both[3], "four notes side by side, in order (%s)" % [both.slice(0, 7)])
+	# Chords: the same one is always the same shape.
+	var chords := []
+	for i in 3:
+		for name in [[40, 47, 52, 56], [45, 52, 57, 61], [50, 57, 62, 66], [43, 50]]:
+			chords.append(_note(1.0 + chords.size() * 0.5, name, "chord"))
+	number.call(chords)
+	var easy := _on_buttons(FiveButtons.build(chords, 1))
+	var medium := _on_buttons(FiveButtons.build(chords, 2))
+	var expert := _on_buttons(FiveButtons.build(chords, 4))
+	check(easy.all(func(b): return b.length() == 1), "Easy: one button at a time (%s)" % [easy])
+	check(medium.all(func(b): return b.length() == 2 and not b.contains("4")), "Medium: two of four buttons (%s)" % [medium])
+	check(expert[0].length() == 3 and expert[3].length() == 2, "Expert: three buttons for a full chord, two for a power chord (%s)" % [expert])
+	for made in [easy, medium, expert]:
+		check(made.slice(0, 4) == made.slice(4, 8) and made.slice(0, 4) == made.slice(8), "the same chord, the same shape (%s)" % [made])
+	check(expert[0] != expert[1] and expert[1] != expert[2], "different chords, different shapes (%s)" % [expert])
+	# Every song: nothing lost, nothing out of range.
+	var song := demo()
+	var was: Dictionary = Instruments.own_kind
+	Instruments.own_kind = {"guitar": "buttons", "bass": "buttons"}
+	for play_as in ["guitar", "bass"]:
+		for level in range(1, 5):
+			var real: Array = Targets.build(song, play_as, level)["targets"]
+			var result := Targets.build(song, play_as, level, Vector2i(-1, -1), "own")
+			check(result["targets"].size() == real.size() and result["tuning"]["buttons"] and result["targets"].all(func(t):
+				return t["parts"].size() in [1, 2, 3] and t["parts"].all(func(p): return p["lane"] in FiveButtons.BUTTONS.slice(0, FiveButtons.USED[level - 1]))),
+				"%s, level %d: every note is on a button" % [play_as, level])
+	Instruments.own_kind = was
+	# Judging: frets held, then a strum.
+	var play := number.call([_note(1.0, [40]), _note(1.5, [42]), _note(2.0, [44]), _note(2.12, [45]), _note(3.0, [40, 47], "chord")]) as Array
+	var lanes := [["green"], ["red"], ["yellow"], ["red"], ["green", "yellow"]]
+	for i in play.size():
+		play[i]["kind"] = "buttons"
+		play[i]["parts"] = lanes[i].map(func(l): return {"midi": 40, "string": -1, "fret": -1, "lane": l})
+	play[3]["tap"] = true
+	var judge := Judge.new(play)
+	check(judge.strum([], 1.0).is_empty() and judge.strum(["red"], 1.0).is_empty(), "no fret, or the wrong one: nothing")
+	check(judge.strum(["green"], 1.02) == play[0] and play[0]["judgement"] == "perfect", "the right one, strummed")
+	check(judge.strum(["green", "red"], 1.5) == play[1], "a lower fret may stay down")
+	check(judge.tap(["yellow"], 2.0).is_empty(), "a note that has to be strummed isn't played by its fret alone")
+	check(judge.tap(["red"], 2.1).is_empty(), "a tapped note needs the one before it")
+	check(judge.strum(["yellow"], 2.0) == play[2] and judge.tap(["red"], 2.12) == play[3], "...then its fret is enough")
+	check(judge.just_tapped(2.15) and not judge.just_tapped(2.9), "a strum for it as well is forgiven")
+	check(judge.strum(["green"], 3.0).is_empty() and judge.strum(["green", "red", "yellow"], 3.0).is_empty(), "a chord wants its buttons and no others")
+	check(judge.strum(["green", "yellow"], 3.0) == play[4], "...and then it counts")
+
+
+func test_controllers() -> void:
+	## Guitars and drum kits that are game controllers, whatever they send.
+	check(Controllers.is_code("b3") and Controllers.is_code("b3+b10") and Controllers.is_code("a5>0.50") and Controllers.is_code("a2<-0.40+b1")
+		and not Controllers.is_code("") and not Controllers.is_code("x") and not Controllers.is_code("b") and not Controllers.is_code("b1+"), "what a part may be")
+	var hub := InputHub.new()
+	var pads := Controllers.new()
+	pads.hub = hub
+	pads.drum_map = Instruments.DEFAULT_DRUM_MAP
+	var id := Controllers.id_of(0)  # (nothing is plugged in here: the id of nothing)
+	# Learning: what comes within a moment belongs together.
+	var learned := []
+	pads.learn(func(device, code): learned.append([device, code]))
+	pads.take_button(0, 10, true, 1000)
+	pads.take_button(0, 3, true, 2000)
+	pads.flush(50000)
+	check(learned.is_empty(), "one hit's buttons come one after another: wait for them all")
+	pads.flush(90000)
+	check(learned == [[0, "b10+b3"]], "a cymbal's two buttons are one part (%s)" % [learned])
+	pads.take_button(0, 10, false, 100000)
+	pads.take_button(0, 3, false, 100000)
+	pads.take_axis(0, 5, -1.0, 100000)  # a pedal that rests at one end
+	pads.learn(func(device, code): learned.append([device, code]))
+	pads.take_axis(0, 5, -0.8, 110000)
+	pads.flush(300000)
+	check(learned.size() == 1, "a pedal that trembles isn't pressed")
+	pads.take_axis(0, 5, 0.2, 400000)
+	pads.take_axis(0, 5, 1.0, 410000)
+	pads.flush(500000)
+	check(learned.size() == 2 and learned[1][1] == "a5>-0.40", "a pedal on an axis (%s)" % [learned])
+	# A drum kit whose pads and cymbals share colours.
+	var map := {"snare": "b1+b9", "tom1": "b3+b9", "hihat": "b10+b3", "tom2": "b2+b9", "ride": "b10+b2", "kick": "a5>-0.40"}
+	pads.known = {id: {"name": "Kit", "kind": "drums", "map": map}}
+	pads._down.clear()
+	var heard := []
+	hub.note.connect(func(midi, _v, on, usec, _s): if on: heard.append([Instruments.lane_for_note(Instruments.DEFAULT_DRUM_MAP, midi), usec]))
+	var hit := func(buttons: Array, usec: int) -> Array:
+		heard.clear()
+		for b in buttons:
+			pads.take_button(0, b, true, usec)
+		pads.flush(usec + 1000)
+		for b in buttons:
+			pads.take_button(0, b, false, usec + 2000)
+		var lanes := heard.map(func(h): return h[0])
+		lanes.sort()
+		return lanes
+	check(hit.call([3, 9], 1000000) == ["tom1"] and hit.call([3, 10], 2000000) == ["hihat"], "a pad and a cymbal of the same colour are told apart")
+	check(heard[0][1] == 2000000, "a hit counts from the moment it came")
+	check(hit.call([1, 3, 9], 3000000) == ["snare", "tom1"], "two pads at once")
+	check(hit.call([1, 9, 10, 3], 4000000) == ["hihat", "snare"], "a pad and a cymbal at once")
+	check(hit.call([7], 5000000) == [], "a button that's no drum")
+	heard.clear()
+	pads.take_axis(0, 5, -0.2, 6000000)
+	pads.take_axis(0, 5, 0.9, 6010000)
+	pads.flush(6020000)
+	pads.take_axis(0, 5, -1.0, 6030000)
+	pads.take_axis(0, 5, 0.9, 6100000)
+	pads.flush(6110000)
+	check(heard.map(func(h): return h[0]) == ["kick", "kick"], "the pedal: once each time it goes down (%s)" % [heard])
+	check(pads.stand_in("tom3") == "crash" and pads.stand_in("tom1") == "" and pads.stand_in("snare") == "", "a kit without a crash plays it on the floor tom")
+	# ...which counts for whichever is due.
+	var due := [_note(1.0, [49], "drum"), _note(1.1, [43], "drum")]
+	due[0]["parts"][0]["lane"] = "crash"
+	due[1]["parts"][0]["lane"] = "tom3"
+	var judge := Judge.new(due)
+	check(judge.drum_either("tom3", "crash", 1.0) == due[0] and judge.drum_either("tom3", "crash", 1.1) == due[1], "the one due nearest is played")
+	# A guitar.
+	pads.known = {id: {"name": "Guitar", "kind": "guitar", "map": {"green": "b0", "red": "b1", "yellow": "b3", "blue": "b2", "orange": "b4", "up": "b11", "down": "b12"}}}
+	pads._down.clear()
+	var told := []
+	pads.button.connect(func(part, down, usec): told.append([part, down, usec, pads.held()]))
+	pads.take_button(0, 3, true, 7000000)
+	pads.take_button(0, 0, true, 7010000)
+	pads.take_button(0, 12, true, 7020000)
+	pads.take_button(0, 12, false, 7030000)
+	pads.take_button(0, 3, false, 7040000)
+	check(told.map(func(e): return e[0]) == ["yellow", "green", "down", "down", "yellow"] and told[2][3] == ["green", "yellow"] and pads.held() == ["green"],
+		"frets held and strums (%s)" % [told])
+	check(heard.size() == 2, "a guitar plays no drums")
+	pads.free()
+	hub.free()
+	# In the settings: what makes no sense is left out.
+	var settings := SettingsScript.new()
+	settings.take({"controllers": {"a": {"name": "Kit", "kind": "drums", "map": {"snare": "b1", "kick": "nonsense"}}, "b": {"name": "?", "kind": "toaster", "map": {"snare": "b1"}},
+		"c": {"name": "Empty", "kind": "guitar", "map": {}}, "d": 5}})
+	check(settings.data["controllers"] == {"a": {"name": "Kit", "kind": "drums", "map": {"snare": "b1"}}}, "saved controllers are checked (%s)" % [settings.data["controllers"]])
