@@ -19,9 +19,11 @@ static void say_lights(const MIDIPacketList *list, void *a, void *b) {
 int main(void) {
 	@autoreleasepool {
 		MIDIClientRef client = 0;
-		MIDIEndpointRef piano = 0, pads = 0;
+		MIDIEndpointRef piano = 0, presses = 0, pads = 0;
 		OSStatus made = MIDIClientCreate(CFSTR("Make-believe"), NULL, NULL, &client);
 		OSStatus source = MIDISourceCreate(client, CFSTR("Fake Piano"), &piano);
+		// (a Launchpad sends its presses as well: that's how the game knows it's there)
+		source = source ?: MIDISourceCreate(client, CFSTR("Launchpad Mini MK3 LPMiniMK3 MIDI"), &presses);
 		OSStatus destination = MIDIDestinationCreate(client, CFSTR("Launchpad Mini MK3 LPMiniMK3 MIDI"), say_lights, NULL, &pads);
 		printf("client %d, piano %d, pads %d\n", (int)made, (int)source, (int)destination);
 		fflush(stdout);
