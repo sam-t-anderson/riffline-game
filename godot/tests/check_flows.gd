@@ -2146,6 +2146,10 @@ func _controllers() -> void:
 	main.show_menu()
 
 
+func _pickers(band: Control) -> Array:
+	return band.find_children("*", "OptionButton", true, false).filter(func(b): return not b.is_queued_for_deletion())
+
+
 func _band_on_controllers() -> void:
 	## Band mode with guitars that are game controllers: each player's own frets and strums, and nobody else's.
 	const MAP := {"green": "b0", "red": "b1", "yellow": "b2", "blue": "b3", "orange": "b4", "up": "b6", "down": "b5"}
@@ -2158,19 +2162,33 @@ func _band_on_controllers() -> void:
 	main.show_band(mine)
 	await _wait(0.1)
 	var band: Control = main.current
-	check(band.players[0]["play_as"] == "guitar" and band.players[0]["input"] == "guitar" and band.players.size() == 2 and band.players[1]["input"] != "guitar",
+	check(band.players[0]["play_as"] == "guitar" and band.players[0]["input"] == "guitar:Pretend Guitar" and band.players.size() == 2 and not band.on_buttons(band.players[1]["input"]),
 		"whoever has a guitar controller is in the band (%s)" % [band.players])
 	# Another one, plugged in while choosing.
 	Controllers.pretend = {GUITAR: "Pretend Guitar", KIT_PADS: "Pretend Guitar"}
 	s["controllers"]["Pretend Guitar#2"] = {"name": "Pretend Guitar", "kind": "guitar", "map": MAP}
 	main.controllers.connected_changed.emit()
 	await _wait(0.1)
-	var pickers := band.find_children("*", "OptionButton", true, false).filter(func(b): return not b.is_queued_for_deletion())
+	var pickers := _pickers(band)
 	var offered := range(pickers[0].item_count).map(func(j): return pickers[0].get_item_metadata(j))
-	check("guitar:Pretend Guitar#2" in offered and not "controller" in offered and pickers[0].get_selected_metadata() == "guitar", "both can be chosen by name (%s)" % [offered])
+	check("guitar:Pretend Guitar#2" in offered and not "controller" in offered and pickers[0].get_selected_metadata() == "guitar:Pretend Guitar", "both can be chosen by name (%s)" % [offered])
 	band.players[0]["play_as"] = "drums"
 	band._fill_inputs(pickers[0], band.players[0])
 	check(not band.on_buttons(band.players[0]["input"]) and pickers[0].get_selected_metadata() == band.players[0]["input"], "a guitar controller plays no drums (%s)" % band.players[0]["input"])
+	# The second one's battery runs out for a moment while they choose.
+	band.players[0]["play_as"] = "guitar"
+	band._fill_inputs(pickers[0], band.players[0])
+	band.players[1]["play_as"] = "bass"
+	band.players[1]["input"] = "guitar:Pretend Guitar#2"
+	Controllers.pretend = {GUITAR: "Pretend Guitar"}
+	main.controllers.connected_changed.emit()
+	await _wait(0.1)
+	check(band.players[0]["input"] == "guitar:Pretend Guitar" and band.players[1]["input"] == "audio1", "a guitar that's gone can't be chosen (%s)" % [band.players])
+	Controllers.pretend = {GUITAR: "Pretend Guitar", KIT_PADS: "Pretend Guitar"}
+	main.controllers.connected_changed.emit()
+	await _wait(0.1)
+	check(band.players[0]["input"] == "guitar:Pretend Guitar" and band.players[1]["input"] == "guitar:Pretend Guitar#2"
+		and _pickers(band)[1].get_selected_metadata() == "guitar:Pretend Guitar#2", "back again: everybody has their own (%s)" % [band.players])
 	# Two guitars play the same part.
 	band = main.show_band(mine, [{"play_as": "guitar", "difficulty": 4, "input": "guitar:Pretend Guitar"}, {"play_as": "guitar", "difficulty": 4, "input": "guitar:Pretend Guitar#2"}])
 	await _wait(0.1)
@@ -2207,12 +2225,18 @@ func _band_on_controllers() -> void:
 	main.controllers.connected_changed.emit()
 	await _wait(0.1)
 	check(band.paused and band._overlay.find_children("*", "Label", true, false).any(func(l): return "disconnected" in l.text), "a guitar that's unplugged pauses the song")
-	Controllers.pretend = {GUITAR: "Pretend Guitar", KIT_PADS: "Pretend Guitar"}
-	main.controllers.connected_changed.emit()
 	for f in 5:
 		_joy(GUITAR, f, false)
+	_joy(GUITAR, 5)
+	_joy(GUITAR, 5, false)
 	await _press_joy(GUITAR, 0)
-	check(not band.paused, "green goes on")
+	await _press_joy(GUITAR, 1)
+	check(main.current == band and band.paused, "the other player, still playing, presses nothing in the window")
+	Controllers.pretend = {GUITAR: "Pretend Guitar", KIT_PADS: "Pretend Guitar"}
+	main.controllers.connected_changed.emit()
+	band._still_playing_until = 0
+	await _press_joy(GUITAR, 0)
+	check(not band.paused, "...a moment later, green goes on")
 	# The end.
 	main.scores.data["history"].erase(mine["id"] + "|guitar-buttons")
 	band._show_results()

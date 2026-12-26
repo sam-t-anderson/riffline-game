@@ -329,7 +329,7 @@ func _controllers(size_name: String) -> void:
 	main.show_band(demo)
 	await _look("band setup with two guitar controllers " + size_name)
 	var band: Control = main.show_band(demo, [{"play_as": "guitar", "difficulty": 4, "input": "guitar:" + Controllers.id_of(900)}, {"play_as": "bass", "difficulty": 4,
-		"input": "guitar:" + Controllers.id_of(902)}, {"play_as": "drums", "difficulty": 4, "input": "controller"}, {"play_as": "guitar", "difficulty": 1, "input": "guitar"}])
+		"input": "guitar:" + Controllers.id_of(902)}, {"play_as": "drums", "difficulty": 4, "input": "controller"}, {"play_as": "guitar", "difficulty": 1, "input": "guitar:" + Controllers.id_of(900)}])
 	await _look("a band on controllers " + size_name)
 	band._pause_note = tr("The controller was disconnected. Plug it back in, then resume.")
 	band.toggle_pause()

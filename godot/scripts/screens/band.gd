@@ -48,7 +48,7 @@ var _cover: Texture2D  ## the album's cover, when the song has one
 var _front: Control  ## over the players' highways: the title card and the lines between them
 var _setup_box: VBoxContainer
 var _pause_note := ""  ## why the game paused by itself
-var _still_playing_until := 0  ## (by the clock, ms) what a guitar controller sends isn't meant for the results that have just opened
+var _still_playing_until := 0  ## (by the clock, ms) what a guitar controller sends isn't meant for the window that has just opened
 
 
 func _ready() -> void:
@@ -86,11 +86,8 @@ static func input_options(devices: PackedStringArray, told_apart := true, kit :=
 			out.append(["midi:" + d, "MIDI: " + d])
 	if kit:
 		out.append(["controller", Words.t("Drum kit (game controller)")])
-	if not guitars.is_empty():
-		out.append(["guitar", Words.t("Guitar (game controller)")])
-	if guitars.size() > 1:  # whose is whose
-		for g in guitars:
-			out.append(["guitar:" + g["id"], Words.t("Guitar: %s") % _short(g["name"])])
+	for g in guitars:  # each is one player's: with several, their names say whose is whose
+		out.append(["guitar:" + g["id"], Words.t("Guitar (game controller)") if guitars.size() == 1 else Words.t("Guitar: %s") % _short(g["name"])])
 	out += [["audio1", Words.t("Audio input 1 (guitar, bass, mic)")], ["audio2", Words.t("Audio input 2")],
 		["keyboard", Words.t("Computer keyboard")]]
 	return out
@@ -112,7 +109,7 @@ static func fits(input: String, play_as: String) -> bool:
 
 static func on_buttons(input: String) -> bool:
 	## A guitar that's a game controller: the part is on five buttons (five_buttons.gd).
-	return input == "guitar" or input.begins_with("guitar:")
+	return input.begins_with("guitar:")
 
 
 static func accepts(input: String, source: String) -> bool:
@@ -208,7 +205,9 @@ func _show_setup() -> void:
 			second.add_child(voice)
 		pick.fit_to_longest_item = not UI.compact()
 		_fill_inputs(pick, p)
-		pick.item_selected.connect(func(j): p["input"] = pick.get_item_metadata(j))
+		pick.item_selected.connect(func(j):
+			p["input"] = pick.get_item_metadata(j)
+			p.erase("rather"))
 		pick.custom_minimum_size = Vector2(190 if UI.compact() and p["play_as"] == "vocals" else 320, 44)
 		pick.clip_text = true
 		second.add_child(pick)
@@ -241,10 +240,17 @@ func _show_setup() -> void:
 
 
 func _fill_inputs(pick: OptionButton, p: Dictionary) -> void:
-	## What this player's part can be played on. (The one chosen before may not be, or may have been unplugged.)
+	## What this player's part can be played on. The one they had may not be, or may have been unplugged: they get
+	## another, and theirs ("rather") again as soon as they can have it.
 	var options := input_options(main.input_hub.devices(), main.input_hub.tells_apart(), main.controllers.has("drums"),
 		main.controllers.guitars()).filter(func(o): return fits(o[0], p["play_as"]))
+	var rather: String = p.get("rather", "")
+	if options.any(func(o): return o[0] == rather) and not players.any(func(o): return not is_same(o, p) and o["input"] == rather):
+		p["input"] = rather
+		p.erase("rather")
 	if not options.any(func(o): return o[0] == p["input"]):
+		if rather == "":
+			p["rather"] = p["input"]
 		p["input"] = _usual_input(p["play_as"])
 	pick.clear()
 	for o in options:
@@ -265,13 +271,10 @@ func _usual_input(play_as: String) -> String:
 		"pads":
 			return "any-midi"
 		"guitar", "bass":
-			var guitars: Array = main.controllers.guitars()
-			var taken := players.map(func(p): return p["input"] if fits(p["input"], p["play_as"]) else "")
-			if guitars.size() == 1 and not "guitar" in taken:
-				return "guitar"
-			for g in guitars if guitars.size() > 1 else []:
-				if not "guitar:" + g["id"] in taken:
-					return "guitar:" + g["id"]
+			for g in main.controllers.guitars():
+				var input: String = "guitar:" + g["id"]
+				if not players.any(func(p): return p["input"] == input and fits(input, p["play_as"])):
+					return input
 	return "audio1"
 
 
@@ -495,7 +498,7 @@ func _on_button(part: String, down: bool, time_usec: int, device: int) -> void:
 	if paused or state != "playing":
 		return
 	for p in players:
-		if p["buttons"] and p["input"] in ["guitar", "guitar:" + Controllers.id_of(device)]:
+		if p["buttons"] and p["input"] == "guitar:" + Controllers.id_of(device):
 			var at := _song_time(time_usec) - _delay(p)
 			p["strummer"].button(p["judge"], part, down, main.controllers.held(device), at, time_usec)
 
@@ -506,11 +509,7 @@ func _delay(p: Dictionary) -> float:
 
 func _held(p: Dictionary) -> Array:
 	## The frets this player is holding, for the picture.
-	if not p["buttons"]:
-		return []
-	if p["input"] == "guitar":
-		return main.controllers.held()
-	for g in main.controllers.guitars():
+	for g in main.controllers.guitars() if p["buttons"] else []:
 		if p["input"] == "guitar:" + g["id"]:
 			return main.controllers.held(g["device"])
 	return []
@@ -521,6 +520,12 @@ func takes_controller() -> bool:
 	return (state == "playing" and not paused) or Time.get_ticks_msec() < _still_playing_until
 
 
+func _song_stopped() -> void:
+	## It's over, or somebody paused it, with the others' hands still going: their next strums mustn't press a button.
+	if players.any(func(p): return p["buttons"]):
+		_still_playing_until = Time.get_ticks_msec() + STILL_PLAYING
+
+
 func go_back() -> void:
 	## (red on a guitar controller, B on a gamepad: while playing they pause)
 	main.show_library(song["id"])
@@ -529,7 +534,7 @@ func go_back() -> void:
 func _controller_here(p: Dictionary) -> bool:
 	## Whether the game controller this player has is plugged in.
 	if on_buttons(p["input"]):
-		return main.controllers.guitars().any(func(g): return p["input"] in ["guitar", "guitar:" + g["id"]])
+		return main.controllers.guitars().any(func(g): return p["input"] == "guitar:" + g["id"])
 	return p["input"] == "controller" and main.controllers.has("drums")
 
 
@@ -656,6 +661,7 @@ func toggle_pause() -> void:
 		return
 	paused = not paused
 	if paused:
+		_song_stopped()
 		main.transport.pause()
 		var box := VBoxContainer.new()
 		box.add_theme_constant_override("separation", 12)
@@ -707,8 +713,7 @@ func _show_results() -> void:
 	if state != "playing":
 		return
 	state = "results"
-	if players.any(func(p): return p["buttons"]):
-		_still_playing_until = Time.get_ticks_msec() + STILL_PLAYING
+	_song_stopped()
 	main.award(main.achievements.on_band())
 	main.play_sound("grade_A")
 	var box := VBoxContainer.new()

@@ -3310,13 +3310,13 @@ func test_band_routing() -> void:
 		"...but not where a note doesn't say which device it's from")
 	check(not options.any(func(o): return o[0] == "controller" or o[0].begins_with("guitar")), "no game controllers that aren't there")
 	options = Band.input_options(PackedStringArray(), true, true, [{"id": "a", "name": "One"}]).map(func(o): return o[0])
-	check("controller" in options and "guitar" in options and not "guitar:a" in options, "a kit and a guitar that are game controllers (%s)" % [options])
+	check("controller" in options and "guitar:a" in options, "a kit and a guitar that are game controllers (%s)" % [options])
 	options = Band.input_options(PackedStringArray(), true, false, [{"id": "a", "name": "One"}, {"id": "a#2", "name": "One (2)"}])
-	check(options.any(func(o): return o == ["guitar:a#2", "Guitar: One (2)"]) and options.any(func(o): return o[0] == "guitar"), "two guitars: each by name (%s)" % [options])
+	check(options.any(func(o): return o == ["guitar:a#2", "Guitar: One (2)"]) and options.any(func(o): return o == ["guitar:a", "Guitar: One"]), "two guitars: each by name (%s)" % [options])
 	check(Band._short("A controller with a very long name (2)") == "A controller with a… (2)", "which of two alike stays readable")
-	check(Band.fits("guitar", "bass") and Band.fits("guitar:a", "guitar") and not Band.fits("guitar", "drums") and Band.fits("controller", "pads")
+	check(Band.fits("guitar:a", "bass") and Band.fits("guitar:a", "guitar") and not Band.fits("guitar:a", "drums") and Band.fits("controller", "pads")
 		and not Band.fits("controller", "guitar") and Band.fits("audio1", "guitar") and Band.fits("any-midi", "bass"), "a game controller is one instrument only")
-	check(not Band.accepts("guitar", kit) and not Band.accepts("guitar:a", "Game controller"), "and no notes come from a guitar's buttons")
+	check(not Band.accepts("guitar:a", kit) and not Band.accepts("guitar:a", "Game controller"), "and no notes come from a guitar's buttons")
 
 
 func test_touch() -> void:
